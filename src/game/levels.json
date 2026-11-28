@@ -4,16 +4,22 @@
     "name": "Neonkikötő",
     "biome": "ORBITÁLIS IPARI ZÓNA",
     "accent": 3594730,
-    "duration": 35,
+    "duration": 90,
     "bossHealth": 2200,
     "waves": [
       { "at": 1, "count": 4, "kind": "scout" },
-      { "at": 5, "count": 5, "kind": "scout" },
-      { "at": 9, "count": 3, "kind": "fighter" },
-      { "at": 14, "count": 6, "kind": "scout" },
-      { "at": 19, "count": 4, "kind": "fighter" },
-      { "at": 24, "count": 6, "kind": "scout" },
-      { "at": 29, "count": 5, "kind": "fighter" }
+      { "at": 8, "count": 5, "kind": "scout" },
+      { "at": 15, "count": 3, "kind": "fighter" },
+      { "at": 22, "count": 6, "kind": "scout" },
+      { "at": 28, "count": 2, "kind": "turret" },
+      { "at": 34, "count": 4, "kind": "fighter" },
+      { "at": 41, "count": 6, "kind": "scout" },
+      { "at": 48, "count": 5, "kind": "fighter" },
+      { "at": 55, "count": 5, "kind": "scout" },
+      { "at": 62, "count": 2, "kind": "turret" },
+      { "at": 68, "count": 4, "kind": "fighter" },
+      { "at": 75, "count": 6, "kind": "scout" },
+      { "at": 82, "count": 5, "kind": "fighter" }
     ]
   },
   {
@@ -21,16 +27,25 @@
     "name": "Ibolya-front",
     "biome": "MÉLYŰRI ERŐD",
     "accent": 11760895,
-    "duration": 42,
+    "duration": 120,
     "bossHealth": 3600,
     "waves": [
       { "at": 1, "count": 5, "kind": "fighter" },
-      { "at": 6, "count": 7, "kind": "scout" },
-      { "at": 11, "count": 5, "kind": "fighter" },
-      { "at": 16, "count": 7, "kind": "scout" },
-      { "at": 21, "count": 6, "kind": "fighter" },
-      { "at": 27, "count": 7, "kind": "scout" },
-      { "at": 33, "count": 6, "kind": "fighter" }
+      { "at": 8, "count": 7, "kind": "scout" },
+      { "at": 15, "count": 5, "kind": "fighter" },
+      { "at": 22, "count": 7, "kind": "scout" },
+      { "at": 30, "count": 2, "kind": "turret" },
+      { "at": 36, "count": 6, "kind": "fighter" },
+      { "at": 44, "count": 7, "kind": "scout" },
+      { "at": 52, "count": 6, "kind": "fighter" },
+      { "at": 60, "count": 7, "kind": "scout" },
+      { "at": 68, "count": 6, "kind": "fighter" },
+      { "at": 76, "count": 7, "kind": "scout" },
+      { "at": 84, "count": 2, "kind": "turret" },
+      { "at": 90, "count": 6, "kind": "fighter" },
+      { "at": 98, "count": 7, "kind": "scout" },
+      { "at": 106, "count": 6, "kind": "fighter" },
+      { "at": 114, "count": 7, "kind": "scout" }
     ]
   }
 ]

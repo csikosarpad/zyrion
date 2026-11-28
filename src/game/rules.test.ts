@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { completedProgress, purchase, segmentHitsCircle, weaponFor } from './rules.ts';
+import { completedProgress, enemyLoadoutFor, enemyScalingFor, hostileWeaponFor, purchase, segmentHitsCircle, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { format, levelName, text } from '../i18n.ts';
@@ -38,6 +38,49 @@ test('weapon upgrades select their firing sound at the triple-barrel transition'
     assert.equal(weaponFor(tier).barrels, 3);
     assert.equal(weaponFor(tier).sound, 'triplePlasma');
   }
+});
+
+test('small enemies keep one weapon while the boss has two distinct firing patterns', () => {
+  const scout = enemyLoadoutFor('scout');
+  const fighter = enemyLoadoutFor('fighter');
+  const turret = enemyLoadoutFor('turret');
+  for (const loadout of [scout, fighter, turret]) assert.equal(loadout.secondary, null);
+  assert.notEqual(hostileWeaponFor(scout.primary).projectile, hostileWeaponFor(fighter.primary).projectile);
+  const boss = enemyLoadoutFor('boss');
+  assert.ok(boss.secondary);
+  const fan = hostileWeaponFor(boss.primary);
+  const cannon = hostileWeaponFor(boss.secondary);
+  assert.equal(fan.shots, 5);
+  assert.equal(cannon.shots, 2);
+  assert.notEqual(fan.projectile, cannon.projectile);
+  assert.notEqual(fan.cooldown, cannon.cooldown);
+  assert.ok(cannon.damage > fan.damage);
+});
+
+test('small enemies become stronger near the boss but their stage scaling is bounded', () => {
+  const early = enemyScalingFor(progress, 0, 90, 'fighter');
+  const middle = enemyScalingFor(progress, 45, 90, 'fighter');
+  const late = enemyScalingFor(progress, 90, 90, 'fighter');
+  assert.ok(early.healthMultiplier < middle.healthMultiplier && middle.healthMultiplier < late.healthMultiplier);
+  assert.ok(early.damageMultiplier < late.damageMultiplier);
+  assert.ok(late.cooldownMultiplier < early.cooldownMultiplier);
+  assert.deepEqual(enemyScalingFor(progress, 180, 90, 'fighter'), late);
+  assert.deepEqual(enemyScalingFor(progress, 0, 90, 'boss'), enemyScalingFor(progress, 90, 90, 'boss'));
+});
+
+test('loadout scaling lengthens max-tier boss combat without canceling upgrade benefits', () => {
+  let previousTime = Infinity;
+  for (let tier = 0; tier <= 4; tier++) {
+    const loadout = { ...progress, weapon: tier, armor: tier, generator: tier };
+    const scaling = enemyScalingFor(loadout, 90, 90, 'boss');
+    const weapon = weaponFor(tier);
+    const dps = weapon.damage * weapon.barrels * 60 / weapon.cooldown;
+    const defeatTime = 2200 * scaling.healthMultiplier / dps;
+    assert.ok(defeatTime < previousTime);
+    assert.ok(scaling.healthMultiplier <= 2.25 && scaling.damageMultiplier <= 1.5);
+    previousTime = defeatTime;
+  }
+  assert.ok(previousTime >= 15 && previousTime < 2200 / 60);
 });
 
 test('pool reuses released objects instead of allocating replacements', () => {

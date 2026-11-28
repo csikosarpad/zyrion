@@ -47,6 +47,9 @@ web_modules/
 # TypeScript cache
 *.tsbuildinfo
 
+# Python sprite preparation cache
+__pycache__/
+
 # Optional npm cache directory
 .npm
 

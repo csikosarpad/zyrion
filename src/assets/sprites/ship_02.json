@@ -1,0 +1,134 @@
+{
+  "frames": {
+    "player": {
+      "frame": {
+        "x": 590,
+        "y": 4,
+        "w": 325,
+        "h": 305
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 325,
+        "h": 305
+      }
+    },
+    "scout": {
+      "frame": {
+        "x": 333,
+        "y": 884,
+        "w": 208,
+        "h": 235
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 208,
+        "h": 235
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 235
+      }
+    },
+    "boss": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 582,
+        "h": 876
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 582,
+        "h": 876
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 582,
+        "h": 876
+      }
+    },
+    "energy_pickup": {
+      "frame": {
+        "x": 599,
+        "y": 884,
+        "w": 72,
+        "h": 183
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 72,
+        "h": 183
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 72,
+        "h": 183
+      }
+    },
+    "red_bolt": {
+      "frame": {
+        "x": 545,
+        "y": 884,
+        "w": 50,
+        "h": 199
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 50,
+        "h": 199
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 50,
+        "h": 199
+      }
+    },
+    "player_light": {
+      "frame": {
+        "x": 4,
+        "y": 884,
+        "w": 325,
+        "h": 305
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 325,
+        "h": 305
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "ship_02.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 1193
+    },
+    "scale": "1"
+  }
+}

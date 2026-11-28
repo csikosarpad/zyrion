@@ -20,9 +20,31 @@
 - The game consists of multiple levels. Each level ends with a boss that must be defeated to complete the level and unlock progression to the next.
 - Completed levels can be replayed, but each replay requires fighting through the level and defeating its boss again.
 - Retain ship upgrades across levels and replays so that earlier levels become easier as the ship improves.
+- The current boss approach lasts 90 seconds in level 1 and 120 seconds in level 2, with varied JSON waves throughout; boss combat and the destruction outro add to this time.
+
+## Combat and Readability
+- Use `plan/gameplay_02.jpg` as the reference for a narrow, segmented red boss health bar with a muted cyan technical frame and a percentage label. Clamp the display to actual remaining health and hide it outside the boss encounter.
+- Give projectiles a bright core and a separate additive glow. Pool both sprites together, share generated textures, and keep glow synchronized through movement, collision, recycling, pause, and cleanup. Avoid allocating filters or graphics every frame.
+- Small enemies have one fixed weapon type per instance. The current scouts use aimed lasers, fighters use plasma, and anti-air turrets use flak; distinguish projectile types by shape and color as well as speed and damage.
+- Each boss has two weapon types with independent delta-time cooldowns: a laser fan and heavy plasma shots. Bind shot audio to weapon configuration, not a player-selectable sound.
+- Include destructible anti-air batteries among the JSON waves. Simple turrets scroll with the terrain and may leave the screen alive; only destruction awards credits, and escaped turrets do not block boss progression.
+- Later, larger and tougher batteries may slow the stage to model combat-related deceleration. Simple batteries currently do not slow or stop scrolling or the stage timer; confirm the heavy-battery slowdown rules before implementing them.
+- Scale from the run's snapshotted loadout without reducing saved upgrades or weapon stats: enemy health gets the square root of relative firepower, capped at 2.25x, and damage the square root of relative hull-plus-shield capacity, capped at 1.5x.
+- Small enemies receive additional spawn-time stage growth toward the boss: up to 2.2x health, 1.4x damage, and 20% shorter cooldowns. Bosses get loadout scaling only. Preserve an advantage for upgrades and replays; do not retroactively heal active enemies.
+- Show the player's hull health in a bottom segmented bar colored to match the selected paint; retain the separate shield readout and keep the ship above the reserved HUD area.
+- Show a brief, fading additive hit halo on accepted hits: selected paint for the player, warm orange for enemies. Share its texture, pool enemy halos with their owners, freeze them on pause, and reset them on reuse or destruction.
+
+## Sprite Assets
+- Keep original art in `plan/`; runtime sprites must come from transparent PNG atlases and PixiJS v8 `Spritesheet` JSON in `src/assets/sprites/`.
+- Use `scripts/prepare_sprites.py` to regenerate the selected frames from `ship_02.jpg`, `ships_sprite_01.jpg`, and `tereptargyak_effektek.jpg`. Preserve opaque highlights, remove the white matte and unrelated neighboring sprite fragments, and define shield holes explicitly. Do not treat overlapping effect illustrations as independent animation frames.
+- Load PNGs through Vite URL imports and `Assets.load`, then parse the JSON with `Spritesheet.parse()` before creating game entities. Surface asset loading failures; do not silently substitute procedural graphics.
+- Keep atlas sources in the shared Assets cache while destroying each run's owned frame views without destroying sources used by another run. Handle disposal during asynchronous loading.
+- Reuse atlas frames in entity pools. Fit new art to the existing virtual sizes without changing movement, weapon loadouts, rewards, or collision radii. Use separate matching color/light masks for ship paint and pulsing terrain neon.
 
 ## Ship and Economy
 - Build the ship as a main `Container` with separate hull, engine flames, shield effect, and hardpoints for nose weapons, wing weapons, and sidekick modules.
+- Render the actual shared Ship model in the hangar with an imperative Pixi preview. Update its paint mask in place on color changes rather than recreating the preview; React owns its lifecycle, not its rendering.
+- Animate the hangar ship's engine and gentle vertical/lateral hovering with Pixi ticker delta time, keeping the ship and flames inside the preview and disposing the ticker with the preview.
 - Support dynamic hull recoloring, for example with `tint` on a separate color-mask layer or a shader, and interchangeable skin textures.
 - Destroyed enemies award credits or upgrade points. Players can spend them between levels in a React-based hangar/shop on weapons, armor, generators, and skins.
 
@@ -38,6 +60,7 @@
 - Use semi-transparent high-layer elements (`alpha` 0.3-0.6) below or occasionally above the ship. Use dark, offset sprites for terrain shadows to create a 2.5D effect.
 - Use vertically seamless textures with `TilingSprite` and scroll their `tilePosition.y` for repeating base layers. Add separate terrain props in random or predefined patterns to reduce repetition.
 - Use screen-sized, designed or generated chunks. Pool and recycle chunks that leave the bottom of the screen above the top, updating their terrain props.
+- Spread terrain props across the full playfield using randomized types, sizes, and bounded cell jitter rather than two edge columns. Reroll each recycled chunk without allocating new sprites, keeping matching light masks and offset shadows synchronized and subdued.
 - Progress through distinct biomes and use transition elements such as walls, clouds, or energy shields to conceal seams between different base textures.
 - Use a top-down view with a slight perspective that reveals the sides of buildings and rocks.
 - Keep backgrounds darker, less saturated, and softer than ships and projectiles so enemies and bullets remain clearly visible.

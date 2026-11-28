@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Game } from './game/Game';
 import { AudioManager, type AudioScene } from './game/AudioManager';
+import { SpriteAssetError } from './game/SpriteAssets';
+import { HangarPreview } from './game/HangarPreview';
 import levelData from './game/levels.json';
 import sourceNotes from '../plan/music_licenses.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
@@ -10,7 +12,7 @@ import { useGameStore } from './store';
 import { biomeName, format, levelName, text, type Language, type TextKey } from './i18n';
 
 function isLevel(value: (typeof levelData)[number]): value is Level {
-  return value.waves.every(wave => wave.kind === 'scout' || wave.kind === 'fighter');
+  return value.waves.every(wave => wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'turret');
 }
 const levels: Level[] = levelData.filter(isLevel);
 if (levels.length !== levelData.length) throw new Error('Invalid level data.');
@@ -38,7 +40,7 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot 
     let active = true;
     void game.init().catch(error => {
       console.error('Zyrion initialization failed', error);
-      if (active) onError('engineError');
+      if (active) onError(error instanceof SpriteAssetError ? 'spriteLoadError' : 'engineError');
     });
     return () => { active = false; engine.current = null; game.destroy(); };
   }, [level, loadout, onError, onPhase, onPause, onShot]);
@@ -46,10 +48,29 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot 
   return <div ref={host} className="game-host" />;
 }
 
+function ShipPreview({ skin, label, onError }: { skin: Skin; label: string; onError: (key: TextKey) => void }) {
+  const host = useRef<HTMLDivElement>(null);
+  const preview = useRef<HangarPreview | null>(null);
+  useEffect(() => {
+    if (!host.current) return;
+    const view = new HangarPreview(host.current, skin);
+    preview.current = view;
+    let active = true;
+    void view.init().catch(error => {
+      console.error('Zyrion hangar preview failed', error);
+      if (active) onError(error instanceof SpriteAssetError ? 'spriteLoadError' : 'engineError');
+    });
+    return () => { active = false; preview.current = null; view.destroy(); };
+  }, [onError]);
+  useEffect(() => { preview.current?.setSkin(skin); }, [skin]);
+  return <div ref={host} className="ship-preview" role="img" aria-label={label} />;
+}
+
 export function App() {
   const { progress, error, result, buy, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress } | null>(null);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
+  const [previewError, setPreviewError] = useState<TextKey | null>(null);
   const [phase, setPhase] = useState<RunPhase>('waves');
   const [paused, setPaused] = useState(false);
   const [audioEnabled, setAudioEnabled] = useState(true);
@@ -167,7 +188,8 @@ export function App() {
           {run && <GameView level={run.level} loadout={run.loadout} language={language} onError={setEngineError}
             onPhase={setPhase} onPause={setPaused} onShot={playShot} />}
           {!run && <div className="standby">
-            <div className="orbit"><div className={`ship-preview ${progress.skin}`}>▲</div></div>
+            <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
+              onError={setPreviewError} /></div>
             <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
             <p>{t('chooseMission')}</p>
             <button className="primary" onClick={() => { const level = levels[0]; if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
@@ -200,7 +222,7 @@ export function App() {
         <pre>{sourceNotes}</pre>
         <button className="primary" onClick={() => creditsDialog.current?.close()}>{t('close')}</button>
       </dialog>
-      {(error || audioError) && <div className="notification" role="alert">{error && <div>{t(error)}</div>}{audioError && <div>{t('audioError')}</div>}</div>}
+      {(error || audioError || previewError) && <div className="notification" role="alert">{error && <div>{t(error)}</div>}{audioError && <div>{t('audioError')}</div>}{previewError && <div>{t(previewError)}</div>}</div>}
     </main>
   );
 }

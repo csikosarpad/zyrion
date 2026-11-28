@@ -8,7 +8,10 @@ import shot3 from '../assets/audio/se_cxldvmbpj7pakg3o.mp3?url';
 import shot4 from '../assets/audio/se_po3gaodp6st6vja2.mp3?url';
 
 export type AudioScene = 'hangar' | 'gameplay' | 'boss' | 'outro' | 'silent';
-const shotIndices: Record<ShotSound, number> = { plasma: 0, triplePlasma: 1, enemyLaser: 2, bossCannon: 3 };
+const shotIndices: Record<ShotSound, number> = {
+  plasma: 0, triplePlasma: 1, enemyLaser: 2, enemyPlasma: 1,
+  bossLaser: 2, bossCannon: 3, turretCannon: 3,
+};
 
 export class AudioManager {
   private music: { ambient: Howl; boss: Howl } | null = null;
@@ -85,7 +88,7 @@ export class AudioManager {
       if (oldest) oldest.sound.stop(oldest.id);
     }
     const id = sound.play();
-    sound.volume(this.effectsVolume * (kind === 'enemyLaser' || kind === 'bossCannon' ? 0.55 : 1), id);
+    sound.volume(this.effectsVolume * (kind === 'plasma' || kind === 'triplePlasma' ? 1 : 0.55), id);
     this.voices.push({ sound, id });
   }
 

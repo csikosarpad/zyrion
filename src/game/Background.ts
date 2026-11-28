@@ -1,17 +1,25 @@
 import { Container, Graphics, Sprite, TilingSprite, Texture, type Renderer } from 'pixi.js';
-import { HEIGHT, WIDTH } from './rules';
+import { HEIGHT, TERRAIN_SCROLL_SPEED, WIDTH } from './rules';
+import type { SpriteAssets } from './SpriteAssets';
+
+interface TerrainObject { body: Sprite; shadow: Sprite; light: Sprite; phase: number }
+interface Chunk { terrain: Container; lights: Container; props: TerrainObject[] }
 
 export class Background extends Container {
   private floor: TilingSprite;
-  private chunks: { terrain: Container; lights: Container }[] = [];
+  private chunks: Chunk[] = [];
   private lightLayer = new Container();
-  private lights: { sprite: Graphics; phase: number }[] = [];
+  private lights: TerrainObject[] = [];
   private pulseTime = 0;
   private stars: Sprite[] = [];
   private textures: Texture[] = [];
+  private assets: SpriteAssets;
+  private accent: number;
 
-  constructor(renderer: Renderer, accent: number) {
+  constructor(renderer: Renderer, accent: number, assets: SpriteAssets) {
     super();
+    this.assets = assets;
+    this.accent = accent;
     const tile = new Graphics().rect(0, 0, 180, 240).fill(0x0b1527)
       .rect(8, 8, 164, 224).stroke({ color: 0x172c41, width: 2 })
       .rect(87, 0, 6, 240).fill({ color: accent, alpha: 0.11 })
@@ -26,8 +34,9 @@ export class Background extends Container {
       const lights = new Container();
       chunk.y = (i - 1) * HEIGHT;
       lights.y = chunk.y;
-      this.decorate(chunk, lights, accent, i);
-      this.chunks.push({ terrain: chunk, lights });
+      const props = this.decorate(chunk, lights);
+      this.randomize(props);
+      this.chunks.push({ terrain: chunk, lights, props });
       this.addChild(chunk);
       this.lightLayer.addChild(lights);
     }
@@ -44,31 +53,48 @@ export class Background extends Container {
     }
   }
 
-  private decorate(chunk: Container, lights: Container, accent: number, chunkIndex: number): void {
+  private decorate(chunk: Container, lights: Container): TerrainObject[] {
+    const prop = this.assets.props[0];
+    if (!prop) throw new Error('Missing terrain sprite');
+    const props: TerrainObject[] = [];
     for (let i = 0; i < 12; i++) {
-      const side = i % 2 === 0;
-      const x = side ? -25 : WIDTH - 120;
-      const y = Math.floor(i / 2) * 200;
-      const building = new Graphics().roundRect(x + 15, y + 18, 160, 160, 5).fill({ color: 0x000000, alpha: 0.45 })
-        .poly([x, y, x + 135, y, x + 155, y + 25, x + 155, y + 160, x, y + 160])
-        .fill(0x18283e).stroke({ color: 0x32435a, width: 2 })
-        .rect(x + 12, y + 12, 110, 100).fill(0x111e30)
-        .rect(x + 135, y + 25, 12, 125).fill(0x0c1626);
-      chunk.addChild(building);
-      const light = new Graphics();
-      for (let j = 0; j < 5; j++) {
-        light.rect(x + 17 + j * 19, y + 122, 15, 11).fill({ color: accent, alpha: 0.12 })
-          .rect(x + 20 + j * 19, y + 125, 9, 5).fill(accent);
-      }
-      for (const [width, alpha] of [[12, 0.06], [6, 0.16], [2, 1]] as const) {
-        light.moveTo(x + 15, y + 145).lineTo(x + 105, y + 145).lineTo(x + 125, y + 125)
-          .stroke({ color: accent, width, alpha });
-      }
+      const building = new Sprite(prop.body);
+      building.alpha = 0.4;
+      const shadow = new Sprite(prop.body);
+      shadow.tint = 0x000000;
+      shadow.alpha = 0.4;
+      chunk.addChild(shadow, building);
+      const light = new Sprite(prop.light);
+      light.tint = this.accent;
       light.blendMode = 'add';
-      const phase = i * 1.7 + chunkIndex * 0.8;
-      light.alpha = 0.38 + 0.12 * Math.sin(phase);
       lights.addChild(light);
-      this.lights.push({ sprite: light, phase });
+      const object = { body: building, shadow, light, phase: 0 };
+      props.push(object);
+      this.lights.push(object);
+    }
+    return props;
+  }
+
+  private randomize(props: TerrainObject[]): void {
+    for (let i = 0; i < props.length; i++) {
+      const object = props[i];
+      const prop = this.assets.props[Math.floor(Math.random() * this.assets.props.length)];
+      if (!object || !prop) throw new Error('Missing terrain sprite');
+      object.body.texture = object.shadow.texture = prop.body;
+      object.light.texture = prop.light;
+      const size = 90 + Math.random() * 65;
+      object.body.scale.set(Math.min(size / prop.body.orig.width, size / prop.body.orig.height));
+      const cellWidth = WIDTH / 3;
+      const cellHeight = HEIGHT / 4;
+      const x = (i % 3) * cellWidth + 25 + Math.random() * (cellWidth - object.body.width - 50);
+      const y = Math.floor(i / 3) * cellHeight + 25 + Math.random() * (cellHeight - object.body.height - 50);
+      object.body.position.set(x, y);
+      object.shadow.position.set(x + 15, y + 18);
+      object.shadow.scale.copyFrom(object.body.scale);
+      object.light.position.copyFrom(object.body.position);
+      object.light.scale.copyFrom(object.body.scale);
+      object.phase = Math.random() * Math.PI * 2;
+      object.light.alpha = 0.28 + 0.08 * Math.sin(this.pulseTime + object.phase);
     }
   }
 
@@ -76,13 +102,13 @@ export class Background extends Container {
     this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * 1.3) % 240;
     this.pulseTime = (this.pulseTime + dt / 60 * 1.4) % (Math.PI * 2);
     for (const light of this.lights) {
-      light.sprite.alpha = 0.38 + 0.12 * Math.sin(this.pulseTime + light.phase);
+      light.light.alpha = 0.28 + 0.08 * Math.sin(this.pulseTime + light.phase);
     }
-    for (const { terrain: chunk, lights } of this.chunks) {
-      chunk.y += dt * 2.2;
+    for (const { terrain: chunk, lights, props } of this.chunks) {
+      chunk.y += dt * TERRAIN_SCROLL_SPEED;
       if (chunk.y >= HEIGHT) {
         chunk.y -= HEIGHT * 3;
-        chunk.x = Math.random() * 12 - 6;
+        this.randomize(props);
       }
       lights.position.copyFrom(chunk.position);
     }

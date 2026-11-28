@@ -20,9 +20,31 @@
 - A játék több pályából áll. Minden pálya végén egy főellenfél vár, akit le kell győzni a pálya teljesítéséhez és a következő pálya feloldásához.
 - A teljesített pályák újrajátszhatók, de minden újrajátszáskor ismét végig kell küzdeni a pályát és le kell győzni a főellenfelet.
 - A hajó fejlesztései maradjanak meg a pályák és újrajátszások között, hogy a korábbi pályák a hajó fejlődésével könnyebbé váljanak.
+- A boss előtti szakasz jelenleg az első pályán 90, a másodikon 120 másodperc, végig változatos JSON-hullámokkal; a boss-harc és a robbanásos levezetés ezen felül értendő.
+
+## Harc és olvashatóság
+- A `plan/gameplay_02.jpg` legyen a keskeny, szegmentált vörös boss-életerősáv referenciája, visszafogott cián műszaki kerettel és százalékos felirattal. A kijelzés a tényleges maradék életerőt kövesse, érvényes tartományra korlátozva; boss-harcon kívül legyen rejtett.
+- A lövedékeknek legyen világos magjuk és külön additív glow-rétegük. A két sprite együtt kerüljön az objektumkészletbe, megosztott generált textúrákkal; mozgás, ütközés, újrahasznosítás, szünet és felszabadítás során maradjanak szinkronban. Ne hozz létre filtereket vagy grafikákat minden képkockában.
+- Egy kis ellenség egyetlen, rögzített fegyvertípust használjon. Jelenleg a felderítő célzott lézerrel, a vadász plazmával, a légvédelmi ágyú légvédelmi lövedékkel lő; a típusokat alak és szín is különböztesse meg a sebesség és sebzés mellett.
+- A boss két fegyvertípust használjon, külön, delta idő alapú újratöltéssel: legyezős lézert és nehéz plazmalövedékeket. A lövéshang a fegyver konfigurációjához tartozzon, ne külön választható hang legyen.
+- A JSON-hullámokban legyenek megsemmisíthető légvédelmi ütegek. Az egyszerű ágyúk a tereppel görögnek és élve is kiléphetnek a képből; csak megsemmisítésük ad kreditet, az elhagyott ágyúk nem blokkolják a boss elérését.
+- Később a nagyobb, erősebb ütegek lassíthatják a pályát, modellezve a harc miatti lassítást. Az egyszerű ütegek jelenleg nem lassítják vagy állítják meg a görgetést és a pályaórát; a nehéz ütegek lassítási szabályait megvalósítás előtt egyeztetni kell.
+- A menet elején rögzített hajókonfigurációból skálázz, a mentett fejlesztések és fegyverértékek csökkentése nélkül: az ellenfél életereje a relatív tűzerő négyzetgyökével, legfeljebb 2,25-szörösen, sebzése a relatív páncél- és pajzskapacitás négyzetgyökével, legfeljebb 1,5-szörösen nő.
+- A kis ellenfelek megjelenéskor további, a boss felé fokozatosan növekvő pályaszorzót kapnak: legfeljebb 2,2-szeres életerőt, 1,4-szeres sebzést és 20%-kal rövidebb újratöltést. A boss csak hajófüggő skálázást kapjon. A fejlesztés és újrajátszás maradjon előnyös; a már aktív ellenfelek ne gyógyuljanak utólag.
+- A saját hajó páncéléletereje az alsó, kiválasztott festésszínű szegmentált sávon jelenjen meg; a pajzs külön kijelzés maradjon, és a hajó ne kerülhessen a HUD alá.
+- Elfogadott találatkor rövid, halványuló additív burok jelenjen meg: a saját hajón a festés színében, az ellenségeken meleg narancsszínnel. A textúra legyen közös, az ellenfél burka az ellenséggel együtt kerüljön az objektumkészletbe; szünetben álljon meg, újrahasznosításkor és pusztuláskor álljon alaphelyzetbe.
+
+## Sprite-assetek
+- Az eredeti grafikák a `plan/` könyvtárban maradjanak; a játék átlátszó PNG-atlaszokat és PixiJS v8 `Spritesheet` JSON-leírókat használjon a `src/assets/sprites/` könyvtárból.
+- A `scripts/prepare_sprites.py` generálja újra a kiválasztott frame-eket a `ship_02.jpg`, `ships_sprite_01.jpg` és `tereptargyak_effektek.jpg` képekből. Őrizd meg az átlátszatlan fényes részleteket, távolítsd el a fehér hátteret és a szomszédos sprite-töredékeket; a pajzsok belső lyukait explicit kezeld. Az átfedő effektillusztrációk nem önálló animációs frame-ek.
+- A PNG-k Vite URL-importtal és `Assets.load` segítségével töltődjenek be, majd a JSON-t `Spritesheet.parse()` dolgozza fel a játékelemek létrehozása előtt. Az assetbetöltési hibák jelenjenek meg; ne helyettesítsd őket csendben procedurális grafikával.
+- Az atlaszforrások maradjanak a megosztott Assets-cache-ben, a menet saját frame-textúráit viszont szabadítsd fel, más menet által használt források megsemmisítése nélkül. Kezeld az aszinkron betöltés közbeni megszakítást is.
+- Az objektumkészletek atlaszframe-eket használjanak újra. Az új grafikát a meglévő virtuális méretekhez igazítsd, a mozgás, fegyverek, jutalmak és ütközési sugarak módosítása nélkül. A hajó festéséhez és a terep pulzáló neonjához külön, illeszkedő szín-/fénymaszk tartozzon.
 
 ## Hajó és gazdaság
 - A hajó egy fő `Container` legyen, külön hajótesttel, hajtóműlángokkal, pajzseffekttel és rögzítési pontokkal az orrfegyver, a szárnyfegyverek és az oldalsó segédmodulok számára.
+- A hangárban ugyanaz a Ship-modell jelenjen meg imperatív Pixi-előnézetben. Színváltáskor a színmaszk helyben frissüljön, az előnézet újralétrehozása nélkül; a React az életciklust, ne a renderelést kezelje.
+- A hangár hajtóművét és finom függőleges/oldalirányú lebegését Pixi ticker delta idővel animáld. A hajó és lángjai maradjanak az előnézeten belül, a ticker az előnézettel együtt szabaduljon fel.
 - A hajótest támogassa a dinamikus átszínezést, például külön színmaszk-rétegen alkalmazott `tint` vagy shader segítségével, valamint a cserélhető skintextúrákat.
 - A megsemmisített ellenségek krediteket vagy fejlesztési pontokat adjanak. Ezeket a játékos a pályák között egy React-alapú hangárban vagy boltban fegyverekre, páncélra, generátorokra és skinekre költheti.
 
@@ -38,6 +60,7 @@
 - A felső réteg félig átlátszó elemei (`alpha` 0.3-0.6) a hajó alatt vagy alkalmanként felette jelenjenek meg. A 2.5D-s hatás érdekében használj sötét, eltolt sprite-okat a tereptárgyak árnyékaihoz.
 - Az ismétlődő alaprétegekhez használj függőlegesen varratmentes textúrákat és `TilingSprite`-ot, amelynek `tilePosition.y` értékét görgeted. Az ismétlődés csökkentéséhez helyezz el különálló tereptárgyakat véletlenszerűen vagy előre meghatározott minták szerint.
 - Használj képernyőméretű, megtervezett vagy generált chunkokat. Az alul kilépő chunkokat objektumkészlettel hasznosítsd újra a képernyő teteje felett, és frissítsd a tereptárgyaikat.
+- A tereptárgyak a teljes játéktérben jelenjenek meg véletlen típusokkal, méretekkel és cellán belüli, korlátozott eltolással, ne két szélső oszlopban. Újrahasznosításkor új elrendezést kapjanak új sprite-ok létrehozása nélkül; az illeszkedő fény- és eltolt árnyékrétegek maradjanak szinkronban és visszafogottak.
 - Haladj át különböző biómokon, és az eltérő alaptextúrák találkozását átmeneti elemekkel, például falakkal, felhőkkel vagy energiapajzsokkal takard el.
 - Használj felülnézetet enyhe perspektívával, amely láthatóvá teszi az épületek és sziklák oldalát.
 - A hátterek legyenek sötétebbek, kevésbé telítettek és lágyabbak a hajóknál és lövedékeknél, hogy az ellenségek és lövedékek jól láthatók maradjanak.

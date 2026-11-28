@@ -21,7 +21,7 @@ export interface RunResult {
 export interface Wave {
   at: number;
   count: number;
-  kind: 'scout' | 'fighter';
+  kind: 'scout' | 'fighter' | 'turret';
 }
 
 export interface Level {

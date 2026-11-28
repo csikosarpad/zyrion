@@ -1,0 +1,154 @@
+{
+  "frames": {
+    "fighter": {
+      "frame": {
+        "x": 4,
+        "y": 532,
+        "w": 176,
+        "h": 179
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 176,
+        "h": 179
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 176,
+        "h": 179
+      }
+    },
+    "scout_alt": {
+      "frame": {
+        "x": 344,
+        "y": 532,
+        "w": 138,
+        "h": 169
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 138,
+        "h": 169
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 138,
+        "h": 169
+      }
+    },
+    "turret": {
+      "frame": {
+        "x": 367,
+        "y": 4,
+        "w": 191,
+        "h": 188
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 191,
+        "h": 188
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 191,
+        "h": 188
+      }
+    },
+    "boss_alt": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 359,
+        "h": 524
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 359,
+        "h": 524
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 359,
+        "h": 524
+      }
+    },
+    "crate_red": {
+      "frame": {
+        "x": 562,
+        "y": 4,
+        "w": 200,
+        "h": 185
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 200,
+        "h": 185
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 200,
+        "h": 185
+      }
+    },
+    "generator_red": {
+      "frame": {
+        "x": 184,
+        "y": 532,
+        "w": 156,
+        "h": 170
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 156,
+        "h": 170
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 156,
+        "h": 170
+      }
+    },
+    "gate_red": {
+      "frame": {
+        "x": 766,
+        "y": 4,
+        "w": 208,
+        "h": 184
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 208,
+        "h": 184
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 208,
+        "h": 184
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "ships_sprite_01.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 715
+    },
+    "scale": "1"
+  }
+}

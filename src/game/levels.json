@@ -1,0 +1,36 @@
+[
+  {
+    "id": 1,
+    "name": "Neonkikötő",
+    "biome": "ORBITÁLIS IPARI ZÓNA",
+    "accent": 3594730,
+    "duration": 35,
+    "bossHealth": 2200,
+    "waves": [
+      { "at": 1, "count": 4, "kind": "scout" },
+      { "at": 5, "count": 5, "kind": "scout" },
+      { "at": 9, "count": 3, "kind": "fighter" },
+      { "at": 14, "count": 6, "kind": "scout" },
+      { "at": 19, "count": 4, "kind": "fighter" },
+      { "at": 24, "count": 6, "kind": "scout" },
+      { "at": 29, "count": 5, "kind": "fighter" }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Ibolya-front",
+    "biome": "MÉLYŰRI ERŐD",
+    "accent": 11760895,
+    "duration": 42,
+    "bossHealth": 3600,
+    "waves": [
+      { "at": 1, "count": 5, "kind": "fighter" },
+      { "at": 6, "count": 7, "kind": "scout" },
+      { "at": 11, "count": 5, "kind": "fighter" },
+      { "at": 16, "count": 7, "kind": "scout" },
+      { "at": 21, "count": 6, "kind": "fighter" },
+      { "at": 27, "count": 7, "kind": "scout" },
+      { "at": 33, "count": 6, "kind": "fighter" }
+    ]
+  }
+]

@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const assets = join(root, 'dist', 'assets');
+const unchanged = readdirSync(assets).find(name => /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/.test(name));
+assert.ok(unchanged, 'Run npm run build before deployment tests.');
+const size = statSync(join(assets, unchanged)).size;
+const scriptUrl = new URL('./deploy-ftp.mjs', import.meta.url).href;
+
+function run(args = [], overrides = {}) {
+  const mock = `
+    const emit = (action, path) => console.log('FTP_TEST ' + JSON.stringify({ action, path }));
+    export class Client {
+      async access() { emit('access'); }
+      async list(path) {
+        emit('list', path);
+        if (process.env.TEST_LIST_ERROR === 'true' && path.endsWith('/zyrion'))
+          throw new Error('Listing denied');
+        if (path === '/') return [{ name: 'public_html', isDirectory: true }];
+        if (path === '/public_html') return process.env.TEST_NEW_TARGET === 'true'
+          ? [] : [{ name: 'zyrion', isDirectory: true }];
+        if (path === '/public_html/zyrion')
+          return [{ name: 'assets', isDirectory: true }, { name: 'index.html', isFile: true, size: 1 }];
+        if (path === '/public_html/zyrion/assets')
+          return [{ name: ${JSON.stringify(unchanged)}, isFile: true, size: ${size} },
+            { name: 'old-build.js', isFile: true, size: 1 }];
+        throw new Error('Unexpected remote path: ' + path);
+      }
+      async ensureDir(path) { emit('mkdir', path); }
+      async uploadFrom(local, path) { emit('upload', path); }
+      async remove(path) { emit('remove', path); }
+      close() { emit('close'); }
+    }
+  `;
+  const loader = `
+    import { registerHooks } from 'node:module';
+    registerHooks({ resolve(specifier, context, next) {
+      return specifier === 'basic-ftp'
+        ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(mock)}`)}, shortCircuit: true }
+        : next(specifier, context);
+    } });
+    process.argv = ['node', ${JSON.stringify(scriptUrl)}, ...${JSON.stringify(args)}];
+    await import(${JSON.stringify(scriptUrl)});
+  `;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', loader], {
+    cwd: root, encoding: 'utf8', timeout: 15_000,
+    env: {
+      ...process.env,
+      FTP_HOST: 'localhost', FTP_USER: 'test', FTP_PASSWORD: 'test',
+      FTP_REMOTE_DIR: '/public_html/zyrion', FTP_SECURE: 'true', FTP_PORT: '21',
+      DEPLOY_PUBLIC_URL: '', TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', ...overrides,
+    },
+  });
+  assert.ifError(result.error);
+  const operations = result.stdout.split('\n').filter(line => line.startsWith('FTP_TEST '))
+    .map(line => JSON.parse(line.slice('FTP_TEST '.length)));
+  return { ...result, operations };
+}
+
+test('dry-run plans uploads and pruning without changing the remote server', () => {
+  const result = run(['--dry-run', '--prune-assets']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes('[próba] ↑ index.html'));
+  assert.ok(result.stdout.includes('[próba] ✖ assets/old-build.js'));
+  assert.ok(!result.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
+  assert.equal(result.operations.at(-1).action, 'close');
+});
+
+test('uploads assets before HTML, skips unchanged hashes and prunes only stale assets', () => {
+  const result = run(['--prune-assets']);
+  assert.equal(result.status, 0, result.stderr);
+  const uploads = result.operations.filter(op => op.action === 'upload');
+  assert.ok(uploads.length > 1);
+  assert.equal(uploads.at(-1).path, '/public_html/zyrion/index.html');
+  assert.ok(uploads.every(op => op.path.startsWith('/public_html/zyrion/')));
+  assert.ok(!uploads.some(op => op.path.endsWith('/' + unchanged)));
+  assert.deepEqual(result.operations.filter(op => op.action === 'remove'),
+    [{ action: 'remove', path: '/public_html/zyrion/assets/old-build.js' }]);
+});
+
+test('rejects other projects, traversal paths and invalid ports before connecting', () => {
+  for (const target of ['/public_html/solvyr-prime', '/public_html/zyrion-old', '/public_html/zyrion/assets',
+    '/public_html/../zyrion', '/public_html\\zyrion']) {
+    const result = run([], { FTP_REMOTE_DIR: target });
+    assert.equal(result.status, 1);
+    assert.equal(result.operations.length, 0);
+  }
+  for (const port of ['0', '65536', '1.5']) {
+    const result = run([], { FTP_PORT: port });
+    assert.equal(result.status, 1);
+    assert.equal(result.operations.length, 0);
+  }
+});
+
+test('listing failures abort instead of silently treating existing directories as empty', () => {
+  const result = run([], { TEST_LIST_ERROR: 'true' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Listing denied/);
+  assert.ok(!result.operations.some(op => op.action === 'upload'));
+  assert.equal(result.operations.at(-1).action, 'close');
+});
+
+test('a new target can be created without deleting files by default', () => {
+  const result = run([], { TEST_NEW_TARGET: 'true' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.operations.some(op => op.action === 'mkdir' && op.path === '/public_html/zyrion'));
+  assert.ok(!result.operations.some(op => op.action === 'remove'));
+});
+
+test('built HTML uses relative asset paths for deployment below /zyrion/', () => {
+  const html = readFileSync(join(root, 'dist', 'index.html'), 'utf8');
+  assert.match(html, /src="\.\/assets\//);
+  assert.match(html, /href="\.\/assets\//);
+  assert.doesNotMatch(html, /(?:src|href)="\/assets\//);
+});

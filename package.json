@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --experimental-strip-types --test src/game/rules.test.ts"
+    "test": "node --experimental-strip-types --test src/game/rules.test.ts",
+    "deploy:ftp": "npm run build && node scripts/deploy-ftp.mjs",
+    "deploy:ftp:only": "node scripts/deploy-ftp.mjs"
   },
   "dependencies": {
     "howler": "^2.2.4",
@@ -17,6 +19,7 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
+    "basic-ftp": "^6.2.6",
     "@types/howler": "^2.2.12",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",

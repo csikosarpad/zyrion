@@ -19,6 +19,37 @@ npm run build
 npm test
 ```
 
+## FTP-telepítés
+
+A [deploy-ftp.mjs](./scripts/deploy-ftp.mjs) a `dist` tartalmát tölti fel.
+A [példakonfiguráció](./.env.deploy.example) alapján készített `.env.deploy.local`
+gitignore-olt; a belépési adatokat ne tedd verziókezelésbe. Környezeti változókkal
+felülírhatók a helyi beállítások. A cél `/public_html/zyrion`, az ellenőrzött URL
+`https://delawer.hu/zyrion/`. FTPS-nél a tanúsítványhoz illő szervernevet használd.
+
+```sh
+npm run deploy:ftp
+npm run deploy:ftp:only
+npm run deploy:ftp:only -- --dry-run
+npm run deploy:ftp -- --prune-assets
+```
+
+Az első parancs buildel is, a második a meglévő buildet tölti fel.
+A `--dry-run` kapcsolódik és listázza a szervert, de nem módosítja.
+Alapértelmezésben nincs törlés; a `--prune-assets` csak a cél `assets` mappájának
+elavult fájljait törli. Az `api`, `lib`, `config.php` és `.htaccess` nem írható felül.
+Az assetek a HTML előtt töltődnek fel, a változatlan hash-elt fájlokat kihagyja.
+A célmappa utolsó eleme kizárólag `zyrion` lehet. A sikeres feltöltés után
+a script ellenőrzi az élő `index.html` tartalmát. A Vite relatív asset-URL-jei
+miatt a build alkönyvtárban is működik.
+
+A deploy-tesztek mockolt FTP-klienssel futnak, nem kapcsolódnak az éles szerverhez:
+
+```sh
+npm run build
+node --test scripts/deploy-ftp.test.mjs
+```
+
 ## Játékmenet
 
 - WASD / nyilak: mozgás. Szóköz: lövés. P / Esc: szünet. M: némítás / feloldás.

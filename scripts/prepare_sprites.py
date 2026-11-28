@@ -93,6 +93,58 @@ SHEETS = {
         "isolated": ["cargo_crate", "cooling_tower", "tank_cluster", "solar_array", "pipe_platform"],
         "masks": ["cargo_crate", "cooling_tower", "tank_cluster", "solar_array", "pipe_platform"],
     },
+    "ship_03": {
+        "frames": {
+            "sentinel": (5, 10, 656, 627),
+            "scout": (12, 635, 211, 856),
+            "fighter": (222, 637, 455, 856),
+        },
+        "isolated": ["sentinel", "scout", "fighter"],
+    },
+    "ship_04": {
+        "frames": {"sentinel": (2, 3, 633, 623)},
+        "hole_points": {"sentinel": [(230, 126), (402, 129)]},
+        "isolated": ["sentinel"],
+    },
+    "ship_05": {
+        "frames": {
+            "scout": (14, 547, 218, 859),
+            "fighter": (237, 556, 486, 850),
+            "turret_head": (4, 17, 332, 287),
+        },
+        "isolated": ["scout", "fighter"],
+        "clips": {"turret_head": [
+            (246, 8), (264, 25), (260, 51), (247, 59), (280, 55), (294, 70),
+            (286, 88), (308, 88), (321, 111), (310, 123), (302, 125), (309, 151),
+            (300, 163), (263, 187), (242, 201), (216, 202), (193, 204), (176, 195),
+            (72, 251), (57, 226), (141, 175), (154, 163), (140, 147), (138, 128),
+            (34, 173), (16, 167), (5, 150), (12, 143), (95, 97), (106, 84),
+            (100, 73), (109, 60), (168, 27), (206, 16), (211, 21), (235, 9),
+        ]},
+        "pivots": {"turret_head": (203, 136)},
+        "rotations": {"turret_head": -120},
+    },
+    "ship_06": {
+        "frames": {
+            "green_ship": (744, 376, 1182, 614),
+            "turret_head": (100, 8, 440, 280),
+        },
+        "isolated": ["green_ship"],
+        "clips": {"turret_head": [
+            (49, 115), (79, 85), (122, 82), (148, 85), (170, 80), (297, 5),
+            (315, 16), (318, 31), (311, 42), (213, 104), (235, 92), (310, 50),
+            (327, 49), (336, 67), (331, 83), (227, 143), (217, 154), (220, 180),
+            (193, 212), (161, 235), (127, 245), (90, 243), (60, 224), (46, 203),
+            (30, 186), (19, 158), (15, 135),
+        ]},
+        "pivots": {"turret_head": (115, 168)},
+        "rotations": {"green_ship": 90, "turret_head": 58},
+    },
+    "ship_07": {
+        "frames": {"sentinel": (431, 3, 818, 856)},
+        "isolated": ["sentinel"],
+        "rotations": {"sentinel": 180},
+    },
 }
 
 
@@ -203,29 +255,39 @@ def pack(images):
     return atlas, frames
 
 
+def prepare_frame(source, config, frame):
+    left, top, right, bottom = config["frames"][frame]
+    if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
+        raise ValueError(f"Frame outside source image: {frame}")
+    crop = source.crop((left, top, right, bottom))
+    holes = list(config.get("hole_points", {}).get(frame, ()))
+    if frame in config.get("holes", []):
+        holes.append((crop.width // 2, crop.height // 2))
+    image = remove_background(crop, holes, config.get("opaque_regions", {}).get(frame, ()))
+    if frame in config.get("isolated", []):
+        image = isolate_sprite(image)
+    polygon = config.get("clips", {}).get(frame)
+    if polygon:
+        mask = Image.new("L", image.size)
+        ImageDraw.Draw(mask).polygon(polygon, fill=255)
+        image.putalpha(ImageChops.multiply(image.getchannel("A"), mask))
+    pivot = config.get("pivots", {}).get(frame)
+    if pivot:
+        image = center_pivot(image, pivot)
+    rotation = config.get("rotations", {}).get(frame, 0)
+    if rotation:
+        image = image.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
+    return image
+
+
 def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     for name, config in SHEETS.items():
         source_path = ROOT / "plan" / f"{name}.jpg"
         images = {}
         with Image.open(source_path) as source:
-            for frame, box in config["frames"].items():
-                left, top, right, bottom = box
-                if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
-                    raise ValueError(f"Frame outside source image: {name}/{frame}")
-                crop = source.crop(box)
-                holes = [(crop.width // 2, crop.height // 2)] if frame in config.get("holes", []) else []
-                images[frame] = remove_background(crop, holes, config.get("opaque_regions", {}).get(frame, ()))
-                if frame in config.get("isolated", []):
-                    images[frame] = isolate_sprite(images[frame])
-                polygon = config.get("clips", {}).get(frame)
-                if polygon:
-                    mask = Image.new("L", images[frame].size)
-                    ImageDraw.Draw(mask).polygon(polygon, fill=255)
-                    images[frame].putalpha(ImageChops.multiply(images[frame].getchannel("A"), mask))
-                pivot = config.get("pivots", {}).get(frame)
-                if pivot:
-                    images[frame] = center_pivot(images[frame], pivot)
+            for frame in config["frames"]:
+                images[frame] = prepare_frame(source, config, frame)
         for frame in config.get("masks", []):
             images[f"{frame}_light"] = light_mask(images[frame])
         atlas, frames = pack(images)

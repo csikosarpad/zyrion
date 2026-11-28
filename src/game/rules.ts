@@ -1,6 +1,6 @@
 import type { DefenseState, EnergyGateWave, Progress, Upgrade } from '../types/game-state.ts';
 import type { EnemyLoadout, HostileWeapon, HostileWeaponKind, Weapon } from '../types/weapon.ts';
-import type { EnemyKind, EnemyScaling } from '../types/enemy.ts';
+import type { EnemyFleet, EnemyKind, EnemyScaling } from '../types/enemy.ts';
 import { GameRuleError } from '../i18n.ts';
 
 export const WIDTH = 720;
@@ -56,25 +56,57 @@ export function beamContact(
 }
 
 const hostileWeapons: Record<HostileWeaponKind, HostileWeapon> = {
-  laser: { projectile: 'laser', damage: 12, cooldown: 150, speed: 4.5, shots: 1, spread: 0, sound: 'enemyLaser' },
-  plasma: { projectile: 'plasma', damage: 16, cooldown: 180, speed: 3.6, shots: 1, spread: 0, sound: 'enemyPlasma' },
-  bossFan: { projectile: 'laser', damage: 18, cooldown: 65, speed: 4.5, shots: 5, spread: 0.22, sound: 'bossLaser' },
-  bossCannon: { projectile: 'heavyPlasma', damage: 24, cooldown: 140, speed: 3.2, shots: 2, spread: 0.18, sound: 'bossCannon' },
-  flak: { projectile: 'flak', damage: 14, cooldown: 120, speed: 3.8, shots: 1, spread: 0, sound: 'turretCannon' },
+  laser: { pattern: 'aimed', projectile: 'laser', damage: 12, cooldown: 150, speed: 4.5, shots: 1, spread: 0, sound: 'enemyLaser' },
+  plasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 180, speed: 3.6, shots: 1, spread: 0, sound: 'enemyPlasma' },
+  bossFan: { pattern: 'aimed', projectile: 'laser', damage: 18, cooldown: 65, speed: 4.5, shots: 5, spread: 0.22, sound: 'bossLaser' },
+  bossCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 140, speed: 3.2, shots: 2, spread: 0.18, sound: 'bossCannon' },
+  flak: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 120, speed: 3.8, shots: 1, spread: 0, sound: 'turretCannon' },
+  plasmaSpread: { pattern: 'aimed', projectile: 'plasma', damage: 14, cooldown: 240, speed: 3.6, shots: 3, spread: 0.2, sound: 'enemyPlasma' },
+  doubleFlak: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 150, speed: 3.8, shots: 2, spread: 0, sound: 'turretCannon' },
+  laserRing: { pattern: 'radial', projectile: 'laser', damage: 18, cooldown: 110, speed: 3.8, shots: 8, spread: 0, sound: 'bossLaser' },
+  tripleCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 200, speed: 3.2, shots: 3, spread: 0.16, sound: 'bossCannon' },
+  greenLaser: { pattern: 'aimed', projectile: 'greenLaser', damage: 14, cooldown: 135, speed: 5.4, shots: 1, spread: 0, sound: 'enemyLaser' },
+  reactorFan: { pattern: 'aimed', projectile: 'greenLaser', damage: 18, cooldown: 90, speed: 5, shots: 3, spread: 0.12, sound: 'bossLaser' },
+  wideCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 220, speed: 2.8, shots: 5, spread: 0.24, sound: 'bossCannon' },
+  reactorPlasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 240, speed: 2.8, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
 };
-const enemyLoadouts: Record<EnemyKind, EnemyLoadout> = {
-  scout: { primary: 'laser', secondary: null },
-  fighter: { primary: 'plasma', secondary: null },
-  turret: { primary: 'flak', secondary: null },
-  boss: { primary: 'bossFan', secondary: 'bossCannon' },
+const enemyLoadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>> = {
+  harbor: {
+    scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasma', secondary: null },
+    turret: { primary: 'flak', secondary: null }, boss: { primary: 'bossFan', secondary: 'bossCannon' },
+  },
+  fortress: {
+    scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
+    turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'laserRing', secondary: 'tripleCannon' },
+  },
+  reactor: {
+    scout: { primary: 'greenLaser', secondary: null }, fighter: { primary: 'greenLaser', secondary: null },
+    turret: { primary: 'reactorPlasma', secondary: null }, boss: { primary: 'reactorFan', secondary: 'wideCannon' },
+  },
 };
 
 export function hostileWeaponFor(kind: HostileWeaponKind): HostileWeapon {
   return hostileWeapons[kind];
 }
 
-export function enemyLoadoutFor(kind: EnemyKind): EnemyLoadout {
-  return enemyLoadouts[kind];
+export function enemyLoadoutFor(kind: EnemyKind, fleet: EnemyFleet = 'harbor'): EnemyLoadout {
+  return enemyLoadouts[fleet][kind];
+}
+
+export function hostileShotAngle(weapon: HostileWeapon, aim: number, age: number, index: number): number {
+  return weapon.pattern === 'radial' ? age / 120 + index * Math.PI * 2 / weapon.shots
+    : aim + (index - (weapon.shots - 1) / 2) * weapon.spread;
+}
+
+export function enemyHorizontalOffset(kind: EnemyKind, fleet: EnemyFleet, age: number): number {
+  if (kind === 'turret') return 0;
+  if (kind === 'boss') return Math.sin(age / 90) * 190;
+  if (kind === 'fighter' && fleet === 'fortress') return Math.asin(Math.sin(age / 35)) * 96 / Math.PI;
+  return Math.sin(age / 40) * 28;
+}
+
+export function bossHoverOffset(fleet: EnemyFleet, age: number): number {
+  return fleet === 'reactor' && age >= 180 ? Math.sin((age - 180) / 90) * 22 : 0;
 }
 
 export function weaponFor(tier: number): Weapon {

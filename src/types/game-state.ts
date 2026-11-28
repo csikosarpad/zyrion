@@ -63,6 +63,7 @@ export interface Level {
   biome: string;
   accent: number;
   backgroundColor: string;
+  fleet: EnemyFleet;
   terrain: {
     props: TerrainPropKind[];
     structures: TerrainStructureKind[];
@@ -72,3 +73,5 @@ export interface Level {
   waves: Wave[];
   gates: EnergyGateWave[];
 }
+import type { EnemyFleet } from './enemy';
+

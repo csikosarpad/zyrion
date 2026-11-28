@@ -9,7 +9,7 @@ import { HitGlow, Ship, hitGlowTexture, projectileTextures, skinColors, type Pro
 import { EnergyGates } from './EnergyGates';
 import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { applyDefenseDamage, clamp, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileWeaponFor, segmentHitsCircle, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { applyDefenseDamage, bossHoverOffset, clamp, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, segmentHitsCircle, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
 import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
@@ -103,7 +103,8 @@ export class Game {
     this.background = new Background(this.app.renderer, this.level, sprites);
     this.gates = new EnergyGates(sprites, this.level.gates, this.callbacks.gate);
     this.hud = new GameHud(this.host, skinColors[this.progress.skin]);
-    const enemyTexture = sprites.scout;
+    const fleet = sprites.fleets[this.level.fleet];
+    const enemyTexture = fleet.scout;
     this.projectileVisuals = projectileTextures(this.app.renderer);
     const defaultProjectile = this.projectileVisuals.playerPlasma;
     for (const visual of Object.values(this.projectileVisuals)) this.textures.push(visual.core, visual.glow);
@@ -136,9 +137,9 @@ export class Game {
       sprite.rotation = Math.PI;
       sprite.visible = false;
       this.shipsLayer.addChild(sprite);
-      const head = new Sprite(sprites.turretHead);
-      const shadow = new Sprite(sprites.turret);
-      const baseLight = new Sprite(sprites.turretLight);
+      const head = new Sprite(fleet.turretHead);
+      const shadow = new Sprite(fleet.turret);
+      const baseLight = new Sprite(fleet.turretLight);
       for (const visual of [head, shadow, baseLight]) {
         visual.anchor.set(0.5);
         visual.visible = false;
@@ -410,7 +411,7 @@ export class Game {
     const foe = this.enemies?.acquire();
     if (!foe) return;
     const turret = kind === 'turret';
-    const loadout = enemyLoadoutFor(kind);
+    const loadout = enemyLoadoutFor(kind, this.level.fleet);
     const scaling = enemyScalingFor(this.progress, this.elapsed, this.level.duration, kind);
     foe.kind = kind;
     foe.weapon = loadout.primary;
@@ -425,7 +426,8 @@ export class Game {
     foe.age = 0;
     foe.cooldown = (kind === 'boss' ? 75 : 100) * foe.cooldownMultiplier;
     foe.secondaryCooldown = loadout.secondary ? hostileWeaponFor(loadout.secondary).cooldown * foe.cooldownMultiplier : 0;
-    const texture = this.sprites[kind];
+    const fleet = this.sprites.fleets[this.level.fleet];
+    const texture = fleet[kind];
     foe.sprite.texture = texture;
     foe.sprite.rotation = kind === 'boss' || turret ? 0 : Math.PI;
     foe.sprite.position.set(x, y);
@@ -436,6 +438,9 @@ export class Game {
     foe.sprite.visible = true;
     foe.head.visible = foe.shadow.visible = foe.baseLight.visible = turret;
     if (turret) {
+      foe.head.texture = fleet.turretHead;
+      foe.shadow.texture = fleet.turret;
+      foe.baseLight.texture = fleet.turretLight;
       this.groundLayer.addChild(foe.sprite, foe.baseLight, foe.head);
       for (const visual of [foe.head, foe.shadow, foe.baseLight]) visual.scale.copyFrom(foe.sprite.scale);
       foe.head.rotation = this.ship ? Math.atan2(this.ship.x - x, y - this.ship.y) : Math.PI;
@@ -479,15 +484,18 @@ export class Game {
   }
 
   private fireEnemyWeapon(enemy: Foe, kind: HostileWeaponKind): void {
-    if (!this.ship) return;
+    if (!this.ship || !this.sprites) return;
     const weapon = hostileWeaponFor(kind);
     const turret = enemy.kind === 'turret';
     const angle = turret ? Math.PI - enemy.head.rotation : Math.atan2(this.ship.x - enemy.sprite.x, this.ship.y - enemy.sprite.y);
-    const x = enemy.sprite.x + (turret ? Math.sin(enemy.head.rotation) * 32 : 0);
-    const y = enemy.sprite.y + (turret ? -Math.cos(enemy.head.rotation) * 32 : 35);
+    const muzzle = this.sprites.fleets[this.level.fleet].turretMuzzle;
+    const x = enemy.sprite.x + (turret ? Math.sin(enemy.head.rotation) * muzzle : 0);
+    const y = enemy.sprite.y + (turret ? -Math.cos(enemy.head.rotation) * muzzle : weapon.pattern === 'radial' ? 0 : 35);
     for (let i = 0; i < weapon.shots; i++) {
-      const a = angle + (i - (weapon.shots - 1) / 2) * weapon.spread;
-      this.fire(x, y, Math.sin(a) * weapon.speed, Math.cos(a) * weapon.speed, weapon.projectile,
+      const a = hostileShotAngle(weapon, angle, enemy.age, i);
+      const barrel = kind === 'doubleFlak' ? (i - 0.5) * 18 : 0;
+      this.fire(x + Math.cos(angle) * barrel, y - Math.sin(angle) * barrel,
+        Math.sin(a) * weapon.speed, Math.cos(a) * weapon.speed, weapon.projectile,
         Math.round(weapon.damage * enemy.damageMultiplier));
     }
     this.callbacks.shot?.(weapon.sound);
@@ -500,8 +508,10 @@ export class Game {
       enemy.age += dt;
       const boss = enemy.kind === 'boss';
       const turret = enemy.kind === 'turret';
-      enemy.sprite.y = boss ? Math.min(255, enemy.sprite.y + dt * 2) : enemy.sprite.y + dt * (turret ? TERRAIN_SCROLL_SPEED : enemy.kind === 'fighter' ? 2.5 : 3.5);
-      enemy.sprite.x = turret ? enemy.originX : enemy.originX + Math.sin(enemy.age / (boss ? 90 : 40)) * (boss ? 190 : 28);
+      enemy.sprite.y = boss ? enemy.age >= 180 ? 255 + bossHoverOffset(this.level.fleet, enemy.age) : Math.min(255, enemy.sprite.y + dt * 2)
+        : enemy.sprite.y + dt * (turret ? TERRAIN_SCROLL_SPEED : enemy.kind === 'fighter' ? 2.5 : 3.5);
+      const x = enemy.originX + enemyHorizontalOffset(enemy.kind, this.level.fleet, enemy.age);
+      enemy.sprite.x = enemy.kind === 'fighter' && this.level.fleet === 'fortress' ? clamp(x, 45, WIDTH - 45) : x;
       if (turret) this.updateTurret(enemy, dt);
       enemy.hitGlow.position.copyFrom(enemy.sprite.position);
       enemy.hitGlow.update(dt);

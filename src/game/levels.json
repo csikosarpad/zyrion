@@ -5,6 +5,7 @@
     "biome": "ORBITÁLIS IPARI ZÓNA",
     "accent": 3594730,
     "backgroundColor": "#091422",
+    "fleet": "harbor",
     "terrain": {
       "props": ["crate_small", "crate_medium", "crate_large", "cargo_crate", "radar_left", "platform", "solar_array"],
       "structures": ["arrows", "panel", "ventSquare", "arrows", "panel", "ventSquare"]
@@ -38,6 +39,7 @@
     "biome": "MÉLYŰRI ERŐD",
     "accent": 11760895,
     "backgroundColor": "#160f24",
+    "fleet": "fortress",
     "terrain": {
       "props": ["crate_stack", "bunker", "generator", "radar_left", "solar_array", "platform"],
       "structures": ["arrows", "platform", "ventRound", "arrows", "panel", "platform"]
@@ -75,6 +77,7 @@
     "biome": "REAKTORKOMPLEXUM",
     "accent": 5559981,
     "backgroundColor": "#0b1c19",
+    "fleet": "reactor",
     "terrain": {
       "props": ["generator", "cooling_tower", "tank_cluster", "pipe_platform", "cargo_crate"],
       "structures": ["arrows", "ventSquare", "ventRound", "arrows", "ventSquare", "ventRound"]

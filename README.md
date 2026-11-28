@@ -59,7 +59,7 @@ node --test scripts/deploy-ftp.test.mjs
 
 - WASD / nyilak: mozgás. Szóköz: lövés. P / Esc: szünet. M: némítás / feloldás.
 - Érintés vagy egérgomb lenyomása és húzás: mozgás és lövés.
-- Három pálya, ellenséghullámok és kötelező pályavégi Sentinel főellenfél.
+- Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
 - A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - Az első két pályán két, a harmadikon három légvédelmi üteg érkezik,
   ütegenként két megsemmisíthető ágyúval.
@@ -149,7 +149,7 @@ listáiból választ; az atlaszok és sprite-készletek továbbra is megosztotta
 
 ## Sprite-atlaszok
 
-A [src/assets/sprites](./src/assets/sprites) hat átlátszó PNG-atlaszt és hozzájuk
+A [src/assets/sprites](./src/assets/sprites) tizenegy átlátszó PNG-atlaszt és hozzájuk
 PixiJS v8 `Spritesheet` JSON-leírókat tartalmaz. Az eredeti
 [ship_02.jpg](./plan/ship_02.jpg), [ships_sprite_01.jpg](./plan/ships_sprite_01.jpg)
 és [tereptargyak_effektek.jpg](./plan/tereptargyak_effektek.jpg), továbbá a
@@ -163,6 +163,14 @@ az északi fej külön, talp nélküli kivágást kapott, a forgáspontját átt
 kitöltéssel a frame közepére igazítottuk. A talp külön platform-sprite.
 A kapu két oszlopa és sugara külön frame az első terepatlaszban.
 A sugár szélekig érő világos magját explicit maszk őrzi meg a fehér matte eltávolításakor.
+Az első három pálya új ellenfelei a [ship_03.jpg](./plan/ship_03.jpg),
+[ship_04.jpg](./plan/ship_04.jpg), [ship_05.jpg](./plan/ship_05.jpg),
+[ship_06.jpg](./plan/ship_06.jpg) és [ship_07.jpg](./plan/ship_07.jpg) tíz kiválasztott
+frame-jéből készülnek. A körgyűrűs Sentinel két belső ablaka explicit átlátszó
+kivágást kapott, a világos reaktormag megmarad. A vörös és zöld löveg fejét
+a talptól leválasztjuk, a forgáspont köré kitöltjük és északi irányba forgatjuk;
+a zöld hajók szintén a játékbeli irányhoz igazított frame-eket használnak.
+A többi új Sentinel és színváltozat egyelőre nem szerepel a runtime atlaszokban.
 
 A [SpriteAssets](./src/game/SpriteAssets.ts) `Assets.load` után `Spritesheet.parse()`
 segítségével tölti be a frame-eket. A PNG-k Vite által hash-elt URL-jeit használja;
@@ -225,18 +233,34 @@ Mindkettő közös objektumkészletből és megosztott textúrákkal működik; 
 nem igényel képkockánként létrehozott filtert.
 
 - Saját hajó: cián plazma.
-- Felderítő: célzott, vékony vörös lézer.
-- Vadász: lassabb, nagyobb, lila plazmalövedék.
-- Légvédelmi ágyú: célzott, sárga, kerek légvédelmi lövedék.
-- Boss: öt lövedékes lézerlegyező és két nehéz, narancsszínű plazmalövedék,
-  egymástól független újratöltéssel.
+- Ellenséges lézer: vékony vörös vagy hosszabb, gyorsabb, lime-zöld lövedék.
+- Plazma: lassabb, nagyobb, lila lövedék; nehéz plazma: nagy narancsszínű lövedék.
+- Flak: sárga, kerek légvédelmi lövedék.
+
+Az ellenfélkészletet a [levels.json](./src/game/levels.json) `fleet` mezője választja,
+amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások a
+[rules.ts](./src/game/rules.ts) típusos konfigurációjából származnak.
+
+| Pálya / készlet | Sentinel | Kis hajók és lövegek |
+| --- | --- | --- |
+| 1. Neonkikötő / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
+| 2. Ibolya-front / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos flakkal |
+| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója felderítő-/vadászméretben: gyors zöld lézer; zöld löveg, lassú 3 plazmás legyezővel |
+
+A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
+A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;
+a cikcakkos vadászok teljes hajóteste a játéktéren belül marad.
+Minden Sentinel két, egymástól független delta-idős újratöltést használ.
+A lövéshangok továbbra is fegyverhez kötöttek, a meglévő hangkészletből.
 
 Egy kis ellenség fegyvere az élettartama alatt nem változik; csak a boss
 használ két típust. A pályaórát és a görgetést az egyszerű ágyúk nem lassítják.
 A földi ágyúk külön platformon állnak, fejüket delta idővel a hajó felé fordítják,
 és a cső irányában, annak végétől lőnek. A talp és árnyéka nem forog.
 A fej, talp, fénymaszk, árnyék és találati burok együtt hasznosul újra;
-a 37 pixeles ütközési sugár, 35 CR jutalom és fegyverértékek megmaradtak.
+a 37 pixeles ütközési sugár és 35 CR jutalom megmaradtak. Az új készletek
+csak a jóváhagyott mozgás- és fegyvermintákban térnek el; az életerők, pajzsok,
+ütközési méretek, jutalmak és hajófüggő/pályaelőrehaladási skálázás nem változtak.
 Későbbi terv: nagyobb, nehezebben legyőzhető ütegek harc közbeni pályalassítással;
 ennek mértéke és aktiválási feltétele még egyeztetendő.
 

@@ -1,9 +1,11 @@
 import levelData from './levels.json' with { type: 'json' };
 import { terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
 import { WIDTH } from './rules.ts';
+import { enemyFleetKinds } from '../types/enemy.ts';
 
 function isLevel(value: (typeof levelData)[number]): value is Level {
   return /^#[0-9a-f]{6}$/i.test(value.backgroundColor)
+    && enemyFleetKinds.some(fleet => fleet === value.fleet)
     && value.terrain.props.length > 0
     && value.terrain.props.every(name => terrainPropKinds.some(kind => kind === name))
     && value.terrain.structures.length === 6

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDefenseDamage, beamContact, completedProgress, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileWeaponFor, purchase, segmentHitsCircle, turnTowards, weaponFor } from './rules.ts';
+import { applyDefenseDamage, beamContact, bossHoverOffset, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { biomeName, format, languages, levelName, text } from '../i18n.ts';
 import hu from '../locales/hu.ts';
 import en from '../locales/en.ts';
 import de from '../locales/de.ts';
+import { levels } from './levels.ts';
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan' };
 
@@ -58,6 +59,64 @@ test('small enemies keep one weapon while the boss has two distinct firing patte
   assert.notEqual(fan.projectile, cannon.projectile);
   assert.notEqual(fan.cooldown, cannon.cooldown);
   assert.ok(cannon.damage > fan.damage);
+});
+
+test('the three fleets keep one small-enemy weapon and two distinct boss weapons', () => {
+  const bosses = new Set<string>();
+  for (const level of levels) {
+    for (const kind of ['scout', 'fighter', 'turret'] as const) {
+      assert.equal(enemyLoadoutFor(kind, level.fleet).secondary, null);
+    }
+    const boss = enemyLoadoutFor('boss', level.fleet);
+    assert.ok(boss.secondary);
+    bosses.add(boss.primary);
+    assert.notEqual(hostileWeaponFor(boss.primary).projectile, hostileWeaponFor(boss.secondary).projectile);
+    assert.notEqual(hostileWeaponFor(boss.primary).cooldown, hostileWeaponFor(boss.secondary).cooldown);
+  }
+  assert.equal(bosses.size, 3);
+  assert.equal(hostileWeaponFor(enemyLoadoutFor('fighter', 'fortress').primary).shots, 3);
+  assert.equal(hostileWeaponFor(enemyLoadoutFor('turret', 'fortress').primary).shots, 2);
+  const green = hostileWeaponFor(enemyLoadoutFor('scout', 'reactor').primary);
+  assert.equal(green.projectile, 'greenLaser');
+  assert.ok(green.speed > hostileWeaponFor('laser').speed);
+  const reactorTurret = hostileWeaponFor(enemyLoadoutFor('turret', 'reactor').primary);
+  assert.equal(reactorTurret.shots, 3);
+  assert.ok(reactorTurret.speed < hostileWeaponFor('flak').speed);
+});
+
+test('the ring fires eight evenly spaced rotating rays while aimed spreads track the player', () => {
+  const ring = hostileWeaponFor(enemyLoadoutFor('boss', 'fortress').primary);
+  assert.equal(ring.shots, 8);
+  for (let index = 0; index < ring.shots; index++) {
+    const angle = hostileShotAngle(ring, 0.7, 0, index);
+    assert.ok(Math.abs(angle - index * Math.PI / 4) < 1e-10);
+    assert.equal(hostileShotAngle(ring, 2.2, 0, index), angle);
+    assert.ok(Math.abs(hostileShotAngle(ring, 0.7, 120, index) - angle - 1) < 1e-10);
+  }
+  for (const kind of ['tripleCannon', 'reactorFan', 'wideCannon'] as const) {
+    const weapon = hostileWeaponFor(kind);
+    const center = (weapon.shots - 1) / 2;
+    assert.equal(hostileShotAngle(weapon, 0.7, 120, center), 0.7);
+    assert.ok(Math.abs(hostileShotAngle(weapon, 0.7, 120, 0)
+      + hostileShotAngle(weapon, 0.7, 120, weapon.shots - 1) - 1.4) < 1e-10);
+  }
+});
+
+test('fortress fighters zigzag and reactor hover starts smoothly after boss arrival', () => {
+  const quarter = 35 * Math.PI / 2;
+  assert.equal(enemyHorizontalOffset('fighter', 'fortress', 0), 0);
+  assert.ok(Math.abs(enemyHorizontalOffset('fighter', 'fortress', quarter) - 48) < 1e-10);
+  assert.ok(Math.abs(enemyHorizontalOffset('fighter', 'fortress', quarter * 3) + 48) < 1e-10);
+  for (let age = 0; age < 3600; age += 5) {
+    assert.ok(Math.abs(enemyHorizontalOffset('fighter', 'fortress', age)) <= 48);
+    assert.equal(enemyHorizontalOffset('turret', 'reactor', age), 0);
+    assert.ok(Math.abs(bossHoverOffset('reactor', age)) <= 22);
+    assert.equal(bossHoverOffset('harbor', age), 0);
+    assert.equal(bossHoverOffset('fortress', age), 0);
+  }
+  assert.equal(bossHoverOffset('reactor', 179), 0);
+  assert.equal(bossHoverOffset('reactor', 180), 0);
+  assert.ok(bossHoverOffset('reactor', 180.01) > 0 && bossHoverOffset('reactor', 180.01) < 0.003);
 });
 
 test('small enemies become stronger near the boss but their stage scaling is bounded', () => {

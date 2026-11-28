@@ -2,10 +2,38 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from prepare_sprites import center_pivot, isolate_sprite, pack, remove_background
+from prepare_sprites import center_pivot, isolate_sprite, pack, prepare_frame, remove_background
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_multiple_ring_windows_are_transparent_but_the_white_core_is_preserved(self):
+        source = Image.new("RGB", (22, 14), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((2, 2, 19, 11), fill=(30, 40, 50))
+        drawing.rectangle((4, 4, 7, 9), fill="white")
+        drawing.rectangle((14, 4, 17, 9), fill="white")
+        drawing.point((10, 7), fill="white")
+        result = prepare_frame(source, {
+            "frames": {"ring": (0, 0, 22, 14)},
+            "hole_points": {"ring": [(5, 5), (15, 5)]},
+        }, "ring")
+        self.assertEqual(result.getpixel((5, 5))[3], 0)
+        self.assertEqual(result.getpixel((15, 5))[3], 0)
+        self.assertEqual(result.getpixel((10, 7)), (255, 255, 255, 255))
+
+    def test_rotated_turret_frame_keeps_its_mount_centered_and_its_barrel(self):
+        source = Image.new("RGB", (10, 10), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((3, 5, 7, 9), fill=(30, 40, 50))
+        drawing.line((5, 1, 5, 8), fill=(150, 30, 40), width=2)
+        result = prepare_frame(source, {
+            "frames": {"head": (0, 0, 10, 10)},
+            "pivots": {"head": (5, 8)}, "rotations": {"head": 90},
+        }, "head")
+        self.assertEqual(result.size, (16, 10))
+        self.assertEqual(result.getpixel((8, 4)), (150, 30, 40, 255))
+        self.assertEqual(result.getpixel((1, 4)), (150, 30, 40, 255))
+
     def test_white_background_and_halo_removed_but_enclosed_highlight_preserved(self):
         source = Image.new("RGB", (12, 12), "white")
         drawing = ImageDraw.Draw(source)

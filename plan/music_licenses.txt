@@ -37,3 +37,13 @@ se_lax6qotnt7krqdib.wav
 se_yhm4w5qilhw6bsus.wav
 se_cxldvmbpj7pakg3o.wav
 se_po3gaodp6st6vja2.wav
+
+Új fegyverhangok — a megadott Pixabay-forrás:
+https://pixabay.com/hu/music/search/laser%20shoot%2C%20plasma%20gun%2C%20sci-fi%20weapon%2C%20blaster/
+se_clk3xsdraix4lnbc.wav — felderítő lézere
+se_dleihc4yp4c5gylp.wav — boss lézere
+se_jhnsyquhtpwmeoo2.wav — forgófejű ágyú
+
+Energiakapu — a megadott SFX Engine-forrás:
+https://sfxengine.com/sound-effects/sci-fi
+rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — időszakos és állandó energiakapu

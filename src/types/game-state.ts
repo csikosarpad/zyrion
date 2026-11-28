@@ -2,6 +2,14 @@ export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
 export type Skin = 'cyan' | 'violet' | 'gold';
 export type Upgrade = 'weapon' | 'armor' | 'generator';
 
+export const terrainPropKinds = [
+  'crate_small', 'crate_medium', 'crate_stack', 'crate_large', 'generator', 'radar_left',
+  'bunker', 'platform', 'cargo_crate', 'cooling_tower', 'tank_cluster', 'solar_array', 'pipe_platform',
+] as const;
+export type TerrainPropKind = (typeof terrainPropKinds)[number];
+export const terrainStructureKinds = ['platform', 'ventRound', 'ventSquare', 'panel', 'arrows'] as const;
+export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
+
 export interface Progress {
   credits: number;
   unlockedLevel: number;
@@ -24,12 +32,43 @@ export interface Wave {
   kind: 'scout' | 'fighter' | 'turret';
 }
 
+export interface EnergyGateWave {
+  at: number;
+  left: number;
+  right: number;
+  mode: 'constant' | 'periodic';
+}
+
+export interface DefenseState {
+  health: number;
+  maxHealth: number;
+  shield: number;
+  maxShield: number;
+}
+
+export interface GameHudState {
+  score: number;
+  level: number;
+  weaponTier: number;
+  countdown: number;
+  phase: RunPhase;
+  won: boolean;
+  player: DefenseState;
+  boss: DefenseState | null;
+}
+
 export interface Level {
   id: number;
   name: string;
   biome: string;
   accent: number;
+  backgroundColor: string;
+  terrain: {
+    props: TerrainPropKind[];
+    structures: TerrainStructureKind[];
+  };
   duration: number;
   bossHealth: number;
   waves: Wave[];
+  gates: EnergyGateWave[];
 }

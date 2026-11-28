@@ -3,12 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test src/game/rules.test.ts",
-    "deploy:ftp": "npm run build && node scripts/deploy-ftp.mjs",
+    "deploy:ftp": "pnpm run build && node scripts/deploy-ftp.mjs",
     "deploy:ftp:only": "node scripts/deploy-ftp.mjs"
   },
   "dependencies": {

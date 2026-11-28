@@ -1,17 +1,19 @@
-import { Application, Container, Graphics, Sprite, Text, type Texture, type Ticker } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, type Texture, type Ticker } from 'pixi.js';
 import type { Enemy } from '../types/enemy';
-import type { Level, Progress, RunPhase, RunResult } from '../types/game-state';
+import type { DefenseState, Level, Progress, RunPhase, RunResult } from '../types/game-state';
 import type { HostileWeaponKind, Projectile, ProjectileKind, ShotSound, Weapon } from '../types/weapon';
 import { Background } from './Background';
 import { Input } from './Input';
 import { Pool } from './Pool';
-import { HealthBar, HitGlow, Ship, hitGlowTexture, projectileTextures, skinColors, type ProjectileVisual } from './visuals';
+import { HitGlow, Ship, hitGlowTexture, projectileTextures, skinColors, type ProjectileVisual } from './visuals';
+import { EnergyGates } from './EnergyGates';
+import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { clamp, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileWeaponFor, segmentHitsCircle, TERRAIN_SCROLL_SPEED, weaponFor, WIDTH } from './rules';
-import { levelName, text, type Language } from '../i18n';
+import { applyDefenseDamage, clamp, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileWeaponFor, segmentHitsCircle, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
-interface Foe extends Enemy { sprite: Sprite; hitGlow: HitGlow }
+interface Foe extends Enemy { sprite: Sprite; head: Sprite; shadow: Sprite; baseLight: Sprite; hitGlow: HitGlow }
 interface Explosion { active: boolean; age: number; size: number; sprite: Graphics }
 interface GameCallbacks {
   reward: (credits: number) => void;
@@ -19,6 +21,7 @@ interface GameCallbacks {
   phase?: (phase: RunPhase) => void;
   pause?: (paused: boolean) => void;
   shot?: (sound: ShotSound) => void;
+  gate?: (active: boolean) => void;
 }
 
 export class Game {
@@ -32,6 +35,7 @@ export class Game {
   private disposed = false;
   private input: Input | null = null;
   private background: Background | null = null;
+  private gates: EnergyGates | null = null;
   private ship: Ship | null = null;
   private playerHitGlow: HitGlow | null = null;
   private bullets: Pool<Bullet> | null = null;
@@ -42,32 +46,25 @@ export class Game {
   private sprites: SpriteAssets | null = null;
   private world = new Container();
   private shipsLayer = new Container();
+  private groundLayer = new Container();
   private bulletLayer = new Container();
   private projectileLightLayer = new Container();
   private effectLayer = new Container();
+  private danger = new Graphics().rect(0, 0, WIDTH, HEIGHT).fill(0xb51f32);
+  private dangerPhase = 0;
   private fade = new Graphics().rect(0, 0, WIDTH, HEIGHT).fill(0x080e1a);
   private shockwave = new Graphics().circle(0, 0, 65).stroke({ color: 0xffc079, width: 3 });
   private outroElapsed = 0;
   private outroBurstCooldown = 0;
   private outroWon = false;
   private explosionPosition = { x: 0, y: 0 };
-  private hud = new Text({ text: '', style: { fontFamily: 'monospace', fontSize: 21, fill: 0xeaf6ff, lineHeight: 30 } });
-  private bossHud = new Text({ text: '', style: { fontFamily: 'monospace', fontSize: 22, fill: 0xff6686 } });
-  private bossBar = new HealthBar(0xff4d70);
-  private playerBar: HealthBar;
-  private playerHud = new Text({ text: '', style: { fontFamily: 'monospace', fontSize: 18, fill: 0xeaf6ff } });
-  private message = new Text({
-    text: '', style: { fontFamily: 'monospace', fontSize: 32, fill: 0xeaf6ff, align: 'center' },
-  });
+  private hud: GameHud | null = null;
   private phase: RunPhase = 'waves';
   private elapsed = 0;
   private wave = 0;
   private shotCooldown = 0;
   private shieldCooldown = 0;
-  private shield: number;
-  private maxShield: number;
-  private health: number;
-  private maxHealth: number;
+  private defense: DefenseState;
   private invulnerability = 0;
   private score = 0;
   private weapon: Weapon;
@@ -82,16 +79,15 @@ export class Game {
     this.progress = { ...progress };
     this.callbacks = callbacks;
     this.language = language;
-    this.maxHealth = this.health = 100 + progress.armor * 30;
-    this.maxShield = this.shield = 60 + progress.generator * 25;
+    const health = 100 + progress.armor * 30;
+    const shield = 60 + progress.generator * 25;
+    this.defense = { health, maxHealth: health, shield, maxShield: shield };
     this.weapon = weaponFor(progress.weapon);
-    this.playerBar = new HealthBar(skinColors[progress.skin], skinColors[progress.skin]);
-    this.playerHud.style.fill = skinColors[progress.skin];
   }
 
   async init(): Promise<void> {
     await this.app.init({
-      width: WIDTH, height: HEIGHT, background: 0x080e1a,
+      width: WIDTH, height: HEIGHT, background: this.level.backgroundColor,
       antialias: true, resolution: Math.min(window.devicePixelRatio, 2), autoDensity: true,
     });
     this.initialized = true;
@@ -104,12 +100,15 @@ export class Game {
     this.app.canvas.focus({ preventScroll: true });
     this.app.canvas.setAttribute('aria-label', text(this.language, 'canvasLabel'));
     this.input = new Input(this.app.canvas);
-    this.background = new Background(this.app.renderer, this.level.accent, sprites);
+    this.background = new Background(this.app.renderer, this.level, sprites);
+    this.gates = new EnergyGates(sprites, this.level.gates, this.callbacks.gate);
+    this.hud = new GameHud(this.host, skinColors[this.progress.skin]);
     const enemyTexture = sprites.scout;
     this.projectileVisuals = projectileTextures(this.app.renderer);
     const defaultProjectile = this.projectileVisuals.playerPlasma;
     for (const visual of Object.values(this.projectileVisuals)) this.textures.push(visual.core, visual.glow);
     this.ship = new Ship(sprites.player, sprites.paint, sprites.shield, this.progress.skin);
+    this.ship.shield.visible = false;
     this.ship.position.set(WIDTH / 2, HEIGHT - 170);
     this.shipsLayer.addChild(this.ship);
     const glowTexture = hitGlowTexture(this.app.renderer);
@@ -137,11 +136,24 @@ export class Game {
       sprite.rotation = Math.PI;
       sprite.visible = false;
       this.shipsLayer.addChild(sprite);
+      const head = new Sprite(sprites.turretHead);
+      const shadow = new Sprite(sprites.turret);
+      const baseLight = new Sprite(sprites.turretLight);
+      for (const visual of [head, shadow, baseLight]) {
+        visual.anchor.set(0.5);
+        visual.visible = false;
+      }
+      shadow.tint = 0x000000;
+      shadow.alpha = 0.5;
+      baseLight.tint = this.level.accent;
+      baseLight.alpha = 0.24;
+      baseLight.blendMode = 'add';
+      this.groundLayer.addChild(shadow, baseLight, head);
       const hitGlow = new HitGlow(glowTexture, 0xffab75);
       this.effectLayer.addChild(hitGlow);
       return {
-        active: false, sprite, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
-        health: 0, maxHealth: 0, radius: 28, age: 0, originX: 0, cooldown: 0, secondaryCooldown: 0,
+        active: false, sprite, head, shadow, baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
+        health: 0, maxHealth: 0, shield: 0, maxShield: 0, radius: 28, age: 0, originX: 0, cooldown: 0, secondaryCooldown: 0,
         damageMultiplier: 1, cooldownMultiplier: 1,
       };
     });
@@ -152,23 +164,13 @@ export class Game {
       this.effectLayer.addChild(sprite);
       return { active: false, age: 0, size: 1, sprite };
     });
-    this.world.addChild(this.background, this.shipsLayer, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
+    this.danger.alpha = 0;
+    this.danger.visible = false;
+    this.world.addChild(this.background, this.danger, this.gates, this.groundLayer, this.shipsLayer, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
     this.shockwave.visible = false;
     this.effectLayer.addChild(this.shockwave);
     this.fade.alpha = 0;
-    const hudBacking = new Graphics().rect(0, 0, WIDTH, 118).fill({ color: 0x070d19, alpha: 0.88 });
-    this.hud.position.set(24, 20);
-    this.bossHud.anchor.set(0.5, 0);
-    this.bossHud.position.set(WIDTH / 2, 130);
-    this.bossBar.position.set(WIDTH / 2, 176);
-    const playerBacking = new Graphics().rect(0, HEIGHT - 65, WIDTH, 65).fill({ color: 0x070d19, alpha: 0.88 });
-    this.playerHud.anchor.set(0.5);
-    this.playerHud.position.set(WIDTH / 2, HEIGHT - 48);
-    this.playerBar.position.set(WIDTH / 2, HEIGHT - 25);
-    this.message.anchor.set(0.5);
-    this.message.position.set(WIDTH / 2, HEIGHT / 2);
-    this.app.stage.addChild(this.world, hudBacking, this.hud, this.bossHud, this.bossBar, playerBacking,
-      this.playerHud, this.playerBar, this.fade, this.message);
+    this.app.stage.addChild(this.world, this.fade);
     this.updateHud();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
@@ -188,17 +190,18 @@ export class Game {
     const scale = Math.min(this.host.clientWidth / WIDTH, this.host.clientHeight / HEIGHT);
     this.app.canvas.style.width = `${WIDTH * scale}px`;
     this.app.canvas.style.height = `${HEIGHT * scale}px`;
+    this.hud?.resize(scale);
   }
 
   private showPause(): void {
-    this.message.text = this.paused ? text(this.language, 'paused') : this.phase === 'outro' ? text(this.language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '';
+    this.hud?.showMessage(this.paused ? text(this.language, 'paused') : this.phase === 'outro' ? text(this.language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
     this.callbacks.pause?.(this.paused);
   }
 
   setLanguage(language: Language): void {
     this.language = language;
     if (this.initialized && !this.disposed) this.app.canvas.setAttribute('aria-label', text(language, 'canvasLabel'));
-    this.message.text = this.paused ? text(language, 'paused') : this.phase === 'outro' ? text(language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '';
+    this.hud?.showMessage(this.paused ? text(language, 'paused') : this.phase === 'outro' ? text(language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
     this.hudCooldown = 0;
     this.updateHud();
   }
@@ -218,15 +221,18 @@ export class Game {
       this.updateOutro(dt);
       return;
     }
+    const previousX = this.ship.x;
+    const previousY = this.ship.y;
     this.movePlayer(dt);
     this.playerHitGlow?.position.copyFrom(this.ship.position);
     this.playerHitGlow?.update(dt);
     this.invulnerability = Math.max(0, this.invulnerability - dt);
     this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
-    if (this.shieldCooldown === 0) this.shield = Math.min(this.maxShield, this.shield + dt * (0.06 + this.progress.generator * 0.03));
+    if (this.shieldCooldown === 0) this.defense.shield = Math.min(this.defense.maxShield, this.defense.shield + dt * (0.06 + this.progress.generator * 0.03));
     this.ship.alpha = this.invulnerability > 0 ? (Math.floor(this.invulnerability / 5) % 2 ? 0.4 : 1) : 1;
-    this.ship.shield.visible = this.shield > 0;
-    this.ship.shield.alpha = 0.25 + this.shield / this.maxShield * 0.55;
+    const gateDamage = this.gates?.update(dt, this.elapsed, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
+    if (gateDamage > 0) this.damagePlayer(gateDamage, true);
+    if (this.isOutro() || this.isEnded()) return;
     this.ship.flame.scale.y = 0.8 + Math.sin(this.elapsed * 25) * 0.2;
     this.shotCooldown -= dt;
     if ((this.input.keys.has('Space') || this.input.pointer) && this.shotCooldown <= 0) {
@@ -253,6 +259,8 @@ export class Game {
     if (this.isEnded() || this.isOutro()) return;
     this.updateBullets(dt);
     if (this.isEnded() || this.isOutro()) return;
+    this.updateDanger(dt);
+    this.updateSectors();
     this.updateExplosions(dt);
     this.hudCooldown -= dt;
     if (this.hudCooldown <= 0) {
@@ -260,6 +268,19 @@ export class Game {
       this.hudCooldown = 6;
     }
   };
+
+  private updateDanger(dt: number): void {
+    const healthRatio = this.defense.health / this.defense.maxHealth;
+    this.danger.visible = healthRatio < 0.3;
+    if (!this.danger.visible) {
+      this.danger.alpha = 0;
+      this.dangerPhase = 0;
+      return;
+    }
+    const frequency = healthRatio < 0.1 ? 0.9 : 0.35;
+    this.dangerPhase = (this.dangerPhase + dt / 60 * frequency * Math.PI * 2) % (Math.PI * 2);
+    this.danger.alpha = 0.06 * (1 - Math.cos(this.dangerPhase));
+  }
 
   private updateExplosions(dt: number): void {
     if (!this.explosions) return;
@@ -286,6 +307,9 @@ export class Game {
   private beginOutro(x: number, y: number, won: boolean): void {
     if (this.isEnded() || this.isOutro()) return;
     this.phase = 'outro';
+    this.danger.visible = false;
+    this.danger.alpha = 0;
+    this.dangerPhase = 0;
     this.outroWon = won;
     this.outroElapsed = 0;
     this.outroBurstCooldown = 8;
@@ -293,10 +317,12 @@ export class Game {
     this.explosionPosition.y = y;
     if (!won && this.ship) this.ship.visible = false;
     this.playerHitGlow?.reset();
+    this.gates?.clear();
     this.input?.reset();
     for (const foe of this.enemies?.items ?? []) {
       foe.active = false;
       foe.sprite.visible = false;
+      foe.head.visible = foe.shadow.visible = foe.baseLight.visible = false;
       foe.hitGlow.reset();
     }
     for (const bullet of this.bullets?.items ?? []) {
@@ -333,6 +359,8 @@ export class Game {
       this.ship.y -= dt * 2.5;
     }
     this.fade.alpha = clamp((this.outroElapsed - 120) / 60, 0, 1);
+    this.hud?.fade(this.fade.alpha);
+    this.updateSectors();
     if (this.outroElapsed >= 180) {
       this.world.position.set(0, 0);
       this.end(this.outroWon);
@@ -340,14 +368,21 @@ export class Game {
   }
 
   private updateHud(): void {
-    const t = (key: Parameters<typeof text>[1]) => text(this.language, key);
-    this.hud.text = `${t('score')} ${String(this.score).padStart(6, '0')}     ${levelName(this.language, this.level.id).toUpperCase()}\n${t('shield')} ${Math.ceil(this.shield)}/${this.maxShield}   ${t('hull')} ${Math.ceil(this.health)}/${this.maxHealth}\n${t('plasma')} MK.${this.progress.weapon + 1}   ${this.phase === 'waves' ? `${t('bossCountdown')}: ${Math.max(0, Math.ceil(this.level.duration - this.elapsed))}s` : t(this.phase === 'outro' ? this.outroWon ? 'sectorCleared' : 'disconnected' : 'boss')}`;
     const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
-    this.bossHud.text = boss ? `SENTINEL // ${Math.ceil(boss.health / boss.maxHealth * 100)}%` : '';
-    if (boss) this.bossBar.setHealth(boss.health, boss.maxHealth);
-    else this.bossBar.visible = false;
-    this.playerBar.setHealth(this.health, this.maxHealth);
-    this.playerHud.text = `${t('hull')} ${Math.ceil(this.health)} / ${this.maxHealth}`;
+    this.hud?.update({
+      score: this.score, level: this.level.id, weaponTier: this.progress.weapon,
+      countdown: this.level.duration - this.elapsed, phase: this.phase, won: this.outroWon,
+      player: this.defense, boss: boss ?? null,
+    }, this.language);
+    this.updateSectors();
+  }
+
+  private updateSectors(): void {
+    if (!this.ship || !this.hud) return;
+    this.hud.updatePlayer(this.ship.x + this.world.x, this.ship.y + this.world.y,
+      this.defense.health, this.defense.maxHealth, this.defense.shield, this.defense.maxShield);
+    const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
+    if (boss) this.hud.updateBoss(boss.sprite.x + this.world.x, boss.sprite.y + this.world.y, boss);
   }
 
   private movePlayer(dt: number): void {
@@ -366,8 +401,8 @@ export class Game {
       this.ship.x += dx / length * 7 * dt;
       this.ship.y += dy / length * 7 * dt;
     }
-    this.ship.x = clamp(this.ship.x, 45, WIDTH - 45);
-    this.ship.y = clamp(this.ship.y, 165, HEIGHT - 135);
+    this.ship.x = clamp(this.ship.x, 70, WIDTH - 70);
+    this.ship.y = clamp(this.ship.y, 165, HEIGHT - 170);
   }
 
   private spawn(kind: Foe['kind'], x: number, y: number): void {
@@ -382,6 +417,7 @@ export class Game {
     foe.secondaryWeapon = loadout.secondary;
     const baseHealth = kind === 'boss' ? this.level.bossHealth : (turret ? 90 : kind === 'fighter' ? 24 : 12) + (this.level.id - 1) * (turret ? 30 : 6);
     foe.maxHealth = foe.health = Math.ceil(baseHealth * scaling.healthMultiplier);
+    foe.maxShield = foe.shield = kind === 'boss' ? Math.ceil(foe.maxHealth * 0.25) : 0;
     foe.damageMultiplier = scaling.damageMultiplier;
     foe.cooldownMultiplier = scaling.cooldownMultiplier;
     foe.radius = kind === 'boss' ? 65 : turret ? 37 : 27;
@@ -391,17 +427,36 @@ export class Game {
     foe.secondaryCooldown = loadout.secondary ? hostileWeaponFor(loadout.secondary).cooldown * foe.cooldownMultiplier : 0;
     const texture = this.sprites[kind];
     foe.sprite.texture = texture;
-    foe.sprite.rotation = kind === 'boss' ? 0 : Math.PI;
+    foe.sprite.rotation = kind === 'boss' || turret ? 0 : Math.PI;
     foe.sprite.position.set(x, y);
     const width = kind === 'boss' ? 190 : turret ? 76 : kind === 'fighter' ? 80 : 64;
     const height = kind === 'boss' ? 215 : turret ? 85 : kind === 'fighter' ? 86 : 76;
     foe.sprite.scale.set(Math.min(width / texture.orig.width, height / texture.orig.height));
     foe.sprite.tint = 0xffffff;
     foe.sprite.visible = true;
+    foe.head.visible = foe.shadow.visible = foe.baseLight.visible = turret;
+    if (turret) {
+      this.groundLayer.addChild(foe.sprite, foe.baseLight, foe.head);
+      for (const visual of [foe.head, foe.shadow, foe.baseLight]) visual.scale.copyFrom(foe.sprite.scale);
+      foe.head.rotation = this.ship ? Math.atan2(this.ship.x - x, y - this.ship.y) : Math.PI;
+      this.updateTurret(foe, 0);
+    } else {
+      this.shipsLayer.addChild(foe.sprite);
+      foe.head.rotation = 0;
+    }
     foe.hitGlow.reset();
     foe.hitGlow.width = foe.sprite.width + 35;
-    foe.hitGlow.height = foe.sprite.height + 35;
+    foe.hitGlow.height = (turret ? 85 : foe.sprite.height) + 35;
     foe.hitGlow.position.copyFrom(foe.sprite.position);
+  }
+
+  private updateTurret(enemy: Foe, dt: number): void {
+    if (!this.ship) return;
+    const target = Math.atan2(this.ship.x - enemy.sprite.x, enemy.sprite.y - this.ship.y);
+    enemy.head.rotation = turnTowards(enemy.head.rotation, target, 0.04 * dt);
+    enemy.head.position.copyFrom(enemy.sprite.position);
+    enemy.baseLight.position.copyFrom(enemy.sprite.position);
+    enemy.shadow.position.set(enemy.sprite.x + 15, enemy.sprite.y + 18);
   }
 
   private fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number): void {
@@ -426,10 +481,13 @@ export class Game {
   private fireEnemyWeapon(enemy: Foe, kind: HostileWeaponKind): void {
     if (!this.ship) return;
     const weapon = hostileWeaponFor(kind);
-    const angle = Math.atan2(this.ship.x - enemy.sprite.x, this.ship.y - enemy.sprite.y);
+    const turret = enemy.kind === 'turret';
+    const angle = turret ? Math.PI - enemy.head.rotation : Math.atan2(this.ship.x - enemy.sprite.x, this.ship.y - enemy.sprite.y);
+    const x = enemy.sprite.x + (turret ? Math.sin(enemy.head.rotation) * 32 : 0);
+    const y = enemy.sprite.y + (turret ? -Math.cos(enemy.head.rotation) * 32 : 35);
     for (let i = 0; i < weapon.shots; i++) {
       const a = angle + (i - (weapon.shots - 1) / 2) * weapon.spread;
-      this.fire(enemy.sprite.x, enemy.sprite.y + 35, Math.sin(a) * weapon.speed, Math.cos(a) * weapon.speed, weapon.projectile,
+      this.fire(x, y, Math.sin(a) * weapon.speed, Math.cos(a) * weapon.speed, weapon.projectile,
         Math.round(weapon.damage * enemy.damageMultiplier));
     }
     this.callbacks.shot?.(weapon.sound);
@@ -444,6 +502,7 @@ export class Game {
       const turret = enemy.kind === 'turret';
       enemy.sprite.y = boss ? Math.min(255, enemy.sprite.y + dt * 2) : enemy.sprite.y + dt * (turret ? TERRAIN_SCROLL_SPEED : enemy.kind === 'fighter' ? 2.5 : 3.5);
       enemy.sprite.x = turret ? enemy.originX : enemy.originX + Math.sin(enemy.age / (boss ? 90 : 40)) * (boss ? 190 : 28);
+      if (turret) this.updateTurret(enemy, dt);
       enemy.hitGlow.position.copyFrom(enemy.sprite.position);
       enemy.hitGlow.update(dt);
       enemy.cooldown -= dt;
@@ -484,7 +543,7 @@ export class Game {
         for (const enemy of this.enemies.items) {
           if (!enemy.active) continue;
           if (!segmentHitsCircle(bullet.previousX, bullet.previousY, bullet.sprite.x, bullet.sprite.y, enemy.sprite.x, enemy.sprite.y, enemy.radius)) continue;
-          enemy.health -= bullet.damage;
+          applyDefenseDamage(enemy, bullet.damage);
           enemy.hitGlow.flash();
           bullet.active = false;
           if (enemy.health <= 0) this.removeEnemy(enemy, true);
@@ -498,21 +557,20 @@ export class Game {
     }
   }
 
-  private damagePlayer(damage: number): void {
-    if (this.invulnerability > 0 || this.isEnded() || this.isOutro()) return;
-    const absorbed = Math.min(this.shield, damage);
-    this.shield -= absorbed;
-    this.health = Math.max(0, this.health - (damage - absorbed));
+  private damagePlayer(damage: number, continuous = false): void {
+    if ((!continuous && this.invulnerability > 0) || this.isEnded() || this.isOutro()) return;
+    applyDefenseDamage(this.defense, damage);
     this.shieldCooldown = 180;
-    this.invulnerability = 35;
+    if (!continuous) this.invulnerability = 35;
     this.playerHitGlow?.flash();
-    this.updateHud();
-    if (this.health <= 0 && this.ship) this.beginOutro(this.ship.x, this.ship.y, false);
+    if (!continuous) this.updateHud();
+    if (this.defense.health <= 0 && this.ship) this.beginOutro(this.ship.x, this.ship.y, false);
   }
 
   private removeEnemy(enemy: Foe, killed: boolean): void {
     enemy.active = false;
     enemy.sprite.visible = false;
+    enemy.head.visible = enemy.shadow.visible = enemy.baseLight.visible = false;
     enemy.hitGlow.reset();
     if (!killed) return;
     if (enemy.kind !== 'boss') this.explode(enemy.sprite.x, enemy.sprite.y);
@@ -544,6 +602,8 @@ export class Game {
     this.abort.abort();
     this.resizeObserver?.disconnect();
     this.input?.destroy();
+    this.gates?.clear();
+    this.hud?.destroy();
     if (!this.initialized) return;
     this.app.ticker.remove(this.tick);
     this.background?.dispose();

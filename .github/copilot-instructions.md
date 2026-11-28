@@ -12,7 +12,7 @@
 - Use particle effects and PixiJS filters or shaders for visuals such as smoke, sparks, shields, and lasers.
 - Implement collision detection with simple circles or axis-aligned bounding boxes; consider a quadtree if profiling shows it is needed.
 - Handle audio separately from PixiJS, for example with Howler.js or @pixi/sound.
-- Support Hungarian and English throughout the UI, game HUD, and error messages. Persist the language choice and allow switching without restarting a run.
+- Support Hungarian, English, and German throughout the UI, game HUD, and error messages. Keep dictionaries in separate `src/locales/hu.ts`, `en.ts`, and `de.ts` files with matching typed keys and placeholders. Persist the language choice and allow switching without restarting a run.
 - Use compressed runtime audio assets while retaining the originals. Include creator/source credits from `plan/music_licenses.txt` in the in-game credits and production build.
 - Define designed levels and enemy waves in JSON; Tiled can be used as an authoring tool.
 
@@ -20,7 +20,7 @@
 - The game consists of multiple levels. Each level ends with a boss that must be defeated to complete the level and unlock progression to the next.
 - Completed levels can be replayed, but each replay requires fighting through the level and defeating its boss again.
 - Retain ship upgrades across levels and replays so that earlier levels become easier as the ship improves.
-- The current boss approach lasts 90 seconds in level 1 and 120 seconds in level 2, with varied JSON waves throughout; boss combat and the destruction outro add to this time.
+- The current boss approach lasts 90/120/150 seconds in levels 1/2/3, with varied JSON waves throughout; boss combat and the destruction outro add to this time. Menu and save/progression limits use the shared validated level list, not a hardcoded count.
 
 ## Combat and Readability
 - Use `plan/gameplay_02.jpg` as the reference for a narrow, segmented red boss health bar with a muted cyan technical frame and a percentage label. Clamp the display to actual remaining health and hide it outside the boss encounter.
@@ -28,15 +28,21 @@
 - Small enemies have one fixed weapon type per instance. The current scouts use aimed lasers, fighters use plasma, and anti-air turrets use flak; distinguish projectile types by shape and color as well as speed and damage.
 - Each boss has two weapon types with independent delta-time cooldowns: a laser fan and heavy plasma shots. Bind shot audio to weapon configuration, not a player-selectable sound.
 - Include destructible anti-air batteries among the JSON waves. Simple turrets scroll with the terrain and may leave the screen alive; only destruction awards credits, and escaped turrets do not block boss progression.
+- Ground turrets use pooled, separate platform, head, shadow, light mask, and hit halo sprites. Rotate only the centered head toward the player with delta time and fire along the barrel from its muzzle; retain weapon stats, 37px collision radius, and 35 CR reward.
 - Later, larger and tougher batteries may slow the stage to model combat-related deceleration. Simple batteries currently do not slow or stop scrolling or the stage timer; confirm the heavy-battery slowdown rules before implementing them.
 - Scale from the run's snapshotted loadout without reducing saved upgrades or weapon stats: enemy health gets the square root of relative firepower, capped at 2.25x, and damage the square root of relative hull-plus-shield capacity, capped at 1.5x.
 - Small enemies receive additional spawn-time stage growth toward the boss: up to 2.2x health, 1.4x damage, and 20% shorter cooldowns. Bosses get loadout scaling only. Preserve an advantage for upgrades and replays; do not retroactively heal active enemies.
-- Show the player's hull health in a bottom segmented bar colored to match the selected paint; retain the separate shield readout and keep the ship above the reserved HUD area.
+- Render the game HUD through imperative HTML/SVG in `src/game/GameHud.ts`, styled by `src/game/hud.css`, scaled with the Pixi canvas. Do not use React state for its frame-by-frame ship tracking.
+- Show separate shield and armor segmented bars in the bottom player HUD and the boss HUD. Around both ships, use inner armor and outer cyan shield arcs whose angular coverage and brightness follow remaining percentages; hide empty arcs. Player armor follows paint, boss armor is red. Keep the player's arcs above the reserved 90px bottom HUD.
+- Sentinel armor is 2200/3600/5000 before loadout scaling; add 25% shield with the same scaling and no regeneration. Damage drains shield first, then armor.
+- Energy gates are pooled, JSON-scheduled, non-destructible and terrain-scrolling. Constant gates span at most 60% of the playfield with a safe lateral route. Periodic gates may span the full width: 3s off, 1s dim warning, 2s active. Active beams deal 90 damage/s, shield first, ignoring projectile-hit invulnerability, without blocking movement. Use swept contact duration and delta time; freeze on pause and clear during outros.
+- Both gate types use one shared Howler loop while at least one active beam is visible, at 55% of effects volume. Warning/off-screen/off gates are silent; pause on pause/mute/hidden tabs, stop on deactivation/outro/abort, and unload on disposal. Keep it separate from the six shot voices.
+- Below 30% hull health, smoothly pulse a subtle red background overlay at 0.35 Hz; below 10%, use 0.9 Hz. Cap opacity at 0.12, keep it behind ships/projectiles/HUD, animate with delta time, freeze on pause, and hide during destruction outros.
 - Show a brief, fading additive hit halo on accepted hits: selected paint for the player, warm orange for enemies. Share its texture, pool enemy halos with their owners, freeze them on pause, and reset them on reuse or destruction.
 
 ## Sprite Assets
 - Keep original art in `plan/`; runtime sprites must come from transparent PNG atlases and PixiJS v8 `Spritesheet` JSON in `src/assets/sprites/`.
-- Use `scripts/prepare_sprites.py` to regenerate the selected frames from `ship_02.jpg`, `ships_sprite_01.jpg`, and `tereptargyak_effektek.jpg`. Preserve opaque highlights, remove the white matte and unrelated neighboring sprite fragments, and define shield holes explicitly. Do not treat overlapping effect illustrations as independent animation frames.
+- Use `scripts/prepare_sprites.py` to regenerate selected frames from `ship_02.jpg`, `ships_sprite_01.jpg`, `tereptargyak_effektek.jpg`, both `terrain-features-sprites` JPGs, and `tereptargyak_sprite_01.jpg`. Preserve opaque highlights, remove the white matte and unrelated neighboring sprite fragments, and define shield holes explicitly. Clip the turret head separately and center its pivot without cropping barrels; do not treat overlapping or mislabeled illustrations as independent animation frames.
 - Load PNGs through Vite URL imports and `Assets.load`, then parse the JSON with `Spritesheet.parse()` before creating game entities. Surface asset loading failures; do not silently substitute procedural graphics.
 - Keep atlas sources in the shared Assets cache while destroying each run's owned frame views without destroying sources used by another run. Handle disposal during asynchronous loading.
 - Reuse atlas frames in entity pools. Fit new art to the existing virtual sizes without changing movement, weapon loadouts, rewards, or collision radii. Use separate matching color/light masks for ship paint and pulsing terrain neon.
@@ -61,6 +67,9 @@
 - Use vertically seamless textures with `TilingSprite` and scroll their `tilePosition.y` for repeating base layers. Add separate terrain props in random or predefined patterns to reduce repetition.
 - Use screen-sized, designed or generated chunks. Pool and recycle chunks that leave the bottom of the screen above the top, updating their terrain props.
 - Spread terrain props across the full playfield using randomized types, sizes, and bounded cell jitter rather than two edge columns. Reroll each recycled chunk without allocating new sprites, keeping matching light masks and offset shadows synchronized and subdued.
+- Alternate six random props and six structured floor elements per chunk. Use subdued dock lanes, hazard stripes, pits/bridges, vents and guiding arrows; anchor props with 15/18px-offset black shadows at alpha 0.5 and faint neon footprints. Pool faster mist sprites at alpha 0.25 below ships.
+- Define each level's hex `backgroundColor`, allowed `terrain.props`, and six-entry `terrain.structures` pattern in JSON. Derive floor shades from its base color and select only that level's terrain on initial placement and recycling; never fall back to the full global prop set.
+- Generators with chain reactions, radar effects, collidable buildings, and slowing fields remain plans only; confirm their gameplay rules before implementing them.
 - Progress through distinct biomes and use transition elements such as walls, clouds, or energy shields to conceal seams between different base textures.
 - Use a top-down view with a slight perspective that reveals the sides of buildings and rocks.
 - Keep backgrounds darker, less saturated, and softer than ships and projectiles so enemies and bullets remain clearly visible.

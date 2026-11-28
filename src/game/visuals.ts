@@ -1,7 +1,6 @@
-import { Container, Graphics, Sprite, Texture, type Renderer } from 'pixi.js';
+import { Container, Graphics, Sprite, type Texture, type Renderer } from 'pixi.js';
 import type { Skin } from '../types/game-state';
 import type { ProjectileKind } from '../types/weapon';
-import { clamp } from './rules';
 
 export const skinColors: Record<Skin, number> = { cyan: 0x50edff, violet: 0xb877ff, gold: 0xffce70 };
 
@@ -31,41 +30,6 @@ export function projectileTextures(renderer: Renderer): Record<ProjectileKind, P
     heavyPlasma: make(0xff8e55, 9, 13),
     flak: make(0xffd675, 5, 5),
   };
-}
-
-export class HealthBar extends Container {
-  private segments: Sprite[] = [];
-
-  constructor(color: number, frameColor = 0x66b7c4) {
-    super();
-    const frame = new Graphics().poly([-232, -6, -226, -12, 226, -12, 232, -6, 232, 6, 226, 12, -226, 12, -232, 6])
-      .fill({ color: 0x091725, alpha: 0.95 }).stroke({ color: frameColor, width: 1.5 })
-      .moveTo(-237, -5).lineTo(-237, 5).moveTo(237, -5).lineTo(237, 5)
-      .stroke({ color: frameColor, width: 2 });
-    for (let i = 0; i < 64; i++) {
-      frame.rect(-224 + i * 7, -7, 5, 14).fill(0x223344);
-    }
-    this.addChild(frame);
-    for (let i = 0; i < 64; i++) {
-      const segment = new Sprite(Texture.WHITE);
-      segment.position.set(-224 + i * 7, -7);
-      segment.width = 5;
-      segment.height = 14;
-      segment.tint = color;
-      this.segments.push(segment);
-      this.addChild(segment);
-    }
-    this.visible = false;
-  }
-
-  setHealth(health: number, maxHealth: number): void {
-    const filled = clamp(health / maxHealth, 0, 1) * this.segments.length;
-    for (let i = 0; i < this.segments.length; i++) {
-      const segment = this.segments[i];
-      if (segment) segment.width = 5 * clamp(filled - i, 0, 1);
-    }
-    this.visible = true;
-  }
 }
 
 export function hitGlowTexture(renderer: Renderer): Texture {

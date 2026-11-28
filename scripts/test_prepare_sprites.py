@@ -2,7 +2,7 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from prepare_sprites import isolate_sprite, pack, remove_background
+from prepare_sprites import center_pivot, isolate_sprite, pack, remove_background
 
 
 class SpritePreparationTests(unittest.TestCase):
@@ -25,6 +25,16 @@ class SpritePreparationTests(unittest.TestCase):
         self.assertEqual(result.getpixel((7, 7))[3], 0)
         self.assertEqual(result.getpixel((7, 3))[3], 255)
 
+    def test_edge_connected_beam_highlight_is_opaque_without_restoring_the_matte(self):
+        source = Image.new("RGB", (12, 12), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.line((0, 4, 11, 4), fill=(200, 40, 50))
+        drawing.line((0, 6, 11, 6), fill=(200, 40, 50))
+        result = remove_background(source, opaque_region=[(0, 4), (11, 4), (11, 6), (0, 6)])
+        self.assertEqual(result.getpixel((6, 5)), (255, 255, 255, 255))
+        self.assertEqual(result.getpixel((0, 5))[3], 255)
+        self.assertEqual(result.getpixel((6, 0))[3], 0)
+
     def test_packed_frames_keep_alpha_and_have_separate_bounds(self):
         image = Image.new("RGBA", (16, 20), (40, 80, 120, 127))
         atlas, frames = pack({"first": image, "second": image.copy()})
@@ -42,6 +52,18 @@ class SpritePreparationTests(unittest.TestCase):
         result = isolate_sprite(image)
         self.assertEqual(result.getpixel((1, 1))[3], 0)
         self.assertEqual(result.getpixel((8, 8))[3], 255)
+
+    def test_turret_pivot_is_centered_without_cropping_the_barrels(self):
+        image = Image.new("RGBA", (12, 18))
+        image.putpixel((6, 15), (255, 100, 0, 255))
+        image.putpixel((2, 0), (30, 40, 50, 255))
+        result = center_pivot(image, (6, 15))
+        self.assertEqual(result.size, (12, 30))
+        self.assertEqual(result.getpixel((result.width // 2, result.height // 2)), (255, 100, 0, 255))
+        self.assertEqual(result.getpixel((2, 0)), (30, 40, 50, 255))
+        self.assertEqual(result.getpixel((0, 29))[3], 0)
+        with self.assertRaisesRegex(ValueError, "Pivot outside"):
+            center_pivot(image, (12, 15))
 
 
 if __name__ == "__main__":

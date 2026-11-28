@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
 import { completedProgress, MAX_UPGRADE, purchase } from './game/rules.ts';
-import { GameRuleError, type Language, type TextKey } from './i18n.ts';
+import { GameRuleError, isLanguage, type Language, type TextKey } from './i18n.ts';
+import { levels } from './game/levels.ts';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const initial: Progress = {
@@ -13,7 +14,7 @@ function isProgress(value: unknown): value is Progress {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
     && 'unlockedLevel' in value && Number.isInteger(value.unlockedLevel)
-    && Number(value.unlockedLevel) >= 1 && Number(value.unlockedLevel) <= 2
+    && Number(value.unlockedLevel) >= 1 && Number(value.unlockedLevel) <= levels.length
     && ['weapon', 'armor', 'generator'].every(key => {
       const tier = Reflect.get(value, key);
       return Number.isInteger(tier) && tier >= 0 && tier <= MAX_UPGRADE;
@@ -38,7 +39,7 @@ function load(): { progress: Progress; error: TextKey | null } {
 function loadLanguage(): { language: Language; error: TextKey | null } {
   try {
     const value = localStorage.getItem('zyrion.language');
-    if (value !== null && value !== 'hu' && value !== 'en') throw new Error('Invalid language preference.');
+    if (value !== null && !isLanguage(value)) throw new Error('Invalid language preference.');
     return { language: value ?? 'hu', error: null };
   } catch (error) {
     console.error('Zyrion language loading failed', error);
@@ -85,7 +86,7 @@ export const useGameStore = create<Store>((set, get) => {
     },
     reward: credits => save({ ...get().progress, credits: get().progress.credits + credits }),
     finish: result => {
-      if (result.won) save(completedProgress(get().progress, result.level, 2));
+      if (result.won) save(completedProgress(get().progress, result.level, levels.length));
       set({ result });
     },
     buy: upgrade => {

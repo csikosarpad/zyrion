@@ -1,0 +1,36 @@
+<svg xmlns="http://w3.org" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1320" />
+      <stop offset="100%" stop-color="#04080f" />
+    </linearGradient>
+
+    <linearGradient id="neon-z" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#a5f3fc" />
+      <stop offset="50%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+
+    <filter id="cyan-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Sötét hátlap lekerekített sarkokkal -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#bg-grad)" stroke="#0e7490" stroke-width="1.5" />
+
+  <!-- Finom sci-fi sarokjelölők -->
+  <path d="M10 16 V10 H16 M48 10 H54 V16 M54 48 V54 H48 M16 54 H10 V48" fill="none" stroke="#06b6d4" stroke-width="1.5" stroke-opacity="0.6" />
+
+  <!-- Neon Z betű -->
+  <path d="M17 17 H47 V24 L27 40 H47 V47 H17 V40 L37 24 H17 Z" 
+        fill="url(#neon-z)" 
+        stroke="#ecfeff" 
+        stroke-width="1.2" 
+        stroke-linejoin="round"
+        filter="url(#cyan-glow)" />
+</svg>

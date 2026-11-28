@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "src" / "assets" / "sprites"
@@ -51,10 +51,52 @@ SHEETS = {
         "holes": ["shield", "shield_blue", "shield_break"],
         "masks": ["crate_small", "crate_medium", "crate_stack", "crate_large", "generator", "radar_left"],
     },
+    "terrain-features-sprites": {
+        "frames": {
+            "energy_cell": (685, 85, 943, 249),
+            "arrow_cyan": (38, 563, 628, 652),
+            "arrow_amber": (38, 686, 628, 775),
+            "vent_square": (987, 525, 1244, 797),
+            "gate_left": (40, 309, 168, 519),
+            "gate_right": (501, 309, 634, 519),
+            "gate_beam": (172, 344, 500, 402),
+        },
+        "clips": {
+            "gate_left": [(0, 0), (128, 0), (128, 36), (114, 36), (114, 90), (128, 90), (128, 210), (0, 210)],
+            "gate_right": [(0, 0), (133, 0), (133, 210), (0, 210), (0, 90), (15, 90), (15, 36), (0, 36)],
+        },
+        "opaque_regions": {"gate_beam": [(0, 25), (327, 25), (327, 29), (0, 29)]},
+        "masks": ["arrow_cyan", "vent_square"],
+    },
+    "terrain-features-sprites-02": {
+        "frames": {
+            "platform": (35, 70, 355, 267),
+            "vent_round": (386, 71, 663, 268),
+            "bunker": (702, 55, 950, 255),
+            "dock_panel": (1000, 84, 1245, 240),
+            "turret_head": (105, 276, 275, 444),
+        },
+        "clips": {
+            "turret_head": [(0, 0), (170, 0), (170, 124), (151, 143), (135, 149), (35, 149), (18, 143), (0, 124)],
+        },
+        "pivots": {"turret_head": (85, 137)},
+        "masks": ["platform", "vent_round", "bunker", "dock_panel"],
+    },
+    "tereptargyak_sprite_01": {
+        "frames": {
+            "cargo_crate": (77, 48, 304, 240),
+            "cooling_tower": (99, 286, 278, 522),
+            "tank_cluster": (382, 284, 625, 524),
+            "solar_array": (57, 562, 321, 780),
+            "pipe_platform": (974, 584, 1260, 764),
+        },
+        "isolated": ["cargo_crate", "cooling_tower", "tank_cluster", "solar_array", "pipe_platform"],
+        "masks": ["cargo_crate", "cooling_tower", "tank_cluster", "solar_array", "pipe_platform"],
+    },
 }
 
 
-def remove_background(source, holes=()):
+def remove_background(source, holes=(), opaque_region=()):
     source = source.convert("RGB")
     width, height = source.size
     mask = Image.new("L", source.size)
@@ -84,6 +126,11 @@ def remove_background(source, holes=()):
             result.append((*(round((channel - white) * 255 / alpha) for channel in pixel), alpha))
     image = Image.new("RGBA", source.size)
     image.putdata(result)
+    if opaque_region:
+        # A beam core touching crop edges is not white background.
+        opaque_mask = Image.new("L", source.size)
+        ImageDraw.Draw(opaque_mask).polygon(opaque_region, fill=255)
+        image.paste(source.convert("RGBA"), mask=opaque_mask)
     return image
 
 
@@ -111,6 +158,17 @@ def light_mask(image):
     if mask.getbbox() is None:
         raise ValueError("No cyan color-mask pixels found")
     return mask
+
+
+def center_pivot(image, pivot):
+    x, y = pivot
+    if not (0 <= x < image.width and 0 <= y < image.height):
+        raise ValueError("Pivot outside sprite")
+    half_width = max(x, image.width - x)
+    half_height = max(y, image.height - y)
+    result = Image.new("RGBA", (half_width * 2, half_height * 2))
+    result.paste(image, (half_width - x, half_height - y))
+    return result
 
 
 def pack(images):
@@ -157,9 +215,17 @@ def main():
                     raise ValueError(f"Frame outside source image: {name}/{frame}")
                 crop = source.crop(box)
                 holes = [(crop.width // 2, crop.height // 2)] if frame in config.get("holes", []) else []
-                images[frame] = remove_background(crop, holes)
+                images[frame] = remove_background(crop, holes, config.get("opaque_regions", {}).get(frame, ()))
                 if frame in config.get("isolated", []):
                     images[frame] = isolate_sprite(images[frame])
+                polygon = config.get("clips", {}).get(frame)
+                if polygon:
+                    mask = Image.new("L", images[frame].size)
+                    ImageDraw.Draw(mask).polygon(polygon, fill=255)
+                    images[frame].putalpha(ImageChops.multiply(images[frame].getchannel("A"), mask))
+                pivot = config.get("pivots", {}).get(frame)
+                if pivot:
+                    images[frame] = center_pivot(images[frame], pivot)
         for frame in config.get("masks", []):
             images[f"{frame}_light"] = light_mask(images[frame])
         atlas, frames = pack(images)

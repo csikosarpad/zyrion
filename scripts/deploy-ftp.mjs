@@ -1,8 +1,8 @@
 // A dist/ tartalmát FTP(S)-en feltölti az éles mappába. Semmit nem töröl, kivéve --prune-assets esetén
 // a távoli assets/ mappa már nem használt fájljait; így a mellette lévő api/, lib/ és config.php érintetlen.
 //
-//   npm run deploy:ftp              build + feltöltés
-//   npm run deploy:ftp:only         feltöltés a meglévő dist/-ből
+//   pnpm run deploy:ftp              build + feltöltés
+//   pnpm run deploy:ftp:only         feltöltés a meglévő dist/-ből
 //   ... -- --dry-run                 csak kiírja, mit töltene fel / törölne
 //   ... -- --prune-assets            a feltöltés után törli a régi assets/ fájlokat
 //
@@ -101,7 +101,7 @@ function readConfig() {
 }
 
 function localPlan() {
-  if (!existsSync(join(DIST, "index.html"))) fail("Nincs dist/index.html. Futtasd előbb: npm run build");
+  if (!existsSync(join(DIST, "index.html"))) fail("Nincs dist/index.html. Futtasd előbb: pnpm run build");
   for (const entry of readdirSync(DIST)) {
     if (BACKEND_ENTRIES.has(entry)) fail(`A dist/${entry} felülírná a szerver backendjét; feltöltés megszakítva.`);
   }

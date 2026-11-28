@@ -1,0 +1,214 @@
+{
+  "frames": {
+    "cargo_crate": {
+      "frame": {
+        "x": 540,
+        "y": 248,
+        "w": 227,
+        "h": 192
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 227,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 227,
+        "h": 192
+      }
+    },
+    "cooling_tower": {
+      "frame": {
+        "x": 498,
+        "y": 4,
+        "w": 179,
+        "h": 236
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 179,
+        "h": 236
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 179,
+        "h": 236
+      }
+    },
+    "tank_cluster": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 243,
+        "h": 240
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 243,
+        "h": 240
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 243,
+        "h": 240
+      }
+    },
+    "solar_array": {
+      "frame": {
+        "x": 4,
+        "y": 248,
+        "w": 264,
+        "h": 218
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 264,
+        "h": 218
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 218
+      }
+    },
+    "pipe_platform": {
+      "frame": {
+        "x": 4,
+        "y": 470,
+        "w": 286,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 286,
+        "h": 180
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 286,
+        "h": 180
+      }
+    },
+    "cargo_crate_light": {
+      "frame": {
+        "x": 771,
+        "y": 248,
+        "w": 227,
+        "h": 192
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 227,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 227,
+        "h": 192
+      }
+    },
+    "cooling_tower_light": {
+      "frame": {
+        "x": 681,
+        "y": 4,
+        "w": 179,
+        "h": 236
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 179,
+        "h": 236
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 179,
+        "h": 236
+      }
+    },
+    "tank_cluster_light": {
+      "frame": {
+        "x": 251,
+        "y": 4,
+        "w": 243,
+        "h": 240
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 243,
+        "h": 240
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 243,
+        "h": 240
+      }
+    },
+    "solar_array_light": {
+      "frame": {
+        "x": 272,
+        "y": 248,
+        "w": 264,
+        "h": 218
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 264,
+        "h": 218
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 264,
+        "h": 218
+      }
+    },
+    "pipe_platform_light": {
+      "frame": {
+        "x": 294,
+        "y": 470,
+        "w": 286,
+        "h": 180
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 286,
+        "h": 180
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 286,
+        "h": 180
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "tereptargyak_sprite_01.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 654
+    },
+    "scale": "1"
+  }
+}

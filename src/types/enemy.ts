@@ -1,4 +1,5 @@
 import type { HostileWeaponKind } from './weapon';
+import type { DefenseState } from './game-state';
 
 export type EnemyKind = 'scout' | 'fighter' | 'turret' | 'boss';
 
@@ -8,13 +9,11 @@ export interface EnemyScaling {
   cooldownMultiplier: number;
 }
 
-export interface Enemy {
+export interface Enemy extends DefenseState {
   active: boolean;
   kind: EnemyKind;
   weapon: HostileWeaponKind;
   secondaryWeapon: HostileWeaponKind | null;
-  health: number;
-  maxHealth: number;
   radius: number;
   age: number;
   originX: number;

@@ -3,19 +3,13 @@ import { Game } from './game/Game';
 import { AudioManager, type AudioScene } from './game/AudioManager';
 import { SpriteAssetError } from './game/SpriteAssets';
 import { HangarPreview } from './game/HangarPreview';
-import levelData from './game/levels.json';
+import { levels } from './game/levels';
 import sourceNotes from '../plan/music_licenses.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
 import type { ShotSound } from './types/weapon';
 import { MAX_UPGRADE, upgradePrice } from './game/rules';
 import { useGameStore } from './store';
-import { biomeName, format, levelName, text, type Language, type TextKey } from './i18n';
-
-function isLevel(value: (typeof levelData)[number]): value is Level {
-  return value.waves.every(wave => wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'turret');
-}
-const levels: Level[] = levelData.filter(isLevel);
-if (levels.length !== levelData.length) throw new Error('Invalid level data.');
+import { biomeName, format, languages, levelName, locales, text, type Language, type TextKey } from './i18n';
 
 interface GameViewProps {
   level: Level;
@@ -25,16 +19,17 @@ interface GameViewProps {
   onPhase: (phase: RunPhase) => void;
   onPause: (paused: boolean) => void;
   onShot: (sound: ShotSound) => void;
+  onGate: (active: boolean) => void;
 }
 
-function GameView({ level, loadout, language, onError, onPhase, onPause, onShot }: GameViewProps) {
+function GameView({ level, loadout, language, onError, onPhase, onPause, onShot, onGate }: GameViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<Game | null>(null);
   useEffect(() => {
     if (!host.current) return;
     const game = new Game(host.current, level, loadout, {
       reward: useGameStore.getState().reward, finish: useGameStore.getState().finish,
-      phase: onPhase, pause: onPause, shot: onShot,
+      phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     });
     engine.current = game;
     let active = true;
@@ -43,7 +38,7 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot 
       if (active) onError(error instanceof SpriteAssetError ? 'spriteLoadError' : 'engineError');
     });
     return () => { active = false; engine.current = null; game.destroy(); };
-  }, [level, loadout, onError, onPhase, onPause, onShot]);
+  }, [level, loadout, onError, onPhase, onPause, onShot, onGate]);
   useEffect(() => { engine.current?.setLanguage(language); }, [language]);
   return <div ref={host} className="game-host" />;
 }
@@ -81,8 +76,9 @@ export function App() {
   const audio = useRef<AudioManager | null>(null);
   const creditsDialog = useRef<HTMLDialogElement>(null);
   const t = (key: TextKey) => text(language, key);
-  const locale = language === 'hu' ? 'hu-HU' : 'en-US';
+  const locale = locales[language];
   const playShot = useCallback((sound: ShotSound) => audio.current?.playShot(sound), []);
+  const playGate = useCallback((active: boolean) => audio.current?.setGateActive(active), []);
   const toggleSound = useCallback(() => {
     const manager = audio.current;
     if (!manager) return;
@@ -133,7 +129,7 @@ export function App() {
         <div className="brand-row">
           <a className="brand" href="./" aria-label={t('home')}>ZYR<span>I</span>ON<span className="brand-dot">.</span></a>
           <div className="language-switch" role="group" aria-label={t('languageLabel')}>
-            {(['hu', 'en'] as const).map(value => <button key={value} aria-pressed={language === value}
+            {languages.map(value => <button key={value} aria-pressed={language === value}
               onClick={() => setLanguage(value)}>{value.toUpperCase()}</button>)}
           </div>
         </div>
@@ -142,7 +138,7 @@ export function App() {
         <p className="intro">{t('intro1')}<br />{t('intro2')}</p>
         <div className="wallet"><span>{t('credits')}</span><strong>{progress.credits.toLocaleString(locale)} <small>CR</small></strong></div>
         <section aria-label={t('missions')}>
-          <div className="section-heading"><h2>{t('missions')}</h2><span>{t('sectors')}</span></div>
+          <div className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></div>
           {levels.map(level => {
             const locked = level.id > progress.unlockedLevel;
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
@@ -186,7 +182,7 @@ export function App() {
         <div className="arena-top"><span>{t('combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span></div>
         <div className="viewport">
           {run && <GameView level={run.level} loadout={run.loadout} language={language} onError={setEngineError}
-            onPhase={setPhase} onPause={setPaused} onShot={playShot} />}
+            onPhase={setPhase} onPause={setPaused} onShot={playShot} onGate={playGate} />}
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
               onError={setPreviewError} /></div>
@@ -218,6 +214,7 @@ export function App() {
           <li><a href="https://pixabay.com/hu/music/szintihull%C3%A1m-cyberpunk-cyberpunk-music-632727/" target="_blank" rel="noreferrer">Andrii Poradovskyi — Pixabay</a></li>
           <li><a href="https://pixabay.com/hu/users/kaazoom-448850/" target="_blank" rel="noreferrer">kaazoom — Pixabay</a></li>
           <li><a href="https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2" target="_blank" rel="noreferrer">SFX Engine — Sci-fi weapons</a></li>
+          <li><a href="https://pixabay.com/hu/music/search/laser%20shoot%2C%20plasma%20gun%2C%20sci-fi%20weapon%2C%20blaster/" target="_blank" rel="noreferrer">Pixabay — Laser / Plasma / Blaster</a></li>
         </ul>
         <pre>{sourceNotes}</pre>
         <button className="primary" onClick={() => creditsDialog.current?.close()}>{t('close')}</button>

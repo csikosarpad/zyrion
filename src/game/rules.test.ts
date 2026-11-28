@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { completedProgress, enemyLoadoutFor, enemyScalingFor, hostileWeaponFor, purchase, segmentHitsCircle, weaponFor } from './rules.ts';
+import { applyDefenseDamage, beamContact, completedProgress, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileWeaponFor, purchase, segmentHitsCircle, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
-import { format, levelName, text } from '../i18n.ts';
+import { biomeName, format, languages, levelName, text } from '../i18n.ts';
+import hu from '../locales/hu.ts';
+import en from '../locales/en.ts';
+import de from '../locales/de.ts';
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan' };
 
@@ -75,12 +78,12 @@ test('loadout scaling lengthens max-tier boss combat without canceling upgrade b
     const scaling = enemyScalingFor(loadout, 90, 90, 'boss');
     const weapon = weaponFor(tier);
     const dps = weapon.damage * weapon.barrels * 60 / weapon.cooldown;
-    const defeatTime = 2200 * scaling.healthMultiplier / dps;
+    const defeatTime = 2200 * 1.25 * scaling.healthMultiplier / dps;
     assert.ok(defeatTime < previousTime);
     assert.ok(scaling.healthMultiplier <= 2.25 && scaling.damageMultiplier <= 1.5);
     previousTime = defeatTime;
   }
-  assert.ok(previousTime >= 15 && previousTime < 2200 / 60);
+  assert.ok(previousTime >= 19 && previousTime < 46);
 });
 
 test('pool reuses released objects instead of allocating replacements', () => {
@@ -94,16 +97,103 @@ test('pool reuses released objects instead of allocating replacements', () => {
   assert.equal(pool.acquire(), first);
 });
 
+test('turret heads take the shortest turn across the angle boundary without overshooting', () => {
+  const current = Math.PI - 0.05;
+  const target = -Math.PI + 0.05;
+  assert.ok(turnTowards(current, target, 0.04) > current);
+  assert.ok(Math.abs(turnTowards(0, 0.02, 0.04) - 0.02) < 1e-10);
+  const atThirtyFps = turnTowards(0, 1, 0.08);
+  const atSixtyFps = turnTowards(turnTowards(0, 1, 0.04), 1, 0.04);
+  assert.equal(atThirtyFps, atSixtyFps);
+});
+
+test('energy gates warn without damage, then activate for two seconds in each six-second cycle', () => {
+  assert.equal(gatePhase('periodic', 2.99), 'off');
+  assert.equal(gatePhase('periodic', 3), 'warning');
+  assert.equal(gatePhase('periodic', 4), 'active');
+  assert.equal(gatePhase('periodic', 6), 'off');
+  assert.equal(gateActiveSeconds('periodic', 3, 4), 0);
+  assert.ok(Math.abs(gateActiveSeconds('periodic', 3.99, 4.01) - 0.01) < 1e-10);
+  assert.ok(Math.abs(gateActiveSeconds('periodic', 5.99, 6.01) - 0.01) < 1e-10);
+  assert.equal(gateActiveSeconds('periodic', 0, 18), 6);
+  assert.equal(gatePhase('constant', 2), 'active');
+});
+
+test('gate audio is active only for an active beam intersecting the viewport', () => {
+  assert.equal(gateSoundActive('constant', 0, -12, 24), false);
+  assert.equal(gateSoundActive('constant', 0, -11.99, 24), true);
+  assert.equal(gateSoundActive('constant', 0, 1292, 24), false);
+  assert.equal(gateSoundActive('constant', 0, 1291.99, 24), true);
+  assert.equal(gateSoundActive('periodic', 3.99, 500, 24), false);
+  assert.equal(gateSoundActive('periodic', 4, 500, 24), true);
+  assert.equal(gateSoundActive('periodic', 6, 500, 24), false);
+});
+test('gate exposure catches crossings without damaging safe detours or charging an entire crossing frame', () => {
+  assert.equal(beamContact(600, -100, 600, 100, 64, 426, 26), null);
+  assert.deepEqual(beamContact(200, -100, 200, 100, 64, 426, 26), [0.37, 0.63]);
+  assert.deepEqual(beamContact(200, 0, 200, 0, 64, 426, 26), [0, 1]);
+  assert.equal(beamContact(200, 27, 200, 27, 64, 426, 26), null);
+  const damageAt = (steps: number) => {
+    let damage = 0;
+    for (let i = 0; i < steps; i++) {
+      const contact = beamContact(200, -100 + i * 200 / steps, 200, -100 + (i + 1) * 200 / steps, 64, 426, 26);
+      if (contact) damage += GATE_DAMAGE_PER_SECOND * gateActiveSeconds('constant', (i + contact[0]) / steps, (i + contact[1]) / steps);
+    }
+    return damage;
+  };
+  for (const steps of [20, 30, 60, 120]) assert.ok(Math.abs(damageAt(steps) - 23.4) < 1e-9);
+});
+
+test('continuous gate damage drains shield first at 90 per second and boss overflow reaches armor', () => {
+  for (const steps of [30, 60, 120]) {
+    const player = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
+    for (let i = 0; i < steps; i++) applyDefenseDamage(player, GATE_DAMAGE_PER_SECOND / steps);
+    assert.equal(player.shield, 0);
+    assert.ok(Math.abs(player.health - 70) < 1e-9);
+  }
+  const boss = { health: 2200, maxHealth: 2200, shield: 550, maxShield: 550 };
+  applyDefenseDamage(boss, 500);
+  assert.equal(boss.health, 2200);
+  applyDefenseDamage(boss, 100);
+  assert.equal(boss.shield, 0);
+  assert.equal(boss.health, 2150);
+  applyDefenseDamage(boss, 10000);
+  assert.equal(boss.health, 0);
+});
+
 test('English localization covers level names, formatted text, and errors', () => {
   assert.equal(levelName('en', 1), 'Neon Harbor');
   assert.equal(levelName('hu', 1), 'Neonkikötő');
+  assert.equal(levelName('en', 3), 'Emerald Reactor');
+  assert.equal(levelName('hu', 3), 'Smaragd-reaktor');
+  assert.equal(biomeName('en', 3), 'REACTOR COMPLEX');
+  assert.equal(format('en', 'sectors', { count: '03' }), '03 SECTORS');
   assert.equal(format('en', 'skinLabel', { color: text('en', 'violet') }), 'Violet paint');
   assert.equal(text('en', 'insufficientCredits'), 'Not enough credits.');
-  assert.throws(() => levelName('en', 3), /Locked or unknown level/);
+  assert.throws(() => levelName('en', 4), /Locked or unknown level/);
+});
+
+test('German localization covers the HUD, formatted text and errors with matching placeholders', () => {
+  assert.equal(levelName('de', 1), 'Neonhafen');
+  assert.equal(levelName('de', 3), 'Smaragdreaktor');
+  assert.equal(text('de', 'hull'), 'PANZERUNG');
+  assert.equal(format('de', 'skinLabel', { color: text('de', 'violet') }), 'Lackierung: Violett');
+  assert.equal(format('de', 'result', { score: '1.234' }), 'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
+  assert.throws(() => levelName('de', 4), /Gesperrter oder unbekannter Level/);
+  const dictionaries = { hu, en, de };
+  const source = new Map(Object.entries(hu));
+  for (const language of languages) {
+    for (const [key, value] of Object.entries(dictionaries[language])) {
+      const placeholders = value.match(/\{[^}]+\}/g)?.sort() ?? [];
+      const original = source.get(key);
+      assert.ok(original);
+      assert.deepEqual(placeholders, original.match(/\{[^}]+\}/g)?.sort() ?? [], `${language}.${key}`);
+    }
+  }
 });
 
 test('store saves rewards, boss completion, upgrades, and selected skins', async () => {
-  const data = new Map<string, string>();
+  const data = new Map<string, string>([['zyrion.language', 'de']]);
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -113,6 +203,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
   });
   try {
     const { useGameStore } = await import('../store.ts');
+    assert.equal(useGameStore.getState().language, 'de');
     useGameStore.getState().reward(500);
     useGameStore.getState().finish({ won: false, level: 1, score: 1000 });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
@@ -126,9 +217,27 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
       skins: ['cyan', 'violet'], skin: 'violet',
     });
     assert.equal(useGameStore.getState().error, null);
+    const oldModuleUrl = new URL('../store.ts?two-level-save', import.meta.url).href;
+    const oldModule: typeof import('../store.ts') = await import(oldModuleUrl);
+    const oldStore = oldModule.useGameStore;
+    assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
+    assert.equal(oldStore.getState().saveBlocked, false);
+    oldStore.getState().finish({ won: true, level: 2, score: 2000 });
+    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3 };
+    assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
+    oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    oldStore.getState().finish({ won: true, level: 1, score: 1000 });
+    assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
+    const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
+    const newModule: typeof import('../store.ts') = await import(newModuleUrl);
+    assert.deepEqual(newModule.useGameStore.getState().progress, thirdLevelProgress);
+    assert.equal(newModule.useGameStore.getState().saveBlocked, false);
     useGameStore.getState().setLanguage('en');
     assert.equal(data.get('zyrion.language'), 'en');
     assert.equal(useGameStore.getState().language, 'en');
+    useGameStore.getState().setLanguage('de');
+    assert.equal(data.get('zyrion.language'), 'de');
+    assert.equal(useGameStore.getState().language, 'de');
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage');
   }

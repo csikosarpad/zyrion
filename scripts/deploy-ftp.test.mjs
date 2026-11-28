@@ -8,7 +8,7 @@ import test from 'node:test';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const assets = join(root, 'dist', 'assets');
 const unchanged = readdirSync(assets).find(name => /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/.test(name));
-assert.ok(unchanged, 'Run npm run build before deployment tests.');
+assert.ok(unchanged, 'Run pnpm run build before deployment tests.');
 const size = statSync(join(assets, unchanged)).size;
 const scriptUrl = new URL('./deploy-ftp.mjs', import.meta.url).href;
 

@@ -13,7 +13,7 @@
 - Implement collision detection with simple circles or axis-aligned bounding boxes; consider a quadtree if profiling shows it is needed.
 - Handle audio separately from PixiJS, for example with Howler.js or @pixi/sound.
 - Support Hungarian, English, and German throughout the UI, game HUD, and error messages. Keep dictionaries in separate `src/locales/hu.ts`, `en.ts`, and `de.ts` files with matching typed keys and placeholders. Persist the language choice and allow switching without restarting a run.
-- Use compressed runtime audio assets while retaining the originals. Include creator/source credits from `plan/music_licenses.txt` in the in-game credits and production build.
+- Use compressed runtime audio assets while retaining the originals. Bundle `src/assets/licenses.hu.txt`, `src/assets/licenses.en.txt`, and `src/assets/licenses.de.txt` in the production build; display the active language's full creator/source credits and update them immediately on language changes.
 - Define designed levels and enemy waves in JSON; Tiled can be used as an authoring tool.
 
 ## Level Progression

@@ -35,7 +35,7 @@ const de: Translations = {
   soundOn: 'TON EINSCHALTEN (M)', soundOff: 'TON AUSSCHALTEN (M)', musicVolume: 'Musik', effectsVolume: 'Effekte',
   mute: 'Ton aus / an', audioBlocked: 'Dein Browser benötigt einen Klick oder Tastendruck, um Audio zu starten.',
   audioError: 'Audio konnte nicht geladen oder abgespielt werden. Versuche, den Ton erneut einzuschalten.',
-  creditsTitle: 'MUSIK- UND SOUNDQUELLEN', creditsButton: 'MUSIK / QUELLEN', close: 'SCHLIESSEN',
+  creditsTitle: 'CREDITS & QUELLEN', creditsButton: 'CREDITS & QUELLEN', close: 'SCHLIESSEN',
   sourceNotes: 'Originalverzeichnis der Urheber und Quellen:', languageLabel: 'Sprache',
 };
 

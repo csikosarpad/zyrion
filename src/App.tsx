@@ -4,12 +4,16 @@ import { AudioManager, type AudioScene } from './game/AudioManager';
 import { SpriteAssetError } from './game/SpriteAssets';
 import { HangarPreview } from './game/HangarPreview';
 import { levels } from './game/levels';
-import sourceNotes from '../plan/music_licenses.txt?raw';
+import sourceNotesHu from './assets/licenses.hu.txt?raw';
+import sourceNotesEn from './assets/licenses.en.txt?raw';
+import sourceNotesDe from './assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
 import type { ShotSound } from './types/weapon';
 import { MAX_UPGRADE, upgradePrice } from './game/rules';
 import { useGameStore } from './store';
 import { biomeName, format, languages, levelName, locales, text, type Language, type TextKey } from './i18n';
+
+const sourceNotes: Record<Language, string> = { hu: sourceNotesHu, en: sourceNotesEn, de: sourceNotesDe };
 
 interface GameViewProps {
   level: Level;
@@ -216,7 +220,7 @@ export function App() {
           <li><a href="https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2" target="_blank" rel="noreferrer">SFX Engine — Sci-fi weapons</a></li>
           <li><a href="https://pixabay.com/hu/music/search/laser%20shoot%2C%20plasma%20gun%2C%20sci-fi%20weapon%2C%20blaster/" target="_blank" rel="noreferrer">Pixabay — Laser / Plasma / Blaster</a></li>
         </ul>
-        <pre>{sourceNotes}</pre>
+        <pre>{sourceNotes[language]}</pre>
         <button className="primary" onClick={() => creditsDialog.current?.close()}>{t('close')}</button>
       </dialog>
       {(error || audioError || previewError) && <div className="notification" role="alert">{error && <div>{t(error)}</div>}{audioError && <div>{t('audioError')}</div>}{previewError && <div>{t(previewError)}</div>}</div>}

@@ -1,0 +1,62 @@
+====================================================================
+ZYRION — STÁBLISTA, FORRÁSOK ÉS LICENCEK (CREDITS)
+====================================================================
+
+[ FEJLESZTÉS ÉS GRAFIKA ]
+
+Kódolás és játéklogika
+- Eszköz: GitHub Copilot (VS Code)
+- Felhasználás: Játékmechanika, PixiJS motor-architektúra és React UI fejlesztés
+
+Látványtervek, sprite-ok és környezeti textúrák
+- Eszköz: Nano Banana 2 (Google AI képgenerátor)
+- Felhasználás: Űrhajó- és főellenfél-koncepciók, ellenséges egységek, moduláris tereptárgyak, bióm-háttértextúrák és hangár látványterv
+
+--------------------------------------------------------------------
+
+[ ZENE (MUSIC) ]
+
+Hangár és játékmenet háttérzene
+- Zeneszám: Dark Cyberpunk Synthwave
+- Fájl: energysound-dark-cyberpunk-synthwave-505274.mp3
+- Szerző: Pavel Prakapovich (EnergySound)
+- Forrás: https://pixabay.com/hu/users/energysound-41316904/
+- Licenc: Pixabay Content License
+
+Főellenfél (Boss) harci zene
+- Zeneszám: Dystopia (1 min edit – Aggressive Electronic Rock)
+- Fájl: kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3
+- Szerző: kaazoom
+- Forrás: https://pixabay.com/hu/users/kaazoom-448850/
+- Licenc: Pixabay Content License
+
+További zenei forrás
+- Zeneszám: Cyberpunk Music
+- Fájl: poradovskyi-cyberpunk-cyberpunk-music-632727.mp3
+- Szerző: Andrii Poradovskyi
+- Forrás: https://pixabay.com/hu/music/szintihull%C3%A1m-cyberpunk-cyberpunk-music-632727/
+- Licenc: Pixabay Content License
+
+--------------------------------------------------------------------
+
+[ HANGEFFEKTEK (SOUND EFFECTS) ]
+
+Játékos és alap fegyverek (Lövések)
+- Forrás: https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+- Fájlok: se_lax6qotnt7krqdib.wav, se_yhm4w5qilhw6bsus.wav, se_cxldvmbpj7pakg3o.wav, se_po3gaodp6st6vja2.wav
+- Licenc: Royalty-Free (SFX Engine License)
+
+Ellenséges egységek fegyverhangjai
+- Forrás: https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+- Fájlok:
+  * se_clk3xsdraix4lnbc.wav — felderítő lézere
+  * se_dleihc4yp4c5gylp.wav — boss lézere
+  * se_jhnsyquhtpwmeoo2.wav — forgófejű ágyú
+- Licenc: Royalty-Free (SFX Engine License)
+
+Környezeti effektek (Energiakapu)
+- Forrás: https://sfxengine.com/sound-effects/sci-fi
+- Fájl: rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — időszakos és állandó energiakapu
+- Licenc: Royalty-Free (SFX Engine License)
+
+====================================================================

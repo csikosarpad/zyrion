@@ -33,7 +33,7 @@ const hu = {
   soundOn: 'HANG BEKAPCSOLÁSA (M)', soundOff: 'HANG KIKAPCSOLÁSA (M)', musicVolume: 'Zene', effectsVolume: 'Effektek',
   mute: 'némítás / feloldás', audioBlocked: 'A böngésző a hangindításhoz kattintást vagy billentyűnyomást kér.',
   audioError: 'A hang betöltése vagy lejátszása sikertelen. Próbáld újra a hang bekapcsolását.',
-  creditsTitle: 'ZENE ÉS HANGFORRÁSOK', creditsButton: 'ZENE / FORRÁSOK', close: 'BEZÁRÁS',
+  creditsTitle: 'CREDITEK ÉS FORRÁSOK', creditsButton: 'CREDITEK ÉS FORRÁSOK', close: 'BEZÁRÁS',
   sourceNotes: 'Az alkotók és források eredeti jegyzéke:', languageLabel: 'Nyelv',
 };
 

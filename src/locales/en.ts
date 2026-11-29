@@ -35,7 +35,7 @@ const en: Translations = {
   soundOn: 'ENABLE SOUND (M)', soundOff: 'DISABLE SOUND (M)', musicVolume: 'Music', effectsVolume: 'Effects',
   mute: 'mute / unmute', audioBlocked: 'Your browser requires a click or key press to start audio.',
   audioError: 'Audio could not be loaded or played. Try enabling sound again.',
-  creditsTitle: 'MUSIC AND SOUND SOURCES', creditsButton: 'MUSIC / SOURCES', close: 'CLOSE',
+  creditsTitle: 'CREDITS & SOURCES', creditsButton: 'CREDITS & SOURCES', close: 'CLOSE',
   sourceNotes: 'Original creator and source notes:', languageLabel: 'Language',
 };
 

@@ -372,11 +372,15 @@ A konvertálás FFmpeg segítségével történt; nem szükséges a játék futt
 ffmpeg -i input.wav -vn -c:a libmp3lame -b:a 128k -ar 44100 output.mp3
 ```
 
-A hangár „ZENE / FORRÁSOK” gombja megnyitja az alkotók linkjeit és a
-[music_licenses.txt](./plan/music_licenses.txt) teljes, eredeti tartalmát.
-Ez a jegyzék bekerül a buildbe is; nem szükséges külön a `plan` mappát publikálni.
+A hangár „ZENE / FORRÁSOK” gombja megnyitja az alkotók linkjeit és az aktuális
+nyelv teljes forrásjegyzékét:
+[licenses.hu.txt](./src/assets/licenses.hu.txt),
+[licenses.en.txt](./src/assets/licenses.en.txt) vagy
+[licenses.de.txt](./src/assets/licenses.de.txt).
+Nyelvváltáskor a jegyzék azonnal frissül. Mindhárom szöveg bekerül a buildbe;
+nem szükséges külön a `plan` mappát publikálni.
 Az eredeti forrásjegyzék nem helyettesíti az adott szolgáltatók licencfeltételeit.
-Az új három fegyverhanghoz megadott Pixabay-keresőlink és a fájlnevek szintén
+Az új három fegyverhanghoz megadott SFX Engine-forrás és a fájlnevek szintén
 szerepelnek a forrásjegyzékben; ismeretlen alkotói adatot nem tüntetünk fel.
 Poradovskyi további zenéje szerepel a jegyzékben, de jelenleg nem szól a játékban.
 

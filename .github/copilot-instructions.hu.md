@@ -13,7 +13,7 @@
 - Az ütközésvizsgálatot egyszerű körökkel vagy tengelyekkel párhuzamos határoló téglalapokkal valósítsd meg; ha a profilozás indokolja, fontold meg quadtree használatát.
 - A hangot a PixiJS-től külön kezeld, például a Howler.js vagy az @pixi/sound segítségével.
 - A teljes felület, a játék HUD-ja és a hibaüzenetek támogassák a magyar, angol és német nyelvet. A szótárak külön `src/locales/hu.ts`, `en.ts` és `de.ts` fájlokban legyenek, azonos típusbiztos kulcsokkal és helyőrzőkkel. A nyelvválasztás maradjon meg, és pályamenet közben is váltható legyen újraindítás nélkül.
-- A játék tömörített hangfájlokat használjon, az eredetik megőrzésével. A `plan/music_licenses.txt` alkotói és forrásadatai jelenjenek meg a játék stáblistáján és az éles buildben is.
+- A játék tömörített hangfájlokat használjon, az eredetik megőrzésével. A `src/assets/licenses.hu.txt`, `src/assets/licenses.en.txt` és `src/assets/licenses.de.txt` kerüljön az éles buildbe; a stáblista az aktuális nyelv teljes alkotói és forrásjegyzékét mutassa, nyelvváltáskor azonnal frissítve.
 - A megtervezett pályákat és ellenséghullámokat JSON-ban definiáld; a szerkesztéshez használható a Tiled.
 
 ## Pályák és előrehaladás

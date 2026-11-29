@@ -242,10 +242,12 @@ export function App() {
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
               onError={setPreviewError} /></div>
-            <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
-            <p>{t('chooseMission')}</p>
-            <button className="primary" onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
-            <small>{t('endlessNote')}</small>
+            <div className="standby-panel">
+              <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
+              <p>{t('chooseMission')}</p>
+              <button className="primary" onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
+              <small>{t('endlessNote')}</small>
+            </div>
           </div>}
           {run && (result || engineError) && <div className="result-overlay">
             <div className="eyebrow">{t(engineError ? 'systemError' : result?.won ? 'sectorCleared' : 'disconnected')}</div>

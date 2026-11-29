@@ -6,8 +6,8 @@
 
 ## Status and objective
 
-Design proposal, not an approved implementation. Creating this document does
-not change the game; the current maximum remains MK.5.
+The MK.6 maximum is approved and implemented. MK.10, progressive unlocking
+and the firing-interval floor remain design proposals, not implementations.
 
 The planned longer campaign, with increasingly difficult enemies, needs more
 upgrade opportunities. Upgrades should provide a meaningful advantage and make
@@ -15,7 +15,9 @@ earlier levels easier to replay without making later boss fights too short.
 
 ## Current behavior
 
-- All five weapons store independent MK.1–MK.5 levels in `weaponTiers`.
+- All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
+- MK.5 → MK.6 costs 750 CR per weapon; armor and generator still stop at MK.5.
+  Existing saved upgrades are preserved.
 - Primary base damage: plasma 6, kinetic 8, laser 10.
 - Each tier adds 2 damage; MK.3 replaces two barrels with three.
 - Firing interval: `12 - tier` delta units, where `tier = MK - 1`.
@@ -46,18 +48,18 @@ These times assume continuous hits from every barrel, no secondary weapon,
 the current 5000 base armor, 25% shield and 2.25× loadout scaling.
 They exclude boss entry, evasive movement and the destruction outro.
 
-MK.10 would deliver more than four times the current MK.5 firepower while
+MK.10 would deliver more than three times the current MK.6 firepower while
 the loadout-based health multiplier has already reached its cap.
 
 ## Recommended direction
 
-1. **MK.6 in the short term:** a modest increase for the current three levels.
+1. **MK.6 implemented:** a modest increase for the current three levels.
 2. **MK.10 for a longer campaign:** retain independent progression for every weapon.
 3. **Limit firing acceleration:** for the later expansion, use a proposed minimum
    interval of 6 delta units, or 0.1 seconds in the game's 60 Hz delta-time units.
    The proposed formula is `max(6, 12 - tier)`; damage progression and barrel counts stay unchanged.
    This would give the MK.10 laser 840 damage/s instead of 1680, approximately
-   twice the current MK.5 firepower.
+   twice the former MK.5 firepower, or approximately 1.6 times the current MK.6.
 4. **Progressive unlocking:** MK.5–6 in the early campaign, MK.7–8 later,
    and MK.9–10 in the later campaign portion. Exact level boundaries remain undecided.
    Unlocked and purchased tiers remain available when replaying earlier levels.
@@ -73,15 +75,16 @@ the loadout-based health multiplier has already reached its cap.
 - Balance new levels' base health, shields, damage and attack patterns together
   with the weapon tiers available in that campaign portion.
 - With the current price formula, reaching MK.10 costs 6750 CR per weapon.
-  Clearing every enemy and boss once in the three existing levels yields at most
-  925 / 1380 / 1945 CR, or 4250 CR combined.
+  Clearing every enemy and boss and disabling every energy gate once in the three
+  existing levels yields at most 1030 / 1520 / 2120 CR, or 4670 CR combined.
+  Each gate awards 35 CR once.
 - Plan later-level rewards and upgrade prices together, including weapon
   purchases, armor and shield generators. Excessive repetition of the same
   early level should not become mandatory.
 
 ## Open decisions and verification
 
-- Approve the transitional MK.6 and long-term MK.10 maximums.
+- MK.6 is implemented; the long-term MK.10 maximum still needs approval.
 - Decide the level boundaries and conditions for unlocking higher tiers.
 - Playtest the 6-delta minimum and later enemy/reward values; the theoretical
   defeat times above are not a substitute for playtesting.

@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from 'pixi.js';
 import type { PlayerSpecial, SecondaryWeaponKind } from '../types/weapon';
 import { Pool } from './Pool';
-import { secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from './rules';
+import { MAX_ENEMY_POOL_SIZE, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from './rules';
 
 interface SpecialVisual extends PlayerSpecial {
   body: Container;
@@ -14,7 +14,7 @@ export class PlayerSpecials extends Container {
   private pool: Pool<SpecialVisual>;
   private textures: [Texture, Texture, Texture];
 
-  constructor(renderer: Renderer) {
+  constructor(renderer: Renderer, targetCapacity = MAX_ENEMY_POOL_SIZE) {
     super();
     const wave = new Graphics();
     for (const [width, alpha, color] of [[24, 0.15, 0x83ddff], [9, 0.8, 0x83ddff], [2, 1, 0xffffff]] as const) {
@@ -44,7 +44,7 @@ export class PlayerSpecials extends Container {
       body.visible = false;
       this.addChild(body);
       return { active: false, kind: 'energyWave', age: 0, x: 0, y: 0,
-        previousDistance: 55, distance: 55, hits: new Array<number>(40).fill(0),
+        previousDistance: 55, distance: 55, hits: new Array<number>(targetCapacity).fill(0),
         body, left, right, blast: explosion };
     });
   }

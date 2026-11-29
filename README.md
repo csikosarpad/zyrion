@@ -93,8 +93,19 @@ node --test scripts/deploy-ftp.test.mjs
   majd a páncél. A lövedéktalálat utáni sérthetetlenség nem véd a sugártól.
   Az állandó kapuk legfeljebb 60% szélesek, oldalirányú kitérővel.
   Az időszakos, akár teljes szélességű kapuk ciklusa: 3 másodperc kikapcsolva,
-  1 másodperc halvány előjelzés, 2 másodperc aktív. Nem elpusztíthatók,
-  nem állítják meg a pályaórát, és szünetben a görgetésük, ciklusuk és sebzésük is megáll.
+  1 másodperc halvány előjelzés, 2 másodperc aktív. Nem állítják meg a pályaórát,
+  és szünetben a görgetésük, ciklusuk és sebzésük is megáll.
+  Csak a két telepített oszlop sebezhető, a sugár nem fogja meg a saját lövedékeket.
+  Oszloponként 150 alappáncél jár, pajzs nélkül, a hajófegyverzet szerinti
+  életerő-skálázással (legfeljebb 2,25×); pályaidő szerinti erősödés nincs.
+  Minden saját főfegyver, bomba és energiahullám sebezheti; az ellenség lövései nem.
+  Bármelyik oszlop pusztulásakor a kapu végleg kikapcsol, azonnal megszűnik a sugár
+  és annak sebzése, valamint egyszer 35 CR jutalom jár. A másik oszlop tovább görög
+  és elpusztítható, de további jutalmat nem ad; a távozó kapu sem ad kreditet.
+  A közös kapuhang csak akkor áll le, ha nincs más látható, aktív sugár.
+- A megsemmisített földi löveg és a külön-külön elpusztított kapuoszlopok
+  helyén nem sebezhető rom marad. A rom a talajjal együtt görög le a képernyőről;
+  nem változtatja a harcot vagy a jutalmat, szünetben megáll.
 - A következő pálya a főellenfél legyőzését követő, három másodperces robbanásos
   levezetés végén nyílik meg. A levezetés alatt nincs további harc vagy sérülés.
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
@@ -117,15 +128,15 @@ node --test scripts/deploy-ftp.test.mjs
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
   A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
   az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
-  Mind az öt fegyver külön MK.1–MK.5 szinttel rendelkezik. A plazma/lövedék/lézer
+  Mind az öt fegyver külön MK.1–MK.6 szinttel rendelkezik. A plazma/lövedék/lézer
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
-  A főfegyverek újratöltése 12-ről 8 deltaegységre csökken, MK.3-tól két helyett
+  A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
   három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
   A lézer impulzuslövedék, nem folyamatos sugár.
 - A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
   üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
-  csere és újrajátszás után is megmaradnak. A négy fejlesztés ára fegyverenként
-  150 / 300 / 450 / 600 CR; az újonnan vásárolt fegyver MK.1-ről indul.
+  csere és újrajátszás után is megmaradnak. Az öt fejlesztés ára fegyverenként
+  150 / 300 / 450 / 600 / 750 CR; az újonnan vásárolt fegyver MK.1-ről indul.
   A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
   pajzsgenerátor határától függetlenül.
   A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
@@ -140,7 +151,7 @@ node --test scripts/deploy-ftp.test.mjs
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
   robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
-  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.5-nél 60 / 160 sebzésig;
+  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;
   a hatótáv, késleltetés és újratöltés változatlan. A menet elején számított
   fegyverkonfigurációt használjuk, nem hozunk létre új konfigurációt képkockánként.
   Mindkettő a légi/földi ellenfeleket és a bosst sebzi, pajzsra először,
@@ -157,6 +168,8 @@ node --test scripts/deploy-ftp.test.mjs
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;
   az animációt a Pixi delta idő alapú ciklusa kezeli.
+  A készenléti háttér a [hangárképet](./plan/image_67937eed.jpg) használja;
+  az éles build a [runtime példányt](./src/assets/hangar-background.jpg) tartalmazza.
 - A HU / EN / DE gombokkal a teljes felület és a játék HUD-ja nyelvet vált; a választás
   `hu-HU`, `en-US` vagy `de-DE` BCP 47 címkeként marad meg a böngészőben.
   A régi `hu`, `en` és `de` értékek betöltéskor automatikusan migrálódnak.
@@ -184,8 +197,9 @@ ezért új pálya felvétele nem igényel azonosítóhoz kötött fordítási t�
 
 A [plan](./plan) gameplay-képei vizuális referenciák; a hajó- és tereptárgyképekből
 előkészített PNG-atlaszok adják a hajók, ágyúk, terepdekorációk és pajzs grafikáját.
-Az alapréteg, a lövedékek és a robbanások továbbra is procedurálisak, újrahasznosított
-háttérszakaszokkal és lövedék-/robbanáskészletekkel. A skinek egyelőre
+A lövedékek procedurálisak; a robbanások közös atlasztextúrákat használó,
+újrahasznosított sprite-animációk. A háttérszakaszok és lövedékek szintén
+újrahasznosított készletekből származnak. A skinek egyelőre
 neonszín-változatok; cserélhető skintextúrák és pályán belüli biómátmenetek még nincsenek.
 A terep neonfényei külön, additív fényrétegen jelennek meg, finom, delta idő alapú,
 eltolt fázisú `alpha`-pulzálással. A fényréteg együtt mozog az újrahasznosított
@@ -265,6 +279,10 @@ A második `terrain-features-sprites` kép teljes toronynézeteiből nem készü
 az északi fej külön, talp nélküli kivágást kapott, a forgáspontját áttetsző
 kitöltéssel a frame közepére igazítottuk. A talp külön platform-sprite.
 A kapu két oszlopa és sugara külön frame az első terepatlaszban.
+A [destroyed_gate_01.jpg](./plan/destroyed_gate_01.jpg) bal és jobb romja
+ugyanebbe az atlaszba kerül; a [destroyed_cannon_01.jpg](./plan/destroyed_cannon_01.jpg)
+cián és vörös lövegromja külön atlaszt kap. A lövegrom a fej utolsó irányát követi,
+az erőd vörös, a többi flotta cián változatot használ.
 A sugár szélekig érő világos magját explicit maszk őrzi meg a fehér matte eltávolításakor.
 Az első három pálya új ellenfelei a [ship_03.jpg](./plan/ship_03.jpg),
 [ship_04.jpg](./plan/ship_04.jpg), [ship_05.jpg](./plan/ship_05.jpg),
@@ -299,6 +317,26 @@ python -m pip install -r scripts\requirements.txt
 python scripts\prepare_sprites.py
 python -m unittest discover -s scripts -p test_prepare_sprites.py
 ```
+
+A négy robbanásatlasz külön is újragenerálható:
+
+```sh
+python scripts\prepare_sprites.py ship_explosion_sprite_01 ship_explosion_sprite_02 ship_explosion_sprite_03 terrain_explosion_sprite_01
+```
+
+A romok atlaszai külön: `python scripts\prepare_sprites.py terrain-features-sprites destroyed_cannon_01`.
+
+A [ship_explosion_sprite_01.jpg](./plan/ship_explosion_sprite_01.jpg) hajókhoz,
+a [terrain_explosion_sprite_01.jpg](./plan/terrain_explosion_sprite_01.jpg)
+földi lövegekhez, a [ship_explosion_sprite_02.jpg](./plan/ship_explosion_sprite_02.jpg)
+energiakapu-oszlopok elektromos robbanásához használatos. A
+[ship_explosion_sprite_03.jpg](./plan/ship_explosion_sprite_03.jpg) zöldplazma-sorozata
+előkészített, de jelenleg nincs hozzá új fegyvermechanika bekapcsolva.
+A fekete matte és a rácsvonalak eltávolítása után mindegyik atlasz 16 középre
+igazított képkockát tartalmaz; egy képkocka négy deltaegységig látszik.
+A földi robbanások a talajjal együtt mozognak; szünetben az animációk is megállnak.
+A kezdeti négy fényes képkocka után az áttetszőség fokozatosan nő: az alpha
+négyzetes lecsengéssel nullához tart, csökkentve a késői képkockák négyzetes szélét.
 
 ## Harci látvány és fegyverek
 

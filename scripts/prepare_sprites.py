@@ -1,3 +1,4 @@
+import argparse
 import json
 from pathlib import Path
 
@@ -60,7 +61,12 @@ SHEETS = {
             "gate_left": (40, 309, 168, 519),
             "gate_right": (501, 309, 634, 519),
             "gate_beam": (172, 344, 500, 402),
+            "gate_wreck_left": (0, 0, 656, 812),
+            "gate_wreck_right": (656, 0, 1312, 812),
         },
+        "sources": {"gate_wreck_left": "destroyed_gate_01", "gate_wreck_right": "destroyed_gate_01"},
+        "sizes": {"gate_wreck_left": (164, 203), "gate_wreck_right": (164, 203)},
+        "hole_points": {"gate_wreck_right": [(79, 485)]},
         "clips": {
             "gate_left": [(0, 0), (128, 0), (128, 36), (114, 36), (114, 90), (128, 90), (128, 210), (0, 210)],
             "gate_right": [(0, 0), (133, 0), (133, 210), (0, 210), (0, 90), (15, 90), (15, 36), (0, 36)],
@@ -168,7 +174,44 @@ SHEETS = {
         "hole_points": {"cloud_wisp": [(419, 95), (228, 172)]},
         "soften": True,
     },
+    "destroyed_cannon_01": {
+        "frames": {
+            "cannon_wreck": (50, 0, 615, 380),
+            "cannon_wreck_red": (440, 325, 975, 710),
+        },
+        "clips": {
+            "cannon_wreck_red": [(0, 55), (130, 55), (130, 0), (535, 0), (535, 385), (0, 385)],
+        },
+        "rotations": {"cannon_wreck": -90, "cannon_wreck_red": -90},
+        "sizes": {"cannon_wreck": (170, 256), "cannon_wreck_red": (184, 256)},
+    },
 }
+
+for name in ("ship_explosion_sprite_01", "ship_explosion_sprite_02", "ship_explosion_sprite_03", "terrain_explosion_sprite_01"):
+    SHEETS[name] = {
+        "frames": {
+            f"frame_{index:02d}": ((index % 4) * 256, (index // 4) * 256,
+                                  (index % 4 + 1) * 256, (index // 4 + 1) * 256)
+            for index in range(16)
+        },
+        "black_matte": True,
+    }
+
+
+def remove_black_background(source):
+    crop = source.convert("RGB").crop((3, 3, source.width - 3, source.height - 3))
+    pixels = []
+    for pixel in crop.get_flattened_data():
+        alpha = round(max(0, min(1, (max(pixel) - 2) / 32)) * 255)
+        if alpha == 0:
+            pixels.append((0, 0, 0, 0))
+        else:
+            pixels.append((*(min(255, round(channel * 255 / alpha)) for channel in pixel), alpha))
+    image = Image.new("RGBA", crop.size)
+    image.putdata(pixels)
+    result = Image.new("RGBA", source.size)
+    result.paste(image, (3, 3))
+    return result
 
 
 def prepare_background(source):
@@ -301,6 +344,8 @@ def prepare_frame(source, config, frame):
     if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
         raise ValueError(f"Frame outside source image: {frame}")
     crop = source.crop((left, top, right, bottom))
+    if config.get("black_matte"):
+        return remove_black_background(crop)
     if config.get("background"):
         return prepare_background(crop)
     holes = list(config.get("hole_points", {}).get(frame, ()))
@@ -322,17 +367,32 @@ def prepare_frame(source, config, frame):
     rotation = config.get("rotations", {}).get(frame, 0)
     if rotation:
         image = image.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
+    size = config.get("sizes", {}).get(frame)
+    if size:
+        image = image.resize(size, Image.Resampling.LANCZOS)
     return image
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Prepare selected sprite sheets, or all sheets when none are specified.")
+    parser.add_argument("sheets", nargs="*", metavar="SHEET")
+    args = parser.parse_args()
+    unknown = [name for name in args.sheets if name not in SHEETS]
+    if unknown:
+        parser.error(f"Unknown sprite sheets: {', '.join(unknown)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for name, config in SHEETS.items():
+    for name in args.sheets or SHEETS:
+        config = SHEETS[name]
         source_path = ROOT / "plan" / f"{name}.jpg"
         images = {}
         with Image.open(source_path) as source:
             for frame in config["frames"]:
-                images[frame] = prepare_frame(source, config, frame)
+                extra_source = config.get("sources", {}).get(frame)
+                if extra_source:
+                    with Image.open(ROOT / "plan" / f"{extra_source}.jpg") as frame_source:
+                        images[frame] = prepare_frame(frame_source, config, frame)
+                else:
+                    images[frame] = prepare_frame(source, config, frame)
         for frame in config.get("masks", []):
             images[f"{frame}_light"] = light_mask(images[frame])
         atlas, frames = pack(images)
@@ -347,6 +407,8 @@ def main():
                 "scale": "1",
             },
         }
+        if config.get("black_matte"):
+            data["animations"] = {"explosion": list(frames)}
         (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
 

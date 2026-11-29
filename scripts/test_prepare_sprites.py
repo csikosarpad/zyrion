@@ -2,10 +2,56 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, prepare_frame, remove_background
+from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, prepare_frame, remove_background, remove_black_background
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_wreck_frames_preserve_art_and_clear_white_matte(self):
+        examples = (
+            ("terrain-features-sprites", "destroyed_gate_01", "gate_wreck_left", (164, 203)),
+            ("terrain-features-sprites", "destroyed_gate_01", "gate_wreck_right", (164, 203)),
+            ("destroyed_cannon_01", "destroyed_cannon_01", "cannon_wreck", (170, 256)),
+            ("destroyed_cannon_01", "destroyed_cannon_01", "cannon_wreck_red", (184, 256)),
+        )
+        for sheet, source_name, frame, size in examples:
+            with self.subTest(frame=frame), Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+                image = prepare_frame(source, SHEETS[sheet], frame)
+                self.assertEqual(image.size, size)
+                self.assertEqual(image.getpixel((0, 0))[3], 0)
+                self.assertEqual(image.getpixel((image.width // 2, image.height // 2))[3], 255)
+                if frame == "gate_wreck_right":
+                    self.assertLess(image.getpixel((20, 121))[3], 80)
+
+    def test_black_explosion_matte_and_grid_are_removed_without_losing_the_core(self):
+        source = Image.new("RGB", (16, 16), "black")
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((0, 0, 15, 15), outline="white", width=2)
+        drawing.point((8, 8), fill="white")
+        drawing.point((7, 8), fill=(10, 20, 30))
+        result = remove_black_background(source)
+        self.assertEqual(result.size, source.size)
+        self.assertEqual(result.getpixel((0, 0))[3], 0)
+        self.assertEqual(result.getpixel((4, 4))[3], 0)
+        self.assertEqual(result.getpixel((8, 8)), (255, 255, 255, 255))
+        self.assertGreater(result.getpixel((7, 8))[3], 0)
+        self.assertLess(result.getpixel((7, 8))[3], 255)
+
+    def test_explosion_frames_keep_a_shared_center_and_transparent_edges(self):
+        for name in ("ship_explosion_sprite_01", "ship_explosion_sprite_02",
+                     "ship_explosion_sprite_03", "terrain_explosion_sprite_01"):
+            with self.subTest(name=name), Image.open(ROOT / "plan" / f"{name}.jpg") as source:
+                config = SHEETS[name]
+                self.assertEqual(len(config["frames"]), 16)
+                for frame in config["frames"]:
+                    image = prepare_frame(source, config, frame)
+                    self.assertEqual(image.size, (256, 256))
+                    self.assertEqual(image.getpixel((0, 128))[3], 0)
+                    self.assertEqual(image.getpixel((128, 0))[3], 0)
+                    self.assertEqual(image.getpixel((255, 128))[3], 0)
+                    self.assertEqual(image.getpixel((128, 255))[3], 0)
+                first = prepare_frame(source, config, "frame_00")
+                self.assertEqual(first.getpixel((128, 128))[3], 255)
+
     def test_cloud_frames_have_transparent_matte_and_open_gaps_between_wisps(self):
         config = SHEETS["terrain-clouds-sprites-01"]
         with Image.open(ROOT / "plan" / "terrain-clouds-sprites-01.jpg") as source:

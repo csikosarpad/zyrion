@@ -1,4 +1,4 @@
-import type { DefenseState, EnergyGateWave, Progress, SpectralPattern, Upgrade } from '../types/game-state.ts';
+import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, Progress, SpectralPattern, Upgrade } from '../types/game-state.ts';
 import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '../types/weapon.ts';
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '../types/enemy.ts';
 import { GameRuleError } from '../i18n.ts';
@@ -6,12 +6,16 @@ import { GameRuleError } from '../i18n.ts';
 export const WIDTH = 720;
 export const HEIGHT = 1280;
 export const MAX_UPGRADE = 4;
-export const MAX_WEAPON_UPGRADE = 4;
+export const MAX_WEAPON_UPGRADE = 5;
 export const MAX_ENEMY_POOL_SIZE = 40;
 export const TERRAIN_SCROLL_SPEED = 1.3;
 export const PLAYER_SPEED = 7;
 export const PLAYER_POINTER_SPEED = 8;
 export const GATE_DAMAGE_PER_SECOND = 90;
+export const GATE_POLE_HEALTH = 150;
+export const GATE_POLE_RADIUS = 37;
+export const GATE_REWARD = 35;
+export const EXPLOSION_FRAME_TIME = 4;
 export const BOSS_CONTACT_DAMAGE_PER_SECOND = 90;
 export const BOSS_CHASE_SPEED = 3;
 export const SPECTRAL_WARNING = 48;
@@ -180,6 +184,16 @@ export function gateSoundActive(mode: EnergyGateWave['mode'], age: number, beamY
   return gatePhase(mode, age) === 'active' && beamY + beamHeight / 2 > 0 && beamY - beamHeight / 2 < HEIGHT;
 }
 
+export function damageGatePole(gate: EnergyGateDefense, side: GateSide, damage: number): 'hit' | 'destroyed' | 'disabled' | null {
+  const key = side === 'left' ? 'leftHealth' : 'rightHealth';
+  if (gate[key] <= 0) return null;
+  gate[key] = Math.max(0, gate[key] - damage);
+  if (gate[key] > 0) return 'hit';
+  if (gate.disabled) return 'destroyed';
+  gate.disabled = true;
+  return 'disabled';
+}
+
 export function gateActiveSeconds(mode: EnergyGateWave['mode'], start: number, end: number): number {
   if (mode === 'constant') return end - start;
   const cumulative = (age: number) => Math.floor(age / 6) * 2 + clamp(age % 6 - 4, 0, 2);
@@ -344,17 +358,22 @@ export function enemyBaseHealth(kind: Exclude<EnemyKind, 'boss'>, level: number)
 }
 
 export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind, level = 1): EnemyScaling {
-  const weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
-  const base = weaponFor(0);
-  const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
+  const healthMultiplier = loadoutHealthMultiplier(progress);
   const defense = (160 + progress.armor * 30 + progress.generator * 25) / 160;
   const approach = kind === 'boss' ? 0 : clamp(elapsed / Math.max(1, duration), 0, 1);
   const levelDamage = kind === 'scout' || kind === 'fighter' ? 1 + (level - 1) * 0.15 : 1;
   return {
-    healthMultiplier: Math.min(2.25, Math.sqrt(firepower)) * (1 + approach * 1.2),
+    healthMultiplier: healthMultiplier * (1 + approach * 1.2),
     damageMultiplier: Math.min(1.5, Math.sqrt(defense)) * (1 + approach * 0.4) * levelDamage,
     cooldownMultiplier: 1 / (1 + approach * 0.25),
   };
+}
+
+export function loadoutHealthMultiplier(progress: Progress): number {
+  const weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
+  const base = weaponFor(0);
+  const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
+  return Math.min(2.25, Math.sqrt(firepower));
 }
 
 export function upgradePrice(tier: number): number {
@@ -396,9 +415,24 @@ export function segmentHitsCircle(
   x1: number, y1: number, x2: number, y2: number,
   cx: number, cy: number, radius: number,
 ): boolean {
+  return segmentCircleEntry(x1, y1, x2, y2, cx, cy, radius) !== null;
+}
+
+export function segmentCircleEntry(
+  x1: number, y1: number, x2: number, y2: number,
+  cx: number, cy: number, radius: number,
+): number | null {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared === 0 ? 0 : clamp(((cx - x1) * dx + (cy - y1) * dy) / lengthSquared, 0, 1);
-  return (x1 + t * dx - cx) ** 2 + (y1 + t * dy - cy) ** 2 <= radius * radius;
+  const x = x1 - cx;
+  const y = y1 - cy;
+  const c = x * x + y * y - radius * radius;
+  if (c <= 0) return 0;
+  if (lengthSquared === 0) return null;
+  const projection = x * dx + y * dy;
+  const discriminant = projection * projection - lengthSquared * c;
+  if (discriminant < 0) return null;
+  const entry = (-projection - Math.sqrt(discriminant)) / lengthSquared;
+  return entry >= 0 && entry <= 1 ? entry : null;
 }

@@ -45,6 +45,22 @@ export interface EnergyGateWave {
   mode: 'constant' | 'periodic';
 }
 
+export type GateSide = 'left' | 'right';
+export interface EnergyGateDefense {
+  leftHealth: number;
+  rightHealth: number;
+  disabled: boolean;
+}
+
+export type ExplosionKind = 'ship' | 'electric' | 'plasma' | 'terrain';
+export interface ExplosionState {
+  active: boolean;
+  age: number;
+  size: number;
+  kind: ExplosionKind;
+  ground: boolean;
+}
+
 export interface DefenseState {
   health: number;
   maxHealth: number;

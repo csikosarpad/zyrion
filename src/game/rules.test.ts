@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
+import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '../i18n.ts';
@@ -105,6 +105,35 @@ test('fast bullets hit crossed targets but not nearby misses', () => {
   assert.equal(segmentHitsCircle(0, 0, 0, 0, 0, 0, 5), true);
 });
 
+test('swept projectile entry identifies the nearer target and catches tangency and moving poles', () => {
+  assert.equal(segmentCircleEntry(0, 100, 0, 0, 0, 70, 10), 0.2);
+  assert.equal(segmentCircleEntry(0, 100, 0, 0, 0, 20, 10), 0.7);
+  assert.equal(segmentCircleEntry(-100, 20, 100, 20, 0, 0, 20), 0.5);
+  assert.equal(segmentCircleEntry(0, -100, 0, 100, 0, 0, 37), 0.315);
+  assert.equal(segmentCircleEntry(0, 0, 0, 0, 0, 0, 37), 0);
+  assert.equal(segmentCircleEntry(100, 0, 100, 0, 0, 0, 37), null);
+  assert.equal(segmentCircleEntry(0, 100, 0, 80, 0, 0, 37), null);
+});
+
+test('either gate pole disables the gate once, while the other pole remains separately destructible', () => {
+  for (const side of ['left', 'right'] as const) {
+    const gate = { leftHealth: 150, rightHealth: 150, disabled: false };
+    const other = side === 'left' ? 'right' : 'left';
+    const key = side === 'left' ? 'leftHealth' : 'rightHealth';
+    const otherKey = side === 'left' ? 'rightHealth' : 'leftHealth';
+    assert.equal(damageGatePole(gate, side, 149), 'hit');
+    assert.equal(gate.disabled, false);
+    assert.equal(gate[key], 1);
+    assert.equal(damageGatePole(gate, side, 100), 'disabled');
+    assert.equal(gate[key], 0);
+    assert.equal(gate.disabled, true);
+    assert.equal(gate[otherKey], 150);
+    assert.equal(damageGatePole(gate, side, 10), null);
+    assert.equal(damageGatePole(gate, other, 150), 'destroyed');
+    assert.equal(gate[otherKey], 0);
+  }
+});
+
 test('completion unlocks the next level and replay preserves upgrades', () => {
   const upgraded = purchase(progress, 'weapon');
   const completed = completedProgress(upgraded, 1, 2);
@@ -117,7 +146,7 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
 
 test('purchases cannot overspend or exceed the upgrade cap', () => {
   assert.throws(() => purchase({ ...progress, credits: 149 }, 'weapon'), /kredit/);
-  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, 'weapon'), /maximális/);
+  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, 'weapon'), /maximális/);
   assert.equal(progress.weaponTiers.plasma, 0);
   assert.throws(() => purchase(progress, 'secondaryWeapon'), /fegyvert/);
 });
@@ -135,12 +164,28 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   const newlyPurchased = purchaseWeapon({ ...progress, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, 'laser');
   assert.equal(newlyPurchased.weaponTiers.laser, 0);
   assert.equal(newlyPurchased.weaponTiers.plasma, 4);
-  assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 4 } }, 'secondaryWeapon'), /maximális/);
+  assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /maximális/);
   assert.throws(() => purchase({ ...loadout, credits: 299 }, 'secondaryWeapon'), /kredit/);
 });
 
+test('MK.6 upgrades cost 750 credits per selected weapon without raising defense caps', () => {
+  for (const kind of ['plasma', 'kinetic', 'laser', 'energyWave', 'bomb'] as const) {
+    const loadout: Progress = { ...progress, credits: 750, ownedWeapons: kind === 'plasma' ? ['plasma'] : ['plasma', kind],
+      weaponTiers: { ...progress.weaponTiers, [kind]: 4 } };
+    const upgrade = kind === 'energyWave' || kind === 'bomb' ? 'secondaryWeapon' : 'weapon';
+    const upgraded = purchase(equipWeapon(loadout, kind), upgrade);
+    assert.equal(upgraded.weaponTiers[kind], 5);
+    assert.equal(upgraded.credits, 0);
+    assert.equal(loadout.weaponTiers[kind], 4);
+    assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /maximális/);
+    assert.throws(() => purchase(equipWeapon({ ...loadout, credits: 749 }, kind), upgrade), /kredit/);
+  }
+  assert.throws(() => purchase({ ...progress, credits: 10000, armor: 4 }, 'armor'), /maximális/);
+  assert.throws(() => purchase({ ...progress, credits: 10000, generator: 4 }, 'generator'), /maximális/);
+});
+
 test('weapon strength progresses by type and independent tier without altering secondary range or cadence', () => {
-  for (let tier = 0; tier <= 4; tier++) {
+  for (let tier = 0; tier <= 5; tier++) {
     assert.equal(weaponFor(tier, 'plasma').damage, 6 + tier * 2);
     assert.equal(weaponFor(tier, 'kinetic').damage, 8 + tier * 2);
     assert.equal(weaponFor(tier, 'laser').damage, 10 + tier * 2);
@@ -154,8 +199,8 @@ test('weapon strength progresses by type and independent tier without altering s
       assert.deepEqual({ ...upgraded, damage: base.damage }, base);
     }
   }
-  assert.equal(playerWeaponPowerFraction('laser', 4), 1);
-  assert.equal(playerWeaponPowerFraction('bomb', 4), 1);
+  assert.equal(playerWeaponPowerFraction('laser', 5), 1);
+  assert.equal(playerWeaponPowerFraction('bomb', 5), 1);
   assert.ok(playerWeaponPowerFraction('plasma', 4) > playerWeaponPowerFraction('laser', 0));
   assert.ok(playerWeaponPowerFraction('energyWave', 4) < playerWeaponPowerFraction('bomb', 0));
 });
@@ -165,7 +210,7 @@ test('weapon upgrades select their firing sound at the triple-barrel transition'
     assert.equal(weaponFor(tier).barrels, 2);
     assert.equal(weaponFor(tier).sound, 'plasma');
   }
-  for (const tier of [2, 3, 4]) {
+  for (const tier of [2, 3, 4, 5]) {
     assert.equal(weaponFor(tier).barrels, 3);
     assert.equal(weaponFor(tier).sound, 'triplePlasma');
   }
@@ -550,6 +595,18 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(upgraded.credits, purchased.credits - 150);
     const reloaded: typeof import('../store.ts') = await import(new URL('../store.ts?individual-weapon-reload', import.meta.url).href);
     assert.deepEqual(reloaded.useGameStore.getState().progress, upgraded);
+    const maxLoadout = { ...upgraded, credits: 1500,
+      weaponTiers: { ...upgraded.weaponTiers, laser: 4, energyWave: 4 } };
+    reloaded.useGameStore.setState({ progress: maxLoadout });
+    reloaded.useGameStore.getState().buy('weapon');
+    reloaded.useGameStore.getState().buy('secondaryWeapon');
+    const mk6 = reloaded.useGameStore.getState().progress;
+    assert.equal(mk6.weaponTiers.laser, 5);
+    assert.equal(mk6.weaponTiers.energyWave, 5);
+    assert.equal(mk6.credits, 0);
+    const mk6Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk6-reload', import.meta.url).href);
+    assert.deepEqual(mk6Reload.useGameStore.getState().progress, mk6);
+    assert.equal(mk6Reload.useGameStore.getState().saveBlocked, false);
     const originalError = console.error;
     const errors: unknown[][] = [];
     console.error = (...args: unknown[]) => { errors.push(args); };
@@ -558,11 +615,11 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
         { ownedWeapons: ['kinetic', 'energyWave'] },
-        { weaponTiers: undefined, weapon: 5 }, { weaponTiers: undefined, weapon: -1 },
+        { weaponTiers: undefined, weapon: 6 }, { weaponTiers: undefined, weapon: -1 },
         { weaponTiers: null }, { weaponTiers: { ...purchased.weaponTiers, plasma: undefined } },
         { weaponTiers: { ...purchased.weaponTiers, plasma: 1.5 } },
         { weaponTiers: { ...purchased.weaponTiers, energyWave: -1 } },
-        { weaponTiers: { ...purchased.weaponTiers, laser: 5 } },
+        { weaponTiers: { ...purchased.weaponTiers, laser: 6 } },
         { weaponTiers: { ...purchased.weaponTiers, bomb: 1 } },
       ];
       for (let i = 0; i < invalid.length; i++) {

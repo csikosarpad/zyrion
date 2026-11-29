@@ -20,6 +20,9 @@ export interface Progress {
   generator: number;
   skins: Skin[];
   skin: Skin;
+  primaryWeapon: PrimaryWeaponKind;
+  secondaryWeapon: SecondaryWeaponKind | null;
+  ownedWeapons: PlayerWeaponKind[];
 }
 
 export interface RunResult {
@@ -53,6 +56,10 @@ export interface GameHudState {
   score: number;
   levelName: LocalizedText;
   weaponTier: number;
+  primaryWeapon: PrimaryWeaponKind;
+  secondaryWeapon: SecondaryWeaponKind | null;
+  secondaryCooldown: number;
+  paused: boolean;
   countdown: number;
   phase: RunPhase;
   won: boolean;
@@ -85,4 +92,5 @@ export interface Level {
   gates: EnergyGateWave[];
 }
 import type { EnemyFleet, EnemyVariant } from './enemy';
+import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind } from './weapon';
 

@@ -4,6 +4,7 @@ export class Input {
   readonly keys = new Set<string>();
   pointer: { x: number; y: number } | null = null;
   pausePressed = false;
+  bombPressed = false;
   private canvas: HTMLCanvasElement;
   private abort = new AbortController();
   private pointerId: number | null = null;
@@ -13,9 +14,10 @@ export class Input {
     const options = { signal: this.abort.signal };
     window.addEventListener('keydown', event => {
       if (event.target instanceof HTMLElement && event.target.closest('button, a, input, select, textarea, dialog, [contenteditable="true"]')) return;
-      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyP', 'Escape'].includes(event.code)) return;
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyP', 'Escape'].includes(event.code)) return;
       event.preventDefault();
       if (!event.repeat && (event.code === 'KeyP' || event.code === 'Escape')) this.pausePressed = true;
+      if (!event.repeat && event.code === 'Space') this.bombPressed = true;
       this.keys.add(event.code);
     }, options);
     window.addEventListener('keyup', event => this.keys.delete(event.code), options);
@@ -30,9 +32,9 @@ export class Input {
     canvas.addEventListener('pointermove', event => {
       if (event.pointerId === this.pointerId) this.updatePointer(event);
     }, options);
-    canvas.addEventListener('lostpointercapture', () => this.reset(), options);
-    canvas.addEventListener('pointerup', () => this.reset(), options);
-    canvas.addEventListener('pointercancel', () => this.reset(), options);
+    canvas.addEventListener('lostpointercapture', () => this.releasePointer(), options);
+    canvas.addEventListener('pointerup', () => this.releasePointer(), options);
+    canvas.addEventListener('pointercancel', () => this.releasePointer(), options);
   }
 
   private updatePointer(event: PointerEvent): void {
@@ -43,10 +45,15 @@ export class Input {
     };
   }
 
-  reset(): void {
+  private releasePointer(): void {
     this.keys.clear();
     this.pointer = null;
     this.pointerId = null;
+  }
+
+  reset(): void {
+    this.releasePointer();
+    this.bombPressed = false;
   }
 
   destroy(): void {

@@ -15,6 +15,9 @@ export interface EnemyScaling {
 
 export interface Enemy extends DefenseState {
   active: boolean;
+  spawnId: number;
+  previousX: number;
+  previousY: number;
   kind: EnemyKind;
   weapon: HostileWeaponKind;
   secondaryWeapon: HostileWeaponKind | null;

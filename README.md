@@ -62,7 +62,7 @@ node --test scripts/deploy-ftp.test.mjs
 
 ## Játékmenet
 
-- WASD / nyilak: mozgás. Szóköz: lövés. P / Esc: szünet. M: némítás / feloldás.
+- WASD / nyilak: mozgás. Bal vagy jobb CTRL: lövés. P / Esc: szünet. M: némítás / feloldás.
 - Érintés vagy egérgomb lenyomása és húzás: mozgás és lövés.
 - Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
 - A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
@@ -92,6 +92,8 @@ node --test scripts/deploy-ftp.test.mjs
   A régi mentés nem jelölte külön a második boss teljesítését, ezért nem
   oldjuk fel automatikusan a harmadik pályát.
 - A hangárban fegyver, páncél, pajzsgenerátor és festések vásárolhatók.
+  A FESTÉS sorban látható 100 CR az új festés vásárlási ára; a már megvett
+  festés újbóli kiválasztása ingyenes.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;
@@ -163,8 +165,12 @@ Az előkészítés aránytartó képkivágással, enyhe lágyítással, csökken
 telítettséggel és fényerővel készít 720×1152-es runtime frame-eket.
 A felső/alsó képrész 128 pixeles átkeverése és az azonos peremsor
 eltünteti a görgetési illesztést; a háttér RGB-csúcsai legfeljebb 120/255-ösek.
-A `TilingSprite` továbbra is 1,3 pixel/delta sebességgel görget, a tényleges
-textúramagasságnál körbefordulva. Az alapképre rajzolt terep csak díszlet:
+A `TilingSprite`, a földi dekorációk, a lövegek és az energiakapuk közös,
+1,3 pixel/delta talajsebességgel görgetnek, a háttér a tényleges
+textúramagasságnál fordul körbe. A talaj és a földi objektumok külön
+konténerben vannak a levegőbeli ködtől, felhőktől és szálló részecskéktől;
+a felhők a földi lövegek fölött, de a hajók és lövedékek alatt jelennek meg.
+Az alapképre rajzolt terep csak díszlet:
 nem változtatja meg az ütközést, sebzést vagy pályaórát.
 A `terrain.props` a pályán engedélyezett dekorációk listája, a
 `terrain.structures` hat elemű padlóminta `terrain.decorations: "props"` esetén.
@@ -312,27 +318,32 @@ ennek mértéke és aktiválási feltétele még egyeztetendő.
 Mindhárom Sentinel a megmaradt páncéléleterő 50%-ánál vagy alatta rohamozni kezd;
 a pajzs nem része a küszöbszámításnak. A két alapfegyvere tovább működik, mellé
 célzott, hármas flak kerül saját, 3 másodperces újratöltéssel. A boss a játékost
-követi 3 virtuális pixel/delta sebességgel, tehát lassabb a játékosnál.
+követi 4,5 virtuális pixel/delta sebességgel, tehát lassabb a játékos
+7 pixel/delta billentyűzetes és 8 pixel/delta mutatós mozgásánál.
 Az érintkezés 90 alap sebzés/mp, az eddigi ellenfél-sebzésskálázással, először
 pajzsra. Figyelmen kívül hagyja a lövedéktalálat utáni sérthetetlenséget.
 Swept körütközésből mért érintkezési idővel számolunk, bármely megközelítési
 irányból, nem teljes képkockát számlázva. Szünetben a követés és az extra
 újratöltés is megáll; a levezetés megszünteti az aktív támadókat.
 
-### Sentinel: 10%-os spektrális fázis
+### Sentinel: 30%-os energiafázis
 
-10% megmaradt páncélnál a roham és a korábbi fegyverek mellé szivárványszínű,
-táguló energiagyűrű kerül. Saját újratöltése 3 másodperc; minden hullám előtt
-0,8 másodperces, fokozatosan erősödő előjelzés látszik. A 60 fokos menekülőrés
-a játéktér közepe felé nyílik. A középpont és a rés az előjelzés kezdetekor
-rögzül, nem követi utólag a hajót.
+30% megmaradt páncélnál a roham és a korábbi fegyverek mellé teljes,
+menekülőrés nélküli energiagyűrű kerül. Saját újratöltése 3 másodperc; minden
+hullám előtt 0,8 másodperces, fokozatosan erősödő előjelzés látszik.
+A középpont az előjelzés kezdetekor rögzül, nem követi utólag a hajót.
+A löket fényes fehér maggal és kék-cián additív fénnyel indul, majd a
+középponttól távolodva finoman szétszóródó energiarészecskékké porlasztódik.
+A porlasztódás vizuális; nem szünteti meg a gyűrű sebzését.
 
 A hullám 35 alap sebzést okoz az ellenfél-sebzésskálázással, pajzsra először,
 hullámonként legfeljebb egyszer, a lövedék-sérthetetlenségtől függetlenül.
 A mozgó játékos és a táguló gyűrű képkockák közötti keresztezését is ellenőrizzük;
-a résben maradó hajó biztonságban van. Négy újrahasznált sprite közös, egyszer
-generált spektrális textúrát használ, képkockánkénti grafika-/filterlétrehozás
-nélkül. Szünetben az előjelzés, a gyűrű és az újratöltés is áll; levezetéskor
+a teljes körön nincs biztonságos szögszektor. Négy újrahasznált gyűrű közös,
+egyszer generált energiatextúrát és gyűrűnként 96 előre létrehozott, közös
+fehér textúrát használó részecskét használ, képkockánkénti
+grafika-/filterlétrehozás nélkül. Szünetben az előjelzés, a gyűrű,
+a részecskék és az újratöltés is áll; levezetéskor
 és kilépéskor minden hullám törlődik, a futam saját textúrája felszabadul.
 
 ### Későbbi interaktív terepelemek
@@ -360,6 +371,10 @@ A menet elején rögzített hajókonfiguráció mérsékelt ellenfélskálázás
   és 20%-kal rövidebb újratöltés. A már megjelent ellenfelek nem gyógyulnak vagy
   váltanak fegyvert utólag.
 - A boss csak a hajófüggő szorzót kapja, a kis ellenfelek pályán belüli erősödését nem.
+- A kis űrhajók alappáncélja pályánként 6-tal, alapsebzésük az első pályához
+  képest pályánként 15 százalékponttal nő (1× / 1,15× / 1,30×).
+  Ez külön szorzó a hajófüggő és pályán belüli skálázás mellett;
+  a lövegek és bossok sebzését nem változtatja meg. A jutalmak változatlanok.
 
 A fejlesztések előnye megmarad. Az első boss ideális, folyamatos találatokkal
 számolt harcideje a plusz pajzzsal alapfegyverrel kb. 46 másodperc, maximális

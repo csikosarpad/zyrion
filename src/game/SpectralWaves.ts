@@ -1,6 +1,14 @@
-import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from 'pixi.js';
 import { Pool } from './Pool';
-import { HEIGHT, SPECTRAL_DAMAGE, SPECTRAL_GAP, SPECTRAL_SPEED, SPECTRAL_WARNING, spectralWaveHits, WIDTH } from './rules';
+import { clamp, SPECTRAL_DAMAGE, SPECTRAL_SPEED, SPECTRAL_WARNING, spectralWaveHits } from './rules';
+
+interface Spark {
+  sprite: Sprite;
+  directionX: number;
+  directionY: number;
+  drift: number;
+  size: number;
+}
 
 interface Wave {
   active: boolean;
@@ -8,6 +16,7 @@ interface Wave {
   hit: boolean;
   damage: number;
   sprite: Sprite;
+  sparks: Spark[];
 }
 
 export class SpectralWaves extends Container {
@@ -17,21 +26,11 @@ export class SpectralWaves extends Container {
   constructor(renderer: Renderer) {
     super();
     const art = new Graphics();
-    const colors = [0xff5577, 0xffa455, 0xffed77, 0x77ff99, 0x66eeff, 0x7777ff, 0xdd77ff];
-    const start = SPECTRAL_GAP / 2;
-    const length = Math.PI * 2 - SPECTRAL_GAP;
-    for (let i = 0; i < 56; i++) {
-      const angle = start + length * i / 56;
-      const end = start + length * (i + 1) / 56;
-      const color = colors[Math.floor(i / 8)]!;
-      art.moveTo(Math.cos(angle) * 256, Math.sin(angle) * 256).arc(0, 0, 256, angle, end)
-        .stroke({ color, width: 20, alpha: 0.18 });
-      art.moveTo(Math.cos(angle) * 256, Math.sin(angle) * 256).arc(0, 0, 256, angle, end)
-        .stroke({ color, width: 8 });
-      art.moveTo(Math.cos(angle) * 256, Math.sin(angle) * 256).arc(0, 0, 256, angle, end)
-        .stroke({ color: 0xffffff, width: 2, alpha: 0.7 });
-    }
-    this.texture = renderer.generateTexture({ target: art, frame: new Rectangle(-272, -272, 544, 544) });
+    art.circle(0, 0, 256).stroke({ color: 0x5577ff, width: 40, alpha: 0.08 })
+      .circle(0, 0, 256).stroke({ color: 0x55ddff, width: 24, alpha: 0.22 })
+      .circle(0, 0, 256).stroke({ color: 0x99eeff, width: 8 })
+      .circle(0, 0, 256).stroke({ color: 0xffffff, width: 3 });
+    this.texture = renderer.generateTexture({ target: art, frame: new Rectangle(-280, -280, 560, 560) });
     art.destroy();
     this.pool = new Pool(4, () => {
       const sprite = new Sprite(this.texture);
@@ -39,7 +38,16 @@ export class SpectralWaves extends Container {
       sprite.blendMode = 'add';
       sprite.visible = false;
       this.addChild(sprite);
-      return { active: false, age: 0, hit: false, damage: 0, sprite };
+      const sparks = Array.from({ length: 96 }, (_, index) => {
+        const spark = new Sprite(Texture.WHITE);
+        spark.anchor.set(0.5);
+        spark.blendMode = 'add';
+        spark.tint = index % 3 === 0 ? 0xffffff : 0x77ddff;
+        spark.visible = false;
+        this.addChild(spark);
+        return { sprite: spark, directionX: 0, directionY: 0, drift: 0, size: 0 };
+      });
+      return { active: false, age: 0, hit: false, damage: 0, sprite, sparks };
     });
   }
 
@@ -50,10 +58,19 @@ export class SpectralWaves extends Container {
     wave.hit = false;
     wave.damage = SPECTRAL_DAMAGE * multiplier;
     wave.sprite.position.set(x, y);
-    wave.sprite.rotation = Math.atan2(HEIGHT / 2 - y, WIDTH / 2 - x);
     wave.sprite.scale.set(100 / 256);
     wave.sprite.alpha = 0.25;
     wave.sprite.visible = true;
+    for (const [index, spark] of wave.sparks.entries()) {
+      const angle = (index + Math.random()) * Math.PI * 2 / wave.sparks.length;
+      spark.directionX = Math.cos(angle);
+      spark.directionY = Math.sin(angle);
+      spark.drift = (Math.random() - 0.5) * 160;
+      spark.size = 2 + Math.random() * 4;
+      spark.sprite.visible = false;
+      spark.sprite.alpha = 0;
+      spark.sprite.rotation = angle;
+    }
   }
 
   update(dt: number, previousX: number, previousY: number, x: number, y: number): number {
@@ -68,11 +85,21 @@ export class SpectralWaves extends Container {
       }
       const radius = (wave.age - SPECTRAL_WARNING) * SPECTRAL_SPEED;
       wave.sprite.scale.set(Math.max(0.001, radius / 256));
-      wave.sprite.alpha = 0.85;
+      const dispersion = clamp((radius - 350) / 1000, 0, 1);
+      wave.sprite.alpha = 1 - dispersion * 0.8;
+      for (const spark of wave.sparks) {
+        const sparkRadius = radius + spark.drift * dispersion;
+        spark.sprite.position.set(wave.sprite.x + spark.directionX * sparkRadius,
+          wave.sprite.y + spark.directionY * sparkRadius);
+        spark.sprite.width = spark.size * (1 + dispersion * 2);
+        spark.sprite.height = spark.size;
+        spark.sprite.alpha = dispersion * (1 - clamp((radius - 1200) / 400, 0, 1)) * 0.65;
+        spark.sprite.visible = spark.sprite.alpha > 0;
+      }
       const start = dt > 0 ? Math.max(0, SPECTRAL_WARNING - age) / dt : 0;
       if (!wave.hit && spectralWaveHits(
         previousX + (x - previousX) * start - wave.sprite.x, previousY + (y - previousY) * start - wave.sprite.y,
-        x - wave.sprite.x, y - wave.sprite.y, Math.max(0, age - SPECTRAL_WARNING) * SPECTRAL_SPEED, radius, wave.sprite.rotation,
+        x - wave.sprite.x, y - wave.sprite.y, Math.max(0, age - SPECTRAL_WARNING) * SPECTRAL_SPEED, radius,
       )) {
         wave.hit = true;
         damage += wave.damage;
@@ -80,6 +107,7 @@ export class SpectralWaves extends Container {
       if (radius > 1600) {
         wave.active = false;
         wave.sprite.visible = false;
+        for (const spark of wave.sparks) spark.sprite.visible = false;
       }
     }
     return damage;
@@ -90,6 +118,7 @@ export class SpectralWaves extends Container {
       wave.active = false;
       wave.hit = false;
       wave.sprite.visible = false;
+      for (const spark of wave.sparks) spark.sprite.visible = false;
     }
   }
 

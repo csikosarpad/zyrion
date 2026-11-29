@@ -16,7 +16,7 @@ const hu = {
   launchFailed: 'Nem sikerült elindulni.', victory: 'Küldetés teljesítve.', defeat: 'Hajó elveszítve.',
   result: 'Pontszám: {score}. A megszerzett kreditek megmaradnak.', backHangar: 'VISSZA A HANGÁRBA',
   assault: 'VERTIKÁLIS TÁMADÁS', abortMission: 'KÜLDETÉS MEGSZAKÍTÁSA',
-  canvasLabel: 'Zyrion játéktér. Mozgás: WASD vagy nyilak; lövés: szóköz.',
+  canvasLabel: 'Zyrion játéktér. Mozgás: WASD vagy nyilak; lövés: CTRL.',
   paused: 'SZÜNET\nP / ESC a folytatáshoz', score: 'PONT', shield: 'PAJZS', hull: 'PÁNCÉL',
   plasma: 'PLAZMA', boss: 'FŐELLENSÉG', bossCountdown: 'BOSS', bossDestroyed: 'SENTINEL MEGSEMMISÍTVE',
   shipDestroyed: 'HAJÓ MEGSEMMISÍTVE',

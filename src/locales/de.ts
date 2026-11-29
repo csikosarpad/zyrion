@@ -18,7 +18,7 @@ const de: Translations = {
   launchFailed: 'Start fehlgeschlagen.', victory: 'Mission abgeschlossen.', defeat: 'Schiff verloren.',
   result: 'Punktzahl: {score}. Verdiente Credits bleiben erhalten.', backHangar: 'ZURÜCK ZUM HANGAR',
   assault: 'VERTIKALER ANGRIFF', abortMission: 'MISSION ABBRECHEN',
-  canvasLabel: 'Zyrion-Spielfeld. Bewegen: WASD oder Pfeiltasten; feuern: Leertaste.',
+  canvasLabel: 'Zyrion-Spielfeld. Bewegen: WASD oder Pfeiltasten; feuern: STRG.',
   paused: 'PAUSE\nP / ESC zum Fortsetzen', score: 'PUNKTE', shield: 'SCHILD', hull: 'PANZERUNG',
   plasma: 'PLASMA', boss: 'BOSSKAMPF', bossCountdown: 'BOSS', bossDestroyed: 'SENTINEL ZERSTÖRT',
   shipDestroyed: 'SCHIFF ZERSTÖRT',

@@ -7,6 +7,8 @@ interface TerrainObject { body: Sprite; shadow: Sprite; light: Sprite; frame: Sp
 interface Chunk { terrain: Container; lights: Container; props: TerrainObject[]; structures: TerrainObject[] }
 
 export class Background extends Container {
+  readonly ground = new Container();
+  readonly air = new Container();
   private floor: TilingSprite;
   private chunks: Chunk[] = [];
   private lightLayer = new Container();
@@ -31,10 +33,11 @@ export class Background extends Container {
     this.props = level.terrain.props.map(kind => assets.props[kind]);
     this.structureKinds = level.terrain.structures;
     this.floor = new TilingSprite({ texture: assets.floors[level.terrain.floor], width: WIDTH, height: HEIGHT });
-    this.addChild(this.floor);
+    this.addChild(this.ground, this.air);
+    this.ground.addChild(this.floor);
     const clouds = level.terrain.decorations === 'clouds';
     if (clouds) {
-      this.addChild(this.createCloudLayer(assets.clouds.low, 5, true));
+      this.air.addChild(this.createCloudLayer(assets.clouds.low, 5, true));
     } else {
       const frame = new Graphics().roundRect(2, 2, 156, 64, 8).stroke({ color: 0xffffff, width: 2 });
       this.footprint = renderer.generateTexture({ target: frame });
@@ -50,14 +53,14 @@ export class Background extends Container {
         this.randomize(props);
         this.randomizeStructures(structures);
         this.chunks.push({ terrain: chunk, lights, props, structures });
-        this.addChild(chunk);
+        this.ground.addChild(chunk);
         this.lightLayer.addChild(lights);
       }
     }
-    this.addChild(this.lightLayer);
+    this.ground.addChild(this.lightLayer);
     if (clouds) {
       this.cloudSpeed = 4.6;
-      this.addChild(this.createCloudLayer(assets.clouds.high, 6, false));
+      this.air.addChild(this.createCloudLayer(assets.clouds.high, 6, false));
     } else {
       const mist = new Graphics();
       for (let i = 8; i >= 1; i--) {
@@ -79,7 +82,7 @@ export class Background extends Container {
         atmosphereLayer.addChild(cloud);
         this.atmosphere.push(cloud);
       }
-      this.addChild(atmosphereLayer);
+      this.air.addChild(atmosphereLayer);
     }
     for (let i = 0; i < 45; i++) {
       const star = new Sprite({ texture: Texture.WHITE });
@@ -89,7 +92,7 @@ export class Background extends Container {
       star.height = 4 + Math.random() * 9;
       star.position.set(Math.random() * WIDTH, Math.random() * HEIGHT);
       this.stars.push(star);
-      this.addChild(star);
+      this.air.addChild(star);
     }
   }
 
@@ -202,7 +205,7 @@ export class Background extends Container {
   }
 
   update(dt: number): void {
-    this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * 1.3) % this.floor.texture.orig.height;
+    this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * TERRAIN_SCROLL_SPEED) % this.floor.texture.orig.height;
     this.pulseTime = (this.pulseTime + dt / 60 * 1.4) % (Math.PI * 2);
     for (const light of this.lights) {
       light.light.alpha = light.lightStrength * (0.8 + 0.2 * Math.sin(this.pulseTime + light.phase));

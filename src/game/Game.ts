@@ -10,7 +10,7 @@ import { EnergyGates } from './EnergyGates';
 import { SpectralWaves } from './SpectralWaves';
 import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
 import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
@@ -103,6 +103,7 @@ export class Game {
     this.app.canvas.setAttribute('aria-label', text(this.language, 'canvasLabel'));
     this.input = new Input(this.app.canvas);
     this.background = new Background(this.app.renderer, this.level, sprites);
+    this.background.ground.addChild(this.groundLayer);
     this.gates = new EnergyGates(sprites, this.level.gates, this.callbacks.gate);
     this.spectralWaves = new SpectralWaves(this.app.renderer);
     this.hud = new GameHud(this.host, skinColors[this.progress.skin]);
@@ -170,7 +171,7 @@ export class Game {
     });
     this.danger.alpha = 0;
     this.danger.visible = false;
-    this.world.addChild(this.background, this.danger, this.gates, this.groundLayer, this.shipsLayer, this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
+    this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
     this.shockwave.visible = false;
     this.effectLayer.addChild(this.shockwave);
     this.fade.alpha = 0;
@@ -239,7 +240,7 @@ export class Game {
     if (this.isOutro() || this.isEnded()) return;
     this.ship.flame.scale.y = 0.8 + Math.sin(this.elapsed * 25) * 0.2;
     this.shotCooldown -= dt;
-    if ((this.input.keys.has('Space') || this.input.pointer) && this.shotCooldown <= 0) {
+    if ((this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer) && this.shotCooldown <= 0) {
       for (const point of [this.ship.leftWing, this.ship.rightWing]) {
         this.fire(this.ship.x + point.x, this.ship.y + point.y, 0, -this.weapon.speed, 'playerPlasma', this.weapon.damage);
       }
@@ -399,15 +400,15 @@ export class Game {
       const dx = this.input.pointer.x - this.ship.x;
       const dy = this.input.pointer.y - this.ship.y;
       const length = Math.hypot(dx, dy);
-      const distance = Math.min(length, 8 * dt);
+      const distance = Math.min(length, PLAYER_POINTER_SPEED * dt);
       if (length > 0) { this.ship.x += dx / length * distance; this.ship.y += dy / length * distance; }
     } else {
       const keys = this.input.keys;
       const dx = Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft'));
       const dy = Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp'));
       const length = Math.hypot(dx, dy) || 1;
-      this.ship.x += dx / length * 7 * dt;
-      this.ship.y += dy / length * 7 * dt;
+      this.ship.x += dx / length * PLAYER_SPEED * dt;
+      this.ship.y += dy / length * PLAYER_SPEED * dt;
     }
     this.ship.x = clamp(this.ship.x, 70, WIDTH - 70);
     this.ship.y = clamp(this.ship.y, 165, HEIGHT - 170);
@@ -419,11 +420,11 @@ export class Game {
     if (!foe) return;
     const turret = kind === 'turret';
     const loadout = enemyLoadoutFor(kind, this.level.fleet);
-    const scaling = enemyScalingFor(this.progress, this.elapsed, this.level.duration, kind);
+    const scaling = enemyScalingFor(this.progress, this.elapsed, this.level.duration, kind, this.level.id);
     foe.kind = kind;
     foe.weapon = loadout.primary;
     foe.secondaryWeapon = loadout.secondary;
-    const baseHealth = kind === 'boss' ? this.level.bossHealth : (turret ? 90 : kind === 'fighter' ? 24 : 12) + (this.level.id - 1) * (turret ? 30 : 6);
+    const baseHealth = kind === 'boss' ? this.level.bossHealth : enemyBaseHealth(kind, this.level.id);
     foe.maxHealth = foe.health = Math.ceil(baseHealth * scaling.healthMultiplier);
     foe.maxShield = foe.shield = kind === 'boss' ? Math.ceil(foe.maxHealth * 0.25) : 0;
     foe.damageMultiplier = scaling.damageMultiplier;

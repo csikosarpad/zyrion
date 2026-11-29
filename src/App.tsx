@@ -168,7 +168,7 @@ export function App() {
               <button disabled={run !== null || progress[key] >= MAX_UPGRADE || progress.credits < upgradePrice(progress[key])}
                 onClick={() => buy(key)}>{progress[key] >= MAX_UPGRADE ? 'MAX' : `${upgradePrice(progress[key])} CR +`}</button>
             </div>)}
-          <div className="skins"><span>{t('paint')}</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
+          <div className="skins"><span>{t('paint')} · 100 CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
             <button key={skin} className={`swatch ${skin} ${progress.skin === skin ? 'active' : ''}`}
               aria-label={`${format(language, 'skinLabel', { color: t(skin) })}${progress.skins.includes(skin) ? '' : t('skinCost')}`}
               title={progress.skins.includes(skin) ? t('select') : '100 CR'}
@@ -185,7 +185,7 @@ export function App() {
           <button className="credits-button" disabled={run !== null} onClick={() => creditsDialog.current?.showModal()}>{t('creditsButton')}</button>
         </section>
         <div className="controls"><span>{t('controls')}</span><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
-          <kbd>SPACE</kbd> · {t('shooting')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
+          <kbd>CTRL</kbd> · {t('shooting')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
           <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></div>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
+import { applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '../i18n.ts';
@@ -28,13 +28,14 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
 });
 
-test('spectral rings catch swept crossings while their visible escape gap remains safe', () => {
-  assert.equal(spectralWaveHits(-100, 0, -100, 0, 50, 150, 0), true);
-  assert.equal(spectralWaveHits(100, 0, 100, 0, 50, 150, 0), false);
-  assert.equal(spectralWaveHits(-50, 0, -150, 0, 100, 100, 0), true);
-  assert.equal(spectralWaveHits(-100, 0, -100, 0, 10, 20, 0), false);
-  assert.equal(spectralWaveHits(0, -100, 0, -100, 90, 110, Math.PI * 1.5), false);
-  assert.equal(spectralWaveHits(-100, 0, -106, 0, 100, 106, 0), true);
+test('spectral rings catch swept crossings on every side without an escape gap', () => {
+  for (const [x, y] of [[-100, 0], [100, 0], [0, -100], [0, 100]] as const) {
+    assert.equal(spectralWaveHits(x, y, x, y, 50, 150), true);
+  }
+  assert.equal(spectralWaveHits(-50, 0, -150, 0, 100, 100), true);
+  assert.equal(spectralWaveHits(-100, 0, -100, 0, 10, 20), false);
+  assert.equal(spectralWaveHits(0, 0, 0, 0, 90, 110), false);
+  assert.equal(spectralWaveHits(-100, 0, -106, 0, 100, 106), true);
 });
 
 test('fast bullets hit crossed targets but not nearby misses', () => {
@@ -123,11 +124,11 @@ test('reactor reinforcements are assigned to compatible waves without changing o
   assert.deepEqual([...variants].sort(), ['dart', 'gunship', 'winged']);
 });
 
-test('boss combat phases switch exactly at half and one tenth of remaining armor', () => {
+test('boss combat phases switch exactly at half and thirty percent of remaining armor', () => {
   assert.equal(bossCombatPhase(501, 1000), 0);
   assert.equal(bossCombatPhase(500, 1000), 1);
-  assert.equal(bossCombatPhase(101, 1000), 1);
-  assert.equal(bossCombatPhase(100, 1000), 2);
+  assert.equal(bossCombatPhase(301, 1000), 1);
+  assert.equal(bossCombatPhase(300, 1000), 2);
   const assault = hostileWeaponFor('bossAssault');
   assert.equal(assault.shots, 3);
   assert.equal(assault.projectile, 'flak');
@@ -186,6 +187,28 @@ test('small enemies become stronger near the boss but their stage scaling is bou
   assert.ok(late.cooldownMultiplier < early.cooldownMultiplier);
   assert.deepEqual(enemyScalingFor(progress, 180, 90, 'fighter'), late);
   assert.deepEqual(enemyScalingFor(progress, 0, 90, 'boss'), enemyScalingFor(progress, 90, 90, 'boss'));
+});
+
+test('later-stage small ships have more armor and 15 percent more base damage per level', () => {
+  for (const kind of ['scout', 'fighter'] as const) {
+    const early = enemyScalingFor(progress, 0, 90, kind, 1);
+    for (const level of [2, 3]) {
+      const later = enemyScalingFor(progress, 0, 90, kind, level);
+      assert.ok(enemyBaseHealth(kind, level) > enemyBaseHealth(kind, level - 1));
+      assert.ok(Math.abs(later.damageMultiplier / early.damageMultiplier - (1 + (level - 1) * 0.15)) < 1e-10);
+    }
+    const baseWeapon = weaponFor(0);
+    const upgraded = { ...progress, weapon: 4 };
+    const upgradedWeapon = weaponFor(4);
+    const baseTime = enemyBaseHealth(kind, 3) * enemyScalingFor(progress, 0, 150, kind, 3).healthMultiplier
+      / (baseWeapon.damage * baseWeapon.barrels / baseWeapon.cooldown);
+    const upgradedTime = enemyBaseHealth(kind, 3) * enemyScalingFor(upgraded, 0, 150, kind, 3).healthMultiplier
+      / (upgradedWeapon.damage * upgradedWeapon.barrels / upgradedWeapon.cooldown);
+    assert.ok(upgradedTime < baseTime);
+  }
+  for (const kind of ['boss', 'turret'] as const) {
+    assert.deepEqual(enemyScalingFor(progress, 0, 90, kind, 3), enemyScalingFor(progress, 0, 90, kind, 1));
+  }
 });
 
 test('loadout scaling lengthens max-tier boss combat without canceling upgrade benefits', () => {

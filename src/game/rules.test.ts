@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDefenseDamage, beamContact, bossHoverOffset, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, turnTowards, weaponFor } from './rules.ts';
+import { applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { biomeName, format, languages, levelName, text } from '../i18n.ts';
@@ -10,6 +10,15 @@ import de from '../locales/de.ts';
 import { levels } from './levels.ts';
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan' };
+
+test('spectral rings catch swept crossings while their visible escape gap remains safe', () => {
+  assert.equal(spectralWaveHits(-100, 0, -100, 0, 50, 150, 0), true);
+  assert.equal(spectralWaveHits(100, 0, 100, 0, 50, 150, 0), false);
+  assert.equal(spectralWaveHits(-50, 0, -150, 0, 100, 100, 0), true);
+  assert.equal(spectralWaveHits(-100, 0, -100, 0, 10, 20, 0), false);
+  assert.equal(spectralWaveHits(0, -100, 0, -100, 90, 110, Math.PI * 1.5), false);
+  assert.equal(spectralWaveHits(-100, 0, -106, 0, 100, 106, 0), true);
+});
 
 test('fast bullets hit crossed targets but not nearby misses', () => {
   assert.equal(segmentHitsCircle(0, 0, 0, 100, 0, 50, 5), true);
@@ -82,6 +91,38 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
   const reactorTurret = hostileWeaponFor(enemyLoadoutFor('turret', 'reactor').primary);
   assert.equal(reactorTurret.shots, 3);
   assert.ok(reactorTurret.speed < hostileWeaponFor('flak').speed);
+});
+
+test('reactor reinforcements are assigned to compatible waves without changing other fleets', () => {
+  const variants = new Set<string>();
+  for (const level of levels) {
+    for (const wave of level.waves) {
+      if (!wave.variant) continue;
+      assert.equal(level.fleet, 'reactor');
+      assert.equal(wave.kind, wave.variant === 'dart' ? 'scout' : 'fighter');
+      variants.add(wave.variant);
+    }
+  }
+  assert.deepEqual([...variants].sort(), ['dart', 'gunship', 'winged']);
+});
+
+test('boss combat phases switch exactly at half and one tenth of remaining armor', () => {
+  assert.equal(bossCombatPhase(501, 1000), 0);
+  assert.equal(bossCombatPhase(500, 1000), 1);
+  assert.equal(bossCombatPhase(101, 1000), 1);
+  assert.equal(bossCombatPhase(100, 1000), 2);
+  const assault = hostileWeaponFor('bossAssault');
+  assert.equal(assault.shots, 3);
+  assert.equal(assault.projectile, 'flak');
+});
+
+test('continuous boss contact charges only the swept contact duration from either direction', () => {
+  assert.equal(circleContactFraction(0, 0, 0, 0, 1), 1);
+  assert.equal(circleContactFraction(2, 0, 2, 0, 1), 0);
+  assert.equal(circleContactFraction(-2, 0, 2, 0, 1), 0.5);
+  assert.equal(circleContactFraction(2, 0, -2, 0, 1), 0.5);
+  assert.equal(circleContactFraction(-2, 1, 2, 1, 1), 0);
+  assert.equal(circleContactFraction(-2, 0, 0, 0, 1), 0.5);
 });
 
 test('the ring fires eight evenly spaced rotating rays while aimed spreads track the player', () => {

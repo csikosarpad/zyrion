@@ -103,7 +103,9 @@ SHEETS = {
     },
     "ship_04": {
         "frames": {"sentinel": (2, 3, 633, 623)},
-        "hole_points": {"sentinel": [(230, 126), (402, 129)]},
+        "hole_points": {"sentinel": [
+            (230, 126), (402, 129), (151, 281), (472, 373), (467, 258), (394, 453), (214, 443),
+        ]},
         "isolated": ["sentinel"],
     },
     "ship_05": {
@@ -144,6 +146,14 @@ SHEETS = {
         "frames": {"sentinel": (431, 3, 818, 856)},
         "isolated": ["sentinel"],
         "rotations": {"sentinel": 180},
+    },
+    "ship_08": {
+        "frames": {
+            "dart": (819, 11, 1237, 480),
+            "winged": (5, 8, 447, 373),
+            "gunship": (16, 396, 425, 828),
+        },
+        "isolated": ["dart", "winged", "gunship"],
     },
 }
 

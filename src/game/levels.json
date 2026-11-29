@@ -92,25 +92,25 @@
       { "at": 120, "left": 32, "right": 688, "mode": "periodic" }
     ],
     "waves": [
-      { "at": 1, "count": 6, "kind": "scout" },
-      { "at": 8, "count": 6, "kind": "fighter" },
+      { "at": 1, "count": 6, "kind": "scout", "variant": "dart" },
+      { "at": 8, "count": 6, "kind": "fighter", "variant": "winged" },
       { "at": 16, "count": 8, "kind": "scout" },
-      { "at": 24, "count": 7, "kind": "fighter" },
+      { "at": 24, "count": 7, "kind": "fighter", "variant": "gunship" },
       { "at": 32, "count": 2, "kind": "turret" },
-      { "at": 39, "count": 7, "kind": "fighter" },
-      { "at": 46, "count": 8, "kind": "scout" },
-      { "at": 54, "count": 7, "kind": "fighter" },
+      { "at": 39, "count": 7, "kind": "fighter", "variant": "winged" },
+      { "at": 46, "count": 8, "kind": "scout", "variant": "dart" },
+      { "at": 54, "count": 7, "kind": "fighter", "variant": "gunship" },
       { "at": 62, "count": 9, "kind": "scout" },
       { "at": 70, "count": 2, "kind": "turret" },
-      { "at": 78, "count": 8, "kind": "fighter" },
-      { "at": 86, "count": 9, "kind": "scout" },
-      { "at": 94, "count": 8, "kind": "fighter" },
+      { "at": 78, "count": 8, "kind": "fighter", "variant": "winged" },
+      { "at": 86, "count": 9, "kind": "scout", "variant": "dart" },
+      { "at": 94, "count": 8, "kind": "fighter", "variant": "gunship" },
       { "at": 102, "count": 9, "kind": "scout" },
       { "at": 110, "count": 2, "kind": "turret" },
-      { "at": 118, "count": 8, "kind": "fighter" },
-      { "at": 126, "count": 9, "kind": "scout" },
-      { "at": 134, "count": 8, "kind": "fighter" },
-      { "at": 142, "count": 8, "kind": "fighter" }
+      { "at": 118, "count": 8, "kind": "fighter", "variant": "winged" },
+      { "at": 126, "count": 9, "kind": "scout", "variant": "dart" },
+      { "at": 134, "count": 8, "kind": "fighter", "variant": "gunship" },
+      { "at": 142, "count": 8, "kind": "fighter", "variant": "winged" }
     ]
   }
 ]

@@ -8,6 +8,74 @@ export const HEIGHT = 1280;
 export const MAX_UPGRADE = 4;
 export const TERRAIN_SCROLL_SPEED = 2.2;
 export const GATE_DAMAGE_PER_SECOND = 90;
+export const BOSS_CONTACT_DAMAGE_PER_SECOND = 90;
+export const BOSS_CHASE_SPEED = 3;
+export const SPECTRAL_WARNING = 48;
+export const SPECTRAL_COOLDOWN = 180;
+export const SPECTRAL_SPEED = 6;
+export const SPECTRAL_DAMAGE = 35;
+export const SPECTRAL_GAP = Math.PI / 3;
+export const SPECTRAL_HALF_WIDTH = 1 / 64;
+
+function spectralContactAt(x: number, y: number, dx: number, dy: number, radius: number, growth: number, gap: number, t: number): boolean {
+  if (t < 0 || t > 1) return false;
+  const px = x + dx * t;
+  const py = y + dy * t;
+  const r = radius + growth * t;
+  const angle = Math.atan2(Math.sin(Math.atan2(py, px) - gap), Math.cos(Math.atan2(py, px) - gap));
+  return Math.abs(Math.hypot(px, py) - r) <= 20 + r * SPECTRAL_HALF_WIDTH + 1e-7
+    && Math.abs(angle) >= SPECTRAL_GAP / 2 - 1e-7;
+}
+
+function spectralBoundaryContact(x: number, y: number, dx: number, dy: number, radius: number, growth: number, gap: number, boundary: number, velocity: number): boolean {
+  const a = dx * dx + dy * dy - velocity * velocity;
+  const b = 2 * (x * dx + y * dy - boundary * velocity);
+  const c = x * x + y * y - boundary * boundary;
+  if (Math.abs(a) < 1e-10) {
+    return Math.abs(b) > 1e-10 && spectralContactAt(x, y, dx, dy, radius, growth, gap, -c / b);
+  }
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) return false;
+  const root = Math.sqrt(discriminant);
+  return spectralContactAt(x, y, dx, dy, radius, growth, gap, (-b - root) / (2 * a))
+    || spectralContactAt(x, y, dx, dy, radius, growth, gap, (-b + root) / (2 * a));
+}
+
+// Test annulus boundaries and gap-edge crossings, including a ring that crosses between frames.
+export function spectralWaveHits(x1: number, y1: number, x2: number, y2: number, radius1: number, radius2: number, gap: number): boolean {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const growth = radius2 - radius1;
+  if (spectralContactAt(x1, y1, dx, dy, radius1, growth, gap, 0)
+    || spectralContactAt(x1, y1, dx, dy, radius1, growth, gap, 1)) return true;
+  for (let side = -1; side <= 1; side += 2) {
+    const scale = 1 + side * SPECTRAL_HALF_WIDTH;
+    if (spectralBoundaryContact(x1, y1, dx, dy, radius1, growth, gap, radius1 * scale + side * 20, growth * scale)) return true;
+    const angle = gap + side * SPECTRAL_GAP / 2;
+    const denominator = dx * Math.sin(angle) - dy * Math.cos(angle);
+    if (denominator !== 0 && spectralContactAt(x1, y1, dx, dy, radius1, growth, gap,
+      (y1 * Math.cos(angle) - x1 * Math.sin(angle)) / denominator)) return true;
+  }
+  return false;
+}
+
+export function bossCombatPhase(health: number, maxHealth: number): 0 | 1 | 2 {
+  const ratio = health / maxHealth;
+  return ratio <= 0.1 ? 2 : ratio <= 0.5 ? 1 : 0;
+}
+
+export function circleContactFraction(x1: number, y1: number, x2: number, y2: number, radius: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const a = dx * dx + dy * dy;
+  const c = x1 * x1 + y1 * y1 - radius * radius;
+  if (a === 0) return c < 0 ? 1 : 0;
+  const b = 2 * (x1 * dx + y1 * dy);
+  const discriminant = b * b - 4 * a * c;
+  if (discriminant <= 0) return 0;
+  const root = Math.sqrt(discriminant);
+  return Math.max(0, Math.min(1, (-b + root) / (2 * a)) - Math.max(0, (-b - root) / (2 * a)));
+}
 
 export function applyDefenseDamage(target: DefenseState, damage: number): void {
   const absorbed = Math.min(target.shield, damage);
@@ -69,6 +137,7 @@ const hostileWeapons: Record<HostileWeaponKind, HostileWeapon> = {
   reactorFan: { pattern: 'aimed', projectile: 'greenLaser', damage: 18, cooldown: 90, speed: 5, shots: 3, spread: 0.12, sound: 'bossLaser' },
   wideCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 220, speed: 2.8, shots: 5, spread: 0.24, sound: 'bossCannon' },
   reactorPlasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 240, speed: 2.8, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
+  bossAssault: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 180, speed: 3.8, shots: 3, spread: 0.18, sound: 'turretCannon' },
 };
 const enemyLoadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>> = {
   harbor: {

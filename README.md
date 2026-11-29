@@ -24,6 +24,11 @@ pnpm run build
 pnpm test
 ```
 
+A [vite.config.mjs](./vite.config.mjs) külön cache-elhető JavaScript-csomagba
+helyezi a React/React DOM/Zustand és a Howler függőségeket. A Pixi renderelők
+automatikus darabolása megmarad; az 500 kB-os figyelmeztetési korlátot nem emeljük meg.
+Ezt a beállítást a `deploy:ftp` által indított build is használja.
+
 ## FTP-telepítés
 
 A [deploy-ftp.mjs](./scripts/deploy-ftp.mjs) a `dist` tartalmát tölti fel.
@@ -149,7 +154,7 @@ listáiból választ; az atlaszok és sprite-készletek továbbra is megosztotta
 
 ## Sprite-atlaszok
 
-A [src/assets/sprites](./src/assets/sprites) tizenegy átlátszó PNG-atlaszt és hozzájuk
+A [src/assets/sprites](./src/assets/sprites) tizenkét átlátszó PNG-atlaszt és hozzájuk
 PixiJS v8 `Spritesheet` JSON-leírókat tartalmaz. Az eredeti
 [ship_02.jpg](./plan/ship_02.jpg), [ships_sprite_01.jpg](./plan/ships_sprite_01.jpg)
 és [tereptargyak_effektek.jpg](./plan/tereptargyak_effektek.jpg), továbbá a
@@ -166,11 +171,16 @@ A sugár szélekig érő világos magját explicit maszk őrzi meg a fehér matt
 Az első három pálya új ellenfelei a [ship_03.jpg](./plan/ship_03.jpg),
 [ship_04.jpg](./plan/ship_04.jpg), [ship_05.jpg](./plan/ship_05.jpg),
 [ship_06.jpg](./plan/ship_06.jpg) és [ship_07.jpg](./plan/ship_07.jpg) tíz kiválasztott
-frame-jéből készülnek. A körgyűrűs Sentinel két belső ablaka explicit átlátszó
+frame-jéből készülnek. A körgyűrűs Sentinel hét belső ablaka explicit átlátszó
 kivágást kapott, a világos reaktormag megmarad. A vörös és zöld löveg fejét
 a talptól leválasztjuk, a forgáspont köré kitöltjük és északi irányba forgatjuk;
 a zöld hajók szintén a játékbeli irányhoz igazított frame-eket használnak.
 A többi új Sentinel és színváltozat egyelőre nem szerepel a runtime atlaszokban.
+A [ship_08.jpg](./plan/ship_08.jpg) felső jobb (`dart`), felső bal (`winged`)
+és alsó bal (`gunship`) hajója külön atlaszban bővíti a harmadik pályát.
+A JSON-hullámok opcionális `variant` mezője csak a reaktorpályán használható:
+`dart` felderítőhöz, `winged` és `gunship` vadászhoz. A mező kizárólag a grafikát
+választja; a harci értékek, méretek, mozgás és jutalmak a meglévő típust követik.
 
 A [SpriteAssets](./src/game/SpriteAssets.ts) `Assets.load` után `Spritesheet.parse()`
 segítségével tölti be a frame-eket. A PNG-k Vite által hash-elt URL-jeit használja;
@@ -245,7 +255,7 @@ amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások 
 | --- | --- | --- |
 | 1. Neonkikötő / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
 | 2. Ibolya-front / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos flakkal |
-| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója felderítő-/vadászméretben: gyors zöld lézer; zöld löveg, lassú 3 plazmás legyezővel |
+| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, lassú 3 plazmás legyezővel |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;
@@ -253,8 +263,8 @@ a cikcakkos vadászok teljes hajóteste a játéktéren belül marad.
 Minden Sentinel két, egymástól független delta-idős újratöltést használ.
 A lövéshangok továbbra is fegyverhez kötöttek, a meglévő hangkészletből.
 
-Egy kis ellenség fegyvere az élettartama alatt nem változik; csak a boss
-használ két típust. A pályaórát és a görgetést az egyszerű ágyúk nem lassítják.
+Egy kis ellenség fegyvere az élettartama alatt nem változik; a boss két
+alapfegyvert használ. A pályaórát és a görgetést az egyszerű ágyúk nem lassítják.
 A földi ágyúk külön platformon állnak, fejüket delta idővel a hajó felé fordítják,
 és a cső irányában, annak végétől lőnek. A talp és árnyéka nem forog.
 A fej, talp, fénymaszk, árnyék és találati burok együtt hasznosul újra;
@@ -263,6 +273,34 @@ csak a jóváhagyott mozgás- és fegyvermintákban térnek el; az életerők, p
 ütközési méretek, jutalmak és hajófüggő/pályaelőrehaladási skálázás nem változtak.
 Későbbi terv: nagyobb, nehezebben legyőzhető ütegek harc közbeni pályalassítással;
 ennek mértéke és aktiválási feltétele még egyeztetendő.
+
+### Sentinel: 50%-os rohamfázis
+
+Mindhárom Sentinel a megmaradt páncéléleterő 50%-ánál vagy alatta rohamozni kezd;
+a pajzs nem része a küszöbszámításnak. A két alapfegyvere tovább működik, mellé
+célzott, hármas flak kerül saját, 3 másodperces újratöltéssel. A boss a játékost
+követi 3 virtuális pixel/delta sebességgel, tehát lassabb a játékosnál.
+Az érintkezés 90 alap sebzés/mp, az eddigi ellenfél-sebzésskálázással, először
+pajzsra. Figyelmen kívül hagyja a lövedéktalálat utáni sérthetetlenséget.
+Swept körütközésből mért érintkezési idővel számolunk, bármely megközelítési
+irányból, nem teljes képkockát számlázva. Szünetben a követés és az extra
+újratöltés is megáll; a levezetés megszünteti az aktív támadókat.
+
+### Sentinel: 10%-os spektrális fázis
+
+10% megmaradt páncélnál a roham és a korábbi fegyverek mellé szivárványszínű,
+táguló energiagyűrű kerül. Saját újratöltése 3 másodperc; minden hullám előtt
+0,8 másodperces, fokozatosan erősödő előjelzés látszik. A 60 fokos menekülőrés
+a játéktér közepe felé nyílik. A középpont és a rés az előjelzés kezdetekor
+rögzül, nem követi utólag a hajót.
+
+A hullám 35 alap sebzést okoz az ellenfél-sebzésskálázással, pajzsra először,
+hullámonként legfeljebb egyszer, a lövedék-sérthetetlenségtől függetlenül.
+A mozgó játékos és a táguló gyűrű képkockák közötti keresztezését is ellenőrizzük;
+a résben maradó hajó biztonságban van. Négy újrahasznált sprite közös, egyszer
+generált spektrális textúrát használ, képkockánkénti grafika-/filterlétrehozás
+nélkül. Szünetben az előjelzés, a gyűrű és az újratöltés is áll; levezetéskor
+és kilépéskor minden hullám törlődik, a futam saját textúrája felszabadul.
 
 ### Későbbi interaktív terepelemek
 

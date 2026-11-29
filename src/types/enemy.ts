@@ -4,6 +4,8 @@ import type { DefenseState } from './game-state';
 export type EnemyKind = 'scout' | 'fighter' | 'turret' | 'boss';
 export const enemyFleetKinds = ['harbor', 'fortress', 'reactor'] as const;
 export type EnemyFleet = (typeof enemyFleetKinds)[number];
+export const enemyVariantKinds = ['dart', 'winged', 'gunship'] as const;
+export type EnemyVariant = (typeof enemyVariantKinds)[number];
 
 export interface EnemyScaling {
   healthMultiplier: number;
@@ -21,6 +23,8 @@ export interface Enemy extends DefenseState {
   originX: number;
   cooldown: number;
   secondaryCooldown: number;
+  assaultCooldown: number;
+  spectrumCooldown: number;
   damageMultiplier: number;
   cooldownMultiplier: number;
 }

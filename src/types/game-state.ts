@@ -30,6 +30,7 @@ export interface Wave {
   at: number;
   count: number;
   kind: 'scout' | 'fighter' | 'turret';
+  variant?: EnemyVariant;
 }
 
 export interface EnergyGateWave {
@@ -73,5 +74,5 @@ export interface Level {
   waves: Wave[];
   gates: EnergyGateWave[];
 }
-import type { EnemyFleet } from './enemy';
+import type { EnemyFleet, EnemyVariant } from './enemy';
 

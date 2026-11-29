@@ -2,10 +2,18 @@ import unittest
 
 from PIL import Image, ImageDraw
 
-from prepare_sprites import center_pivot, isolate_sprite, pack, prepare_frame, remove_background
+from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, prepare_frame, remove_background
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_ring_sentinel_side_windows_have_no_white_matte_and_the_core_stays_bright(self):
+        with Image.open(ROOT / "plan" / "ship_04.jpg") as source:
+            result = prepare_frame(source, SHEETS["ship_04"], "sentinel")
+        for point in [(151, 281), (467, 258), (472, 373), (394, 453), (214, 443)]:
+            self.assertEqual(result.getpixel(point)[3], 0)
+        self.assertEqual(result.getpixel((315, 281))[3], 255)
+        self.assertGreater(min(result.getpixel((315, 281))[:3]), 235)
+
     def test_multiple_ring_windows_are_transparent_but_the_white_core_is_preserved(self):
         source = Image.new("RGB", (22, 14), "white")
         drawing = ImageDraw.Draw(source)

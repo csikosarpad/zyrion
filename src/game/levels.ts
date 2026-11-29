@@ -1,7 +1,7 @@
 import levelData from './levels.json' with { type: 'json' };
 import { terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
 import { WIDTH } from './rules.ts';
-import { enemyFleetKinds } from '../types/enemy.ts';
+import { enemyFleetKinds, enemyVariantKinds } from '../types/enemy.ts';
 
 function isLevel(value: (typeof levelData)[number]): value is Level {
   return /^#[0-9a-f]{6}$/i.test(value.backgroundColor)
@@ -10,7 +10,13 @@ function isLevel(value: (typeof levelData)[number]): value is Level {
     && value.terrain.props.every(name => terrainPropKinds.some(kind => kind === name))
     && value.terrain.structures.length === 6
     && value.terrain.structures.every(name => terrainStructureKinds.some(kind => kind === name))
-    && value.waves.every(wave => wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'turret')
+    && value.waves.every(wave => {
+      const variant = 'variant' in wave ? wave.variant : undefined;
+      return (wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'turret')
+        && (variant === undefined || (value.fleet === 'reactor'
+          && enemyVariantKinds.some(kind => kind === variant)
+          && wave.kind === (variant === 'dart' ? 'scout' : 'fighter')));
+    })
     && value.gates.every((gate, index) =>
       (gate.mode === 'constant' || gate.mode === 'periodic')
       && Number.isFinite(gate.at) && gate.at >= 0 && gate.at < value.duration

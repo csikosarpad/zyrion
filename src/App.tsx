@@ -68,6 +68,7 @@ function ShipPreview({ skin, label, onError }: { skin: Skin; label: string; onEr
 export function App() {
   const { progress, error, result, buy, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress } | null>(null);
+  const [startLevelId, setStartLevelId] = useState(1);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
   const [phase, setPhase] = useState<RunPhase>('waves');
@@ -125,6 +126,11 @@ export function App() {
     setPhase('waves');
     setPaused(false);
     setRun({ level, loadout: { ...progress } });
+  }
+
+  function backToHangar(): void {
+    if (result?.won) setStartLevelId(Math.min(result.level + 1, levels.length));
+    setRun(null);
   }
 
   return (
@@ -192,17 +198,17 @@ export function App() {
               onError={setPreviewError} /></div>
             <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
             <p>{t('chooseMission')}</p>
-            <button className="primary" onClick={() => { const level = levels[0]; if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
+            <button className="primary" onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
             <small>{t('endlessNote')}</small>
           </div>}
           {run && (result || engineError) && <div className="result-overlay">
             <div className="eyebrow">{t(engineError ? 'systemError' : result?.won ? 'sectorCleared' : 'disconnected')}</div>
             <h2>{t(engineError ? 'launchFailed' : result?.won ? 'victory' : 'defeat')}</h2>
             <p>{engineError ? t(engineError) : format(language, 'result', { score: result?.score.toLocaleString(locale) ?? '0' })}</p>
-            <button className="primary" onClick={() => setRun(null)}>{t('backHangar')} →</button>
+            <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>
-        <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={() => setRun(null)}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
+        <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={backToHangar}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
       </section>
       <dialog className="credits-dialog" ref={creditsDialog} aria-labelledby="credits-heading"
         onKeyDown={event => {

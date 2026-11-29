@@ -82,6 +82,11 @@ node --test scripts/deploy-ftp.test.mjs
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
 - A teljesített pályák újrajátszhatók; a kreditek és hajófejlesztések megmaradnak.
+- Sikeres pályateljesítés után a hangár „KÜLDETÉS INDÍTÁSA” gombja a következő
+  pályát indítja, az utolsó pálya után pedig az utolsót ismétli. Ez korábbi pálya
+  újrajátszásakor is a ténylegesen teljesített pályát követi. Vereség vagy
+  megszakítás nem lépteti tovább az indítás célját; a pályalistából továbbra is
+  bármely feloldott pálya kiválasztható.
 - A régi, kétpályás mentések változatlanul betöltődnek. A korábban feloldott
   második pálya bossának legyőzése (újrajátszáskor is) megnyitja a harmadikat.
   A régi mentés nem jelölte külön a második boss teljesítését, ezért nem

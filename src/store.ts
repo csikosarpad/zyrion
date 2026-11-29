@@ -1,10 +1,11 @@
 import { create } from 'zustand';
 import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
 import { completedProgress, MAX_UPGRADE, purchase } from './game/rules.ts';
-import { GameRuleError, isLanguage, type Language, type TextKey } from './i18n.ts';
+import { GameRuleError, normalizeLanguage, type Language, type TextKey } from './i18n.ts';
 import { levels } from './game/levels.ts';
 
 const SAVE_KEY = 'zyrion.progress.v1';
+const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
 const initial: Progress = {
   credits: 0, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
 };
@@ -37,13 +38,18 @@ function load(): { progress: Progress; error: TextKey | null } {
 }
 
 function loadLanguage(): { language: Language; error: TextKey | null } {
+  let language: Language = 'hu-HU';
   try {
     const value = localStorage.getItem('zyrion.language');
-    if (value !== null && !isLanguage(value)) throw new Error('Invalid language preference.');
-    return { language: value ?? 'hu', error: null };
+    if (value === null) return { language, error: null };
+    const normalized = normalizeLanguage(value) ?? LEGACY_LANGUAGES[value];
+    if (!normalized) throw new Error('Invalid language preference.');
+    language = normalized;
+    if (value !== language) localStorage.setItem('zyrion.language', language);
+    return { language, error: null };
   } catch (error) {
     console.error('Zyrion language loading failed', error);
-    return { language: 'hu', error: 'settingsError' };
+    return { language, error: 'settingsError' };
   }
 }
 

@@ -1,8 +1,8 @@
 [
   {
     "id": 1,
-    "name": "Neonkikötő",
-    "biome": "ORBITÁLIS IPARI ZÓNA",
+    "name": { "hu": "Neonkikötő", "en": "Neon Harbor", "de": "Neonhafen" },
+    "biome": { "hu": "ORBITÁLIS IPARI ZÓNA", "en": "ORBITAL INDUSTRIAL ZONE", "de": "ORBITALE INDUSTRIEZONE" },
     "accent": 3594730,
     "backgroundColor": "#091422",
     "fleet": "harbor",
@@ -37,8 +37,8 @@
   },
   {
     "id": 2,
-    "name": "Ibolya-front",
-    "biome": "MÉLYŰRI ERŐD",
+    "name": { "hu": "Ibolya-front", "en": "Violet Front", "de": "Violette Front" },
+    "biome": { "hu": "MÉLYŰRI ERŐD", "en": "DEEP SPACE FORTRESS", "de": "FESTUNG IM TIEFEN WELTRAUM" },
     "accent": 11760895,
     "backgroundColor": "#160f24",
     "fleet": "fortress",
@@ -77,8 +77,8 @@
   },
   {
     "id": 3,
-    "name": "Smaragd-reaktor",
-    "biome": "REAKTORKOMPLEXUM",
+    "name": { "hu": "Smaragd-reaktor", "en": "Emerald Reactor", "de": "Smaragdreaktor" },
+    "biome": { "hu": "REAKTORKOMPLEXUM", "en": "REACTOR COMPLEX", "de": "REAKTORKOMPLEX" },
     "accent": 5559981,
     "backgroundColor": "#0b1c19",
     "fleet": "reactor",

@@ -5,8 +5,6 @@ const en: Translations = {
   headline1: 'The next', headline2: 'frontline', headline3: 'awaits you.',
   intro1: 'Break through the fleet. Defeat the Sentinel.', intro2: 'Build a stronger ship.',
   credits: 'AVAILABLE CREDITS', missions: 'MISSIONS', sectors: '{count} SECTORS',
-  level1: 'Neon Harbor', biome1: 'ORBITAL INDUSTRIAL ZONE', level2: 'Violet Front', biome2: 'DEEP SPACE FORTRESS',
-  level3: 'Emerald Reactor', biome3: 'REACTOR COMPLEX',
   locked: 'LOCKED', hangar: 'HANGAR', modules: 'MODULES',
   weapon: 'Plasma weapon', armor: 'Armor', generator: 'Shield generator', paint: 'PAINT',
   cyan: 'Cyan', violet: 'Violet', gold: 'Gold', skinLabel: '{color} paint', skinCost: ', 100 credits',

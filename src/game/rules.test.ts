@@ -3,13 +3,30 @@ import { test } from 'node:test';
 import { applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
-import { biomeName, format, languages, levelName, text } from '../i18n.ts';
+import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '../i18n.ts';
 import hu from '../locales/hu.ts';
 import en from '../locales/en.ts';
 import de from '../locales/de.ts';
-import { levels } from './levels.ts';
+import { isValidLevel, levels } from './levels.ts';
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan' };
+
+test('level validation rejects malformed or unordered wave schedules', () => {
+  const level = levels[0];
+  assert.ok(level);
+  const wave = level.waves[0];
+  assert.ok(wave);
+
+  assert.equal(isValidLevel(level), true);
+  assert.equal(isValidLevel(null), false);
+  assert.equal(isValidLevel({ ...level, terrain: null }), false);
+  assert.equal(isValidLevel({ ...level, duration: 0 }), false);
+  assert.equal(isValidLevel({ ...level, name: { hu: 'Pálya', en: '', de: 'Level' } }), false);
+  assert.equal(isValidLevel({ ...level, waves: [...level.waves].reverse() }), false);
+  assert.equal(isValidLevel({ ...level, waves: [{ ...wave, at: level.duration }] }), false);
+  assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 0 }] }), false);
+  assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
+});
 
 test('spectral rings catch swept crossings while their visible escape gap remains safe', () => {
   assert.equal(spectralWaveHits(-100, 0, -100, 0, 50, 150, 0), true);
@@ -262,34 +279,50 @@ test('continuous gate damage drains shield first at 90 per second and boss overf
 });
 
 test('English localization covers level names, formatted text, and errors', () => {
-  assert.equal(levelName('en', 1), 'Neon Harbor');
-  assert.equal(levelName('hu', 1), 'Neonkikötő');
-  assert.equal(levelName('en', 3), 'Emerald Reactor');
-  assert.equal(levelName('hu', 3), 'Smaragd-reaktor');
-  assert.equal(biomeName('en', 3), 'REACTOR COMPLEX');
-  assert.equal(format('en', 'sectors', { count: '03' }), '03 SECTORS');
-  assert.equal(format('en', 'skinLabel', { color: text('en', 'violet') }), 'Violet paint');
-  assert.equal(text('en', 'insufficientCredits'), 'Not enough credits.');
-  assert.throws(() => levelName('en', 4), /Locked or unknown level/);
+  const harbor = levels.find(level => level.id === 1);
+  const reactor = levels.find(level => level.id === 3);
+  assert.ok(harbor);
+  assert.ok(reactor);
+  assert.equal(levelName('en-US', harbor.name), 'Neon Harbor');
+  assert.equal(levelName('hu-HU', harbor.name), 'Neonkikötő');
+  assert.equal(levelName('en-US', reactor.name), 'Emerald Reactor');
+  assert.equal(levelName('hu-HU', reactor.name), 'Smaragd-reaktor');
+  assert.equal(biomeName('en-US', reactor.biome), 'REACTOR COMPLEX');
+  assert.equal(format('en-US', 'sectors', { count: '03' }), '03 SECTORS');
+  assert.equal(format('en-US', 'skinLabel', { color: text('en-US', 'violet') }), 'Violet paint');
+  assert.equal(text('en-US', 'insufficientCredits'), 'Not enough credits.');
 });
 
 test('German localization covers the HUD, formatted text and errors with matching placeholders', () => {
-  assert.equal(levelName('de', 1), 'Neonhafen');
-  assert.equal(levelName('de', 3), 'Smaragdreaktor');
-  assert.equal(text('de', 'hull'), 'PANZERUNG');
-  assert.equal(format('de', 'skinLabel', { color: text('de', 'violet') }), 'Lackierung: Violett');
-  assert.equal(format('de', 'result', { score: '1.234' }), 'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
-  assert.throws(() => levelName('de', 4), /Gesperrter oder unbekannter Level/);
+  const harbor = levels.find(level => level.id === 1);
+  const reactor = levels.find(level => level.id === 3);
+  assert.ok(harbor);
+  assert.ok(reactor);
+  assert.equal(levelName('de-DE', harbor.name), 'Neonhafen');
+  assert.equal(levelName('de-DE', reactor.name), 'Smaragdreaktor');
+  assert.equal(text('de-DE', 'hull'), 'PANZERUNG');
+  assert.equal(format('de-DE', 'skinLabel', { color: text('de-DE', 'violet') }), 'Lackierung: Violett');
+  assert.equal(format('de-DE', 'result', { score: '1.234' }), 'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
   const dictionaries = { hu, en, de };
   const source = new Map(Object.entries(hu));
-  for (const language of languages) {
-    for (const [key, value] of Object.entries(dictionaries[language])) {
+  for (const [language, dictionary] of Object.entries(dictionaries)) {
+    for (const [key, value] of Object.entries(dictionary)) {
       const placeholders = value.match(/\{[^}]+\}/g)?.sort() ?? [];
       const original = source.get(key);
       assert.ok(original);
       assert.deepEqual(placeholders, original.match(/\{[^}]+\}/g)?.sort() ?? [], `${language}.${key}`);
     }
   }
+});
+
+test('locale tags are canonical BCP 47 values with explicit casing', () => {
+  assert.deepEqual(languages, ['hu-HU', 'en-US', 'de-DE']);
+  assert.equal(isLanguage('en-US'), true);
+  assert.equal(isLanguage('en-us'), false);
+  assert.equal(normalizeLanguage('en-us'), 'en-US');
+  assert.equal(normalizeLanguage('de-DE'), 'de-DE');
+  assert.equal(normalizeLanguage('en-GB'), null);
+  assert.equal(normalizeLanguage('invalid_locale'), null);
 });
 
 test('store saves rewards, boss completion, upgrades, and selected skins', async () => {
@@ -303,7 +336,8 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
   });
   try {
     const { useGameStore } = await import('../store.ts');
-    assert.equal(useGameStore.getState().language, 'de');
+    assert.equal(useGameStore.getState().language, 'de-DE');
+    assert.equal(data.get('zyrion.language'), 'de-DE');
     useGameStore.getState().reward(500);
     useGameStore.getState().finish({ won: false, level: 1, score: 1000 });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
@@ -332,12 +366,12 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
     assert.deepEqual(newModule.useGameStore.getState().progress, thirdLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
-    useGameStore.getState().setLanguage('en');
-    assert.equal(data.get('zyrion.language'), 'en');
-    assert.equal(useGameStore.getState().language, 'en');
-    useGameStore.getState().setLanguage('de');
-    assert.equal(data.get('zyrion.language'), 'de');
-    assert.equal(useGameStore.getState().language, 'de');
+    useGameStore.getState().setLanguage('en-US');
+    assert.equal(data.get('zyrion.language'), 'en-US');
+    assert.equal(useGameStore.getState().language, 'en-US');
+    useGameStore.getState().setLanguage('de-DE');
+    assert.equal(data.get('zyrion.language'), 'de-DE');
+    assert.equal(useGameStore.getState().language, 'de-DE');
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage');
   }

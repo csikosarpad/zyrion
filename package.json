@@ -6,7 +6,7 @@
   "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build --base=./",
+    "build": "tsc --noEmit -p tsconfig.app.json && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --experimental-strip-types --test src/game/rules.test.ts",
     "deploy:ftp": "pnpm run build && node scripts/deploy-ftp.mjs",

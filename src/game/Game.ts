@@ -10,7 +10,7 @@ import { EnergyGates } from './EnergyGates';
 import { SpectralWaves } from './SpectralWaves';
 import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
 import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
@@ -75,7 +75,7 @@ export class Game {
   private resizeObserver: ResizeObserver | null = null;
   private abort = new AbortController();
 
-  constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu') {
+  constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu-HU') {
     this.host = host;
     this.level = level;
     this.progress = { ...progress };
@@ -134,7 +134,7 @@ export class Game {
       this.bulletLayer.addChild(sprite);
       return { active: false, kind: 'playerPlasma', sprite, glow, hostile: false, damage: 0, vx: 0, vy: 0, previousX: 0, previousY: 0 };
     });
-    this.enemies = new Pool(40, () => {
+    this.enemies = new Pool(MAX_ENEMY_POOL_SIZE, () => {
       const sprite = new Sprite(enemyTexture);
       sprite.anchor.set(0.5);
       sprite.rotation = Math.PI;
@@ -378,7 +378,7 @@ export class Game {
   private updateHud(): void {
     const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
     this.hud?.update({
-      score: this.score, level: this.level.id, weaponTier: this.progress.weapon,
+      score: this.score, levelName: this.level.name, weaponTier: this.progress.weapon,
       countdown: this.level.duration - this.elapsed, phase: this.phase, won: this.outroWon,
       player: this.defense, boss: boss ?? null,
     }, this.language);

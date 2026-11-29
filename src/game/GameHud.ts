@@ -125,7 +125,7 @@ export class GameHud {
 
   update(state: GameHudState, language: Language): void {
     this.score.textContent = `${text(language, 'score')} ${String(state.score).padStart(6, '0')}`;
-    this.level.textContent = levelName(language, state.level).toUpperCase();
+    this.level.textContent = levelName(language, state.levelName).toUpperCase();
     this.weapon.textContent = `${text(language, 'plasma')} MK.${state.weaponTier + 1}`;
     this.phase.textContent = state.phase === 'waves'
       ? `${text(language, 'bossCountdown')}: ${Math.max(0, Math.ceil(state.countdown))}s`

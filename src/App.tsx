@@ -11,9 +11,11 @@ import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-stat
 import type { ShotSound } from './types/weapon';
 import { MAX_UPGRADE, upgradePrice } from './game/rules';
 import { useGameStore } from './store';
-import { biomeName, format, languages, levelName, locales, text, type Language, type TextKey } from './i18n';
+import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from './i18n';
 
-const sourceNotes: Record<Language, string> = { hu: sourceNotesHu, en: sourceNotesEn, de: sourceNotesDe };
+const sourceNotes: Record<Language, string> = {
+  'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
+};
 
 interface GameViewProps {
   level: Level;
@@ -81,7 +83,6 @@ export function App() {
   const audio = useRef<AudioManager | null>(null);
   const creditsDialog = useRef<HTMLDialogElement>(null);
   const t = (key: TextKey) => text(language, key);
-  const locale = locales[language];
   const playShot = useCallback((sound: ShotSound) => audio.current?.playShot(sound), []);
   const playGate = useCallback((active: boolean) => audio.current?.setGateActive(active), []);
   const toggleSound = useCallback(() => {
@@ -140,13 +141,13 @@ export function App() {
           <a className="brand" href="./" aria-label={t('home')}>ZYR<span>I</span>ON<span className="brand-dot">.</span></a>
           <div className="language-switch" role="group" aria-label={t('languageLabel')}>
             {languages.map(value => <button key={value} aria-pressed={language === value}
-              onClick={() => setLanguage(value)}>{value.toUpperCase()}</button>)}
+              onClick={() => setLanguage(value)}>{languageLabels[value]}</button>)}
           </div>
         </div>
         <div className="eyebrow">{t('program')}</div>
         <h1>{t('headline1')}<br />{t('headline2')}<br /><em>{t('headline3')}</em></h1>
         <p className="intro">{t('intro1')}<br />{t('intro2')}</p>
-        <div className="wallet"><span>{t('credits')}</span><strong>{progress.credits.toLocaleString(locale)} <small>CR</small></strong></div>
+        <div className="wallet"><span>{t('credits')}</span><strong>        {progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
         <section aria-label={t('missions')}>
           <div className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></div>
           {levels.map(level => {
@@ -154,7 +155,7 @@ export function App() {
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
-              <span><strong>{levelName(language, level.id)}</strong><small>{biomeName(language, level.id)}</small></span>
+              <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small></span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
             </button>;
           })}
@@ -204,7 +205,7 @@ export function App() {
           {run && (result || engineError) && <div className="result-overlay">
             <div className="eyebrow">{t(engineError ? 'systemError' : result?.won ? 'sectorCleared' : 'disconnected')}</div>
             <h2>{t(engineError ? 'launchFailed' : result?.won ? 'victory' : 'defeat')}</h2>
-            <p>{engineError ? t(engineError) : format(language, 'result', { score: result?.score.toLocaleString(locale) ?? '0' })}</p>
+            <p>{engineError ? t(engineError) : format(language, 'result', { score: result?.score.toLocaleString(language) ?? '0' })}</p>
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>

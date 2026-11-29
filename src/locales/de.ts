@@ -5,8 +5,6 @@ const de: Translations = {
   headline1: 'Die nächste', headline2: 'Frontlinie', headline3: 'wartet auf dich.',
   intro1: 'Durchbrich die Flotte. Besiege den Sentinel.', intro2: 'Baue ein stärkeres Schiff.',
   credits: 'VERFÜGBARE CREDITS', missions: 'MISSIONEN', sectors: '{count} SEKTOREN',
-  level1: 'Neonhafen', biome1: 'ORBITALE INDUSTRIEZONE', level2: 'Violette Front', biome2: 'FESTUNG IM TIEFEN WELTRAUM',
-  level3: 'Smaragdreaktor', biome3: 'REAKTORKOMPLEX',
   locked: 'GESPERRT', hangar: 'HANGAR', modules: 'MODULE',
   weapon: 'Plasmawaffe', armor: 'Panzerung', generator: 'Schildgenerator', paint: 'LACKIERUNG',
   cyan: 'Cyan', violet: 'Violett', gold: 'Gold', skinLabel: 'Lackierung: {color}', skinCost: ', 100 Credits',

@@ -51,7 +51,7 @@ export interface DefenseState {
 
 export interface GameHudState {
   score: number;
-  level: number;
+  levelName: LocalizedText;
   weaponTier: number;
   countdown: number;
   phase: RunPhase;
@@ -60,10 +60,16 @@ export interface GameHudState {
   boss: DefenseState | null;
 }
 
+export interface LocalizedText {
+  hu: string;
+  en: string;
+  de: string;
+}
+
 export interface Level {
   id: number;
-  name: string;
-  biome: string;
+  name: LocalizedText;
+  biome: LocalizedText;
   accent: number;
   backgroundColor: string;
   fleet: EnemyFleet;

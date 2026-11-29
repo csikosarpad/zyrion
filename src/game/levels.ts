@@ -1,34 +1,80 @@
 import levelData from './levels.json' with { type: 'json' };
 import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
-import { WIDTH } from './rules.ts';
-import { enemyFleetKinds, enemyVariantKinds } from '../types/enemy.ts';
+import { MAX_ENEMY_POOL_SIZE, WIDTH } from './rules.ts';
+import { enemyFleetKinds, enemyVariantKinds, type EnemyFleet } from '../types/enemy.ts';
 
-function isLevel(value: (typeof levelData)[number]): value is Level {
-  return /^#[0-9a-f]{6}$/i.test(value.backgroundColor)
-    && enemyFleetKinds.some(fleet => fleet === value.fleet)
-    && terrainFloorKinds.some(floor => floor === value.terrain.floor)
-    && (value.terrain.decorations === 'clouds'
-      ? value.terrain.props.length === 0 && value.terrain.structures.length === 0
-      : value.terrain.decorations === 'props' && value.terrain.props.length > 0 && value.terrain.structures.length === 6)
-    && value.terrain.props.every(name => terrainPropKinds.some(kind => kind === name))
-    && value.terrain.structures.every(name => terrainStructureKinds.some(kind => kind === name))
-    && value.waves.every(wave => {
-      const variant = 'variant' in wave ? wave.variant : undefined;
-      return (wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'turret')
-        && (variant === undefined || (value.fleet === 'reactor'
-          && enemyVariantKinds.some(kind => kind === variant)
-          && wave.kind === (variant === 'dart' ? 'scout' : 'fighter')));
-    })
-    && value.gates.every((gate, index) =>
-      (gate.mode === 'constant' || gate.mode === 'periodic')
-      && Number.isFinite(gate.at) && gate.at >= 0 && gate.at < value.duration
-      && Number.isFinite(gate.left) && Number.isFinite(gate.right)
-      && gate.left >= 32 && gate.right <= WIDTH - 32 && gate.left < gate.right
-      && (gate.mode !== 'constant' || gate.right - gate.left + 68 <= WIDTH * 0.6)
-      && (index === 0 || gate.at >= (value.gates[index - 1]?.at ?? 0)));
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value);
+
+function isWave(value: unknown, fleet: EnemyFleet, duration: number): value is Level['waves'][number] {
+  if (!isRecord(value) || !isFiniteNumber(value.at) || value.at < 0 || value.at >= duration
+    || !isFiniteNumber(value.count) || !Number.isInteger(value.count)
+    || value.count < 1 || value.count > MAX_ENEMY_POOL_SIZE
+    || (value.kind !== 'scout' && value.kind !== 'fighter' && value.kind !== 'turret')) return false;
+
+  const variant = value.variant;
+  return variant === undefined || (fleet === 'reactor'
+    && enemyVariantKinds.some(kind => kind === variant)
+    && value.kind === (variant === 'dart' ? 'scout' : 'fighter'));
 }
 
-export const levels: Level[] = levelData.filter(isLevel);
+function isLocalizedText(value: unknown): value is Level['name'] {
+  return isRecord(value)
+    && ['hu', 'en', 'de'].every(language =>
+      typeof value[language] === 'string' && value[language].trim().length > 0);
+}
+
+function isGate(value: unknown, duration: number): value is Level['gates'][number] {
+  if (!isRecord(value) || (value.mode !== 'constant' && value.mode !== 'periodic')
+    || !isFiniteNumber(value.at) || value.at < 0 || value.at >= duration
+    || !isFiniteNumber(value.left) || !isFiniteNumber(value.right)
+    || value.left < 32 || value.right > WIDTH - 32 || value.left >= value.right) return false;
+
+  return value.mode !== 'constant' || value.right - value.left + 68 <= WIDTH * 0.6;
+}
+
+export function isValidLevel(value: unknown): value is Level {
+  if (!isRecord(value) || !isRecord(value.terrain)) return false;
+  const terrain = value.terrain;
+  const fleet = enemyFleetKinds.find(kind => kind === value.fleet);
+  const duration = value.duration;
+
+  if (!fleet || !isFiniteNumber(value.id) || !Number.isInteger(value.id) || value.id < 1
+    || !isLocalizedText(value.name) || !isLocalizedText(value.biome)
+    || !isFiniteNumber(value.accent) || !Number.isInteger(value.accent) || value.accent < 0 || value.accent > 0xffffff
+    || typeof value.backgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(value.backgroundColor)
+    || !isFiniteNumber(duration) || duration <= 0
+    || !isFiniteNumber(value.bossHealth) || value.bossHealth <= 0
+    || !Array.isArray(terrain.props) || !Array.isArray(terrain.structures)
+    || !Array.isArray(value.waves) || !Array.isArray(value.gates)
+    || !terrainFloorKinds.some(floor => floor === terrain.floor)
+    || !terrain.props.every(name => terrainPropKinds.some(kind => kind === name))
+    || !terrain.structures.every(name => terrainStructureKinds.some(kind => kind === name))) return false;
+
+  if (terrain.decorations === 'clouds') {
+    if (terrain.props.length !== 0 || terrain.structures.length !== 0) return false;
+  } else if (terrain.decorations !== 'props' || terrain.props.length === 0 || terrain.structures.length !== 6) {
+    return false;
+  }
+
+  let previousWaveAt = -Infinity;
+  for (const wave of value.waves) {
+    if (!isWave(wave, fleet, duration) || wave.at < previousWaveAt) return false;
+    previousWaveAt = wave.at;
+  }
+
+  let previousGateAt = -Infinity;
+  for (const gate of value.gates) {
+    if (!isGate(gate, duration) || gate.at < previousGateAt) return false;
+    previousGateAt = gate.at;
+  }
+  return true;
+}
+
+export const levels: Level[] = levelData.filter(isValidLevel);
 if (levels.length === 0 || levels.length !== levelData.length || levels.some((level, index) => level.id !== index + 1)) {
   throw new Error('Invalid level data.');
 }

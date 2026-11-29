@@ -97,7 +97,9 @@ node --test scripts/deploy-ftp.test.mjs
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;
   az animációt a Pixi delta idő alapú ciklusa kezeli.
 - A HU / EN / DE gombokkal a teljes felület és a játék HUD-ja nyelvet vált; a választás
-  megmarad a böngészőben. Pályamenet közben a nyelvváltás nem indítja újra a játékot.
+  `hu-HU`, `en-US` vagy `de-DE` BCP 47 címkeként marad meg a böngészőben.
+  A régi `hu`, `en` és `de` értékek betöltéskor automatikusan migrálódnak.
+  Pályamenet közben a nyelvváltás nem indítja újra a játékot.
 - A zene automatikusan indul, ha a böngésző engedélyezi; egyébként az első
   kattintás vagy billentyűnyomás oldja fel a hangindítást. A hangok az M
   billentyűvel vagy a hanggombbal némíthatók. A zene és az effektek hangereje külön állítható.
@@ -116,6 +118,8 @@ típusbiztos fordítási szerződést; az angol és német szótárnak minden ku
 Az ellenséghullámokat a [levels.json](./src/game/levels.json) definiálja.
 A [levels.ts](./src/game/levels.ts) közösen ellenőrzi és exportálja a pályalistát;
 a menü, a mentés és a továbbjutás ennek elemszámát használja.
+A pályanevek és biomnevek pályánként tartalmazzák a magyar, angol és német szöveget,
+ezért új pálya felvétele nem igényel azonosítóhoz kötött fordítási táblát.
 
 A [plan](./plan) gameplay-képei vizuális referenciák; a hajó- és tereptárgyképekből
 előkészített PNG-atlaszok adják a hajók, ágyúk, terepdekorációk és pajzs grafikáját.

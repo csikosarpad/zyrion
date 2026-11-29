@@ -3,8 +3,6 @@ const hu = {
   headline1: 'A következő', headline2: 'frontvonal', headline3: 'rád vár.',
   intro1: 'Törd át a flottát. Győzd le a Sentinelt.', intro2: 'Építs egy erősebb hajót.',
   credits: 'RENDELKEZÉSRE ÁLLÓ KREDIT', missions: 'KÜLDETÉSEK', sectors: '{count} SZEKTOR',
-  level1: 'Neonkikötő', biome1: 'ORBITÁLIS IPARI ZÓNA', level2: 'Ibolya-front', biome2: 'MÉLYŰRI ERŐD',
-  level3: 'Smaragd-reaktor', biome3: 'REAKTORKOMPLEXUM',
   locked: 'ZÁROLT', hangar: 'HANGÁR', modules: 'MODULOK',
   weapon: 'Plazmafegyver', armor: 'Páncélzat', generator: 'Pajzsgenerátor', paint: 'FESTÉS',
   cyan: 'Cián', violet: 'Ibolya', gold: 'Arany', skinLabel: '{color} festés', skinCost: ', 100 kredit',

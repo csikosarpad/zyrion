@@ -6,6 +6,7 @@ import { GameRuleError } from '../i18n.ts';
 export const WIDTH = 720;
 export const HEIGHT = 1280;
 export const MAX_UPGRADE = 4;
+export const MAX_ENEMY_POOL_SIZE = 40;
 export const TERRAIN_SCROLL_SPEED = 2.2;
 export const GATE_DAMAGE_PER_SECOND = 90;
 export const BOSS_CONTACT_DAMAGE_PER_SECOND = 90;

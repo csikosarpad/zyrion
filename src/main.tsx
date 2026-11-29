@@ -1,7 +1,34 @@
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+import { loadLevelCatalog } from './game/levels';
+import { normalizeLanguage, text, type Language } from './i18n';
 import './style.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root.');
-createRoot(root).render(<App />);
+const appRoot = createRoot(root);
+
+async function start(): Promise<void> {
+  let loadingLevels = true;
+  try {
+    await loadLevelCatalog(`${import.meta.env.BASE_URL}levels.json`);
+    loadingLevels = false;
+    const { App } = await import('./App');
+    appRoot.render(<App />);
+  } catch (error) {
+    console.error('Zyrion startup failed', error);
+    let language: Language = 'hu-HU';
+    try {
+      const saved = localStorage.getItem('zyrion.language');
+      language = normalizeLanguage(saved) ?? (saved === 'en' ? 'en-US' : saved === 'de' ? 'de-DE' : 'hu-HU');
+    } catch (storageError) {
+      console.error('Zyrion language loading failed', storageError);
+    }
+    appRoot.render(<main className="startup-error" role="alert">
+      <h1>{text(language, 'systemError')}</h1>
+      <p>{text(language, loadingLevels ? 'levelLoadError' : 'appLoadError')}</p>
+      <button className="primary" onClick={() => window.location.reload()}>{text(language, 'retry')}</button>
+    </main>);
+  }
+}
+
+void start();

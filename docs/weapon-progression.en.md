@@ -30,7 +30,7 @@ earlier levels easier to replay without making later boss fights too short.
   the current reload state does not reduce the displayed rating.
 
 Sources: [weapon and scaling rules](../src/game/rules.ts),
-[levels](../src/game/levels.json), [progress type](../src/types/game-state.ts).
+[levels](../public/levels.json), [progress type](../src/types/game-state.ts).
 
 ## Why raising the maximum alone is insufficient
 

@@ -15,6 +15,7 @@
 - A teljes felület, a játék HUD-ja és a hibaüzenetek támogassák a magyar, angol és német nyelvet. A szótárak külön `src/locales/hu.ts`, `en.ts` és `de.ts` fájlokban legyenek, azonos típusbiztos kulcsokkal és helyőrzőkkel. A nyelvválasztás maradjon meg, és pályamenet közben is váltható legyen újraindítás nélkül.
 - A játék tömörített hangfájlokat használjon, az eredetik megőrzésével. A `src/assets/licenses.hu.txt`, `src/assets/licenses.en.txt` és `src/assets/licenses.de.txt` kerüljön az éles buildbe; a stáblista az aktuális nyelv teljes alkotói és forrásjegyzékét mutassa, nyelvváltáskor azonnal frissítve.
 - A megtervezett pályákat és ellenséghullámokat JSON-ban definiáld; a szerkesztéshez használható a Tiled.
+- Az ellenőrzött `public/levels.json` kampányt az előrehaladás store importja előtt töltsd be. FTP-telepítéskor az explicit frissítés kivételével őrizd meg a szerveren szerkesztett kampányt; meglévő pályaazonosítót ne számozz át.
 
 ## Pályák és előrehaladás
 - A játék több pályából áll. Minden pálya végén egy főellenfél vár, akit le kell győzni a pálya teljesítéséhez és a következő pálya feloldásához.

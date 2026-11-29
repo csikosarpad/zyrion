@@ -1,4 +1,3 @@
-import levelData from './levels.json' with { type: 'json' };
 import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
 import { MAX_ENEMY_POOL_SIZE, WIDTH } from './rules.ts';
 import { enemyFleetKinds, enemyVariantKinds, type EnemyFleet } from '../types/enemy.ts';
@@ -74,7 +73,24 @@ export function isValidLevel(value: unknown): value is Level {
   return true;
 }
 
-export const levels: Level[] = levelData.filter(isValidLevel);
-if (levels.length === 0 || levels.length !== levelData.length || levels.some((level, index) => level.id !== index + 1)) {
-  throw new Error('Invalid level data.');
+export function validateLevelCatalog(data: unknown): Level[] {
+  if (!Array.isArray(data) || data.length === 0) throw new Error('Level catalog must be a non-empty array.');
+  const result: Level[] = [];
+  for (const [index, value] of data.entries()) {
+    if (!isValidLevel(value)) throw new Error(`Invalid level at index ${index} (expected id ${index + 1}).`);
+    if (value.id !== index + 1) throw new Error(`Level at index ${index} must have id ${index + 1}.`);
+    result.push(value);
+  }
+  return result;
+}
+
+export const levels: Level[] = [];
+
+export async function loadLevelCatalog(url: string): Promise<void> {
+  const response = await fetch(url, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Level catalog request failed: HTTP ${response.status}.`);
+  const parsed: unknown = await response.json();
+  const validated = validateLevelCatalog(parsed);
+  levels.length = 0;
+  for (const level of validated) levels.push(level);
 }

@@ -5,6 +5,7 @@
 //   pnpm run deploy:ftp:only         feltöltés a meglévő dist/-ből
 //   ... -- --dry-run                 csak kiírja, mit töltene fel / törölne
 //   ... -- --prune-assets            a feltöltés után törli a régi assets/ fájlokat
+//   ... -- --update-levels           a meglévő szerveres pályalistát is felülírja
 //
 // Beállítások: .env.deploy.local (minta: .env.deploy.example) vagy környezeti változók.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -24,8 +25,9 @@ const HASHED_NAME = /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/;
 const args = new Set(argv.slice(2).filter((arg) => arg !== "--"));
 const dryRun = args.has("--dry-run");
 const pruneAssets = args.has("--prune-assets");
+const updateLevels = args.has("--update-levels");
 for (const arg of args) {
-  if (arg !== "--dry-run" && arg !== "--prune-assets") fail(`Ismeretlen kapcsoló: ${arg}`);
+  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels") fail(`Ismeretlen kapcsoló: ${arg}`);
 }
 
 function fail(message) {
@@ -171,6 +173,11 @@ async function main() {
     let bytes = 0;
     for (const file of files) {
       const remoteSize = existing.get(file.dir)?.get(file.name);
+      if (file.rel === "levels.json" && listings.get(target)?.some(entry => entry.name === "levels.json") && !updateLevels) {
+        console.log("Meglévő szerveres levels.json megtartva (felülírás: --update-levels).");
+        skipped += 1;
+        continue;
+      }
       if (HASHED_NAME.test(file.name) && remoteSize === file.size) {
         skipped += 1;
         continue;

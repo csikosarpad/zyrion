@@ -30,7 +30,7 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
   adjuk össze; az újratöltés pillanatnyi állapota nem csökkenti ezt a kijelzést.
 
 Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
-[pályák](../src/game/levels.json), [előrehaladás típusa](../src/types/game-state.ts).
+[pályák](../public/levels.json), [előrehaladás típusa](../src/types/game-state.ts).
 
 ## Miért nem elég a maximumot átírni?
 

@@ -7,7 +7,10 @@ import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage,
 import hu from '../locales/hu.ts';
 import en from '../locales/en.ts';
 import de from '../locales/de.ts';
-import { isValidLevel, levels } from './levels.ts';
+import levelData from '../../public/levels.json' with { type: 'json' };
+import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from './levels.ts';
+
+levels.push(...validateLevelCatalog(levelData));
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 
@@ -21,11 +24,37 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel(null), false);
   assert.equal(isValidLevel({ ...level, terrain: null }), false);
   assert.equal(isValidLevel({ ...level, duration: 0 }), false);
+  assert.equal(isValidLevel({ ...level, fleet: 'unknown' }), false);
   assert.equal(isValidLevel({ ...level, name: { hu: 'Pálya', en: '', de: 'Level' } }), false);
   assert.equal(isValidLevel({ ...level, waves: [...level.waves].reverse() }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, at: level.duration }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 0 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
+  assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
+});
+
+test('external campaigns validate atomically before replacing the shared level list', async t => {
+  const previous = [...levels];
+  const fourth = { ...structuredClone(previous[2]), id: 4 };
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([...previous, fourth])));
+  try {
+    await loadLevelCatalog('./levels.json');
+    assert.equal(levels.length, 4);
+    assert.equal(levels[3]?.id, 4);
+    assert.deepEqual(request.mock.calls[0]?.arguments, ['./levels.json', { cache: 'no-store' }]);
+    request.mock.mockImplementation(async () => new Response(JSON.stringify([previous[0], { ...fourth, id: 3 }])));
+    await assert.rejects(loadLevelCatalog('./levels.json'), /id 2/);
+    assert.equal(levels.length, 4);
+    request.mock.mockImplementation(async () => new Response('unavailable', { status: 503 }));
+    await assert.rejects(loadLevelCatalog('./levels.json'), /503/);
+    request.mock.mockImplementation(async () => new Response('<html>'));
+    await assert.rejects(loadLevelCatalog('./levels.json'), SyntaxError);
+    assert.equal(levels.length, 4);
+    assert.throws(() => validateLevelCatalog([]), /non-empty/);
+    assert.throws(() => validateLevelCatalog([previous[0], { ...fourth, fleet: 'unknown' }]), /index 1/);
+  } finally {
+    levels.splice(0, levels.length, ...previous);
+  }
 });
 
 test('fixed spectral spokes leave equally spaced gaps that widen with the expanding blast', () => {

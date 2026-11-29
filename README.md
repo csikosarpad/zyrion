@@ -51,6 +51,7 @@ pnpm run deploy:ftp
 pnpm run deploy:ftp:only
 pnpm run deploy:ftp:only --dry-run
 pnpm run deploy:ftp --prune-assets
+pnpm run deploy:ftp --update-levels
 ```
 
 Az első parancs buildel is, a második a meglévő buildet tölti fel.
@@ -58,6 +59,8 @@ A `--dry-run` kapcsolódik és listázza a szervert, de nem módosítja.
 Alapértelmezésben nincs törlés; a `--prune-assets` csak a cél `assets` mappájának
 elavult fájljait törli. Az `api`, `lib`, `config.php` és `.htaccess` nem írható felül.
 Az assetek a HTML előtt töltődnek fel, a változatlan hash-elt fájlokat kihagyja.
+A már létező szerveres `levels.json` normál telepítéskor megmarad; a
+`--update-levels` kifejezetten felülírja a buildelt helyi változattal.
 A célmappa utolsó eleme kizárólag `zyrion` lehet. A sikeres feltöltés után
 a script ellenőrzi az élő `index.html` tartalmát. A Vite relatív asset-URL-jei
 miatt a build alkönyvtárban is működik.
@@ -189,11 +192,90 @@ Az önálló nyelvi szótárak a [hu.ts](./src/locales/hu.ts), [en.ts](./src/loc
 és [de.ts](./src/locales/de.ts) fájlokban vannak; a közös segédfüggvények az
 [i18n.ts](./src/i18n.ts) fájlban maradnak. A magyar szótár kulcsai adják a
 típusbiztos fordítási szerződést; az angol és német szótárnak minden kulcsot tartalmaznia kell.
-Az ellenséghullámokat a [levels.json](./src/game/levels.json) definiálja.
+Az ellenséghullámokat a [levels.json](./public/levels.json) definiálja.
 A [levels.ts](./src/game/levels.ts) közösen ellenőrzi és exportálja a pályalistát;
 a menü, a mentés és a továbbjutás ennek elemszámát használja.
 A pályanevek és biomnevek pályánként tartalmazzák a magyar, angol és német szöveget,
 ezért új pálya felvétele nem igényel azonosítóhoz kötött fordítási táblát.
+
+## Pályák szerkesztése build nélkül
+
+A kampány egyetlen, a szerverről indításkor letöltött `levels.json` tömb.
+A build a [helyi példányt](./public/levels.json) a `dist/levels.json` fájlba másolja;
+éles üzemben a játék `index.html` fájlja melletti szerveres példányt használja.
+A böngésző nem ír a szerverre: a fájlt az üzemeltető tölti fel. A betöltés
+`no-store` kéréssel történik; futó játék nem változik, az új adat oldalfrissítéskor
+érvényes. Ügyelj arra is, hogy a szerver/CDN ne szolgáljon ki régi fájlt.
+
+1. Töltsd le a jelenlegi szerveres `levels.json` fájlt, és őrizz meg róla
+   külön biztonsági másolatot. Szerkeszd a másolatot UTF-8 JSON-ként.
+2. Új, negyedik pályához másold le a harmadik teljes objektumot a tömb végére,
+   állítsd az `id` értékét 4-re, és módosítsd a `name` és `biome` mindhárom
+   (`hu`, `en`, `de`) szövegét, majd a kívánt mezőket. Az első három ID
+   maradjon változatlan; minden ID 1-től folyamatos és sorrendezett legyen.
+3. A projekt könyvtárában ellenőrizd a szerkesztett fájlt:
+
+   ```sh
+   pnpm run validate:levels -- "C:\utvonal\levels.json"
+   ```
+
+   Paraméter nélkül a helyi `public/levels.json` ellenőrződik. A parancs ugyanazt
+   a validátort használja, mint a játék; hibán nem nulla kilépési kódot ad.
+   A sorszám és az elvárt ID segít megkeresni a hibás pályát.
+4. Csak sikeres ellenőrzés után töltsd fel a fájlt az éles `index.html` mellé,
+   lehetőleg előbb ideiglenes néven, majd atomi átnevezéssel. Frissítsd az oldalt,
+   és ellenőrizd a listát és a pályát. Hibánál állítsd vissza a mentett példányt.
+   A deploy alapból nem írja felül a szerveren szerkesztett kampányt; a
+   `--update-levels` csak szándékos felülíráshoz való.
+
+Meglévő pályát is így módosíthatsz, de a mentések numerikus pályaazonosítót
+tárolnak: meglévő ID-t ne számozz át, ne használj új pályához, és ne törölj.
+Ha a lista rövidebb a már feloldott szintnél, a mentés érvénytelenként jelenik
+meg és nem íródik felül; a teljes kampány visszaállítása szükséges.
+Hiányzó, hibás vagy nem elérhető fájlnál lokalizált indítási hiba és újrapróbálás
+jelenik meg, a mentés érintetlen marad.
+
+### A JSON mezői
+
+- `name`, `biome`: nem üres magyar, angol és német szöveg; `accent`:
+  egész RGB-szín 0 és 16777215 között; `backgroundColor`: `#RRGGBB`.
+- `fleet`: `harbor`, `fortress` vagy `reactor`; az adott készlet a kis
+  ellenségeket, a lövegeket és a boss kinézetét és támadásait is meghatározza.
+- `terrain.floor`: `industrial`, `ice` vagy `lava`. `props` dekorációnál a
+  `props` nem üres, a `structures` pontosan hat elemet tartalmaz; `clouds`
+  esetén mindkettő üres. Az engedélyezett nevek a
+  [típusokban](./src/types/game-state.ts) és a mintában szerepelnek.
+- `duration`: pozitív másodperc a boss megérkezéséig; `bossHealth`: pozitív
+  boss-alappáncél (a pajzs és a skálázás játéklogika). A kis hajók ereje a
+  pályaszámmal és az eltelt idővel is nő.
+- `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
+  `fighter` vagy `turret`. Az idő nemnegatív és kisebb a `duration` értékénél.
+  Csak `reactor` esetén adható `variant`: scouthoz `dart`, fighterhez `winged`
+  vagy `gunship`.
+- `gates`: időrendi `at`, `left`, `right`, `mode`: `constant` vagy `periodic`.
+  A szélek 32–688 közötti virtuális koordináták, `left < right`; az állandó
+  kapu teljes szélessége a pólusokkal együtt legfeljebb 432 pixel
+  (`right - left + 68 <= 432`). Az idő itt is kisebb a pálya hosszánál.
+
+### Új ellenség vagy boss fejlesztése
+
+A JSON meglévő készleteket kombinál, nem definiál új AI-t, fegyvert, sprite-ot
+vagy bossviselkedést. Ezekhez kódmódosítás és új build kell:
+
+1. Bővítsd az [ellenségtípusokat](./src/types/enemy.ts), a
+   [pályatípust](./src/types/game-state.ts) és a [validátort](./src/game/levels.ts);
+   új mezőknél gondoskodj a régi JSON-ok kompatibilitásáról.
+2. Állítsd be a fegyvereket, mozgást, sebzést és bossmintákat a
+   [szabályokban](./src/game/rules.ts); a speciális hullámok a
+   [SpectralWaves](./src/game/SpectralWaves.ts), a játékbeli létrehozás és
+   bossmozgás a [Game](./src/game/Game.ts) része.
+3. Az új képeket a [sprite-előkészítővel](./scripts/prepare_sprites.py)
+   alakítsd át és az atlaszokat a [SpriteAssets](./src/game/SpriteAssets.ts)
+   betöltéséhez, medencéihez és a megfelelő megjelenítéshez kapcsold. Új hanghoz
+   a hangkezelést és a három nyelvű forrásmegjelölést is frissítsd.
+4. Adj célzott validációs, harci és mentési teszteket, ellenőrizd a három
+   nyelvet, futtasd a teszteket és a buildet. A deploy megőrzi a régi szerveres
+   JSON-t, ezért az új sémát használó kampányt külön, ellenőrzötten telepítsd.
 
 A [plan](./plan) gameplay-képei vizuális referenciák; a hajó- és tereptárgyképekből
 előkészített PNG-atlaszok adják a hajók, ágyúk, terepdekorációk és pajzs grafikáját.
@@ -383,7 +465,7 @@ nem igényel képkockánként létrehozott filtert.
 - Plazma: lassabb, nagyobb, lila lövedék; nehéz plazma: nagy narancsszínű lövedék.
 - Flak: sárga, kerek légvédelmi lövedék.
 
-Az ellenfélkészletet a [levels.json](./src/game/levels.json) `fleet` mezője választja,
+Az ellenfélkészletet a [levels.json](./public/levels.json) `fleet` mezője választja,
 amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások a
 [rules.ts](./src/game/rules.ts) típusos konfigurációjából származnak.
 

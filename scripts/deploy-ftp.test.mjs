@@ -25,7 +25,8 @@ function run(args = [], overrides = {}) {
         if (path === '/public_html') return process.env.TEST_NEW_TARGET === 'true'
           ? [] : [{ name: 'zyrion', isDirectory: true }];
         if (path === '/public_html/zyrion')
-          return [{ name: 'assets', isDirectory: true }, { name: 'index.html', isFile: true, size: 1 }];
+          return [{ name: 'assets', isDirectory: true }, { name: 'index.html', isFile: true, size: 1 },
+            { name: 'levels.json', isFile: true, size: 20 }];
         if (path === '/public_html/zyrion/assets')
           return [{ name: ${JSON.stringify(unchanged)}, isFile: true, size: ${size} },
             { name: 'old-build.js', isFile: true, size: 1 }];
@@ -67,8 +68,13 @@ test('dry-run plans uploads and pruning without changing the remote server', () 
   assert.equal(result.status, 0, result.stderr);
   assert.ok(result.stdout.includes('[próba] ↑ index.html'));
   assert.ok(result.stdout.includes('[próba] ✖ assets/old-build.js'));
+  assert.match(result.stdout, /levels\.json megtartva/);
   assert.ok(!result.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
   assert.equal(result.operations.at(-1).action, 'close');
+  const update = run(['--dry-run', '--update-levels']);
+  assert.equal(update.status, 0, update.stderr);
+  assert.ok(update.stdout.includes('[próba] ↑ levels.json'));
+  assert.ok(!update.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
 });
 
 test('uploads assets before HTML, skips unchanged hashes and prunes only stale assets', () => {
@@ -79,8 +85,22 @@ test('uploads assets before HTML, skips unchanged hashes and prunes only stale a
   assert.equal(uploads.at(-1).path, '/public_html/zyrion/index.html');
   assert.ok(uploads.every(op => op.path.startsWith('/public_html/zyrion/')));
   assert.ok(!uploads.some(op => op.path.endsWith('/' + unchanged)));
+  assert.ok(!uploads.some(op => op.path.endsWith('/levels.json')));
   assert.deepEqual(result.operations.filter(op => op.action === 'remove'),
     [{ action: 'remove', path: '/public_html/zyrion/assets/old-build.js' }]);
+});
+
+test('preserves a server-edited campaign unless explicitly requested', () => {
+  const normal = run();
+  assert.equal(normal.status, 0, normal.stderr);
+  assert.match(normal.stdout, /levels\.json megtartva/);
+  assert.ok(!normal.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
+  const update = run(['--update-levels']);
+  assert.equal(update.status, 0, update.stderr);
+  assert.ok(update.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
+  const fresh = run([], { TEST_NEW_TARGET: 'true' });
+  assert.equal(fresh.status, 0, fresh.stderr);
+  assert.ok(fresh.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
 });
 
 test('rejects other projects, traversal paths and invalid ports before connecting', () => {

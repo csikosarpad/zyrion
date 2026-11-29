@@ -7,6 +7,8 @@
     "backgroundColor": "#091422",
     "fleet": "harbor",
     "terrain": {
+      "floor": "industrial",
+      "decorations": "props",
       "props": ["crate_small", "crate_medium", "crate_large", "cargo_crate", "radar_left", "platform", "solar_array"],
       "structures": ["arrows", "panel", "ventSquare", "arrows", "panel", "ventSquare"]
     },
@@ -41,8 +43,10 @@
     "backgroundColor": "#160f24",
     "fleet": "fortress",
     "terrain": {
-      "props": ["crate_stack", "bunker", "generator", "radar_left", "solar_array", "platform"],
-      "structures": ["arrows", "platform", "ventRound", "arrows", "panel", "platform"]
+      "floor": "ice",
+      "decorations": "clouds",
+      "props": [],
+      "structures": []
     },
     "duration": 120,
     "bossHealth": 3600,
@@ -79,6 +83,8 @@
     "backgroundColor": "#0b1c19",
     "fleet": "reactor",
     "terrain": {
+      "floor": "lava",
+      "decorations": "props",
       "props": ["generator", "cooling_tower", "tank_cluster", "pipe_platform", "cargo_crate"],
       "structures": ["arrows", "ventSquare", "ventRound", "arrows", "ventSquare", "ventRound"]
     },

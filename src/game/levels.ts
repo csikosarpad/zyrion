@@ -1,14 +1,16 @@
 import levelData from './levels.json' with { type: 'json' };
-import { terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
+import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
 import { WIDTH } from './rules.ts';
 import { enemyFleetKinds, enemyVariantKinds } from '../types/enemy.ts';
 
 function isLevel(value: (typeof levelData)[number]): value is Level {
   return /^#[0-9a-f]{6}$/i.test(value.backgroundColor)
     && enemyFleetKinds.some(fleet => fleet === value.fleet)
-    && value.terrain.props.length > 0
+    && terrainFloorKinds.some(floor => floor === value.terrain.floor)
+    && (value.terrain.decorations === 'clouds'
+      ? value.terrain.props.length === 0 && value.terrain.structures.length === 0
+      : value.terrain.decorations === 'props' && value.terrain.props.length > 0 && value.terrain.structures.length === 6)
     && value.terrain.props.every(name => terrainPropKinds.some(kind => kind === name))
-    && value.terrain.structures.length === 6
     && value.terrain.structures.every(name => terrainStructureKinds.some(kind => kind === name))
     && value.waves.every(wave => {
       const variant = 'variant' in wave ? wave.variant : undefined;

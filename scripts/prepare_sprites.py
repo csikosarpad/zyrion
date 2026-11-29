@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = ROOT / "src" / "assets" / "sprites"
@@ -155,7 +155,38 @@ SHEETS = {
         },
         "isolated": ["dart", "winged", "gunship"],
     },
+    "terrain-bg-05": {"frames": {"floor": (0, 0, 768, 1376)}, "background": True},
+    "terrain-bg-04": {"frames": {"floor": (0, 0, 896, 1200)}, "background": True},
+    "terrain-bg-03": {"frames": {"floor": (0, 0, 896, 1200)}, "background": True},
+    "terrain-clouds-sprites-01": {
+        "frames": {
+            "fog_dense": (38, 35, 638, 396),
+            "fog_curl": (42, 487, 634, 770),
+            "cloud_wisp": (668, 35, 1250, 250),
+            "cloud_small": (690, 575, 947, 769),
+        },
+        "hole_points": {"cloud_wisp": [(419, 95), (228, 172)]},
+        "soften": True,
+    },
 }
+
+
+def prepare_background(source):
+    image = ImageOps.fit(source.convert("RGB"), (720, 1280), method=Image.Resampling.LANCZOS)
+    image = ImageEnhance.Color(image).enhance(0.65)
+    image = ImageEnhance.Brightness(image).enhance(0.46)
+    image = image.filter(ImageFilter.GaussianBlur(0.45))
+    overlap = 128
+    top = image.crop((0, 0, image.width, overlap))
+    bottom = image.crop((0, image.height - overlap, image.width, image.height))
+    mask = Image.new("L", (1, overlap))
+    mask.putdata([round(255 * y / (overlap - 1)) for y in range(overlap)])
+    transition = Image.composite(top, bottom, mask.resize((image.width, overlap)))
+    result = image.crop((0, overlap, image.width, image.height))
+    result.paste(transition, (0, result.height - overlap))
+    # Match the wrap boundary exactly, without stretching the portrait artwork.
+    result.paste(result.crop((0, 0, result.width, 1)), (0, result.height - 1))
+    return result.convert("RGBA")
 
 
 def remove_background(source, holes=(), opaque_region=()):
@@ -270,10 +301,14 @@ def prepare_frame(source, config, frame):
     if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
         raise ValueError(f"Frame outside source image: {frame}")
     crop = source.crop((left, top, right, bottom))
+    if config.get("background"):
+        return prepare_background(crop)
     holes = list(config.get("hole_points", {}).get(frame, ()))
     if frame in config.get("holes", []):
         holes.append((crop.width // 2, crop.height // 2))
     image = remove_background(crop, holes, config.get("opaque_regions", {}).get(frame, ()))
+    if config.get("soften"):
+        image = ImageEnhance.Color(image).enhance(0.5).filter(ImageFilter.GaussianBlur(1.2))
     if frame in config.get("isolated", []):
         image = isolate_sprite(image)
     polygon = config.get("clips", {}).get(frame)

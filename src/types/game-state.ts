@@ -1,6 +1,8 @@
 export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
 export type Skin = 'cyan' | 'violet' | 'gold';
 export type Upgrade = 'weapon' | 'armor' | 'generator';
+export const terrainFloorKinds = ['industrial', 'ice', 'lava'] as const;
+export type TerrainFloorKind = (typeof terrainFloorKinds)[number];
 
 export const terrainPropKinds = [
   'crate_small', 'crate_medium', 'crate_stack', 'crate_large', 'generator', 'radar_left',
@@ -66,6 +68,8 @@ export interface Level {
   backgroundColor: string;
   fleet: EnemyFleet;
   terrain: {
+    floor: TerrainFloorKind;
+    decorations: 'props' | 'clouds';
     props: TerrainPropKind[];
     structures: TerrainStructureKind[];
   };

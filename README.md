@@ -145,26 +145,50 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 | Pálya | Alapszín | Főbb dekorációk | Boss páncél / pajzs |
 | --- | --- | --- | --- |
 | Neonkikötő | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
-| Ibolya-front | `#160f24`, lilásszürke | ládahalom, bunker, generátor, radar, napelemek | 3600 / 900 |
+| Ibolya-front | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
 | Smaragd-reaktor | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
-A JSON `backgroundColor` mezője hatjegyű hexszín; a dokksávok, hidak és
-aknaszegélyek árnyalatai ebből származnak. Az `accent` a neonfények színe.
+A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
+az `accent` a külön neonfények színe. A `terrain.floor` választja ki a
+képes, függőlegesen ismétlődő alapot: `industrial` az első pályán
+([terrain-bg-05.jpg](./plan/terrain-bg-05.jpg)), `ice` a másodikon
+([terrain-bg-04.jpg](./plan/terrain-bg-04.jpg)), `lava` a harmadikon
+([terrain-bg-03.jpg](./plan/terrain-bg-03.jpg)).
+Az előkészítés aránytartó képkivágással, enyhe lágyítással, csökkentett
+telítettséggel és fényerővel készít 720×1152-es runtime frame-eket.
+A felső/alsó képrész 128 pixeles átkeverése és az azonos peremsor
+eltünteti a görgetési illesztést; a háttér RGB-csúcsai legfeljebb 120/255-ösek.
+A `TilingSprite` továbbra is 1,3 pixel/delta sebességgel görget, a tényleges
+textúramagasságnál körbefordulva. Az alapképre rajzolt terep csak díszlet:
+nem változtatja meg az ütközést, sebzést vagy pályaórát.
 A `terrain.props` a pályán engedélyezett dekorációk listája, a
-`terrain.structures` hat elemű padlóminta. A neveket a
+`terrain.structures` hat elemű padlóminta `terrain.decorations: "props"` esetén.
+A 2. pálya `"clouds"` módot használ: a két dekorációlista üres, így nem rajzolunk
+lebegő ládákat, platformokat, árnyékokat vagy neon padlókereteket.
+A [terrain-clouds-sprites-01.jpg](./plan/terrain-clouds-sprites-01.jpg) négy
+feliratmentes frame-jéből öt széles ködfoszlány (0,9 pixel/delta, alpha 0,10)
+úszik az alap felett, a folyó középső sávjában; fölöttük hat könnyebb felhő
+(4,6 pixel/delta, alpha 0,18) mozog. Mindkét réteg a hajók/lövedékek mögött
+marad, a sprite-ok újrahasznosulnak, szünetben a mozgás megáll. A harci lövegek,
+energiakapuk és pályaidő változatlanok; az 1. és 3. pálya dekorációi megmaradnak.
+A neveket a
 [game-state.ts](./src/types/game-state.ts) típusai rögzítik.
 A kezdeti elhelyezés és minden chunk-újrahasznosítás csak az adott pálya
 listáiból választ; az atlaszok és sprite-készletek továbbra is megosztottak/újrahasznosítottak.
 
 ## Sprite-atlaszok
 
-A [src/assets/sprites](./src/assets/sprites) tizenkét átlátszó PNG-atlaszt és hozzájuk
+A [src/assets/sprites](./src/assets/sprites) tizenhat RGBA PNG-atlaszt és hozzájuk
 PixiJS v8 `Spritesheet` JSON-leírókat tartalmaz. Az eredeti
 [ship_02.jpg](./plan/ship_02.jpg), [ships_sprite_01.jpg](./plan/ships_sprite_01.jpg)
 és [tereptargyak_effektek.jpg](./plan/tereptargyak_effektek.jpg), továbbá a
 [terrain-features-sprites.jpg](./plan/terrain-features-sprites.jpg) és
 [terrain-features-sprites-02.jpg](./plan/terrain-features-sprites-02.jpg) a `plan`-ben marad.
+A három háttér saját, átlátszatlan `floor` frame-et tartalmazó atlaszt használ;
+ezeket is a [prepare_sprites.py](./scripts/prepare_sprites.py) generálja.
+Betöltésük és saját frame-jeik felszabadítása a többi atlaszhoz hasonlóan történik,
+a megosztott PNG-források cache-ben maradnak.
 Az új ipari dekorációk forrása a
 [tereptargyak_sprite_01.jpg](./plan/tereptargyak_sprite_01.jpg); az öt kiválasztott
 elem és illeszkedő fénymaszkja külön atlaszt alkot, számozott képfeliratok nélkül.

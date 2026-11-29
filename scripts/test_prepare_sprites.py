@@ -6,6 +6,28 @@ from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, pr
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_cloud_frames_have_transparent_matte_and_open_gaps_between_wisps(self):
+        config = SHEETS["terrain-clouds-sprites-01"]
+        with Image.open(ROOT / "plan" / "terrain-clouds-sprites-01.jpg") as source:
+            for name in config["frames"]:
+                result = prepare_frame(source, config, name)
+                self.assertEqual(result.getpixel((0, 0))[3], 0)
+                self.assertEqual(result.getchannel("A").getextrema(), (0, 255))
+                if name == "cloud_wisp":
+                    for point in config["hole_points"][name]:
+                        self.assertLess(result.getpixel(point)[3], 160)
+
+    def test_terrain_backgrounds_are_opaque_dark_and_match_at_the_vertical_wrap(self):
+        for name in ("terrain-bg-05", "terrain-bg-04", "terrain-bg-03"):
+            with self.subTest(name=name):
+                with Image.open(ROOT / "plan" / f"{name}.jpg") as source:
+                    result = prepare_frame(source, SHEETS[name], "floor")
+                self.assertEqual(result.size, (720, 1152))
+                self.assertEqual(result.getchannel("A").getextrema(), (255, 255))
+                self.assertEqual(result.crop((0, 0, 720, 1)).tobytes(),
+                                 result.crop((0, 1151, 720, 1152)).tobytes())
+                self.assertLessEqual(max(high for _, high in result.getextrema()[:3]), 120)
+
     def test_ring_sentinel_side_windows_have_no_white_matte_and_the_core_stays_bright(self):
         with Image.open(ROOT / "plan" / "ship_04.jpg") as source:
             result = prepare_frame(source, SHEETS["ship_04"], "sentinel")

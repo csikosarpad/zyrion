@@ -14,7 +14,9 @@ export class Background extends Container {
   private pulseTime = 0;
   private stars: Sprite[] = [];
   private atmosphere: Sprite[] = [];
-  private footprint: Texture;
+  private fog: Sprite[] = [];
+  private cloudSpeed = 5.8;
+  private footprint: Texture | null = null;
   private textures: Texture[] = [];
   private assets: SpriteAssets;
   private accent: number;
@@ -28,71 +30,57 @@ export class Background extends Container {
     this.accent = accent;
     this.props = level.terrain.props.map(kind => assets.props[kind]);
     this.structureKinds = level.terrain.structures;
-    const baseColor = Number.parseInt(level.backgroundColor.slice(1), 16);
-    const shade = (factor: number) =>
-      (Math.min(255, Math.round((baseColor >> 16 & 255) * factor)) << 16)
-      | (Math.min(255, Math.round((baseColor >> 8 & 255) * factor)) << 8)
-      | Math.min(255, Math.round((baseColor & 255) * factor));
-    const tile = new Graphics().rect(0, 0, WIDTH, 640).fill(baseColor)
-      .rect(210, 0, 300, 640).fill(shade(1.4))
-      .rect(224, 0, 2, 640).fill({ color: accent, alpha: 0.12 })
-      .rect(494, 0, 2, 640).fill({ color: accent, alpha: 0.12 })
-      .roundRect(36, 156, 164, 328, 12).fill(shade(0.4)).stroke({ color: shade(1.9), width: 5 })
-      .roundRect(520, 56, 164, 268, 12).fill(shade(0.4)).stroke({ color: shade(1.9), width: 5 })
-      .rect(20, 306, 192, 64).fill(shade(1.7)).stroke({ color: shade(2.4), width: 2 })
-      .rect(508, 174, 192, 64).fill(shade(1.7)).stroke({ color: shade(2.4), width: 2 });
-    for (let i = 0; i < 10; i++) {
-      const y = i * 64;
-      tile.rect(348, y + 18, 24, 28).fill({ color: 0x7aa1ae, alpha: 0.07 });
-      for (const x of [202, 510]) {
-        tile.poly([x, y + 8, x + 7, y + 3, x + 7, y + 22, x, y + 27])
-          .fill({ color: 0xc6aa55, alpha: 0.22 });
+    this.floor = new TilingSprite({ texture: assets.floors[level.terrain.floor], width: WIDTH, height: HEIGHT });
+    this.addChild(this.floor);
+    const clouds = level.terrain.decorations === 'clouds';
+    if (clouds) {
+      this.addChild(this.createCloudLayer(assets.clouds.low, 5, true));
+    } else {
+      const frame = new Graphics().roundRect(2, 2, 156, 64, 8).stroke({ color: 0xffffff, width: 2 });
+      this.footprint = renderer.generateTexture({ target: frame });
+      frame.destroy();
+      this.textures.push(this.footprint);
+      for (let i = 0; i < 3; i++) {
+        const chunk = new Container();
+        const lights = new Container();
+        chunk.y = (i - 1) * HEIGHT;
+        lights.y = chunk.y;
+        const props = this.decorate(chunk, lights, 6);
+        const structures = this.decorate(chunk, lights, this.structureKinds.length);
+        this.randomize(props);
+        this.randomizeStructures(structures);
+        this.chunks.push({ terrain: chunk, lights, props, structures });
+        this.addChild(chunk);
+        this.lightLayer.addChild(lights);
       }
     }
-    const texture = renderer.generateTexture({ target: tile });
-    tile.destroy();
-    this.textures.push(texture);
-    this.floor = new TilingSprite({ texture, width: WIDTH, height: HEIGHT });
-    this.addChild(this.floor);
-    const frame = new Graphics().roundRect(2, 2, 156, 64, 8).stroke({ color: 0xffffff, width: 2 });
-    this.footprint = renderer.generateTexture({ target: frame });
-    frame.destroy();
-    this.textures.push(this.footprint);
-    for (let i = 0; i < 3; i++) {
-      const chunk = new Container();
-      const lights = new Container();
-      chunk.y = (i - 1) * HEIGHT;
-      lights.y = chunk.y;
-      const props = this.decorate(chunk, lights, 6);
-      const structures = this.decorate(chunk, lights, this.structureKinds.length);
-      this.randomize(props);
-      this.randomizeStructures(structures);
-      this.chunks.push({ terrain: chunk, lights, props, structures });
-      this.addChild(chunk);
-      this.lightLayer.addChild(lights);
-    }
     this.addChild(this.lightLayer);
-    const mist = new Graphics();
-    for (let i = 8; i >= 1; i--) {
-      mist.ellipse(0, 0, 140 + i * 12, 12 + i * 5).fill({ color: 0xffffff, alpha: 0.012 });
+    if (clouds) {
+      this.cloudSpeed = 4.6;
+      this.addChild(this.createCloudLayer(assets.clouds.high, 6, false));
+    } else {
+      const mist = new Graphics();
+      for (let i = 8; i >= 1; i--) {
+        mist.ellipse(0, 0, 140 + i * 12, 12 + i * 5).fill({ color: 0xffffff, alpha: 0.012 });
+      }
+      const mistTexture = renderer.generateTexture({ target: mist });
+      mist.destroy();
+      this.textures.push(mistTexture);
+      const atmosphereLayer = new Container();
+      for (let i = 0; i < 6; i++) {
+        const cloud = new Sprite(mistTexture);
+        cloud.anchor.set(0.5);
+        cloud.tint = 0x88a1b3;
+        cloud.alpha = 0.25;
+        cloud.width = 320 + Math.random() * 220;
+        cloud.height = 70 + Math.random() * 65;
+        cloud.rotation = -0.35;
+        cloud.position.set(Math.random() * WIDTH, i * HEIGHT / 3 - HEIGHT / 2);
+        atmosphereLayer.addChild(cloud);
+        this.atmosphere.push(cloud);
+      }
+      this.addChild(atmosphereLayer);
     }
-    const mistTexture = renderer.generateTexture({ target: mist });
-    mist.destroy();
-    this.textures.push(mistTexture);
-    const atmosphereLayer = new Container();
-    for (let i = 0; i < 6; i++) {
-      const cloud = new Sprite(mistTexture);
-      cloud.anchor.set(0.5);
-      cloud.tint = 0x88a1b3;
-      cloud.alpha = 0.25;
-      cloud.width = 320 + Math.random() * 220;
-      cloud.height = 70 + Math.random() * 65;
-      cloud.rotation = -0.35;
-      cloud.position.set(Math.random() * WIDTH, i * HEIGHT / 3 - HEIGHT / 2);
-      atmosphereLayer.addChild(cloud);
-      this.atmosphere.push(cloud);
-    }
-    this.addChild(atmosphereLayer);
     for (let i = 0; i < 45; i++) {
       const star = new Sprite({ texture: Texture.WHITE });
       star.tint = accent;
@@ -105,9 +93,33 @@ export class Background extends Container {
     }
   }
 
+  private createCloudLayer(textures: readonly Texture[], count: number, low: boolean): Container {
+    const layer = new Container();
+    for (let i = 0; i < count; i++) {
+      const texture = textures[i % textures.length];
+      if (!texture) throw new Error('Missing cloud atlas frame');
+      const cloud = new Sprite(texture);
+      cloud.anchor.set(0.5);
+      cloud.tint = low ? 0x8aa3b0 : 0x9ab7c4;
+      cloud.alpha = low ? 0.1 : 0.18;
+      if (low) {
+        cloud.width = 340 + Math.random() * 120;
+        cloud.height = 90 + Math.random() * 40;
+      } else {
+        cloud.scale.set((texture.orig.width > 400 ? 350 + Math.random() * 120 : 190 + Math.random() * 100) / texture.orig.width);
+        cloud.rotation = -0.25;
+      }
+      cloud.position.set(low ? WIDTH / 2 + (Math.random() - 0.5) * 140 : Math.random() * WIDTH,
+        i * HEIGHT * 2 / count - HEIGHT / 2);
+      layer.addChild(cloud);
+      (low ? this.fog : this.atmosphere).push(cloud);
+    }
+    return layer;
+  }
+
   private decorate(chunk: Container, lights: Container, count: number): TerrainObject[] {
     const prop = this.props[0];
-    if (!prop) throw new Error('Missing terrain sprite');
+    if (!prop || !this.footprint) throw new Error('Missing terrain sprite');
     const props: TerrainObject[] = [];
     for (let i = 0; i < count; i++) {
       const building = new Sprite(prop.body);
@@ -190,7 +202,7 @@ export class Background extends Container {
   }
 
   update(dt: number): void {
-    this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * 1.3) % 640;
+    this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * 1.3) % this.floor.texture.orig.height;
     this.pulseTime = (this.pulseTime + dt / 60 * 1.4) % (Math.PI * 2);
     for (const light of this.lights) {
       light.light.alpha = light.lightStrength * (0.8 + 0.2 * Math.sin(this.pulseTime + light.phase));
@@ -204,8 +216,16 @@ export class Background extends Container {
       }
       lights.position.copyFrom(chunk.position);
     }
+    for (const fog of this.fog) {
+      fog.y += dt * 0.9;
+      fog.x += Math.sin(this.pulseTime + fog.width * 0.01) * dt * 0.06;
+      if (fog.y > HEIGHT + fog.height) {
+        fog.y -= HEIGHT * 2;
+        fog.x = WIDTH / 2 + (Math.random() - 0.5) * 140;
+      }
+    }
     for (const cloud of this.atmosphere) {
-      cloud.y += dt * 5.8;
+      cloud.y += dt * this.cloudSpeed;
       if (cloud.y > HEIGHT + cloud.height) {
         cloud.y -= HEIGHT * 2;
         cloud.x = Math.random() * WIDTH;

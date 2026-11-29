@@ -11,6 +11,10 @@ import redData from '../assets/sprites/ship_05.json';
 import greenData from '../assets/sprites/ship_06.json';
 import reactorData from '../assets/sprites/ship_07.json';
 import reinforcementData from '../assets/sprites/ship_08.json';
+import industrialFloorData from '../assets/sprites/terrain-bg-05.json';
+import iceFloorData from '../assets/sprites/terrain-bg-04.json';
+import lavaFloorData from '../assets/sprites/terrain-bg-03.json';
+import cloudData from '../assets/sprites/terrain-clouds-sprites-01.json';
 import shipUrl from '../assets/sprites/ship_02.png?url';
 import fleetUrl from '../assets/sprites/ships_sprite_01.png?url';
 import terrainUrl from '../assets/sprites/tereptargyak_effektek.png?url';
@@ -23,7 +27,11 @@ import redUrl from '../assets/sprites/ship_05.png?url';
 import greenUrl from '../assets/sprites/ship_06.png?url';
 import reactorUrl from '../assets/sprites/ship_07.png?url';
 import reinforcementUrl from '../assets/sprites/ship_08.png?url';
-import type { TerrainPropKind, TerrainStructureKind } from '../types/game-state';
+import industrialFloorUrl from '../assets/sprites/terrain-bg-05.png?url';
+import iceFloorUrl from '../assets/sprites/terrain-bg-04.png?url';
+import lavaFloorUrl from '../assets/sprites/terrain-bg-03.png?url';
+import cloudUrl from '../assets/sprites/terrain-clouds-sprites-01.png?url';
+import type { TerrainFloorKind, TerrainPropKind, TerrainStructureKind } from '../types/game-state';
 import type { EnemyFleet, EnemyVariant } from '../types/enemy';
 
 export interface TerrainProp { body: Texture; light: Texture }
@@ -69,12 +77,18 @@ export class SpriteAssets {
   readonly structures: Record<TerrainStructureKind, TerrainProp>;
   readonly fleets: Record<EnemyFleet, FleetSprites>;
   readonly reactorVariants: Record<EnemyVariant, Texture>;
+  readonly floors: Record<TerrainFloorKind, Texture>;
+  readonly clouds: { low: readonly Texture[]; high: readonly Texture[] };
   private sheets: Spritesheet[];
   private disposed = false;
 
   constructor(ships: Spritesheet, fleet: Spritesheet, terrain: Spritesheet, features: Spritesheet, docks: Spritesheet, industrial: Spritesheet,
-    enemies: { assault: Spritesheet; ring: Spritesheet; red: Spritesheet; green: Spritesheet; reactor: Spritesheet; reinforcements: Spritesheet }) {
-    this.sheets = [ships, fleet, terrain, features, docks, industrial, ...Object.values(enemies)];
+    enemies: { assault: Spritesheet; ring: Spritesheet; red: Spritesheet; green: Spritesheet; reactor: Spritesheet; reinforcements: Spritesheet },
+    floors: Record<TerrainFloorKind, Spritesheet>, clouds: Spritesheet) {
+    this.sheets = [ships, fleet, terrain, features, docks, industrial, ...Object.values(enemies), ...Object.values(floors), clouds];
+    this.clouds = { low: [frame(clouds, 'fog_dense'), frame(clouds, 'fog_curl')],
+      high: [frame(clouds, 'cloud_wisp'), frame(clouds, 'cloud_small')] };
+    this.floors = { industrial: frame(floors.industrial, 'floor'), ice: frame(floors.ice, 'floor'), lava: frame(floors.lava, 'floor') };
     this.player = frame(ships, 'player');
     this.paint = frame(ships, 'player_light');
     this.scout = frame(ships, 'scout');
@@ -152,7 +166,12 @@ export async function loadSpriteAssets(): Promise<SpriteAssets> {
     const green = await load(greenUrl, greenData);
     const reactor = await load(reactorUrl, reactorData);
     const reinforcements = await load(reinforcementUrl, reinforcementData);
-    return new SpriteAssets(ships, fleet, terrain, features, docks, industrial, { assault, ring, red, green, reactor, reinforcements });
+    const industrialFloor = await load(industrialFloorUrl, industrialFloorData);
+    const iceFloor = await load(iceFloorUrl, iceFloorData);
+    const lavaFloor = await load(lavaFloorUrl, lavaFloorData);
+    const clouds = await load(cloudUrl, cloudData);
+    return new SpriteAssets(ships, fleet, terrain, features, docks, industrial, { assault, ring, red, green, reactor, reinforcements },
+      { industrial: industrialFloor, ice: iceFloor, lava: lavaFloor }, clouds);
   } catch (error) {
     for (const sheet of sheets) sheet.destroy(false);
     throw new SpriteAssetError(error);

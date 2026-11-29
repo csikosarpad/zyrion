@@ -1,67 +1,158 @@
-import type { DefenseState, EnergyGateWave, Progress, Upgrade } from '../types/game-state.ts';
-import { isPlayerWeapon, isPrimaryWeapon, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '../types/weapon.ts';
+import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, Progress, SpectralPattern, Upgrade } from '../types/game-state.ts';
+import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '../types/weapon.ts';
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '../types/enemy.ts';
 import { GameRuleError } from '../i18n.ts';
 
 export const WIDTH = 720;
 export const HEIGHT = 1280;
 export const MAX_UPGRADE = 4;
-export const TERRAIN_SCROLL_SPEED = 2.2;
+export const MAX_WEAPON_UPGRADE = 5;
+export const MAX_ENEMY_POOL_SIZE = 40;
+export const TERRAIN_SCROLL_SPEED = 1.3;
+export const PLAYER_SPEED = 7;
+export const PLAYER_POINTER_SPEED = 8;
 export const GATE_DAMAGE_PER_SECOND = 90;
+export const GATE_POLE_HEALTH = 150;
+export const GATE_POLE_RADIUS = 37;
+export const GATE_REWARD = 35;
+export const EXPLOSION_FRAME_TIME = 4;
 export const BOSS_CONTACT_DAMAGE_PER_SECOND = 90;
 export const BOSS_CHASE_SPEED = 3;
 export const SPECTRAL_WARNING = 48;
 export const SPECTRAL_COOLDOWN = 180;
 export const SPECTRAL_SPEED = 6;
 export const SPECTRAL_DAMAGE = 35;
-export const SPECTRAL_GAP = Math.PI / 3;
 export const SPECTRAL_HALF_WIDTH = 1 / 64;
 
-function spectralContactAt(x: number, y: number, dx: number, dy: number, radius: number, growth: number, gap: number, t: number): boolean {
+const spectralPatterns: Record<EnemyFleet, readonly SpectralPattern[]> = {
+  harbor: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: 0, delay: 0 }],
+  fortress: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: Math.PI / 360, delay: 0 }],
+  reactor: [
+    { gapCount: 4, gapWidth: Math.PI / 6, rotationSpeed: 0, delay: 0 },
+    { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: 0, delay: 36 },
+  ],
+};
+
+export function spectralPatternsFor(fleet: EnemyFleet): readonly SpectralPattern[] {
+  return spectralPatterns[fleet];
+}
+
+function spectralContactAt(x: number, y: number, dx: number, dy: number, radius: number, growth: number, t: number): boolean {
   if (t < 0 || t > 1) return false;
   const px = x + dx * t;
   const py = y + dy * t;
   const r = radius + growth * t;
-  const angle = Math.atan2(Math.sin(Math.atan2(py, px) - gap), Math.cos(Math.atan2(py, px) - gap));
-  return Math.abs(Math.hypot(px, py) - r) <= 20 + r * SPECTRAL_HALF_WIDTH + 1e-7
-    && Math.abs(angle) >= SPECTRAL_GAP / 2 - 1e-7;
+  return Math.abs(Math.hypot(px, py) - r) <= 20 + r * SPECTRAL_HALF_WIDTH + 1e-7;
 }
 
-function spectralBoundaryContact(x: number, y: number, dx: number, dy: number, radius: number, growth: number, gap: number, boundary: number, velocity: number): boolean {
-  const a = dx * dx + dy * dy - velocity * velocity;
-  const b = 2 * (x * dx + y * dy - boundary * velocity);
-  const c = x * x + y * y - boundary * boundary;
+// Reused scratch space for radial contact boundaries; collision checks are synchronous.
+const spectralContactTimes = new Float64Array(8);
+
+function spectralRoots(a: number, b: number, c: number, count: number): number {
   if (Math.abs(a) < 1e-10) {
-    return Math.abs(b) > 1e-10 && spectralContactAt(x, y, dx, dy, radius, growth, gap, -c / b);
+    const root = -c / b;
+    if (Math.abs(b) > 1e-10 && root > 0 && root < 1) spectralContactTimes[count++] = root;
+    return count;
   }
   const discriminant = b * b - 4 * a * c;
-  if (discriminant < 0) return false;
+  if (discriminant < 0) return count;
   const root = Math.sqrt(discriminant);
-  return spectralContactAt(x, y, dx, dy, radius, growth, gap, (-b - root) / (2 * a))
-    || spectralContactAt(x, y, dx, dy, radius, growth, gap, (-b + root) / (2 * a));
+  const first = (-b - root) / (2 * a);
+  const second = (-b + root) / (2 * a);
+  if (first > 0 && first < 1) spectralContactTimes[count++] = first;
+  if (second > 0 && second < 1) spectralContactTimes[count++] = second;
+  return count;
 }
 
-// Test annulus boundaries and gap-edge crossings, including a ring that crosses between frames.
-export function spectralWaveHits(x1: number, y1: number, x2: number, y2: number, radius1: number, radius2: number, gap: number): boolean {
+function spectralAngleAt(x: number, y: number, dx: number, dy: number, anchorX: number, anchorY: number, rotation: number, spin: number, t: number): number {
+  const px = x + dx * t;
+  const py = y + dy * t;
+  return Math.atan2(anchorY, anchorX) + Math.atan2(anchorX * py - anchorY * px, anchorX * px + anchorY * py)
+    - rotation - spin * t;
+}
+
+function spectralSectorContact(
+  x: number, y: number, dx: number, dy: number, start: number, end: number,
+  pattern: SpectralPattern, rotation: number, spin: number,
+): boolean {
+  const anchorX = x + dx * start;
+  const anchorY = y + dy * start;
+  if (Math.hypot(anchorX, anchorY) < 1e-7) return true;
+  const first = spectralAngleAt(x, y, dx, dy, anchorX, anchorY, rotation, spin, start);
+  const last = spectralAngleAt(x, y, dx, dy, anchorX, anchorY, rotation, spin, end);
+  let min = Math.min(first, last);
+  let max = Math.max(first, last);
+  const cross = x * dy - y * dx;
+  const speedSquared = dx * dx + dy * dy;
+  // Relative angle can turn around while a rotating sector sweeps across the player.
+  if (spin !== 0 && cross / spin > 0 && speedSquared > 0) {
+    const b = 2 * (x * dx + y * dy);
+    const c = x * x + y * y - cross / spin;
+    const discriminant = b * b - 4 * speedSquared * c;
+    if (discriminant >= 0) {
+      for (let side = -1; side <= 1; side += 2) {
+        const t = (-b + side * Math.sqrt(discriminant)) / (2 * speedSquared);
+        if (t <= start || t >= end) continue;
+        const angle = spectralAngleAt(x, y, dx, dy, anchorX, anchorY, rotation, spin, t);
+        min = Math.min(min, angle);
+        max = Math.max(max, angle);
+      }
+    }
+  }
+  const period = Math.PI * 2 / pattern.gapCount;
+  const center = Math.round(min / period) * period;
+  return min <= center - pattern.gapWidth / 2 + 1e-7 || max >= center + pattern.gapWidth / 2 - 1e-7;
+}
+
+export function spectralWaveHits(
+  x1: number, y1: number, x2: number, y2: number, radius1: number, radius2: number,
+  pattern: SpectralPattern, rotation1 = 0, rotation2 = rotation1,
+): boolean {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const growth = radius2 - radius1;
-  if (spectralContactAt(x1, y1, dx, dy, radius1, growth, gap, 0)
-    || spectralContactAt(x1, y1, dx, dy, radius1, growth, gap, 1)) return true;
+  const speedSquared = dx * dx + dy * dy;
+  const projection = x1 * dx + y1 * dy;
+  const distanceSquared = x1 * x1 + y1 * y1;
+  spectralContactTimes[0] = 0;
+  spectralContactTimes[1] = 1;
+  let count = 2;
   for (let side = -1; side <= 1; side += 2) {
     const scale = 1 + side * SPECTRAL_HALF_WIDTH;
-    if (spectralBoundaryContact(x1, y1, dx, dy, radius1, growth, gap, radius1 * scale + side * 20, growth * scale)) return true;
-    const angle = gap + side * SPECTRAL_GAP / 2;
-    const denominator = dx * Math.sin(angle) - dy * Math.cos(angle);
-    if (denominator !== 0 && spectralContactAt(x1, y1, dx, dy, radius1, growth, gap,
-      (y1 * Math.cos(angle) - x1 * Math.sin(angle)) / denominator)) return true;
+    const boundary = radius1 * scale + side * 20;
+    const velocity = growth * scale;
+    count = spectralRoots(speedSquared - velocity * velocity, 2 * (projection - boundary * velocity),
+      distanceSquared - boundary * boundary, count);
+  }
+  if (growth !== 0) {
+    const zero = (20 / (1 - SPECTRAL_HALF_WIDTH) - radius1) / growth;
+    if (zero > 0 && zero < 1) spectralContactTimes[count++] = zero;
+  }
+  for (let i = 1; i < count; i++) {
+    const time = spectralContactTimes[i]!;
+    let j = i;
+    while (j > 0 && spectralContactTimes[j - 1]! > time) {
+      spectralContactTimes[j] = spectralContactTimes[j - 1]!;
+      j--;
+    }
+    spectralContactTimes[j] = time;
+  }
+  const spin = rotation2 - rotation1;
+  for (let i = 0; i < count; i++) {
+    const start = spectralContactTimes[i]!;
+    if (spectralContactAt(x1, y1, dx, dy, radius1, growth, start)
+      && spectralSectorContact(x1, y1, dx, dy, start, start, pattern, rotation1, spin)) return true;
+    if (i + 1 === count) continue;
+    const end = spectralContactTimes[i + 1]!;
+    if (spectralContactAt(x1, y1, dx, dy, radius1, growth, (start + end) / 2)
+      && spectralSectorContact(x1, y1, dx, dy, start, end, pattern, rotation1, spin)) return true;
   }
   return false;
 }
 
 export function bossCombatPhase(health: number, maxHealth: number): 0 | 1 | 2 {
   const ratio = health / maxHealth;
-  return ratio <= 0.1 ? 2 : ratio <= 0.5 ? 1 : 0;
+  return ratio <= 0.3 ? 2 : ratio <= 0.5 ? 1 : 0;
 }
 
 export function circleContactFraction(x1: number, y1: number, x2: number, y2: number, radius: number): number {
@@ -91,6 +182,16 @@ export function gatePhase(mode: EnergyGateWave['mode'], age: number): 'off' | 'w
 
 export function gateSoundActive(mode: EnergyGateWave['mode'], age: number, beamY: number, beamHeight: number): boolean {
   return gatePhase(mode, age) === 'active' && beamY + beamHeight / 2 > 0 && beamY - beamHeight / 2 < HEIGHT;
+}
+
+export function damageGatePole(gate: EnergyGateDefense, side: GateSide, damage: number): 'hit' | 'destroyed' | 'disabled' | null {
+  const key = side === 'left' ? 'leftHealth' : 'rightHealth';
+  if (gate[key] <= 0) return null;
+  gate[key] = Math.max(0, gate[key] - damage);
+  if (gate[key] > 0) return 'hit';
+  if (gate.disabled) return 'destroyed';
+  gate.disabled = true;
+  return 'disabled';
 }
 
 export function gateActiveSeconds(mode: EnergyGateWave['mode'], start: number, end: number): number {
@@ -178,8 +279,9 @@ export function bossHoverOffset(fleet: EnemyFleet, age: number): number {
   return fleet === 'reactor' && age >= 180 ? Math.sin((age - 180) / 90) * 22 : 0;
 }
 
-export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons'> = {
+export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> = {
   primaryWeapon: 'plasma', secondaryWeapon: null, ownedWeapons: ['plasma'],
+  weaponTiers: { plasma: 0, kinetic: 0, laser: 0, energyWave: 0, bomb: 0 },
 };
 export const playerWeaponPrices: Record<PlayerWeaponKind, number> = {
   plasma: 0, kinetic: 300, laser: 450, energyWave: 500, bomb: 750,
@@ -203,7 +305,11 @@ const secondaryWeapons: Record<SecondaryWeaponKind, SecondaryWeapon> = {
   energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },
   bomb: { damage: 80, cooldown: 480, range: 220, delay: 36, sound: 'bossCannon' },
 };
-export function secondaryWeaponFor(kind: SecondaryWeaponKind): SecondaryWeapon { return secondaryWeapons[kind]; }
+export function secondaryWeaponFor(kind: SecondaryWeaponKind, tier = 0): SecondaryWeapon {
+  const config = secondaryWeapons[kind];
+  if (tier === 0) return config;
+  return { ...config, damage: config.damage * (1 + tier * 0.25) };
+}
 
 export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y' | 'previousDistance' | 'distance'>,
   previousX: number, previousY: number, x: number, y: number, radius: number): boolean {
@@ -220,22 +326,54 @@ export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y'
 export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Weapon {
   return {
     projectile: kind === 'plasma' ? 'playerPlasma' : kind === 'kinetic' ? 'playerKinetic' : 'playerLaser',
-    damage: 6 + tier * 2, cooldown: 12 - tier, speed: kind === 'plasma' ? 17 : kind === 'kinetic' ? 20 : 24,
+    damage: (kind === 'plasma' ? 6 : kind === 'kinetic' ? 8 : 10) + tier * 2,
+    cooldown: 12 - tier, speed: kind === 'plasma' ? 17 : kind === 'kinetic' ? 20 : 24,
     barrels: tier >= 2 ? 3 : 2, sound: kind === 'laser' ? 'enemyLaser' : tier >= 2 ? 'triplePlasma' : 'plasma',
   };
 }
 
-export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind): EnemyScaling {
-  const weapon = weaponFor(progress.weapon, progress.primaryWeapon);
-  const base = weaponFor(0);
-  const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
+export function playerWeaponPower(kind: PlayerWeaponKind, tier: number): number {
+  if (!isPrimaryWeapon(kind)) return secondaryWeaponFor(kind, tier).damage;
+  const weapon = weaponFor(tier, kind);
+  return weapon.damage * weapon.barrels * 60 / weapon.cooldown;
+}
+
+export function playerWeaponPowerFraction(kind: PlayerWeaponKind, tier: number): number {
+  const maximum = isPrimaryWeapon(kind)
+    ? playerWeaponPower('laser', MAX_WEAPON_UPGRADE) : playerWeaponPower('bomb', MAX_WEAPON_UPGRADE);
+  return clamp(playerWeaponPower(kind, tier) / maximum, 0, 1);
+}
+
+export function loadoutDps(progress: Progress): LoadoutDps {
+  const primary = playerWeaponPower(progress.primaryWeapon, progress.weaponTiers[progress.primaryWeapon]);
+  const weapon = progress.secondaryWeapon
+    ? secondaryWeaponFor(progress.secondaryWeapon, progress.weaponTiers[progress.secondaryWeapon]) : null;
+  const secondary = weapon ? weapon.damage * 60 / weapon.cooldown : 0;
+  return { primary, secondary, total: primary + secondary };
+}
+
+export function enemyBaseHealth(kind: Exclude<EnemyKind, 'boss'>, level: number): number {
+  return (kind === 'turret' ? 90 : kind === 'fighter' ? 24 : 12)
+    + (level - 1) * (kind === 'turret' ? 30 : 6);
+}
+
+export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind, level = 1): EnemyScaling {
+  const healthMultiplier = loadoutHealthMultiplier(progress);
   const defense = (160 + progress.armor * 30 + progress.generator * 25) / 160;
   const approach = kind === 'boss' ? 0 : clamp(elapsed / Math.max(1, duration), 0, 1);
+  const levelDamage = kind === 'scout' || kind === 'fighter' ? 1 + (level - 1) * 0.15 : 1;
   return {
-    healthMultiplier: Math.min(2.25, Math.sqrt(firepower)) * (1 + approach * 1.2),
-    damageMultiplier: Math.min(1.5, Math.sqrt(defense)) * (1 + approach * 0.4),
+    healthMultiplier: healthMultiplier * (1 + approach * 1.2),
+    damageMultiplier: Math.min(1.5, Math.sqrt(defense)) * (1 + approach * 0.4) * levelDamage,
     cooldownMultiplier: 1 / (1 + approach * 0.25),
   };
+}
+
+export function loadoutHealthMultiplier(progress: Progress): number {
+  const weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
+  const base = weaponFor(0);
+  const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
+  return Math.min(2.25, Math.sqrt(firepower));
 }
 
 export function upgradePrice(tier: number): number {
@@ -243,10 +381,16 @@ export function upgradePrice(tier: number): number {
 }
 
 export function purchase(progress: Progress, upgrade: Upgrade): Progress {
-  const tier = progress[upgrade];
+  const kind = upgrade === 'weapon' ? progress.primaryWeapon : upgrade === 'secondaryWeapon' ? progress.secondaryWeapon : null;
+  if (upgrade === 'secondaryWeapon' && kind === null) throw new GameRuleError('weaponNotOwned');
+  const tier = kind ? progress.weaponTiers[kind] : progress[upgrade === 'armor' ? 'armor' : 'generator'];
   const price = upgradePrice(tier);
-  if (tier >= MAX_UPGRADE) throw new GameRuleError('maxUpgrade');
+  if (tier >= (kind ? MAX_WEAPON_UPGRADE : MAX_UPGRADE)) throw new GameRuleError('maxUpgrade');
   if (progress.credits < price) throw new GameRuleError('insufficientCredits');
+  if (kind) {
+    if (!progress.ownedWeapons.includes(kind)) throw new GameRuleError('weaponNotOwned');
+    return { ...progress, credits: progress.credits - price, weaponTiers: { ...progress.weaponTiers, [kind]: tier + 1 } };
+  }
   return { ...progress, credits: progress.credits - price, [upgrade]: tier + 1 };
 }
 
@@ -271,9 +415,24 @@ export function segmentHitsCircle(
   x1: number, y1: number, x2: number, y2: number,
   cx: number, cy: number, radius: number,
 ): boolean {
+  return segmentCircleEntry(x1, y1, x2, y2, cx, cy, radius) !== null;
+}
+
+export function segmentCircleEntry(
+  x1: number, y1: number, x2: number, y2: number,
+  cx: number, cy: number, radius: number,
+): number | null {
   const dx = x2 - x1;
   const dy = y2 - y1;
   const lengthSquared = dx * dx + dy * dy;
-  const t = lengthSquared === 0 ? 0 : clamp(((cx - x1) * dx + (cy - y1) * dy) / lengthSquared, 0, 1);
-  return (x1 + t * dx - cx) ** 2 + (y1 + t * dy - cy) ** 2 <= radius * radius;
+  const x = x1 - cx;
+  const y = y1 - cy;
+  const c = x * x + y * y - radius * radius;
+  if (c <= 0) return 0;
+  if (lengthSquared === 0) return null;
+  const projection = x * dx + y * dy;
+  const discriminant = projection * projection - lengthSquared * c;
+  if (discriminant < 0) return null;
+  const entry = (-projection - Math.sqrt(discriminant)) / lengthSquared;
+  return entry >= 0 && entry <= 1 ? entry : null;
 }

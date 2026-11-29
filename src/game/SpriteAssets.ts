@@ -15,6 +15,11 @@ import industrialFloorData from '../assets/sprites/terrain-bg-05.json';
 import iceFloorData from '../assets/sprites/terrain-bg-04.json';
 import lavaFloorData from '../assets/sprites/terrain-bg-03.json';
 import cloudData from '../assets/sprites/terrain-clouds-sprites-01.json';
+import shipExplosionData from '../assets/sprites/ship_explosion_sprite_01.json';
+import electricExplosionData from '../assets/sprites/ship_explosion_sprite_02.json';
+import plasmaExplosionData from '../assets/sprites/ship_explosion_sprite_03.json';
+import terrainExplosionData from '../assets/sprites/terrain_explosion_sprite_01.json';
+import cannonWreckData from '../assets/sprites/destroyed_cannon_01.json';
 import shipUrl from '../assets/sprites/ship_02.png?url';
 import fleetUrl from '../assets/sprites/ships_sprite_01.png?url';
 import terrainUrl from '../assets/sprites/tereptargyak_effektek.png?url';
@@ -31,7 +36,12 @@ import industrialFloorUrl from '../assets/sprites/terrain-bg-05.png?url';
 import iceFloorUrl from '../assets/sprites/terrain-bg-04.png?url';
 import lavaFloorUrl from '../assets/sprites/terrain-bg-03.png?url';
 import cloudUrl from '../assets/sprites/terrain-clouds-sprites-01.png?url';
-import type { TerrainFloorKind, TerrainPropKind, TerrainStructureKind } from '../types/game-state';
+import shipExplosionUrl from '../assets/sprites/ship_explosion_sprite_01.png?url';
+import electricExplosionUrl from '../assets/sprites/ship_explosion_sprite_02.png?url';
+import plasmaExplosionUrl from '../assets/sprites/ship_explosion_sprite_03.png?url';
+import terrainExplosionUrl from '../assets/sprites/terrain_explosion_sprite_01.png?url';
+import cannonWreckUrl from '../assets/sprites/destroyed_cannon_01.png?url';
+import type { ExplosionKind, TerrainFloorKind, TerrainPropKind, TerrainStructureKind } from '../types/game-state';
 import type { EnemyFleet, EnemyVariant } from '../types/enemy';
 
 export interface TerrainProp { body: Texture; light: Texture }
@@ -62,6 +72,12 @@ function prop(sheet: Spritesheet, name: string): TerrainProp {
   return { body: frame(sheet, name), light: frame(sheet, `${name}_light`) };
 }
 
+function explosionFrames(sheet: Spritesheet): readonly Texture[] {
+  const frames = sheet.animations.explosion;
+  if (frames?.length !== 16) throw new Error('Missing explosion animation frames.');
+  return frames;
+}
+
 export class SpriteAssets {
   readonly player: Texture;
   readonly paint: Texture;
@@ -73,19 +89,25 @@ export class SpriteAssets {
   readonly turretLight: Texture;
   readonly shield: Texture;
   readonly gate: { left: Texture; right: Texture; beam: Texture };
+  readonly wrecks: { gateLeft: Texture; gateRight: Texture; cannon: Texture; cannonRed: Texture };
   readonly props: Record<TerrainPropKind, TerrainProp>;
   readonly structures: Record<TerrainStructureKind, TerrainProp>;
   readonly fleets: Record<EnemyFleet, FleetSprites>;
   readonly reactorVariants: Record<EnemyVariant, Texture>;
   readonly floors: Record<TerrainFloorKind, Texture>;
   readonly clouds: { low: readonly Texture[]; high: readonly Texture[] };
+  readonly explosions: Record<ExplosionKind, readonly Texture[]>;
   private sheets: Spritesheet[];
   private disposed = false;
 
   constructor(ships: Spritesheet, fleet: Spritesheet, terrain: Spritesheet, features: Spritesheet, docks: Spritesheet, industrial: Spritesheet,
     enemies: { assault: Spritesheet; ring: Spritesheet; red: Spritesheet; green: Spritesheet; reactor: Spritesheet; reinforcements: Spritesheet },
-    floors: Record<TerrainFloorKind, Spritesheet>, clouds: Spritesheet) {
-    this.sheets = [ships, fleet, terrain, features, docks, industrial, ...Object.values(enemies), ...Object.values(floors), clouds];
+    floors: Record<TerrainFloorKind, Spritesheet>, clouds: Spritesheet, explosions: Record<ExplosionKind, Spritesheet>,
+    cannonWrecks: Spritesheet) {
+    this.sheets = [ships, fleet, terrain, features, docks, industrial, ...Object.values(enemies), ...Object.values(floors), clouds,
+      ...Object.values(explosions), cannonWrecks];
+    this.explosions = { ship: explosionFrames(explosions.ship), electric: explosionFrames(explosions.electric),
+      plasma: explosionFrames(explosions.plasma), terrain: explosionFrames(explosions.terrain) };
     this.clouds = { low: [frame(clouds, 'fog_dense'), frame(clouds, 'fog_curl')],
       high: [frame(clouds, 'cloud_wisp'), frame(clouds, 'cloud_small')] };
     this.floors = { industrial: frame(floors.industrial, 'floor'), ice: frame(floors.ice, 'floor'), lava: frame(floors.lava, 'floor') };
@@ -120,6 +142,8 @@ export class SpriteAssets {
       },
     };
     this.gate = { left: frame(features, 'gate_left'), right: frame(features, 'gate_right'), beam: frame(features, 'gate_beam') };
+    this.wrecks = { gateLeft: frame(features, 'gate_wreck_left'), gateRight: frame(features, 'gate_wreck_right'),
+      cannon: frame(cannonWrecks, 'cannon_wreck'), cannonRed: frame(cannonWrecks, 'cannon_wreck_red') };
     this.props = {
       crate_small: prop(terrain, 'crate_small'), crate_medium: prop(terrain, 'crate_medium'),
       crate_stack: prop(terrain, 'crate_stack'), crate_large: prop(terrain, 'crate_large'),
@@ -170,8 +194,14 @@ export async function loadSpriteAssets(): Promise<SpriteAssets> {
     const iceFloor = await load(iceFloorUrl, iceFloorData);
     const lavaFloor = await load(lavaFloorUrl, lavaFloorData);
     const clouds = await load(cloudUrl, cloudData);
+    const shipExplosion = await load(shipExplosionUrl, shipExplosionData);
+    const electricExplosion = await load(electricExplosionUrl, electricExplosionData);
+    const plasmaExplosion = await load(plasmaExplosionUrl, plasmaExplosionData);
+    const terrainExplosion = await load(terrainExplosionUrl, terrainExplosionData);
+    const cannonWrecks = await load(cannonWreckUrl, cannonWreckData);
     return new SpriteAssets(ships, fleet, terrain, features, docks, industrial, { assault, ring, red, green, reactor, reinforcements },
-      { industrial: industrialFloor, ice: iceFloor, lava: lavaFloor }, clouds);
+      { industrial: industrialFloor, ice: iceFloor, lava: lavaFloor }, clouds,
+      { ship: shipExplosion, electric: electricExplosion, plasma: plasmaExplosion, terrain: terrainExplosion }, cannonWrecks);
   } catch (error) {
     for (const sheet of sheets) sheet.destroy(false);
     throw new SpriteAssetError(error);

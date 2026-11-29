@@ -1,10 +1,13 @@
 import { Container, Sprite } from 'pixi.js';
-import type { EnergyGateWave } from '../types/game-state';
+import type { EnergyGateDefense, EnergyGateWave, GateSide } from '../types/game-state';
+import type { PlayerSpecial } from '../types/weapon';
 import type { SpriteAssets } from './SpriteAssets';
 import { Pool } from './Pool';
-import { beamContact, GATE_DAMAGE_PER_SECOND, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, TERRAIN_SCROLL_SPEED } from './rules';
+import { beamContact, damageGatePole, GATE_DAMAGE_PER_SECOND, GATE_POLE_HEALTH, GATE_POLE_RADIUS, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, MAX_ENEMY_POOL_SIZE, playerSpecialHits, segmentCircleEntry, TERRAIN_SCROLL_SPEED } from './rules';
 
-interface Gate {
+const gateSides = ['left', 'right'] as const;
+
+interface Gate extends EnergyGateDefense {
   active: boolean;
   mode: EnergyGateWave['mode'];
   age: number;
@@ -15,6 +18,11 @@ interface Gate {
   rightShadow: Sprite;
   beam: Sprite;
   glow: Sprite;
+  index: number;
+  spawnId: number;
+  previousY: number;
+  previousAge: number;
+  stepSeconds: number;
 }
 
 export class EnergyGates extends Container {
@@ -23,11 +31,18 @@ export class EnergyGates extends Container {
   private waves: EnergyGateWave[];
   private soundActive = false;
   private onSoundChange: (active: boolean) => void;
+  private health: number;
+  private onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide) => void;
 
-  constructor(sprites: SpriteAssets, waves: EnergyGateWave[], onSoundChange: (active: boolean) => void = () => {}) {
+  constructor(sprites: SpriteAssets, waves: EnergyGateWave[], healthMultiplier: number,
+    onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide) => void,
+    onSoundChange: (active: boolean) => void = () => {}) {
     super();
     this.waves = waves;
     this.onSoundChange = onSoundChange;
+    this.onPoleDestroyed = onPoleDestroyed;
+    this.health = Math.ceil(GATE_POLE_HEALTH * healthMultiplier);
+    let index = 0;
     this.pool = new Pool(waves.length, () => {
       const body = new Container();
       const left = new Sprite(sprites.gate.left);
@@ -54,11 +69,13 @@ export class EnergyGates extends Container {
       body.addChild(leftShadow, rightShadow, left, right, glow, beam);
       body.visible = false;
       this.addChild(body);
-      return { active: false, mode: 'constant', age: 0, body, left, right, leftShadow, rightShadow, beam, glow };
+      return { active: false, mode: 'constant', age: 0, body, left, right, leftShadow, rightShadow, beam, glow,
+        index: index++, spawnId: 0, leftHealth: 0, rightHealth: 0, disabled: false,
+        previousY: 0, previousAge: 0, stepSeconds: 0 };
     });
   }
 
-  update(dt: number, elapsed: number, previousX: number, previousY: number, x: number, y: number): number {
+  update(dt: number, elapsed: number): void {
     while (this.next < this.waves.length) {
       const wave = this.waves[this.next];
       if (!wave || wave.at > elapsed) break;
@@ -66,11 +83,20 @@ export class EnergyGates extends Container {
       if (!gate) throw new Error('Energy gate pool exhausted');
       gate.mode = wave.mode;
       gate.age = 0;
+      gate.spawnId = this.next + 1;
+      gate.disabled = false;
+      gate.leftHealth = gate.rightHealth = this.health;
       gate.body.y = -110;
       gate.left.x = wave.left;
       gate.right.x = wave.right;
       gate.leftShadow.x = wave.left + 15;
       gate.rightShadow.x = wave.right + 15;
+      for (const side of gateSides) {
+        gate[side].visible = true;
+        gate[side].tint = 0xffffff;
+        gate[side].alpha = 1;
+      }
+      gate.leftShadow.visible = gate.rightShadow.visible = true;
       for (const beam of [gate.beam, gate.glow]) {
         beam.x = (wave.left + wave.right) / 2;
         beam.width = wave.right - wave.left - 38;
@@ -78,31 +104,90 @@ export class EnergyGates extends Container {
       gate.body.visible = true;
       this.next++;
     }
-    let damage = 0;
     let audible = false;
     const seconds = dt / 60;
     for (const gate of this.pool.items) {
       if (!gate.active) continue;
-      const oldY = gate.body.y + gate.beam.y;
-      const age = gate.age;
+      gate.previousY = gate.body.y;
+      gate.previousAge = gate.age;
+      gate.stepSeconds = seconds;
       gate.body.y += TERRAIN_SCROLL_SPEED * dt;
       gate.age += seconds;
-      const contact = beamContact(previousX, previousY - oldY, x, y - gate.body.y - gate.beam.y,
-        gate.left.x - 1, gate.right.x + 1, 26);
-      if (contact) damage += GATE_DAMAGE_PER_SECOND * gateActiveSeconds(gate.mode,
-        age + contact[0] * seconds, age + contact[1] * seconds);
       const phase = gatePhase(gate.mode, gate.age);
-      gate.beam.visible = gate.glow.visible = phase !== 'off';
+      gate.beam.visible = gate.glow.visible = !gate.disabled && phase !== 'off';
       gate.beam.alpha = phase === 'warning' ? 0.22 : 1;
       gate.glow.alpha = phase === 'warning' ? 0.15 + 0.1 * Math.sin(gate.age * Math.PI * 4) : 0.55;
-      if (gateSoundActive(gate.mode, gate.age, gate.body.y + gate.beam.y, gate.beam.height)) audible = true;
+      if (!gate.disabled && gateSoundActive(gate.mode, gate.age, gate.body.y + gate.beam.y, gate.beam.height)) audible = true;
       if (gate.body.y > HEIGHT + 110) {
         gate.active = false;
         gate.body.visible = false;
       }
     }
     this.setSoundActive(audible);
+  }
+
+  contactDamage(previousX: number, previousY: number, x: number, y: number): number {
+    let damage = 0;
+    for (const gate of this.pool.items) {
+      if (!gate.active || gate.disabled) continue;
+      const contact = beamContact(previousX, previousY - gate.previousY - gate.beam.y, x, y - gate.body.y - gate.beam.y,
+        gate.left.x - 1, gate.right.x + 1, 26);
+      if (contact) damage += GATE_DAMAGE_PER_SECOND * gateActiveSeconds(gate.mode,
+        gate.previousAge + contact[0] * gate.stepSeconds, gate.previousAge + contact[1] * gate.stepSeconds);
+    }
     return damage;
+  }
+
+  hitProjectile(x1: number, y1: number, x2: number, y2: number, damage: number, maximumTime = 1): boolean {
+    let target: Gate | null = null;
+    let targetSide: GateSide = 'left';
+    let first = maximumTime;
+    for (const gate of this.pool.items) {
+      if (!gate.active) continue;
+      for (const side of gateSides) {
+        if (gate[side === 'left' ? 'leftHealth' : 'rightHealth'] <= 0) continue;
+        const pole = gate[side];
+        const entry = segmentCircleEntry(x1 - pole.x, y1 - gate.previousY, x2 - pole.x, y2 - gate.body.y,
+          0, 0, GATE_POLE_RADIUS);
+        if (entry !== null && entry <= first) {
+          first = entry;
+          target = gate;
+          targetSide = side;
+        }
+      }
+    }
+    if (!target) return false;
+    this.hit(target, targetSide, damage);
+    return true;
+  }
+
+  hitSpecial(effect: PlayerSpecial, damage: number): void {
+    for (const gate of this.pool.items) {
+      if (!gate.active) continue;
+      for (const side of gateSides) {
+        const index = MAX_ENEMY_POOL_SIZE + gate.index * 2 + (side === 'left' ? 0 : 1);
+        if (effect.hits[index] === gate.spawnId || gate[side === 'left' ? 'leftHealth' : 'rightHealth'] <= 0) continue;
+        const pole = gate[side];
+        if (!playerSpecialHits(effect, pole.x, gate.previousY, pole.x, gate.body.y, GATE_POLE_RADIUS)) continue;
+        effect.hits[index] = gate.spawnId;
+        this.hit(gate, side, damage);
+      }
+    }
+  }
+
+  private hit(gate: Gate, side: GateSide, damage: number): void {
+    const result = damageGatePole(gate, side, damage);
+    if (!result) return;
+    const pole = gate[side];
+    pole.alpha = 0.55 + 0.45 * gate[side === 'left' ? 'leftHealth' : 'rightHealth'] / this.health;
+    if (result === 'hit') return;
+    pole.visible = false;
+    gate[side === 'left' ? 'leftShadow' : 'rightShadow'].visible = false;
+    gate.beam.visible = gate.glow.visible = false;
+    gate[side === 'left' ? 'right' : 'left'].tint = 0x667789;
+    this.setSoundActive(this.pool.items.some(item => item.active && !item.disabled
+      && gateSoundActive(item.mode, item.age, item.body.y + item.beam.y, item.beam.height)));
+    this.onPoleDestroyed(pole.x, gate.body.y, result === 'disabled', side);
   }
 
   private setSoundActive(active: boolean): void {

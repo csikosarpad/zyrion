@@ -1,0 +1,54 @@
+{
+  "frames": {
+    "cannon_wreck": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 170,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 170,
+        "h": 256
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 256
+      }
+    },
+    "cannon_wreck_red": {
+      "frame": {
+        "x": 178,
+        "y": 4,
+        "w": 184,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 184,
+        "h": 256
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 184,
+        "h": 256
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "destroyed_cannon_01.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 264
+    },
+    "scale": "1"
+  }
+}

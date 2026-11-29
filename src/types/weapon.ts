@@ -1,9 +1,16 @@
 export type ShotSound = 'plasma' | 'triplePlasma' | 'enemyLaser' | 'enemyPlasma' | 'bossLaser' | 'bossCannon' | 'turretCannon';
 export const primaryWeaponKinds = ['plasma', 'kinetic', 'laser'] as const;
 export const secondaryWeaponKinds = ['energyWave', 'bomb'] as const;
+export const playerWeaponKinds = [...primaryWeaponKinds, ...secondaryWeaponKinds] as const;
 export type PrimaryWeaponKind = (typeof primaryWeaponKinds)[number];
 export type SecondaryWeaponKind = (typeof secondaryWeaponKinds)[number];
 export type PlayerWeaponKind = PrimaryWeaponKind | SecondaryWeaponKind;
+export type WeaponTiers = Record<PlayerWeaponKind, number>;
+export interface LoadoutDps {
+  primary: number;
+  secondary: number;
+  total: number;
+}
 export function isPrimaryWeapon(value: unknown): value is PrimaryWeaponKind {
   return primaryWeaponKinds.some(kind => kind === value);
 }

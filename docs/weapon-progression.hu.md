@@ -1,0 +1,96 @@
+# Fegyverfejlesztés és kampányskálázás
+
+2026-11-29
+
+[English](./weapon-progression.en.md)
+
+## Állapot és cél
+
+Az MK.6 maximum jóváhagyott és megvalósított. Az MK.10, a fokozatos feloldás
+és a tüzelési időköz korlátozása továbbra is tervezési javaslat, nem implementáció.
+
+A tervezett hosszabb kampány egyre nehezebb ellenfeleihez több fejlesztési
+lehetőség szükséges. A cél, hogy a fejlesztések érezhető előnyt adjanak, a korábbi
+pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljanak túl röviddé.
+
+## Jelenlegi működés
+
+- Mind az öt fegyver saját MK.1–MK.6 szintet tárol a `weaponTiers` mezőben.
+- Az MK.5 → MK.6 fejlesztés ára fegyverenként 750 CR; a páncél és a generátor
+  maximuma továbbra is MK.5. A meglévő mentések fejlesztései megmaradnak.
+- Főfegyverek alapsebzése: plazma 6, lövedék 8, lézer 10.
+- Szintenként +2 sebzés; két cső helyett MK.3-tól három cső.
+- Tüzelési időköz: `12 - tier` deltaegység, ahol `tier = MK - 1`.
+- A másodlagos fegyverek szintenként az alapsebzés további 25%-át kapják.
+  Az energiahullám alapsebzése 30, újratöltése 3 mp; a bombáé 80 és 8 mp.
+- A felszerelésfüggő ellenfél-életerőszorzó legfeljebb 2,25×. Ez nem a későbbi
+  pályák alapéleterejének korlátja, hanem az arra alkalmazott felszerelésskálázásé.
+- A hangár és a HUD elméleti, egy célpontra számolt sebzés/mp értéket jelez.
+  A főfegyver összes csövének tűzerejét és a másodlagos sebzés/újratöltés értékét
+  adjuk össze; az újratöltés pillanatnyi állapota nem csökkenti ezt a kijelzést.
+
+Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
+[pályák](../public/levels.json), [előrehaladás típusa](../src/types/game-state.ts).
+
+## Miért nem elég a maximumot átírni?
+
+A jelenlegi képlet egyszerre növeli a sebzést és gyorsítja a tüzelést.
+Változatlan képlettel a lézer a következőképpen erősödne:
+
+| Maximum | Lézer sebzés/mp | Smaragd-mag bossának elméleti leküzdése | Fejlesztési költség egy fegyvernél |
+|---|---:|---:|---:|
+| MK.5 | 405 | 34,7 mp | 1500 CR |
+| MK.6 | 514,3 | 27,3 mp | 2250 CR |
+| MK.8 | 864 | 16,3 mp | 4200 CR |
+| MK.10 | 1680 | 8,4 mp | 6750 CR |
+
+A harcidő folyamatos találatokat feltételez minden csővel, másodlagos fegyver
+nélkül, a jelenlegi 5000 alappáncéllal, 25% pajzzsal és 2,25× felszerelésskálázással.
+Nem tartalmazza a boss beérkezését, a kitérő manővereket és a megsemmisítési levezetést.
+
+Az MK.10 több mint háromszoros tűzerőt adna a jelenlegi MK.6-hoz képest, miközben
+a felszerelésfüggő életerőszorzó már eléri a korlátját.
+
+## Ajánlott irány
+
+1. **MK.6 megvalósítva:** a jelenlegi három pályához mérsékelt emelés.
+2. **Hosszabb kampányhoz MK.10:** minden fegyvernél továbbra is önálló szintekkel.
+3. **A tüzelési gyorsulás korlátozása:** a későbbi bővítésnél javasolt minimum
+   6 deltaegység két lövés között, azaz 0,1 mp a játék 60 Hz-es deltaidő-egységében.
+   A javasolt képlet `max(6, 12 - tier)`; a sebzésnövekedés és a csőszám megmarad.
+   Ezzel az MK.10 lézer 840 sebzés/mp lenne, nem 1680: körülbelül kétszeres
+   tűzerő a korábbi MK.5-höz képest, a jelenlegi MK.6-nak körülbelül 1,6-szerese.
+4. **Fokozatos feloldás:** a korai kampányrészben MK.5–6, később MK.7–8,
+   a kampány későbbi részében MK.9–10. A konkrét pályahatárok még nincsenek eldöntve.
+   A feloldott és megvásárolt szintek a korábbi pályák újrajátszásakor is megmaradnak.
+5. **Másodlagos fegyverek:** a jelenlegi, szintenként +25% alapsebzés megtartható.
+   MK.10-nél az energiahullám 97,5, a bomba 260 sebzést okozna aktiválásonként,
+   változatlan hatótávval és újratöltéssel.
+
+## Ellenfelek és gazdaság
+
+- A későbbi pályák saját alapstatisztikái növekedjenek; ne kizárólag a játékos
+  fejlesztéseit követő skálázás nehezítse őket. A jelenlegi 2,25× korlát eltörlése
+  nem része ennek a javaslatnak.
+- Az új pályák alapéleterejét, pajzsát, sebzését és támadási mintáit együtt kell
+  hangolni az adott kampányrészben elérhető fegyverszintekkel.
+- A jelenlegi árképlettel MK.10-ig 6750 CR kell fegyverenként.
+  A három meglévő pálya egyszeri, minden ellenfél és boss megsemmisítésével,
+  valamint minden energiakapu egyszeri kikapcsolásával elérhető jutalma
+  1030 / 1520 / 2120 CR, összesen 4670 CR. Egy kapuért egyszer 35 CR jár.
+- A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
+  figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
+  Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
+
+## Nyitott döntések és ellenőrzés
+
+- Az MK.6 megvalósult; az MK.10 hosszú távú maximum még jóváhagyásra vár.
+- El kell dönteni a magasabb szintek feloldásának pályahatárait és feltételeit.
+- A 6 deltaegységes minimumot és a későbbi ellenfél-/jutalomértékeket
+  játékpróbával kell ellenőrizni; a fenti harcidők nem helyettesítik ezt.
+- A megvalósítás őrizze meg a mentéseket és az önálló fegyverszinteket.
+  A szegmensek, gombok, vásárlási korlátok és validálás kövessék a közös
+  fegyvermaximumot, a páncél/generátor határától függetlenül.
+- Az ellenőrzés terjedjen ki a fejlesztési költségekre, tüzelési időközre,
+  sebzés/mp értékekre, mentés-visszatöltésre és a korábbi pályák újrajátszására.
+

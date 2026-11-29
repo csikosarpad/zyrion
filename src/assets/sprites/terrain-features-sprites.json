@@ -2,7 +2,7 @@
   "frames": {
     "energy_cell": {
       "frame": {
-        "x": 4,
+        "x": 172,
         "y": 280,
         "w": 258,
         "h": 164
@@ -22,8 +22,8 @@
     },
     "arrow_cyan": {
       "frame": {
-        "x": 266,
-        "y": 280,
+        "x": 4,
+        "y": 487,
         "w": 590,
         "h": 89
       },
@@ -43,7 +43,7 @@
     "arrow_amber": {
       "frame": {
         "x": 4,
-        "y": 448,
+        "y": 580,
         "w": 590,
         "h": 89
       },
@@ -123,7 +123,7 @@
     "gate_beam": {
       "frame": {
         "x": 598,
-        "y": 541,
+        "y": 673,
         "w": 328,
         "h": 58
       },
@@ -140,10 +140,50 @@
         "h": 58
       }
     },
+    "gate_wreck_left": {
+      "frame": {
+        "x": 795,
+        "y": 4,
+        "w": 164,
+        "h": 203
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 164,
+        "h": 203
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 203
+      }
+    },
+    "gate_wreck_right": {
+      "frame": {
+        "x": 4,
+        "y": 280,
+        "w": 164,
+        "h": 203
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 164,
+        "h": 203
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 203
+      }
+    },
     "arrow_cyan_light": {
       "frame": {
         "x": 4,
-        "y": 541,
+        "y": 673,
         "w": 590,
         "h": 89
       },
@@ -187,7 +227,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 1024,
-      "h": 634
+      "h": 766
     },
     "scale": "1"
   }

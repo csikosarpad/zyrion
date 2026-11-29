@@ -1,5 +1,5 @@
 import type { DefenseState, GameHudState } from '../types/game-state';
-import { levelName, text, type Language } from '../i18n';
+import { format, levelName, text, type Language } from '../i18n';
 import { clamp } from './rules';
 import './hud.css';
 
@@ -83,6 +83,7 @@ export class GameHud {
   private score = document.createElement('span');
   private level = document.createElement('span');
   private weapon = document.createElement('span');
+  private power = document.createElement('span');
   private phase = document.createElement('span');
   private secondary = document.createElement('div');
   private bombButton = document.createElement('button');
@@ -102,7 +103,14 @@ export class GameHud {
     for (const [a, b] of [[this.score, this.level], [this.weapon, this.phase]]) {
       const line = document.createElement('div');
       line.className = 'hud-header-line';
-      if (a && b) line.append(a, b);
+      if (a && b) {
+        line.append(a);
+        if (a === this.weapon) {
+          line.classList.add('hud-header-line--loadout');
+          line.append(this.power);
+        }
+        line.append(b);
+      }
       header.append(line);
     }
     const sectors = document.createElementNS(SVG_NS, 'svg');
@@ -115,6 +123,7 @@ export class GameHud {
     this.bossBars.element.prepend(this.bossTitle);
     this.message.className = 'hud-message';
     this.secondary.className = 'hud-secondary';
+    this.power.className = 'hud-firepower';
     this.bombButton.className = 'hud-bomb-button';
     this.bombButton.type = 'button';
     this.bombButton.addEventListener('click', onBomb);
@@ -131,8 +140,12 @@ export class GameHud {
 
   update(state: GameHudState, language: Language): void {
     this.score.textContent = `${text(language, 'score')} ${String(state.score).padStart(6, '0')}`;
-    this.level.textContent = levelName(language, state.level).toUpperCase();
+    this.level.textContent = levelName(language, state.levelName).toUpperCase();
     this.weapon.textContent = `${text(language, state.primaryWeapon)} MK.${state.weaponTier + 1}`;
+    this.power.textContent = format(language, 'hudPower', {
+      power: state.weaponPower.toLocaleString(language, { maximumFractionDigits: 1 }),
+    });
+    this.power.title = text(language, 'firepowerHint');
     const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready') : `${(state.secondaryCooldown / 60).toFixed(1)}s`;
     this.secondary.textContent = state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');
     this.bombButton.hidden = state.secondaryWeapon !== 'bomb';

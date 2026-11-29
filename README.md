@@ -5,6 +5,15 @@ TypeScript és PixiJS v8; helyben mentett előrehaladás Zustanddal.
 Az eredeti [favicon.jpg](./plan/favicon.jpg) alapján készült többméretű
 [favicon.ico](./public/favicon.ico) és 32 pixeles PNG adja a böngészőfül statikus ikonját.
 
+## Tervezés / Planning
+
+- [Fegyverfejlesztés és kampányskálázás](./docs/weapon-progression.hu.md):
+  magyar tervezési javaslat a fejlesztési maximum, a tüzelési ütem,
+  az ellenfelek és a gazdaság hosszabb kampányhoz igazításáról.
+- [Weapon progression and campaign scaling](./docs/weapon-progression.en.md):
+  English design proposal for adapting upgrade limits, firing intervals,
+  enemies and the economy to a longer campaign.
+
 ## Indítás
 
 Node.js 22.18+ és pnpm 12.21.0 szükséges (a verziót a `packageManager` mező rögzíti).
@@ -42,6 +51,7 @@ pnpm run deploy:ftp
 pnpm run deploy:ftp:only
 pnpm run deploy:ftp:only --dry-run
 pnpm run deploy:ftp --prune-assets
+pnpm run deploy:ftp --update-levels
 ```
 
 Az első parancs buildel is, a második a meglévő buildet tölti fel.
@@ -49,6 +59,8 @@ A `--dry-run` kapcsolódik és listázza a szervert, de nem módosítja.
 Alapértelmezésben nincs törlés; a `--prune-assets` csak a cél `assets` mappájának
 elavult fájljait törli. Az `api`, `lib`, `config.php` és `.htaccess` nem írható felül.
 Az assetek a HTML előtt töltődnek fel, a változatlan hash-elt fájlokat kihagyja.
+A már létező szerveres `levels.json` normál telepítéskor megmarad; a
+`--update-levels` kifejezetten felülírja a buildelt helyi változattal.
 A célmappa utolsó eleme kizárólag `zyrion` lehet. A sikeres feltöltés után
 a script ellenőrzi az élő `index.html` tartalmát. A Vite relatív asset-URL-jei
 miatt a build alkönyvtárban is működik.
@@ -84,8 +96,19 @@ node --test scripts/deploy-ftp.test.mjs
   majd a páncél. A lövedéktalálat utáni sérthetetlenség nem véd a sugártól.
   Az állandó kapuk legfeljebb 60% szélesek, oldalirányú kitérővel.
   Az időszakos, akár teljes szélességű kapuk ciklusa: 3 másodperc kikapcsolva,
-  1 másodperc halvány előjelzés, 2 másodperc aktív. Nem elpusztíthatók,
-  nem állítják meg a pályaórát, és szünetben a görgetésük, ciklusuk és sebzésük is megáll.
+  1 másodperc halvány előjelzés, 2 másodperc aktív. Nem állítják meg a pályaórát,
+  és szünetben a görgetésük, ciklusuk és sebzésük is megáll.
+  Csak a két telepített oszlop sebezhető, a sugár nem fogja meg a saját lövedékeket.
+  Oszloponként 150 alappáncél jár, pajzs nélkül, a hajófegyverzet szerinti
+  életerő-skálázással (legfeljebb 2,25×); pályaidő szerinti erősödés nincs.
+  Minden saját főfegyver, bomba és energiahullám sebezheti; az ellenség lövései nem.
+  Bármelyik oszlop pusztulásakor a kapu végleg kikapcsol, azonnal megszűnik a sugár
+  és annak sebzése, valamint egyszer 35 CR jutalom jár. A másik oszlop tovább görög
+  és elpusztítható, de további jutalmat nem ad; a távozó kapu sem ad kreditet.
+  A közös kapuhang csak akkor áll le, ha nincs más látható, aktív sugár.
+- A megsemmisített földi löveg és a külön-külön elpusztított kapuoszlopok
+  helyén nem sebezhető rom marad. A rom a talajjal együtt görög le a képernyőről;
+  nem változtatja a harcot vagy a jutalmat, szünetben megáll.
 - A következő pálya a főellenfél legyőzését követő, három másodperces robbanásos
   levezetés végén nyílik meg. A levezetés alatt nincs további harc vagy sérülés.
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
@@ -101,31 +124,59 @@ node --test scripts/deploy-ftp.test.mjs
   A régi mentés nem jelölte külön a második boss teljesítését, ezért nem
   oldjuk fel automatikusan a harmadik pályát.
 - A hangárban fegyver, páncél, pajzsgenerátor és festések vásárolhatók.
+  A FESTÉS sorban látható 100 CR az új festés vásárlási ára; a már megvett
+  festés újbóli kiválasztása ingyenes.
 - Legfeljebb két fegyver szerelhető fel: egy főfegyver és egy opcionális
   másodlagos. Csere csak a hangárban, a megvásárolt fegyverek között ingyenes;
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
   A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
   az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
-  A három főfegyver ugyanazt a meglévő MK-fejlesztést, sebzést, újratöltést és
-  két/három csövet használja; sebességük 17 / 20 / 24 pixel/delta.
+  Mind az öt fegyver külön MK.1–MK.6 szinttel rendelkezik. A plazma/lövedék/lézer
+  alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
+  A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
+  három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
   A lézer impulzuslövedék, nem folyamatos sugár.
+- A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
+  üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
+  csere és újrajátszás után is megmaradnak. Az öt fejlesztés ára fegyverenként
+  150 / 300 / 450 / 600 / 750 CR; az újonnan vásárolt fegyver MK.1-ről indul.
+  A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
+  pajzsgenerátor határától függetlenül.
+  A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
+  a halvány háttércsík pedig kategórián belül közös skálán a tényleges erőt.
+  Főfegyvernél ez az összesített sebzés/mp, másodlagosnál a sebzés/aktiválás;
+  a pontos érték a gomb súgójában olvasható.
+  A gombok fölött a kiválasztott fő- és másodlagos fegyver elméleti, egy célpontra
+  számolt sebzése/mp külön látszik. A másodlagos érték a sebzés/aktiválás osztva
+  az újratöltés másodperceivel; üres hely esetén 0. A HUD e két érték összegét
+  mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
-  célpontonként hullámonként egyszer 30 sebzést okoz, 3 másodperces újratöltéssel.
+  célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
-  robban 220 pixeles sugárral és 80 sebzéssel; újratöltése 8 másodperc.
+  robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
+  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;
+  a hatótáv, késleltetés és újratöltés változatlan. A menet elején számított
+  fegyverkonfigurációt használjuk, nem hozunk létre új konfigurációt képkockánként.
   Mindkettő a légi/földi ellenfeleket és a bosst sebzi, pajzsra először,
   a játékost nem. A HUD mutatja a választott fegyvert és a másodlagos újratöltését;
   stílusuk a [hud.css](./src/game/hud.css) fájlban állítható.
   A poolozott hatások szünetben megállnak, levezetéskor és kilépéskor törlődnek.
 - A korábbi fegyverkészlet nélküli mentés plazma főfegyverrel és üres
   másodlagos hellyel töltődik be, a kreditek, fejlesztések és pályák megtartásával.
+  A régi közös főfegyver-MK minden már megvásárolt főfegyverhez átkerül;
+  a másodlagosak és a még meg nem vásárolt fegyverek MK.1-ről indulnak.
+  A mentés következő írásakor a fegyverenkénti `weaponTiers` váltja fel a régi `weapon` mezőt.
   Hiányos vagy érvénytelen új készletnél a meglévő mentést nem írjuk felül.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;
   az animációt a Pixi delta idő alapú ciklusa kezeli.
+  A készenléti háttér a [hangárképet](./plan/image_67937eed.jpg) használja;
+  az éles build a [runtime példányt](./src/assets/hangar-background.jpg) tartalmazza.
 - A HU / EN / DE gombokkal a teljes felület és a játék HUD-ja nyelvet vált; a választás
-  megmarad a böngészőben. Pályamenet közben a nyelvváltás nem indítja újra a játékot.
+  `hu-HU`, `en-US` vagy `de-DE` BCP 47 címkeként marad meg a böngészőben.
+  A régi `hu`, `en` és `de` értékek betöltéskor automatikusan migrálódnak.
+  Pályamenet közben a nyelvváltás nem indítja újra a játékot.
 - A zene automatikusan indul, ha a böngésző engedélyezi; egyébként az első
   kattintás vagy billentyűnyomás oldja fel a hangindítást. A hangok az M
   billentyűvel vagy a hanggombbal némíthatók. A zene és az effektek hangereje külön állítható.
@@ -141,14 +192,96 @@ Az önálló nyelvi szótárak a [hu.ts](./src/locales/hu.ts), [en.ts](./src/loc
 és [de.ts](./src/locales/de.ts) fájlokban vannak; a közös segédfüggvények az
 [i18n.ts](./src/i18n.ts) fájlban maradnak. A magyar szótár kulcsai adják a
 típusbiztos fordítási szerződést; az angol és német szótárnak minden kulcsot tartalmaznia kell.
-Az ellenséghullámokat a [levels.json](./src/game/levels.json) definiálja.
+Az ellenséghullámokat a [levels.json](./public/levels.json) definiálja.
 A [levels.ts](./src/game/levels.ts) közösen ellenőrzi és exportálja a pályalistát;
 a menü, a mentés és a továbbjutás ennek elemszámát használja.
+A pályanevek és biomnevek pályánként tartalmazzák a magyar, angol és német szöveget,
+ezért új pálya felvétele nem igényel azonosítóhoz kötött fordítási táblát.
+
+## Pályák szerkesztése build nélkül
+
+A kampány egyetlen, a szerverről indításkor letöltött `levels.json` tömb.
+A build a [helyi példányt](./public/levels.json) a `dist/levels.json` fájlba másolja;
+éles üzemben a játék `index.html` fájlja melletti szerveres példányt használja.
+A böngésző nem ír a szerverre: a fájlt az üzemeltető tölti fel. A betöltés
+`no-store` kéréssel történik; futó játék nem változik, az új adat oldalfrissítéskor
+érvényes. Ügyelj arra is, hogy a szerver/CDN ne szolgáljon ki régi fájlt.
+
+1. Töltsd le a jelenlegi szerveres `levels.json` fájlt, és őrizz meg róla
+   külön biztonsági másolatot. Szerkeszd a másolatot UTF-8 JSON-ként.
+2. Új, negyedik pályához másold le a harmadik teljes objektumot a tömb végére,
+   állítsd az `id` értékét 4-re, és módosítsd a `name` és `biome` mindhárom
+   (`hu`, `en`, `de`) szövegét, majd a kívánt mezőket. Az első három ID
+   maradjon változatlan; minden ID 1-től folyamatos és sorrendezett legyen.
+3. A projekt könyvtárában ellenőrizd a szerkesztett fájlt:
+
+   ```sh
+   pnpm run validate:levels -- "C:\utvonal\levels.json"
+   ```
+
+   Paraméter nélkül a helyi `public/levels.json` ellenőrződik. A parancs ugyanazt
+   a validátort használja, mint a játék; hibán nem nulla kilépési kódot ad.
+   A sorszám és az elvárt ID segít megkeresni a hibás pályát.
+4. Csak sikeres ellenőrzés után töltsd fel a fájlt az éles `index.html` mellé,
+   lehetőleg előbb ideiglenes néven, majd atomi átnevezéssel. Frissítsd az oldalt,
+   és ellenőrizd a listát és a pályát. Hibánál állítsd vissza a mentett példányt.
+   A deploy alapból nem írja felül a szerveren szerkesztett kampányt; a
+   `--update-levels` csak szándékos felülíráshoz való.
+
+Meglévő pályát is így módosíthatsz, de a mentések numerikus pályaazonosítót
+tárolnak: meglévő ID-t ne számozz át, ne használj új pályához, és ne törölj.
+Ha a lista rövidebb a már feloldott szintnél, a mentés érvénytelenként jelenik
+meg és nem íródik felül; a teljes kampány visszaállítása szükséges.
+Hiányzó, hibás vagy nem elérhető fájlnál lokalizált indítási hiba és újrapróbálás
+jelenik meg, a mentés érintetlen marad.
+
+### A JSON mezői
+
+- `name`, `biome`: nem üres magyar, angol és német szöveg; `accent`:
+  egész RGB-szín 0 és 16777215 között; `backgroundColor`: `#RRGGBB`.
+- `fleet`: `harbor`, `fortress` vagy `reactor`; az adott készlet a kis
+  ellenségeket, a lövegeket és a boss kinézetét és támadásait is meghatározza.
+- `terrain.floor`: `industrial`, `ice` vagy `lava`. `props` dekorációnál a
+  `props` nem üres, a `structures` pontosan hat elemet tartalmaz; `clouds`
+  esetén mindkettő üres. Az engedélyezett nevek a
+  [típusokban](./src/types/game-state.ts) és a mintában szerepelnek.
+- `duration`: pozitív másodperc a boss megérkezéséig; `bossHealth`: pozitív
+  boss-alappáncél (a pajzs és a skálázás játéklogika). A kis hajók ereje a
+  pályaszámmal és az eltelt idővel is nő.
+- `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
+  `fighter` vagy `turret`. Az idő nemnegatív és kisebb a `duration` értékénél.
+  Csak `reactor` esetén adható `variant`: scouthoz `dart`, fighterhez `winged`
+  vagy `gunship`.
+- `gates`: időrendi `at`, `left`, `right`, `mode`: `constant` vagy `periodic`.
+  A szélek 32–688 közötti virtuális koordináták, `left < right`; az állandó
+  kapu teljes szélessége a pólusokkal együtt legfeljebb 432 pixel
+  (`right - left + 68 <= 432`). Az idő itt is kisebb a pálya hosszánál.
+
+### Új ellenség vagy boss fejlesztése
+
+A JSON meglévő készleteket kombinál, nem definiál új AI-t, fegyvert, sprite-ot
+vagy bossviselkedést. Ezekhez kódmódosítás és új build kell:
+
+1. Bővítsd az [ellenségtípusokat](./src/types/enemy.ts), a
+   [pályatípust](./src/types/game-state.ts) és a [validátort](./src/game/levels.ts);
+   új mezőknél gondoskodj a régi JSON-ok kompatibilitásáról.
+2. Állítsd be a fegyvereket, mozgást, sebzést és bossmintákat a
+   [szabályokban](./src/game/rules.ts); a speciális hullámok a
+   [SpectralWaves](./src/game/SpectralWaves.ts), a játékbeli létrehozás és
+   bossmozgás a [Game](./src/game/Game.ts) része.
+3. Az új képeket a [sprite-előkészítővel](./scripts/prepare_sprites.py)
+   alakítsd át és az atlaszokat a [SpriteAssets](./src/game/SpriteAssets.ts)
+   betöltéséhez, medencéihez és a megfelelő megjelenítéshez kapcsold. Új hanghoz
+   a hangkezelést és a három nyelvű forrásmegjelölést is frissítsd.
+4. Adj célzott validációs, harci és mentési teszteket, ellenőrizd a három
+   nyelvet, futtasd a teszteket és a buildet. A deploy megőrzi a régi szerveres
+   JSON-t, ezért az új sémát használó kampányt külön, ellenőrzötten telepítsd.
 
 A [plan](./plan) gameplay-képei vizuális referenciák; a hajó- és tereptárgyképekből
 előkészített PNG-atlaszok adják a hajók, ágyúk, terepdekorációk és pajzs grafikáját.
-Az alapréteg, a lövedékek és a robbanások továbbra is procedurálisak, újrahasznosított
-háttérszakaszokkal és lövedék-/robbanáskészletekkel. A skinek egyelőre
+A lövedékek procedurálisak; a robbanások közös atlasztextúrákat használó,
+újrahasznosított sprite-animációk. A háttérszakaszok és lövedékek szintén
+újrahasznosított készletekből származnak. A skinek egyelőre
 neonszín-változatok; cserélhető skintextúrák és pályán belüli biómátmenetek még nincsenek.
 A terep neonfényei külön, additív fényrétegen jelennek meg, finom, delta idő alapú,
 eltolt fázisú `alpha`-pulzálással. A fényréteg együtt mozog az újrahasznosított
@@ -172,9 +305,9 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 
 | Pálya | Alapszín | Főbb dekorációk | Boss páncél / pajzs |
 | --- | --- | --- | --- |
-| Neonkikötő | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
-| Ibolya-front | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
-| Smaragd-reaktor | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
+| Neonkapu | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
+| Ibolya-vonal | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
+| Smaragd-mag | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
@@ -187,8 +320,12 @@ Az előkészítés aránytartó képkivágással, enyhe lágyítással, csökken
 telítettséggel és fényerővel készít 720×1152-es runtime frame-eket.
 A felső/alsó képrész 128 pixeles átkeverése és az azonos peremsor
 eltünteti a görgetési illesztést; a háttér RGB-csúcsai legfeljebb 120/255-ösek.
-A `TilingSprite` továbbra is 1,3 pixel/delta sebességgel görget, a tényleges
-textúramagasságnál körbefordulva. Az alapképre rajzolt terep csak díszlet:
+A `TilingSprite`, a földi dekorációk, a lövegek és az energiakapuk közös,
+1,3 pixel/delta talajsebességgel görgetnek, a háttér a tényleges
+textúramagasságnál fordul körbe. A talaj és a földi objektumok külön
+konténerben vannak a levegőbeli ködtől, felhőktől és szálló részecskéktől;
+a felhők a földi lövegek fölött, de a hajók és lövedékek alatt jelennek meg.
+Az alapképre rajzolt terep csak díszlet:
 nem változtatja meg az ütközést, sebzést vagy pályaórát.
 A `terrain.props` a pályán engedélyezett dekorációk listája, a
 `terrain.structures` hat elemű padlóminta `terrain.decorations: "props"` esetén.
@@ -224,6 +361,10 @@ A második `terrain-features-sprites` kép teljes toronynézeteiből nem készü
 az északi fej külön, talp nélküli kivágást kapott, a forgáspontját áttetsző
 kitöltéssel a frame közepére igazítottuk. A talp külön platform-sprite.
 A kapu két oszlopa és sugara külön frame az első terepatlaszban.
+A [destroyed_gate_01.jpg](./plan/destroyed_gate_01.jpg) bal és jobb romja
+ugyanebbe az atlaszba kerül; a [destroyed_cannon_01.jpg](./plan/destroyed_cannon_01.jpg)
+cián és vörös lövegromja külön atlaszt kap. A lövegrom a fej utolsó irányát követi,
+az erőd vörös, a többi flotta cián változatot használ.
 A sugár szélekig érő világos magját explicit maszk őrzi meg a fehér matte eltávolításakor.
 Az első három pálya új ellenfelei a [ship_03.jpg](./plan/ship_03.jpg),
 [ship_04.jpg](./plan/ship_04.jpg), [ship_05.jpg](./plan/ship_05.jpg),
@@ -258,6 +399,26 @@ python -m pip install -r scripts\requirements.txt
 python scripts\prepare_sprites.py
 python -m unittest discover -s scripts -p test_prepare_sprites.py
 ```
+
+A négy robbanásatlasz külön is újragenerálható:
+
+```sh
+python scripts\prepare_sprites.py ship_explosion_sprite_01 ship_explosion_sprite_02 ship_explosion_sprite_03 terrain_explosion_sprite_01
+```
+
+A romok atlaszai külön: `python scripts\prepare_sprites.py terrain-features-sprites destroyed_cannon_01`.
+
+A [ship_explosion_sprite_01.jpg](./plan/ship_explosion_sprite_01.jpg) hajókhoz,
+a [terrain_explosion_sprite_01.jpg](./plan/terrain_explosion_sprite_01.jpg)
+földi lövegekhez, a [ship_explosion_sprite_02.jpg](./plan/ship_explosion_sprite_02.jpg)
+energiakapu-oszlopok elektromos robbanásához használatos. A
+[ship_explosion_sprite_03.jpg](./plan/ship_explosion_sprite_03.jpg) zöldplazma-sorozata
+előkészített, de jelenleg nincs hozzá új fegyvermechanika bekapcsolva.
+A fekete matte és a rácsvonalak eltávolítása után mindegyik atlasz 16 középre
+igazított képkockát tartalmaz; egy képkocka négy deltaegységig látszik.
+A földi robbanások a talajjal együtt mozognak; szünetben az animációk is megállnak.
+A kezdeti négy fényes képkocka után az áttetszőség fokozatosan nő: az alpha
+négyzetes lecsengéssel nullához tart, csökkentve a késői képkockák négyzetes szélét.
 
 ## Harci látvány és fegyverek
 
@@ -304,15 +465,15 @@ nem igényel képkockánként létrehozott filtert.
 - Plazma: lassabb, nagyobb, lila lövedék; nehéz plazma: nagy narancsszínű lövedék.
 - Flak: sárga, kerek légvédelmi lövedék.
 
-Az ellenfélkészletet a [levels.json](./src/game/levels.json) `fleet` mezője választja,
+Az ellenfélkészletet a [levels.json](./public/levels.json) `fleet` mezője választja,
 amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások a
 [rules.ts](./src/game/rules.ts) típusos konfigurációjából származnak.
 
 | Pálya / készlet | Sentinel | Kis hajók és lövegek |
 | --- | --- | --- |
-| 1. Neonkikötő / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
-| 2. Ibolya-front / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
-| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
+| 1. Neonkapu / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
+| 2. Ibolya-vonal / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
+| 3. Smaragd-mag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;
@@ -336,27 +497,41 @@ ennek mértéke és aktiválási feltétele még egyeztetendő.
 Mindhárom Sentinel a megmaradt páncéléleterő 50%-ánál vagy alatta rohamozni kezd;
 a pajzs nem része a küszöbszámításnak. A két alapfegyvere tovább működik, mellé
 célzott, hármas flak kerül saját, 3 másodperces újratöltéssel. A boss a játékost
-követi 3 virtuális pixel/delta sebességgel, tehát lassabb a játékosnál.
+követi 3 virtuális pixel/delta sebességgel, tehát lassabb a játékos
+7 pixel/delta billentyűzetes és 8 pixel/delta mutatós mozgásánál.
 Az érintkezés 90 alap sebzés/mp, az eddigi ellenfél-sebzésskálázással, először
 pajzsra. Figyelmen kívül hagyja a lövedéktalálat utáni sérthetetlenséget.
 Swept körütközésből mért érintkezési idővel számolunk, bármely megközelítési
 irányból, nem teljes képkockát számlázva. Szünetben a követés és az extra
 újratöltés is megáll; a levezetés megszünteti az aktív támadókat.
 
-### Sentinel: 10%-os spektrális fázis
+### Sentinel: 30%-os energiafázis
 
-10% megmaradt páncélnál a roham és a korábbi fegyverek mellé szivárványszínű,
-táguló energiagyűrű kerül. Saját újratöltése 3 másodperc; minden hullám előtt
-0,8 másodperces, fokozatosan erősödő előjelzés látszik. A 60 fokos menekülőrés
-a játéktér közepe felé nyílik. A középpont és a rés az előjelzés kezdetekor
-rögzül, nem követi utólag a hajót.
+30% megmaradt páncélnál a roham és a korábbi fegyverek mellé küllős,
+menekülőrésekkel megszakított energiagyűrű kerül. Saját újratöltése 3 másodperc; minden
+hullám előtt 0,8 másodperces, fokozatosan erősödő előjelzés látszik.
+A középpont az előjelzés kezdetekor rögzül, nem követi utólag a hajót.
+A löket egy pontból, fényes központi robbanással, fehér maggal és kék-cián additív fénnyel indul, majd a
+középponttól távolodva finoman szétszóródó energiarészecskékké porlasztódik.
+A porlasztódás vizuális; nem szünteti meg a gyűrű sebzését.
 
+- 1. pálya: hat fix, egyenként 20°-os menekülőrés.
+- 2. pálya: hat 20°-os rés, a gyűrűvel együtt 30°/másodperc sebességgel forogva.
+- 3. pálya: két robbanás ugyanabból a rögzített pontból, 0,6 másodperc különbséggel.
+  Az első négy 30°-os, a második nyolc 15°-os rést hagy; egyik sem forog.
+
+A rések szögszélessége állandó, fizikai szélességük a robbanás sugarával nő.
+Az egyik rés induláskor a játéktér közepe felé mutat.
 A hullám 35 alap sebzést okoz az ellenfél-sebzésskálázással, pajzsra először,
 hullámonként legfeljebb egyszer, a lövedék-sérthetetlenségtől függetlenül.
+A harmadik pálya két robbanása külön-külön okozhat sebzést.
 A mozgó játékos és a táguló gyűrű képkockák közötti keresztezését is ellenőrizzük;
-a résben maradó hajó biztonságban van. Négy újrahasznált sprite közös, egyszer
-generált spektrális textúrát használ, képkockánkénti grafika-/filterlétrehozás
-nélkül. Szünetben az előjelzés, a gyűrű és az újratöltés is áll; levezetéskor
+a forgó szektorok köztes érintkezése sem marad ki. Négy újrahasznált gyűrű közös,
+egyszer generált energiaatlaszt, központi robbanás-sprite-ot és gyűrűnként 96 előre létrehozott, közös
+fehér textúrát használó részecskét használ, képkockánkénti
+grafika-/filterlétrehozás nélkül. A részecskék csak a veszélyes szektorokban mozognak.
+Szünetben az előjelzés, a központi robbanás, a gyűrű,
+a részecskék és az újratöltés is áll; levezetéskor
 és kilépéskor minden hullám törlődik, a futam saját textúrája felszabadul.
 
 ### Későbbi interaktív terepelemek
@@ -384,6 +559,10 @@ A menet elején rögzített hajókonfiguráció mérsékelt ellenfélskálázás
   és 20%-kal rövidebb újratöltés. A már megjelent ellenfelek nem gyógyulnak vagy
   váltanak fegyvert utólag.
 - A boss csak a hajófüggő szorzót kapja, a kis ellenfelek pályán belüli erősödését nem.
+- A kis űrhajók alappáncélja pályánként 6-tal, alapsebzésük az első pályához
+  képest pályánként 15 százalékponttal nő (1× / 1,15× / 1,30×).
+  Ez külön szorzó a hajófüggő és pályán belüli skálázás mellett;
+  a lövegek és bossok sebzését nem változtatja meg. A jutalmak változatlanok.
 
 A fejlesztések előnye megmarad. Az első boss ideális, folyamatos találatokkal
 számolt harcideje a plusz pajzzsal alapfegyverrel kb. 46 másodperc, maximális

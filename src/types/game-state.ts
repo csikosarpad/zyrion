@@ -1,6 +1,6 @@
 export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
 export type Skin = 'cyan' | 'violet' | 'gold';
-export type Upgrade = 'weapon' | 'armor' | 'generator';
+export type Upgrade = 'weapon' | 'secondaryWeapon' | 'armor' | 'generator';
 export const terrainFloorKinds = ['industrial', 'ice', 'lava'] as const;
 export type TerrainFloorKind = (typeof terrainFloorKinds)[number];
 
@@ -15,7 +15,7 @@ export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
 export interface Progress {
   credits: number;
   unlockedLevel: number;
-  weapon: number;
+  weaponTiers: WeaponTiers;
   armor: number;
   generator: number;
   skins: Skin[];
@@ -45,6 +45,22 @@ export interface EnergyGateWave {
   mode: 'constant' | 'periodic';
 }
 
+export type GateSide = 'left' | 'right';
+export interface EnergyGateDefense {
+  leftHealth: number;
+  rightHealth: number;
+  disabled: boolean;
+}
+
+export type ExplosionKind = 'ship' | 'electric' | 'plasma' | 'terrain';
+export interface ExplosionState {
+  active: boolean;
+  age: number;
+  size: number;
+  kind: ExplosionKind;
+  ground: boolean;
+}
+
 export interface DefenseState {
   health: number;
   maxHealth: number;
@@ -52,10 +68,18 @@ export interface DefenseState {
   maxShield: number;
 }
 
+export interface SpectralPattern {
+  gapCount: 4 | 6 | 8;
+  gapWidth: number;
+  rotationSpeed: number;
+  delay: number;
+}
+
 export interface GameHudState {
   score: number;
-  level: number;
+  levelName: LocalizedText;
   weaponTier: number;
+  weaponPower: number;
   primaryWeapon: PrimaryWeaponKind;
   secondaryWeapon: SecondaryWeaponKind | null;
   secondaryCooldown: number;
@@ -67,10 +91,16 @@ export interface GameHudState {
   boss: DefenseState | null;
 }
 
+export interface LocalizedText {
+  hu: string;
+  en: string;
+  de: string;
+}
+
 export interface Level {
   id: number;
-  name: string;
-  biome: string;
+  name: LocalizedText;
+  biome: LocalizedText;
   accent: number;
   backgroundColor: string;
   fleet: EnemyFleet;
@@ -86,5 +116,5 @@ export interface Level {
   gates: EnergyGateWave[];
 }
 import type { EnemyFleet, EnemyVariant } from './enemy';
-import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind } from './weapon';
+import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WeaponTiers } from './weapon';
 

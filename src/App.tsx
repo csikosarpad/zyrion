@@ -8,8 +8,8 @@ import sourceNotesHu from './assets/licenses.hu.txt?raw';
 import sourceNotesEn from './assets/licenses.en.txt?raw';
 import sourceNotesDe from './assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
-import type { ShotSound } from './types/weapon';
-import { MAX_UPGRADE, upgradePrice } from './game/rules';
+import { primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from './types/weapon';
+import { MAX_UPGRADE, playerWeaponPrices, upgradePrice } from './game/rules';
 import { useGameStore } from './store';
 import { biomeName, format, languages, levelName, locales, text, type Language, type TextKey } from './i18n';
 
@@ -66,7 +66,7 @@ function ShipPreview({ skin, label, onError }: { skin: Skin; label: string; onEr
 }
 
 export function App() {
-  const { progress, error, result, buy, selectSkin, language, setLanguage } = useGameStore();
+  const { progress, error, result, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress } | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
@@ -161,6 +161,22 @@ export function App() {
         </section>
         <section aria-label={t('hangar')}>
           <div className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></div>
+          {(['primaryWeapon', 'secondaryWeapon'] as const).map(slot =>
+            <div className="weapon-slot" key={slot} role="group" aria-label={t(slot)}>
+              <strong>{t(slot)}</strong>
+              <div>
+                {slot === 'secondaryWeapon' && <button disabled={run !== null} aria-pressed={progress.secondaryWeapon === null}
+                  onClick={() => selectWeapon(null)}>{t('noWeapon')}</button>}
+                {(slot === 'primaryWeapon' ? primaryWeaponKinds : secondaryWeaponKinds).map(kind => {
+                  const owned = progress.ownedWeapons.includes(kind);
+                  return <button key={kind} aria-pressed={progress[slot] === kind}
+                    disabled={run !== null || (!owned && progress.credits < playerWeaponPrices[kind])}
+                    onClick={() => owned ? selectWeapon(kind) : buyWeapon(kind)}>
+                    <span>{t(kind)}</span><small>{owned ? t('select') : `${playerWeaponPrices[kind]} CR`}</small>
+                  </button>;
+                })}
+              </div>
+            </div>)}
           {(['weapon', 'armor', 'generator'] satisfies Upgrade[]).map(key =>
             <div className="upgrade" key={key}>
               <div><strong>{t(key)}</strong><small>MK.{progress[key] + 1} <span className="tier">{'▰'.repeat(progress[key] + 1)}{'▱'.repeat(MAX_UPGRADE - progress[key])}</span></small></div>
@@ -184,7 +200,8 @@ export function App() {
           <button className="credits-button" disabled={run !== null} onClick={() => creditsDialog.current?.showModal()}>{t('creditsButton')}</button>
         </section>
         <div className="controls"><span>{t('controls')}</span><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
-          <kbd>SPACE</kbd> · {t('shooting')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
+          <kbd>CTRL</kbd> · {t('shooting')} / {t('energyWave')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
+          <kbd>SPACE</kbd> · {t('bombControls')}<br />
           <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></div>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
+import { playerSpecialHits, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { biomeName, format, languages, levelName, text } from '../i18n.ts';
@@ -9,7 +9,39 @@ import en from '../locales/en.ts';
 import de from '../locales/de.ts';
 import { levels } from './levels.ts';
 
-const progress: Progress = { credits: 400, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan' };
+const progress: Progress = { credits: 400, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+
+test('weapon purchases equip only their slot, swaps are free, and shared upgrades survive', () => {
+  const start = { ...progress, credits: 2000, weapon: 3 };
+  const kinetic = purchaseWeapon(start, 'kinetic');
+  assert.equal(kinetic.credits, 1700);
+  assert.equal(kinetic.primaryWeapon, 'kinetic');
+  const wave = purchaseWeapon(kinetic, 'energyWave');
+  const bomb = purchaseWeapon(wave, 'bomb');
+  assert.equal(bomb.primaryWeapon, 'kinetic');
+  assert.equal(bomb.secondaryWeapon, 'bomb');
+  assert.equal(bomb.credits, 450);
+  const swapped = equipWeapon(equipWeapon(bomb, 'plasma'), 'energyWave');
+  assert.equal(swapped.primaryWeapon, 'plasma');
+  assert.equal(swapped.secondaryWeapon, 'energyWave');
+  assert.equal(swapped.credits, bomb.credits);
+  assert.equal(swapped.weapon, 3);
+  assert.deepEqual(swapped.ownedWeapons, ['plasma', 'kinetic', 'energyWave', 'bomb']);
+  assert.equal(equipWeapon(swapped, null).secondaryWeapon, null);
+  assert.throws(() => purchaseWeapon(bomb, 'bomb'), /már/);
+  assert.throws(() => purchaseWeapon({ ...start, credits: 449 }, 'laser'), /kredit/);
+  assert.throws(() => equipWeapon(start, 'laser'), /nem vásároltad/);
+  assert.equal(purchaseWeapon({ ...start, credits: 450 }, 'laser').credits, 0);
+  for (const [kind, speed] of [['plasma', 17], ['kinetic', 20], ['laser', 24]] as const) {
+    const primary = weaponFor(swapped.weapon, kind);
+    assert.equal(primary.speed, speed);
+    assert.equal(primary.damage, weaponFor(3).damage);
+    assert.equal(primary.cooldown, weaponFor(3).cooldown);
+    assert.equal(primary.barrels, 3);
+  }
+  assert.equal(start.primaryWeapon, 'plasma');
+  assert.equal(start.credits, 2000);
+});
 
 test('spectral rings catch swept crossings while their visible escape gap remains safe', () => {
   assert.equal(spectralWaveHits(-100, 0, -100, 0, 50, 150, 0), true);
@@ -18,6 +50,20 @@ test('spectral rings catch swept crossings while their visible escape gap remain
   assert.equal(spectralWaveHits(-100, 0, -100, 0, 10, 20, 0), false);
   assert.equal(spectralWaveHits(0, -100, 0, -100, 90, 110, Math.PI * 1.5), false);
   assert.equal(spectralWaveHits(-100, 0, -106, 0, 100, 106, 0), true);
+});
+
+test('player waves sweep both sides up to 320px and bombs use a 220px blast radius', () => {
+  const wave = { kind: 'energyWave', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  assert.equal(playerSpecialHits(wave, 250, 400, 250, 400, 27), true);
+  assert.equal(playerSpecialHits(wave, -220, 400, -220, 400, 27), true);
+  assert.equal(playerSpecialHits(wave, 447, 400, 447, 400, 27), true);
+  assert.equal(playerSpecialHits(wave, 447.01, 400, 447.01, 400, 27), false);
+  assert.equal(playerSpecialHits(wave, 200, 550, 200, 550, 27), false);
+  assert.equal(playerSpecialHits(wave, 250, 300, 250, 500, 27), true);
+  assert.equal(playerSpecialHits({ ...wave, previousDistance: 319 }, 440, 400, 450, 400, 27), true);
+  const bomb = { ...wave, kind: 'bomb' } as const;
+  assert.equal(playerSpecialHits(bomb, 347, 400, 347, 400, 27), true);
+  assert.equal(playerSpecialHits(bomb, 347.01, 400, 347.01, 400, 27), false);
 });
 
 test('fast bullets hit crossed targets but not nearby misses', () => {
@@ -90,7 +136,13 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
   assert.ok(green.speed > hostileWeaponFor('laser').speed);
   const reactorTurret = hostileWeaponFor(enemyLoadoutFor('turret', 'reactor').primary);
   assert.equal(reactorTurret.shots, 3);
-  assert.ok(reactorTurret.speed < hostileWeaponFor('flak').speed);
+  for (const [fleet, oldSpeed] of [['harbor', 3.8], ['fortress', 3.8], ['reactor', 2.8]] as const) {
+    const turret = hostileWeaponFor(enemyLoadoutFor('turret', fleet).primary);
+    assert.equal(turret.projectile, 'turretBolt');
+    assert.ok(turret.speed >= oldSpeed * 2);
+  }
+  assert.equal(hostileWeaponFor('bossAssault').projectile, 'flak');
+  assert.equal(hostileWeaponFor('bossAssault').speed, 3.8);
 });
 
 test('reactor reinforcements are assigned to compatible waves without changing other fleets', () => {
@@ -315,6 +367,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.deepEqual(JSON.parse(saved), {
       credits: 250, unlockedLevel: 2, weapon: 1, armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
+      ...defaultWeapons,
     });
     assert.equal(useGameStore.getState().error, null);
     const oldModuleUrl = new URL('../store.ts?two-level-save', import.meta.url).href;
@@ -332,6 +385,42 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
     assert.deepEqual(newModule.useGameStore.getState().progress, thirdLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify({
+      ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
+    }));
+    const legacyModule: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-loadout', import.meta.url).href);
+    assert.deepEqual(legacyModule.useGameStore.getState().progress, thirdLevelProgress);
+    assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
+    legacyModule.useGameStore.getState().reward(750);
+    legacyModule.useGameStore.getState().buyWeapon('kinetic');
+    legacyModule.useGameStore.getState().buyWeapon('energyWave');
+    legacyModule.useGameStore.getState().selectWeapon('plasma');
+    const purchased = legacyModule.useGameStore.getState().progress;
+    assert.equal(purchased.credits, 200);
+    assert.equal(purchased.weapon, 1);
+    assert.equal(purchased.secondaryWeapon, 'energyWave');
+    const equippedModule: typeof import('../store.ts') = await import(new URL('../store.ts?equipped-loadout', import.meta.url).href);
+    assert.deepEqual(equippedModule.useGameStore.getState().progress, purchased);
+    const originalError = console.error;
+    const errors: unknown[][] = [];
+    console.error = (...args: unknown[]) => { errors.push(args); };
+    try {
+      const invalid = [
+        { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
+        { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
+        { ownedWeapons: ['kinetic', 'energyWave'] },
+      ];
+      for (let i = 0; i < invalid.length; i++) {
+        const raw = JSON.stringify({ ...purchased, ...invalid[i] });
+        data.set('zyrion.progress.v1', raw);
+        const module: typeof import('../store.ts') = await import(new URL(`../store.ts?invalid-loadout-${i}`, import.meta.url).href);
+        assert.equal(module.useGameStore.getState().saveBlocked, true);
+        assert.equal(module.useGameStore.getState().error, 'saveLoadError');
+        module.useGameStore.getState().reward(10);
+        assert.equal(data.get('zyrion.progress.v1'), raw);
+      }
+      assert.equal(errors.length, invalid.length);
+    } finally { console.error = originalError; }
     useGameStore.getState().setLanguage('en');
     assert.equal(data.get('zyrion.language'), 'en');
     assert.equal(useGameStore.getState().language, 'en');

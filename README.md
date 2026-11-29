@@ -62,14 +62,23 @@ node --test scripts/deploy-ftp.test.mjs
 
 ## Játékmenet
 
-- WASD / nyilak: mozgás. Szóköz: lövés. P / Esc: szünet. M: némítás / feloldás.
-- Érintés vagy egérgomb lenyomása és húzás: mozgás és lövés.
+- WASD / nyilak: mozgás. Bal vagy jobb CTRL: főfegyver és energiahullám.
+  Szóköz: bomba, külön lenyomásonként, nem folyamatosan. P / Esc: szünet.
+  M: némítás / feloldás. CTRL mellett a nyilakkal elkerülhetők a böngésző
+  saját CTRL+betű gyorsbillentyűi.
+- Érintés vagy egérgomb lenyomása és húzás: mozgás és főfegyver/energiahullám;
+  bombához külön, érinthető HUD-gomb tartozik.
 - Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
 - A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - Az első két pályán két, a harmadikon három légvédelmi üteg érkezik,
   ütegenként két megsemmisíthető ágyúval.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
   Megsemmisítésük 35 CR-t ad; kikerülésük nem ad jutalmat, de nem gátolja a továbbjutást.
+- A földi lövegek vörösen izzó, fehér fényes magú és külön additív glow-jú
+  lövedéket lőnek 7,6 pixel/delta sebességgel (456 virtuális pixel/mp).
+  Ez az első két pályán kétszeres, a harmadikon kb. 2,7-szeres sebesség.
+  Az egyes/két párhuzamos/hármas legyezős lövésminta, sebzés, újratöltés és hang
+  megmarad; a bossok sárga flakja és a többi ellenség lövedékei nem változnak.
 - JSON-ban tervezett energiakapuk görögnek a tereppel. Át lehet rajtuk repülni,
   de aktív sugárban 90 sebzés/másodperc éri a hajót: először a pajzs fogy,
   majd a páncél. A lövedéktalálat utáni sérthetetlenség nem véd a sugártól.
@@ -92,6 +101,25 @@ node --test scripts/deploy-ftp.test.mjs
   A régi mentés nem jelölte külön a második boss teljesítését, ezért nem
   oldjuk fel automatikusan a harmadik pályát.
 - A hangárban fegyver, páncél, pajzsgenerátor és festések vásárolhatók.
+- Legfeljebb két fegyver szerelhető fel: egy főfegyver és egy opcionális
+  másodlagos. Csere csak a hangárban, a megvásárolt fegyverek között ingyenes;
+  a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
+  A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
+  az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
+  A három főfegyver ugyanazt a meglévő MK-fejlesztést, sebzést, újratöltést és
+  két/három csövet használja; sebességük 17 / 20 / 24 pixel/delta.
+  A lézer impulzuslövedék, nem folyamatos sugár.
+- Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
+  célpontonként hullámonként egyszer 30 sebzést okoz, 3 másodperces újratöltéssel.
+  A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
+  robban 220 pixeles sugárral és 80 sebzéssel; újratöltése 8 másodperc.
+  Mindkettő a légi/földi ellenfeleket és a bosst sebzi, pajzsra először,
+  a játékost nem. A HUD mutatja a választott fegyvert és a másodlagos újratöltését;
+  stílusuk a [hud.css](./src/game/hud.css) fájlban állítható.
+  A poolozott hatások szünetben megállnak, levezetéskor és kilépéskor törlődnek.
+- A korábbi fegyverkészlet nélküli mentés plazma főfegyverrel és üres
+  másodlagos hellyel töltődik be, a kreditek, fejlesztések és pályák megtartásával.
+  Hiányos vagy érvénytelen új készletnél a meglévő mentést nem írjuk felül.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;
@@ -283,8 +311,8 @@ amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások 
 | Pálya / készlet | Sentinel | Kis hajók és lövegek |
 | --- | --- | --- |
 | 1. Neonkikötő / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
-| 2. Ibolya-front / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos flakkal |
-| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, lassú 3 plazmás legyezővel |
+| 2. Ibolya-front / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
+| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;

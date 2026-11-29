@@ -1,5 +1,5 @@
 import type { DefenseState, EnergyGateWave, Progress, Upgrade } from '../types/game-state.ts';
-import type { EnemyLoadout, HostileWeapon, HostileWeaponKind, Weapon } from '../types/weapon.ts';
+import { isPlayerWeapon, isPrimaryWeapon, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '../types/weapon.ts';
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '../types/enemy.ts';
 import { GameRuleError } from '../i18n.ts';
 
@@ -128,15 +128,15 @@ const hostileWeapons: Record<HostileWeaponKind, HostileWeapon> = {
   plasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 180, speed: 3.6, shots: 1, spread: 0, sound: 'enemyPlasma' },
   bossFan: { pattern: 'aimed', projectile: 'laser', damage: 18, cooldown: 65, speed: 4.5, shots: 5, spread: 0.22, sound: 'bossLaser' },
   bossCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 140, speed: 3.2, shots: 2, spread: 0.18, sound: 'bossCannon' },
-  flak: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 120, speed: 3.8, shots: 1, spread: 0, sound: 'turretCannon' },
+  flak: { pattern: 'aimed', projectile: 'turretBolt', damage: 14, cooldown: 120, speed: 7.6, shots: 1, spread: 0, sound: 'turretCannon' },
   plasmaSpread: { pattern: 'aimed', projectile: 'plasma', damage: 14, cooldown: 240, speed: 3.6, shots: 3, spread: 0.2, sound: 'enemyPlasma' },
-  doubleFlak: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 150, speed: 3.8, shots: 2, spread: 0, sound: 'turretCannon' },
+  doubleFlak: { pattern: 'aimed', projectile: 'turretBolt', damage: 14, cooldown: 150, speed: 7.6, shots: 2, spread: 0, sound: 'turretCannon' },
   laserRing: { pattern: 'radial', projectile: 'laser', damage: 18, cooldown: 110, speed: 3.8, shots: 8, spread: 0, sound: 'bossLaser' },
   tripleCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 200, speed: 3.2, shots: 3, spread: 0.16, sound: 'bossCannon' },
   greenLaser: { pattern: 'aimed', projectile: 'greenLaser', damage: 14, cooldown: 135, speed: 5.4, shots: 1, spread: 0, sound: 'enemyLaser' },
   reactorFan: { pattern: 'aimed', projectile: 'greenLaser', damage: 18, cooldown: 90, speed: 5, shots: 3, spread: 0.12, sound: 'bossLaser' },
   wideCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 220, speed: 2.8, shots: 5, spread: 0.24, sound: 'bossCannon' },
-  reactorPlasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 240, speed: 2.8, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
+  reactorPlasma: { pattern: 'aimed', projectile: 'turretBolt', damage: 16, cooldown: 240, speed: 7.6, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
   bossAssault: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 180, speed: 3.8, shots: 3, spread: 0.18, sound: 'turretCannon' },
 };
 const enemyLoadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>> = {
@@ -178,15 +178,55 @@ export function bossHoverOffset(fleet: EnemyFleet, age: number): number {
   return fleet === 'reactor' && age >= 180 ? Math.sin((age - 180) / 90) * 22 : 0;
 }
 
-export function weaponFor(tier: number): Weapon {
+export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons'> = {
+  primaryWeapon: 'plasma', secondaryWeapon: null, ownedWeapons: ['plasma'],
+};
+export const playerWeaponPrices: Record<PlayerWeaponKind, number> = {
+  plasma: 0, kinetic: 300, laser: 450, energyWave: 500, bomb: 750,
+};
+
+export function equipWeapon(progress: Progress, kind: PlayerWeaponKind | null): Progress {
+  if (kind === null) return { ...progress, secondaryWeapon: null };
+  if (!progress.ownedWeapons.includes(kind)) throw new GameRuleError('weaponNotOwned');
+  return isPrimaryWeapon(kind) ? { ...progress, primaryWeapon: kind } : { ...progress, secondaryWeapon: kind };
+}
+
+export function purchaseWeapon(progress: Progress, kind: PlayerWeaponKind): Progress {
+  if (!isPlayerWeapon(kind)) throw new GameRuleError('weaponNotOwned');
+  if (progress.ownedWeapons.includes(kind)) throw new GameRuleError('weaponOwned');
+  const price = playerWeaponPrices[kind];
+  if (progress.credits < price) throw new GameRuleError('insufficientCredits');
+  return equipWeapon({ ...progress, credits: progress.credits - price, ownedWeapons: [...progress.ownedWeapons, kind] }, kind);
+}
+
+const secondaryWeapons: Record<SecondaryWeaponKind, SecondaryWeapon> = {
+  energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },
+  bomb: { damage: 80, cooldown: 480, range: 220, delay: 36, sound: 'bossCannon' },
+};
+export function secondaryWeaponFor(kind: SecondaryWeaponKind): SecondaryWeapon { return secondaryWeapons[kind]; }
+
+export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y' | 'previousDistance' | 'distance'>,
+  previousX: number, previousY: number, x: number, y: number, radius: number): boolean {
+  const range = secondaryWeaponFor(effect.kind).range;
+  x -= effect.x; y -= effect.y;
+  if (effect.kind === 'bomb') return Math.hypot(x, y) <= range + radius;
+  previousX -= effect.x; previousY -= effect.y;
+  const previous = effect.previousDistance - 55;
+  const distance = effect.distance - 55;
+  return segmentHitsCircle(previousX - previous, previousY, x - distance, y, 0, 0, radius + 55)
+    || segmentHitsCircle(previousX + previous, previousY, x + distance, y, 0, 0, radius + 55);
+}
+
+export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Weapon {
   return {
-    damage: 6 + tier * 2, cooldown: 12 - tier, speed: 17,
-    barrels: tier >= 2 ? 3 : 2, sound: tier >= 2 ? 'triplePlasma' : 'plasma',
+    projectile: kind === 'plasma' ? 'playerPlasma' : kind === 'kinetic' ? 'playerKinetic' : 'playerLaser',
+    damage: 6 + tier * 2, cooldown: 12 - tier, speed: kind === 'plasma' ? 17 : kind === 'kinetic' ? 20 : 24,
+    barrels: tier >= 2 ? 3 : 2, sound: kind === 'laser' ? 'enemyLaser' : tier >= 2 ? 'triplePlasma' : 'plasma',
   };
 }
 
 export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind): EnemyScaling {
-  const weapon = weaponFor(progress.weapon);
+  const weapon = weaponFor(progress.weapon, progress.primaryWeapon);
   const base = weaponFor(0);
   const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
   const defense = (160 + progress.armor * 30 + progress.generator * 25) / 160;

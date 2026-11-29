@@ -36,6 +36,9 @@
   background: var(--hud-background);
 }
 .hud-player-defense { bottom: 0; height: 90px; }
+.hud-secondary { position: absolute; right: 8px; bottom: 18px; width: 105px; font-size: 13px; line-height: 20px; white-space: pre-line; text-align: center; }
+.hud-bomb-button { position: absolute; left: 8px; bottom: 10px; width: 100px; height: 70px; min-width: calc(44px / var(--hud-scale)); min-height: calc(44px / var(--hud-scale)); color: var(--hud-text-color); background: var(--hud-background); border: 1px solid var(--hud-frame-color); font: inherit; font-size: 15px; white-space: pre-line; pointer-events: auto; touch-action: manipulation; }
+.hud-bomb-button[hidden] { display: none; }
 .hud-boss-defense {
   --armor-color: var(--boss-armor-color);
   top: 90px;

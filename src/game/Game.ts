@@ -1,16 +1,17 @@
 import { Application, Container, Graphics, Sprite, type Texture, type Ticker } from 'pixi.js';
 import type { Enemy, EnemyVariant } from '../types/enemy';
 import type { DefenseState, Level, Progress, RunPhase, RunResult } from '../types/game-state';
-import type { HostileWeaponKind, Projectile, ProjectileKind, ShotSound, Weapon } from '../types/weapon';
+import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, ShotSound, Weapon } from '../types/weapon';
 import { Background } from './Background';
 import { Input } from './Input';
 import { Pool } from './Pool';
 import { HitGlow, Ship, hitGlowTexture, projectileTextures, skinColors, type ProjectileVisual } from './visuals';
 import { EnergyGates } from './EnergyGates';
 import { SpectralWaves } from './SpectralWaves';
+import { PlayerSpecials } from './PlayerSpecials';
 import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { playerSpecialHits, secondaryWeaponFor, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
 import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
@@ -38,6 +39,7 @@ export class Game {
   private background: Background | null = null;
   private gates: EnergyGates | null = null;
   private spectralWaves: SpectralWaves | null = null;
+  private playerSpecials: PlayerSpecials | null = null;
   private ship: Ship | null = null;
   private playerHitGlow: HitGlow | null = null;
   private bullets: Pool<Bullet> | null = null;
@@ -65,6 +67,8 @@ export class Game {
   private elapsed = 0;
   private wave = 0;
   private shotCooldown = 0;
+  private secondaryCooldown = 0;
+  private spawnSequence = 0;
   private shieldCooldown = 0;
   private defense: DefenseState;
   private invulnerability = 0;
@@ -84,7 +88,7 @@ export class Game {
     const health = 100 + progress.armor * 30;
     const shield = 60 + progress.generator * 25;
     this.defense = { health, maxHealth: health, shield, maxShield: shield };
-    this.weapon = weaponFor(progress.weapon);
+    this.weapon = weaponFor(progress.weapon, progress.primaryWeapon);
   }
 
   async init(): Promise<void> {
@@ -105,7 +109,11 @@ export class Game {
     this.background = new Background(this.app.renderer, this.level, sprites);
     this.gates = new EnergyGates(sprites, this.level.gates, this.callbacks.gate);
     this.spectralWaves = new SpectralWaves(this.app.renderer);
-    this.hud = new GameHud(this.host, skinColors[this.progress.skin]);
+    this.playerSpecials = new PlayerSpecials(this.app.renderer);
+    this.hud = new GameHud(this.host, skinColors[this.progress.skin], () => {
+      if (this.input) this.input.bombPressed = true;
+      this.app.canvas.focus({ preventScroll: true });
+    });
     const fleet = sprites.fleets[this.level.fleet];
     const enemyTexture = fleet.scout;
     this.projectileVisuals = projectileTextures(this.app.renderer);
@@ -156,7 +164,7 @@ export class Game {
       const hitGlow = new HitGlow(glowTexture, 0xffab75);
       this.effectLayer.addChild(hitGlow);
       return {
-        active: false, sprite, head, shadow, baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
+        active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, head, shadow, baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
         health: 0, maxHealth: 0, shield: 0, maxShield: 0, radius: 28, age: 0, originX: 0, cooldown: 0, secondaryCooldown: 0, assaultCooldown: 0, spectrumCooldown: 0,
         damageMultiplier: 1, cooldownMultiplier: 1,
       };
@@ -172,6 +180,7 @@ export class Game {
     this.danger.visible = false;
     this.world.addChild(this.background, this.danger, this.gates, this.groundLayer, this.shipsLayer, this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
     this.shockwave.visible = false;
+    this.effectLayer.addChild(this.playerSpecials);
     this.effectLayer.addChild(this.shockwave);
     this.fade.alpha = 0;
     this.app.stage.addChild(this.world, this.fade);
@@ -200,6 +209,7 @@ export class Game {
   private showPause(): void {
     this.hud?.showMessage(this.paused ? text(this.language, 'paused') : this.phase === 'outro' ? text(this.language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
     this.callbacks.pause?.(this.paused);
+    this.updateHud();
   }
 
   setLanguage(language: Language): void {
@@ -217,6 +227,8 @@ export class Game {
       this.paused = !this.paused;
       this.showPause();
     }
+    const bombPressed = this.input.bombPressed;
+    this.input.bombPressed = false;
     if (this.paused || this.isEnded()) return;
     const dt = Math.min(ticker.deltaTime, 3);
     this.elapsed += dt / 60;
@@ -239,13 +251,22 @@ export class Game {
     if (this.isOutro() || this.isEnded()) return;
     this.ship.flame.scale.y = 0.8 + Math.sin(this.elapsed * 25) * 0.2;
     this.shotCooldown -= dt;
-    if ((this.input.keys.has('Space') || this.input.pointer) && this.shotCooldown <= 0) {
+    this.secondaryCooldown = Math.max(0, this.secondaryCooldown - dt);
+    const firing = this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer !== null;
+    if (firing && this.shotCooldown <= 0) {
       for (const point of [this.ship.leftWing, this.ship.rightWing]) {
-        this.fire(this.ship.x + point.x, this.ship.y + point.y, 0, -this.weapon.speed, 'playerPlasma', this.weapon.damage);
+        this.fire(this.ship.x + point.x, this.ship.y + point.y, 0, -this.weapon.speed, this.weapon.projectile, this.weapon.damage);
       }
-      if (this.weapon.barrels === 3) this.fire(this.ship.x, this.ship.y - 45, 0, -this.weapon.speed, 'playerPlasma', this.weapon.damage);
+      if (this.weapon.barrels === 3) this.fire(this.ship.x, this.ship.y - 45, 0, -this.weapon.speed, this.weapon.projectile, this.weapon.damage);
       this.shotCooldown = this.weapon.cooldown;
       this.callbacks.shot?.(this.weapon.sound);
+    }
+    const secondary = this.progress.secondaryWeapon;
+    if (secondary && this.secondaryCooldown === 0 && (secondary === 'energyWave' ? firing : bombPressed)) {
+      const config = secondaryWeaponFor(secondary);
+      this.playerSpecials?.launch(secondary, this.ship.x, this.ship.y - (secondary === 'bomb' ? 180 : 0));
+      this.secondaryCooldown = config.cooldown;
+      if (secondary === 'energyWave') this.callbacks.shot?.(config.sound);
     }
     while (this.wave < this.level.waves.length) {
       const wave = this.level.waves[this.wave];
@@ -260,6 +281,8 @@ export class Game {
       this.callbacks.phase?.('boss');
     }
     this.updateEnemies(dt, previousX, previousY);
+    if (this.isEnded() || this.isOutro()) return;
+    this.playerSpecials?.update(dt, this.hitWithSpecial);
     if (this.isEnded() || this.isOutro()) return;
     const waveDamage = this.spectralWaves?.update(dt, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (waveDamage > 0) this.damagePlayer(waveDamage, true);
@@ -326,6 +349,7 @@ export class Game {
     this.playerHitGlow?.reset();
     this.gates?.clear();
     this.spectralWaves?.clear();
+    this.playerSpecials?.clear();
     this.input?.reset();
     for (const foe of this.enemies?.items ?? []) {
       foe.active = false;
@@ -379,6 +403,8 @@ export class Game {
     const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
     this.hud?.update({
       score: this.score, level: this.level.id, weaponTier: this.progress.weapon,
+      primaryWeapon: this.progress.primaryWeapon, secondaryWeapon: this.progress.secondaryWeapon,
+      secondaryCooldown: this.secondaryCooldown, paused: this.paused,
       countdown: this.level.duration - this.elapsed, phase: this.phase, won: this.outroWon,
       player: this.defense, boss: boss ?? null,
     }, this.language);
@@ -421,6 +447,9 @@ export class Game {
     const loadout = enemyLoadoutFor(kind, this.level.fleet);
     const scaling = enemyScalingFor(this.progress, this.elapsed, this.level.duration, kind);
     foe.kind = kind;
+    foe.spawnId = ++this.spawnSequence;
+    foe.previousX = x;
+    foe.previousY = y;
     foe.weapon = loadout.primary;
     foe.secondaryWeapon = loadout.secondary;
     const baseHealth = kind === 'boss' ? this.level.bossHealth : (turret ? 90 : kind === 'fighter' ? 24 : 12) + (this.level.id - 1) * (turret ? 30 : 6);
@@ -478,7 +507,7 @@ export class Game {
     const bullet = this.bullets?.acquire();
     if (!bullet) return;
     const visual = this.projectileVisuals[kind];
-    Object.assign(bullet, { kind, hostile: kind !== 'playerPlasma', damage, vx, vy, previousX: x, previousY: y });
+    Object.assign(bullet, { kind, hostile: kind !== 'playerPlasma' && kind !== 'playerKinetic' && kind !== 'playerLaser', damage, vx, vy, previousX: x, previousY: y });
     bullet.sprite.texture = visual.core;
     bullet.glow.texture = visual.glow;
     bullet.sprite.position.set(x, y);
@@ -520,6 +549,8 @@ export class Game {
       const assault = boss && bossCombatPhase(enemy.health, enemy.maxHealth) >= 1;
       const oldX = enemy.sprite.x;
       const oldY = enemy.sprite.y;
+      enemy.previousX = oldX;
+      enemy.previousY = oldY;
       if (assault) {
         const dx = this.ship.x - oldX;
         const dy = this.ship.y - oldY;
@@ -607,6 +638,22 @@ export class Game {
     }
   }
 
+  private hitWithSpecial = (effect: PlayerSpecial): void => {
+    if (!this.enemies || this.isEnded() || this.isOutro()) return;
+    const config = secondaryWeaponFor(effect.kind);
+    if (effect.kind === 'bomb') this.callbacks.shot?.(config.sound);
+    for (let i = 0; i < this.enemies.items.length; i++) {
+      const enemy = this.enemies.items[i];
+      if (!enemy || !enemy.active || effect.hits[i] === enemy.spawnId) continue;
+      if (!playerSpecialHits(effect, enemy.previousX, enemy.previousY, enemy.sprite.x, enemy.sprite.y, enemy.radius)) continue;
+      effect.hits[i] = enemy.spawnId;
+      applyDefenseDamage(enemy, config.damage);
+      enemy.hitGlow.flash();
+      if (enemy.health <= 0) this.removeEnemy(enemy, true);
+      if (this.isEnded() || this.isOutro()) return;
+    }
+  };
+
   private damagePlayer(damage: number, continuous = false): void {
     if ((!continuous && this.invulnerability > 0) || this.isEnded() || this.isOutro()) return;
     applyDefenseDamage(this.defense, damage);
@@ -654,12 +701,14 @@ export class Game {
     this.input?.destroy();
     this.gates?.clear();
     this.spectralWaves?.clear();
+    this.playerSpecials?.clear();
     this.hud?.destroy();
     if (!this.initialized) return;
     this.app.ticker.remove(this.tick);
     this.background?.dispose();
     this.app.destroy(true, { children: true });
     this.spectralWaves?.dispose();
+    this.playerSpecials?.dispose();
     for (const texture of this.textures) texture.destroy(true);
     this.sprites?.destroy();
     this.sprites = null;

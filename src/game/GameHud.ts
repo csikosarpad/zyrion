@@ -84,6 +84,8 @@ export class GameHud {
   private level = document.createElement('span');
   private weapon = document.createElement('span');
   private phase = document.createElement('span');
+  private secondary = document.createElement('div');
+  private bombButton = document.createElement('button');
   private message = document.createElement('div');
   private playerBars = new DefenseBars('hud-player-defense');
   private bossBars = new DefenseBars('hud-boss-defense');
@@ -91,7 +93,7 @@ export class GameHud {
   private playerSectors = new DefenseSectors(false);
   private bossSectors = new DefenseSectors(true);
 
-  constructor(host: HTMLElement, paint: number) {
+  constructor(host: HTMLElement, paint: number, onBomb: () => void) {
     this.element.className = 'game-hud';
     this.element.style.setProperty('--armor-color', `#${paint.toString(16).padStart(6, '0')}`);
     this.content.className = 'hud-content';
@@ -112,7 +114,11 @@ export class GameHud {
     this.bossTitle.textContent = 'SENTINEL';
     this.bossBars.element.prepend(this.bossTitle);
     this.message.className = 'hud-message';
-    this.content.append(sectors, header, this.bossBars.element, this.playerBars.element);
+    this.secondary.className = 'hud-secondary';
+    this.bombButton.className = 'hud-bomb-button';
+    this.bombButton.type = 'button';
+    this.bombButton.addEventListener('click', onBomb);
+    this.content.append(sectors, header, this.bossBars.element, this.playerBars.element, this.secondary, this.bombButton);
     this.element.append(this.content, this.message);
     this.bossBars.element.hidden = true;
     this.bossSectors.hide();
@@ -126,7 +132,13 @@ export class GameHud {
   update(state: GameHudState, language: Language): void {
     this.score.textContent = `${text(language, 'score')} ${String(state.score).padStart(6, '0')}`;
     this.level.textContent = levelName(language, state.level).toUpperCase();
-    this.weapon.textContent = `${text(language, 'plasma')} MK.${state.weaponTier + 1}`;
+    this.weapon.textContent = `${text(language, state.primaryWeapon)} MK.${state.weaponTier + 1}`;
+    const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready') : `${(state.secondaryCooldown / 60).toFixed(1)}s`;
+    this.secondary.textContent = state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');
+    this.bombButton.hidden = state.secondaryWeapon !== 'bomb';
+    this.bombButton.disabled = state.paused || state.secondaryCooldown > 0 || (state.phase !== 'waves' && state.phase !== 'boss');
+    this.bombButton.textContent = `${text(language, 'bomb')}\nSPACE`;
+    this.bombButton.setAttribute('aria-label', `${text(language, 'bomb')} — SPACE`);
     this.phase.textContent = state.phase === 'waves'
       ? `${text(language, 'bossCountdown')}: ${Math.max(0, Math.ceil(state.countdown))}s`
       : text(language, state.phase === 'outro' ? state.won ? 'sectorCleared' : 'disconnected' : 'boss');

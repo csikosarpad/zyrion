@@ -1,16 +1,18 @@
 import { create } from 'zustand';
 import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
-import { completedProgress, MAX_UPGRADE, purchase } from './game/rules.ts';
+import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, purchase, purchaseWeapon } from './game/rules.ts';
+import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, type PlayerWeaponKind } from './types/weapon.ts';
 import { GameRuleError, isLanguage, type Language, type TextKey } from './i18n.ts';
 import { levels } from './game/levels.ts';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const initial: Progress = {
   credits: 0, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
+  ...defaultWeapons,
 };
 const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 'violet' || value === 'gold';
 
-function isProgress(value: unknown): value is Progress {
+function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons'> {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
     && 'unlockedLevel' in value && Number.isInteger(value.unlockedLevel)
@@ -23,13 +25,26 @@ function isProgress(value: unknown): value is Progress {
     && 'skin' in value && isSkin(value.skin) && value.skins.includes(value.skin);
 }
 
+function isLoadout(value: unknown): value is Progress {
+  return isProgress(value)
+    && 'primaryWeapon' in value && isPrimaryWeapon(value.primaryWeapon)
+    && 'secondaryWeapon' in value && (value.secondaryWeapon === null || isSecondaryWeapon(value.secondaryWeapon))
+    && 'ownedWeapons' in value && Array.isArray(value.ownedWeapons) && value.ownedWeapons.every(isPlayerWeapon)
+    && value.ownedWeapons.includes('plasma') && value.ownedWeapons.includes(value.primaryWeapon)
+    && (value.secondaryWeapon === null || value.ownedWeapons.includes(value.secondaryWeapon))
+    && new Set(value.ownedWeapons).size === value.ownedWeapons.length;
+}
+
 function load(): { progress: Progress; error: TextKey | null } {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw === null) return { progress: initial, error: null };
     const parsed: unknown = JSON.parse(raw);
-    if (!isProgress(parsed)) throw new Error('Érvénytelen mentett előrehaladás.');
-    return { progress: parsed, error: null };
+    const restored = typeof parsed === 'object' && parsed !== null
+      && !('primaryWeapon' in parsed) && !('secondaryWeapon' in parsed) && !('ownedWeapons' in parsed)
+      ? { ...parsed, ...defaultWeapons } : parsed;
+    if (!isLoadout(restored)) throw new Error('Érvénytelen mentett előrehaladás.');
+    return { progress: restored, error: null };
   } catch (error) {
     console.error('Zyrion save loading failed', error);
     return { progress: initial, error: 'saveLoadError' };
@@ -58,6 +73,8 @@ interface Store {
   finish: (result: RunResult) => void;
   buy: (upgrade: Upgrade) => void;
   selectSkin: (skin: Skin) => void;
+  buyWeapon: (kind: PlayerWeaponKind) => void;
+  selectWeapon: (kind: PlayerWeaponKind | null) => void;
 }
 
 const loaded = load();
@@ -93,6 +110,20 @@ export const useGameStore = create<Store>((set, get) => {
       try { save(purchase(get().progress, upgrade)); }
       catch (error) {
         console.error('Zyrion purchase failed', error);
+        set({ error: error instanceof GameRuleError ? error.key : 'purchaseError' });
+      }
+    },
+    buyWeapon: kind => {
+      try { save(purchaseWeapon(get().progress, kind)); }
+      catch (error) {
+        console.error('Zyrion weapon purchase failed', error);
+        set({ error: error instanceof GameRuleError ? error.key : 'purchaseError' });
+      }
+    },
+    selectWeapon: kind => {
+      try { save(equipWeapon(get().progress, kind)); }
+      catch (error) {
+        console.error('Zyrion weapon selection failed', error);
         set({ error: error instanceof GameRuleError ? error.key : 'purchaseError' });
       }
     },

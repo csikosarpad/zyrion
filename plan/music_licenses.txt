@@ -1,0 +1,49 @@
+Mondj köszönetet neki: 
+
+EnergySound. Ez segít megőrizni a kreatív szellemet! A letöltéssel elfogadod a licencfeltételeket.
+https://pixabay.com/hu/users/energysound-41316904/
+
+Music by Pavel Prakapovich from Pixabay
+energysound-dark-cyberpunk-synthwave-505274.mp3
+
+
+Mondj köszönetet neki: Poradovskyi. Ez segít megőrizni a kreatív szellemet! A letöltéssel elfogadod a licencfeltételeket.
+
+Music by Andrii Poradovskyi from Pixabay
+https://pixabay.com/hu/music/szintihull%C3%A1m-cyberpunk-cyberpunk-music-632727/
+poradovskyi-cyberpunk-cyberpunk-music-632727.mp3
+
+
+Mondj köszönetet neki: kaazoom. Ez segít megőrizni a kreatív szellemet! A letöltéssel elfogadod a licencfeltételeket.
+https://pixabay.com/hu/users/kaazoom-448850/
+kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546
+
+
+info:
+Hangár:
+energysound-dark-cyberpunk-synthwave-505274.mp3
+
+Játékmenet háttér:
+energysound-dark-cyberpunk-synthwave-505274.mp3
+
+
+Boss elleni harc:
+kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3
+
+
+Lövések
+https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+se_lax6qotnt7krqdib.wav
+se_yhm4w5qilhw6bsus.wav
+se_cxldvmbpj7pakg3o.wav
+se_po3gaodp6st6vja2.wav
+
+Új fegyverhangok — a megadott Pixabay-forrás:
+https://pixabay.com/hu/music/search/laser%20shoot%2C%20plasma%20gun%2C%20sci-fi%20weapon%2C%20blaster/
+se_clk3xsdraix4lnbc.wav — felderítő lézere
+se_dleihc4yp4c5gylp.wav — boss lézere
+se_jhnsyquhtpwmeoo2.wav — forgófejű ágyú
+
+Energiakapu — a megadott SFX Engine-forrás:
+https://sfxengine.com/sound-effects/sci-fi
+rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — időszakos és állandó energiakapu

@@ -1,0 +1,109 @@
+import { create } from 'zustand';
+import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
+import { completedProgress, MAX_UPGRADE, purchase } from './game/rules.ts';
+import { GameRuleError, isLanguage, type Language, type TextKey } from './i18n.ts';
+import { levels } from './game/levels.ts';
+
+const SAVE_KEY = 'zyrion.progress.v1';
+const initial: Progress = {
+  credits: 0, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
+};
+const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 'violet' || value === 'gold';
+
+function isProgress(value: unknown): value is Progress {
+  if (typeof value !== 'object' || value === null) return false;
+  return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
+    && 'unlockedLevel' in value && Number.isInteger(value.unlockedLevel)
+    && Number(value.unlockedLevel) >= 1 && Number(value.unlockedLevel) <= levels.length
+    && ['weapon', 'armor', 'generator'].every(key => {
+      const tier = Reflect.get(value, key);
+      return Number.isInteger(tier) && tier >= 0 && tier <= MAX_UPGRADE;
+    })
+    && 'skins' in value && Array.isArray(value.skins) && value.skins.length > 0 && value.skins.every(isSkin)
+    && 'skin' in value && isSkin(value.skin) && value.skins.includes(value.skin);
+}
+
+function load(): { progress: Progress; error: TextKey | null } {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw === null) return { progress: initial, error: null };
+    const parsed: unknown = JSON.parse(raw);
+    if (!isProgress(parsed)) throw new Error('Érvénytelen mentett előrehaladás.');
+    return { progress: parsed, error: null };
+  } catch (error) {
+    console.error('Zyrion save loading failed', error);
+    return { progress: initial, error: 'saveLoadError' };
+  }
+}
+
+function loadLanguage(): { language: Language; error: TextKey | null } {
+  try {
+    const value = localStorage.getItem('zyrion.language');
+    if (value !== null && !isLanguage(value)) throw new Error('Invalid language preference.');
+    return { language: value ?? 'hu', error: null };
+  } catch (error) {
+    console.error('Zyrion language loading failed', error);
+    return { language: 'hu', error: 'settingsError' };
+  }
+}
+
+interface Store {
+  progress: Progress;
+  error: TextKey | null;
+  language: Language;
+  setLanguage: (language: Language) => void;
+  saveBlocked: boolean;
+  result: RunResult | null;
+  reward: (credits: number) => void;
+  finish: (result: RunResult) => void;
+  buy: (upgrade: Upgrade) => void;
+  selectSkin: (skin: Skin) => void;
+}
+
+const loaded = load();
+const preference = loadLanguage();
+export const useGameStore = create<Store>((set, get) => {
+  function save(progress: Progress): void {
+    set({ progress });
+    if (get().saveBlocked) return;
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+    } catch (error) {
+      console.error('Zyrion save writing failed', error);
+      set({ error: 'saveWriteError' });
+    }
+  }
+  return {
+    progress: loaded.progress, error: loaded.error ?? preference.error, saveBlocked: loaded.error !== null, result: null,
+    language: preference.language,
+    setLanguage: language => {
+      set({ language });
+      try { localStorage.setItem('zyrion.language', language); }
+      catch (error) {
+        console.error('Zyrion language saving failed', error);
+        set({ error: 'settingsError' });
+      }
+    },
+    reward: credits => save({ ...get().progress, credits: get().progress.credits + credits }),
+    finish: result => {
+      if (result.won) save(completedProgress(get().progress, result.level, levels.length));
+      set({ result });
+    },
+    buy: upgrade => {
+      try { save(purchase(get().progress, upgrade)); }
+      catch (error) {
+        console.error('Zyrion purchase failed', error);
+        set({ error: error instanceof GameRuleError ? error.key : 'purchaseError' });
+      }
+    },
+    selectSkin: skin => {
+      const progress = get().progress;
+      const owned = progress.skins.includes(skin);
+      if (!owned && progress.credits < 100) {
+        set({ error: 'skinCreditsError' });
+        return;
+      }
+      save({ ...progress, skin, credits: progress.credits - (owned ? 0 : 100), skins: owned ? progress.skins : [...progress.skins, skin] });
+    },
+  };
+});

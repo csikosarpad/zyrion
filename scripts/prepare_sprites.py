@@ -1,0 +1,355 @@
+import json
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / "src" / "assets" / "sprites"
+ATLAS_WIDTH = 1024
+PADDING = 4
+
+SHEETS = {
+    "ship_02": {
+        "frames": {
+            "player": (104, 28, 429, 333),
+            "scout": (36, 450, 244, 685),
+            "boss": (548, 25, 1130, 901),
+            "energy_pickup": (28, 717, 100, 900),
+            "red_bolt": (398, 700, 448, 899),
+        },
+        "masks": ["player"],
+        "isolated": ["player", "scout", "boss"],
+    },
+    "ships_sprite_01": {
+        "frames": {
+            "fighter": (760, 288, 936, 467),
+            "scout_alt": (28, 307, 166, 476),
+            "turret": (461, 545, 652, 733),
+            "boss_alt": (395, 11, 754, 535),
+            "crate_red": (25, 725, 225, 910),
+            "generator_red": (234, 740, 390, 910),
+            "gate_red": (404, 726, 612, 910),
+        },
+        "isolated": ["fighter", "scout_alt", "turret", "boss_alt"],
+    },
+    "tereptargyak_effektek": {
+        "frames": {
+            "crate_small": (632, 123, 731, 235),
+            "crate_medium": (730, 122, 828, 237),
+            "crate_stack": (829, 58, 940, 237),
+            "crate_large": (944, 25, 1130, 239),
+            "helipad": (354, 40, 625, 245),
+            "radar_left": (592, 260, 783, 468),
+            "radar_right": (786, 260, 935, 467),
+            "generator": (944, 260, 1130, 462),
+            "gate": (365, 260, 564, 468),
+            "shield": (24, 483, 233, 695),
+            "shield_blue": (24, 703, 237, 907),
+            "shield_break": (253, 703, 462, 909),
+            "panel": (30, 28, 337, 308),
+        },
+        "holes": ["shield", "shield_blue", "shield_break"],
+        "masks": ["crate_small", "crate_medium", "crate_stack", "crate_large", "generator", "radar_left"],
+    },
+    "terrain-features-sprites": {
+        "frames": {
+            "energy_cell": (685, 85, 943, 249),
+            "arrow_cyan": (38, 563, 628, 652),
+            "arrow_amber": (38, 686, 628, 775),
+            "vent_square": (987, 525, 1244, 797),
+            "gate_left": (40, 309, 168, 519),
+            "gate_right": (501, 309, 634, 519),
+            "gate_beam": (172, 344, 500, 402),
+        },
+        "clips": {
+            "gate_left": [(0, 0), (128, 0), (128, 36), (114, 36), (114, 90), (128, 90), (128, 210), (0, 210)],
+            "gate_right": [(0, 0), (133, 0), (133, 210), (0, 210), (0, 90), (15, 90), (15, 36), (0, 36)],
+        },
+        "opaque_regions": {"gate_beam": [(0, 25), (327, 25), (327, 29), (0, 29)]},
+        "masks": ["arrow_cyan", "vent_square"],
+    },
+    "terrain-features-sprites-02": {
+        "frames": {
+            "platform": (35, 70, 355, 267),
+            "vent_round": (386, 71, 663, 268),
+            "bunker": (702, 55, 950, 255),
+            "dock_panel": (1000, 84, 1245, 240),
+            "turret_head": (105, 276, 275, 444),
+        },
+        "clips": {
+            "turret_head": [(0, 0), (170, 0), (170, 124), (151, 143), (135, 149), (35, 149), (18, 143), (0, 124)],
+        },
+        "pivots": {"turret_head": (85, 137)},
+        "masks": ["platform", "vent_round", "bunker", "dock_panel"],
+    },
+    "tereptargyak_sprite_01": {
+        "frames": {
+            "cargo_crate": (77, 48, 304, 240),
+            "cooling_tower": (99, 286, 278, 522),
+            "tank_cluster": (382, 284, 625, 524),
+            "solar_array": (57, 562, 321, 780),
+            "pipe_platform": (974, 584, 1260, 764),
+        },
+        "isolated": ["cargo_crate", "cooling_tower", "tank_cluster", "solar_array", "pipe_platform"],
+        "masks": ["cargo_crate", "cooling_tower", "tank_cluster", "solar_array", "pipe_platform"],
+    },
+    "ship_03": {
+        "frames": {
+            "sentinel": (5, 10, 656, 627),
+            "scout": (12, 635, 211, 856),
+            "fighter": (222, 637, 455, 856),
+        },
+        "isolated": ["sentinel", "scout", "fighter"],
+    },
+    "ship_04": {
+        "frames": {"sentinel": (2, 3, 633, 623)},
+        "hole_points": {"sentinel": [
+            (230, 126), (402, 129), (151, 281), (472, 373), (467, 258), (394, 453), (214, 443),
+        ]},
+        "isolated": ["sentinel"],
+    },
+    "ship_05": {
+        "frames": {
+            "scout": (14, 547, 218, 859),
+            "fighter": (237, 556, 486, 850),
+            "turret_head": (4, 17, 332, 287),
+        },
+        "isolated": ["scout", "fighter"],
+        "clips": {"turret_head": [
+            (246, 8), (264, 25), (260, 51), (247, 59), (280, 55), (294, 70),
+            (286, 88), (308, 88), (321, 111), (310, 123), (302, 125), (309, 151),
+            (300, 163), (263, 187), (242, 201), (216, 202), (193, 204), (176, 195),
+            (72, 251), (57, 226), (141, 175), (154, 163), (140, 147), (138, 128),
+            (34, 173), (16, 167), (5, 150), (12, 143), (95, 97), (106, 84),
+            (100, 73), (109, 60), (168, 27), (206, 16), (211, 21), (235, 9),
+        ]},
+        "pivots": {"turret_head": (203, 136)},
+        "rotations": {"turret_head": -120},
+    },
+    "ship_06": {
+        "frames": {
+            "green_ship": (744, 376, 1182, 614),
+            "turret_head": (100, 8, 440, 280),
+        },
+        "isolated": ["green_ship"],
+        "clips": {"turret_head": [
+            (49, 115), (79, 85), (122, 82), (148, 85), (170, 80), (297, 5),
+            (315, 16), (318, 31), (311, 42), (213, 104), (235, 92), (310, 50),
+            (327, 49), (336, 67), (331, 83), (227, 143), (217, 154), (220, 180),
+            (193, 212), (161, 235), (127, 245), (90, 243), (60, 224), (46, 203),
+            (30, 186), (19, 158), (15, 135),
+        ]},
+        "pivots": {"turret_head": (115, 168)},
+        "rotations": {"green_ship": 90, "turret_head": 58},
+    },
+    "ship_07": {
+        "frames": {"sentinel": (431, 3, 818, 856)},
+        "isolated": ["sentinel"],
+        "rotations": {"sentinel": 180},
+    },
+    "ship_08": {
+        "frames": {
+            "dart": (819, 11, 1237, 480),
+            "winged": (5, 8, 447, 373),
+            "gunship": (16, 396, 425, 828),
+        },
+        "isolated": ["dart", "winged", "gunship"],
+    },
+    "terrain-bg-05": {"frames": {"floor": (0, 0, 768, 1376)}, "background": True},
+    "terrain-bg-04": {"frames": {"floor": (0, 0, 896, 1200)}, "background": True},
+    "terrain-bg-03": {"frames": {"floor": (0, 0, 896, 1200)}, "background": True},
+    "terrain-clouds-sprites-01": {
+        "frames": {
+            "fog_dense": (38, 35, 638, 396),
+            "fog_curl": (42, 487, 634, 770),
+            "cloud_wisp": (668, 35, 1250, 250),
+            "cloud_small": (690, 575, 947, 769),
+        },
+        "hole_points": {"cloud_wisp": [(419, 95), (228, 172)]},
+        "soften": True,
+    },
+}
+
+
+def prepare_background(source):
+    image = ImageOps.fit(source.convert("RGB"), (720, 1280), method=Image.Resampling.LANCZOS)
+    image = ImageEnhance.Color(image).enhance(0.65)
+    image = ImageEnhance.Brightness(image).enhance(0.46)
+    image = image.filter(ImageFilter.GaussianBlur(0.45))
+    overlap = 128
+    top = image.crop((0, 0, image.width, overlap))
+    bottom = image.crop((0, image.height - overlap, image.width, image.height))
+    mask = Image.new("L", (1, overlap))
+    mask.putdata([round(255 * y / (overlap - 1)) for y in range(overlap)])
+    transition = Image.composite(top, bottom, mask.resize((image.width, overlap)))
+    result = image.crop((0, overlap, image.width, image.height))
+    result.paste(transition, (0, result.height - overlap))
+    # Match the wrap boundary exactly, without stretching the portrait artwork.
+    result.paste(result.crop((0, 0, result.width, 1)), (0, result.height - 1))
+    return result.convert("RGBA")
+
+
+def remove_background(source, holes=(), opaque_region=()):
+    source = source.convert("RGB")
+    width, height = source.size
+    mask = Image.new("L", source.size)
+    pixels = source.get_flattened_data()
+    mask.putdata([
+        0 if min(pixel) > 200 or (max(pixel) > 175 and max(pixel) - min(pixel) > 20) else 255
+        for pixel in pixels
+    ])
+    seeds = [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
+    seeds += [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)]
+    seeds += list(holes)
+    for point in seeds:
+        if mask.getpixel(point) == 0:
+            ImageDraw.floodfill(mask, point, 128)
+
+    result = []
+    for pixel, background in zip(pixels, mask.get_flattened_data()):
+        if background != 128:
+            result.append((*pixel, 255))
+            continue
+        # Recover color from the white matte rather than leaving white glow fringes.
+        white = min(pixel)
+        alpha = 255 - white
+        if alpha < 8:
+            result.append((0, 0, 0, 0))
+        else:
+            result.append((*(round((channel - white) * 255 / alpha) for channel in pixel), alpha))
+    image = Image.new("RGBA", source.size)
+    image.putdata(result)
+    if opaque_region:
+        # A beam core touching crop edges is not white background.
+        opaque_mask = Image.new("L", source.size)
+        ImageDraw.Draw(opaque_mask).polygon(opaque_region, fill=255)
+        image.paste(source.convert("RGBA"), mask=opaque_mask)
+    return image
+
+
+def isolate_sprite(image):
+    mask = image.getchannel("A").point(lambda alpha: 255 if alpha >= 8 else 0)
+    center = (image.width // 2, image.height // 2)
+    if mask.getpixel(center) != 255:
+        raise ValueError("Sprite center is not inside its main component")
+    ImageDraw.floodfill(mask, center, 128)
+    result = image.copy()
+    result.paste((0, 0, 0, 0), mask=mask.point(lambda value: 0 if value == 128 else 255))
+    return result
+
+
+def light_mask(image):
+    pixels = []
+    for red, green, blue, alpha in image.get_flattened_data():
+        if green > red + 35 and blue > red + 35 and min(green, blue) > 110:
+            value = max(green, blue)
+            pixels.append((value, value, value, alpha))
+        else:
+            pixels.append((0, 0, 0, 0))
+    mask = Image.new("RGBA", image.size)
+    mask.putdata(pixels)
+    if mask.getbbox() is None:
+        raise ValueError("No cyan color-mask pixels found")
+    return mask
+
+
+def center_pivot(image, pivot):
+    x, y = pivot
+    if not (0 <= x < image.width and 0 <= y < image.height):
+        raise ValueError("Pivot outside sprite")
+    half_width = max(x, image.width - x)
+    half_height = max(y, image.height - y)
+    result = Image.new("RGBA", (half_width * 2, half_height * 2))
+    result.paste(image, (half_width - x, half_height - y))
+    return result
+
+
+def pack(images):
+    positions = {}
+    x = y = PADDING
+    row_height = 0
+    for name, image in sorted(images.items(), key=lambda entry: entry[1].height, reverse=True):
+        if image.width + PADDING * 2 > ATLAS_WIDTH:
+            raise ValueError(f"Frame too wide: {name}")
+        if x + image.width + PADDING > ATLAS_WIDTH:
+            x = PADDING
+            y += row_height + PADDING
+            row_height = 0
+        positions[name] = (x, y)
+        x += image.width + PADDING
+        row_height = max(row_height, image.height)
+    height = y + row_height + PADDING
+    if height > 2048:
+        raise ValueError(f"Atlas exceeds the 2048px height limit: {height}")
+    atlas = Image.new("RGBA", (ATLAS_WIDTH, height))
+    frames = {}
+    for name, image in images.items():
+        x, y = positions[name]
+        atlas.paste(image, (x, y))
+        frames[name] = {
+            "frame": {"x": x, "y": y, "w": image.width, "h": image.height},
+            "rotated": False,
+            "trimmed": False,
+            "sourceSize": {"w": image.width, "h": image.height},
+            "spriteSourceSize": {"x": 0, "y": 0, "w": image.width, "h": image.height},
+        }
+    return atlas, frames
+
+
+def prepare_frame(source, config, frame):
+    left, top, right, bottom = config["frames"][frame]
+    if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
+        raise ValueError(f"Frame outside source image: {frame}")
+    crop = source.crop((left, top, right, bottom))
+    if config.get("background"):
+        return prepare_background(crop)
+    holes = list(config.get("hole_points", {}).get(frame, ()))
+    if frame in config.get("holes", []):
+        holes.append((crop.width // 2, crop.height // 2))
+    image = remove_background(crop, holes, config.get("opaque_regions", {}).get(frame, ()))
+    if config.get("soften"):
+        image = ImageEnhance.Color(image).enhance(0.5).filter(ImageFilter.GaussianBlur(1.2))
+    if frame in config.get("isolated", []):
+        image = isolate_sprite(image)
+    polygon = config.get("clips", {}).get(frame)
+    if polygon:
+        mask = Image.new("L", image.size)
+        ImageDraw.Draw(mask).polygon(polygon, fill=255)
+        image.putalpha(ImageChops.multiply(image.getchannel("A"), mask))
+    pivot = config.get("pivots", {}).get(frame)
+    if pivot:
+        image = center_pivot(image, pivot)
+    rotation = config.get("rotations", {}).get(frame, 0)
+    if rotation:
+        image = image.rotate(rotation, resample=Image.Resampling.BICUBIC, expand=True)
+    return image
+
+
+def main():
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    for name, config in SHEETS.items():
+        source_path = ROOT / "plan" / f"{name}.jpg"
+        images = {}
+        with Image.open(source_path) as source:
+            for frame in config["frames"]:
+                images[frame] = prepare_frame(source, config, frame)
+        for frame in config.get("masks", []):
+            images[f"{frame}_light"] = light_mask(images[frame])
+        atlas, frames = pack(images)
+        atlas.save(OUTPUT / f"{name}.png", optimize=True)
+        data = {
+            "frames": frames,
+            "meta": {
+                "app": "Zyrion local sprite preparation",
+                "image": f"{name}.png",
+                "format": "RGBA8888",
+                "size": {"w": atlas.width, "h": atlas.height},
+                "scale": "1",
+            },
+        }
+        (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+
+if __name__ == "__main__":
+    main()

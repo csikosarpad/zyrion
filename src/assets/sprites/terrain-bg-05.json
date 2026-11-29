@@ -1,0 +1,34 @@
+{
+  "frames": {
+    "floor": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 720,
+        "h": 1152
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 720,
+        "h": 1152
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 720,
+        "h": 1152
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "terrain-bg-05.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 1160
+    },
+    "scale": "1"
+  }
+}

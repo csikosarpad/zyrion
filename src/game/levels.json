@@ -1,0 +1,122 @@
+[
+  {
+    "id": 1,
+    "name": "Neonkikötő",
+    "biome": "ORBITÁLIS IPARI ZÓNA",
+    "accent": 3594730,
+    "backgroundColor": "#091422",
+    "fleet": "harbor",
+    "terrain": {
+      "floor": "industrial",
+      "decorations": "props",
+      "props": ["crate_small", "crate_medium", "crate_large", "cargo_crate", "radar_left", "platform", "solar_array"],
+      "structures": ["arrows", "panel", "ventSquare", "arrows", "panel", "ventSquare"]
+    },
+    "duration": 90,
+    "bossHealth": 2200,
+    "gates": [
+      { "at": 10, "left": 65, "right": 425, "mode": "constant" },
+      { "at": 35, "left": 32, "right": 688, "mode": "periodic" },
+      { "at": 60, "left": 295, "right": 655, "mode": "constant" }
+    ],
+    "waves": [
+      { "at": 1, "count": 4, "kind": "scout" },
+      { "at": 8, "count": 5, "kind": "scout" },
+      { "at": 15, "count": 3, "kind": "fighter" },
+      { "at": 22, "count": 6, "kind": "scout" },
+      { "at": 28, "count": 2, "kind": "turret" },
+      { "at": 34, "count": 4, "kind": "fighter" },
+      { "at": 41, "count": 6, "kind": "scout" },
+      { "at": 48, "count": 5, "kind": "fighter" },
+      { "at": 55, "count": 5, "kind": "scout" },
+      { "at": 62, "count": 2, "kind": "turret" },
+      { "at": 68, "count": 4, "kind": "fighter" },
+      { "at": 75, "count": 6, "kind": "scout" },
+      { "at": 82, "count": 5, "kind": "fighter" }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Ibolya-front",
+    "biome": "MÉLYŰRI ERŐD",
+    "accent": 11760895,
+    "backgroundColor": "#160f24",
+    "fleet": "fortress",
+    "terrain": {
+      "floor": "ice",
+      "decorations": "clouds",
+      "props": [],
+      "structures": []
+    },
+    "duration": 120,
+    "bossHealth": 3600,
+    "gates": [
+      { "at": 15, "left": 295, "right": 655, "mode": "constant" },
+      { "at": 40, "left": 32, "right": 688, "mode": "periodic" },
+      { "at": 70, "left": 65, "right": 425, "mode": "constant" },
+      { "at": 95, "left": 32, "right": 688, "mode": "periodic" }
+    ],
+    "waves": [
+      { "at": 1, "count": 5, "kind": "fighter" },
+      { "at": 8, "count": 7, "kind": "scout" },
+      { "at": 15, "count": 5, "kind": "fighter" },
+      { "at": 22, "count": 7, "kind": "scout" },
+      { "at": 30, "count": 2, "kind": "turret" },
+      { "at": 36, "count": 6, "kind": "fighter" },
+      { "at": 44, "count": 7, "kind": "scout" },
+      { "at": 52, "count": 6, "kind": "fighter" },
+      { "at": 60, "count": 7, "kind": "scout" },
+      { "at": 68, "count": 6, "kind": "fighter" },
+      { "at": 76, "count": 7, "kind": "scout" },
+      { "at": 84, "count": 2, "kind": "turret" },
+      { "at": 90, "count": 6, "kind": "fighter" },
+      { "at": 98, "count": 7, "kind": "scout" },
+      { "at": 106, "count": 6, "kind": "fighter" },
+      { "at": 114, "count": 7, "kind": "scout" }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Smaragd-reaktor",
+    "biome": "REAKTORKOMPLEXUM",
+    "accent": 5559981,
+    "backgroundColor": "#0b1c19",
+    "fleet": "reactor",
+    "terrain": {
+      "floor": "lava",
+      "decorations": "props",
+      "props": ["generator", "cooling_tower", "tank_cluster", "pipe_platform", "cargo_crate"],
+      "structures": ["arrows", "ventSquare", "ventRound", "arrows", "ventSquare", "ventRound"]
+    },
+    "duration": 150,
+    "bossHealth": 5000,
+    "gates": [
+      { "at": 12, "left": 65, "right": 425, "mode": "constant" },
+      { "at": 37, "left": 32, "right": 688, "mode": "periodic" },
+      { "at": 65, "left": 295, "right": 655, "mode": "constant" },
+      { "at": 90, "left": 32, "right": 688, "mode": "periodic" },
+      { "at": 120, "left": 32, "right": 688, "mode": "periodic" }
+    ],
+    "waves": [
+      { "at": 1, "count": 6, "kind": "scout", "variant": "dart" },
+      { "at": 8, "count": 6, "kind": "fighter", "variant": "winged" },
+      { "at": 16, "count": 8, "kind": "scout" },
+      { "at": 24, "count": 7, "kind": "fighter", "variant": "gunship" },
+      { "at": 32, "count": 2, "kind": "turret" },
+      { "at": 39, "count": 7, "kind": "fighter", "variant": "winged" },
+      { "at": 46, "count": 8, "kind": "scout", "variant": "dart" },
+      { "at": 54, "count": 7, "kind": "fighter", "variant": "gunship" },
+      { "at": 62, "count": 9, "kind": "scout" },
+      { "at": 70, "count": 2, "kind": "turret" },
+      { "at": 78, "count": 8, "kind": "fighter", "variant": "winged" },
+      { "at": 86, "count": 9, "kind": "scout", "variant": "dart" },
+      { "at": 94, "count": 8, "kind": "fighter", "variant": "gunship" },
+      { "at": 102, "count": 9, "kind": "scout" },
+      { "at": 110, "count": 2, "kind": "turret" },
+      { "at": 118, "count": 8, "kind": "fighter", "variant": "winged" },
+      { "at": 126, "count": 9, "kind": "scout", "variant": "dart" },
+      { "at": 134, "count": 8, "kind": "fighter", "variant": "gunship" },
+      { "at": 142, "count": 8, "kind": "fighter", "variant": "winged" }
+    ]
+  }
+]

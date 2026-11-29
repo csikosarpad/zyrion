@@ -1,0 +1,62 @@
+====================================================================
+ZYRION — CREDITS, QUELLEN & LIZENZEN
+====================================================================
+
+[ ENTWICKLUNG & GRAFIK ]
+
+Programmierung und Spiellogik
+- Werkzeug: GitHub Copilot (VS Code)
+- Verwendung: Spielmechanik, PixiJS-Engine-Architektur und React-UI-Entwicklung
+
+Konzeptkunst, Sprites und Umgebungstexturen
+- Werkzeug: Nano Banana 2 (Google AI-Bildgenerator)
+- Verwendung: Raumschiff- und Boss-Designs, gegnerische Einheiten, modulare Geländeobjekte, Biom-Hintergrundtexturen und Hangar-Konzeptkunst
+
+--------------------------------------------------------------------
+
+[ MUSIK ]
+
+Hangar- und Gameplay-Hintergrundmusik
+- Titel: Dark Cyberpunk Synthwave
+- Datei: energysound-dark-cyberpunk-synthwave-505274.mp3
+- Künstler: Pavel Prakapovich (EnergySound)
+- Quelle: https://pixabay.com/de/users/energysound-41316904/
+- Lizenz: Pixabay Content License
+
+Bosskampf-Musik
+- Titel: Dystopia (1 min edit – Aggressive Electronic Rock)
+- Datei: kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3
+- Künstler: kaazoom
+- Quelle: https://pixabay.com/de/users/kaazoom-448850/
+- Lizenz: Pixabay Content License
+
+Zusätzliche Musikquelle
+- Titel: Cyberpunk Music
+- Datei: poradovskyi-cyberpunk-cyberpunk-music-632727.mp3
+- Künstler: Andrii Poradovskyi
+- Quelle: https://pixabay.com/de/music/synthwave-cyberpunk-cyberpunk-music-632727/
+- Lizenz: Pixabay Content License
+
+--------------------------------------------------------------------
+
+[ SOUNDEFFEKTE ]
+
+Spieler- und Basiswaffen (Schüsse)
+- Quelle: https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+- Dateien: se_lax6qotnt7krqdib.wav, se_yhm4w5qilhw6bsus.wav, se_cxldvmbpj7pakg3o.wav, se_po3gaodp6st6vja2.wav
+- Lizenz: Royalty-Free (SFX Engine License)
+
+Waffensounds gegnerischer Einheiten
+- Quelle: https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+- Dateien:
+  * se_clk3xsdraix4lnbc.wav — Aufklärer-Laser
+  * se_dleihc4yp4c5gylp.wav — Boss-Laser
+  * se_jhnsyquhtpwmeoo2.wav — Drehturm-Kanone
+- Lizenz: Royalty-Free (SFX Engine License)
+
+Umgebungseffekte (Energietor)
+- Quelle: https://sfxengine.com/sound-effects/sci-fi
+- Datei: rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — intermittierendes und permanentes Energietor
+- Lizenz: Royalty-Free (SFX Engine License)
+
+====================================================================

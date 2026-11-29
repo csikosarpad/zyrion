@@ -1,0 +1,62 @@
+====================================================================
+ZYRION — CREDITS, SOURCES & LICENSES
+====================================================================
+
+[ DEVELOPMENT & VISUALS ]
+
+Coding and Game Logic
+- Tool: GitHub Copilot (VS Code)
+- Usage: Gameplay mechanics, PixiJS engine architecture, and React UI development
+
+Concept Art, Sprites, and Environmental Textures
+- Tool: Nano Banana 2 (Google AI Image Generator)
+- Usage: Spaceship and boss designs, enemy units, modular terrain props, biome background textures, and hangar concept art
+
+--------------------------------------------------------------------
+
+[ MUSIC ]
+
+Hangar and Gameplay Background Music
+- Track: Dark Cyberpunk Synthwave
+- File: energysound-dark-cyberpunk-synthwave-505274.mp3
+- Artist: Pavel Prakapovich (EnergySound)
+- Source: https://pixabay.com/users/energysound-41316904/
+- License: Pixabay Content License
+
+Boss Battle Music
+- Track: Dystopia (1 min edit – Aggressive Electronic Rock)
+- File: kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3
+- Artist: kaazoom
+- Source: https://pixabay.com/users/kaazoom-448850/
+- License: Pixabay Content License
+
+Additional Music Source
+- Track: Cyberpunk Music
+- File: poradovskyi-cyberpunk-cyberpunk-music-632727.mp3
+- Artist: Andrii Poradovskyi
+- Source: https://pixabay.com/music/synthwave-cyberpunk-cyberpunk-music-632727/
+- License: Pixabay Content License
+
+--------------------------------------------------------------------
+
+[ SOUND EFFECTS ]
+
+Player and Basic Weapons (Shots)
+- Source: https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+- Files: se_lax6qotnt7krqdib.wav, se_yhm4w5qilhw6bsus.wav, se_cxldvmbpj7pakg3o.wav, se_po3gaodp6st6vja2.wav
+- License: Royalty-Free (SFX Engine License)
+
+Enemy Unit Weapon Sounds
+- Source: https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2
+- Files:
+  * se_clk3xsdraix4lnbc.wav — scout laser
+  * se_dleihc4yp4c5gylp.wav — boss laser
+  * se_jhnsyquhtpwmeoo2.wav — rotating turret cannon
+- License: Royalty-Free (SFX Engine License)
+
+Environmental Effects (Energy Gate)
+- Source: https://sfxengine.com/sound-effects/sci-fi
+- File: rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — intermittent and permanent energy gate
+- License: Royalty-Free (SFX Engine License)
+
+====================================================================

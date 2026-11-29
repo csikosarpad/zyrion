@@ -1,7 +1,82 @@
-export type GamePhase = 'loading' | 'running' | 'stopped'
+export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
+export type Skin = 'cyan' | 'violet' | 'gold';
+export type Upgrade = 'weapon' | 'armor' | 'generator';
+export const terrainFloorKinds = ['industrial', 'ice', 'lava'] as const;
+export type TerrainFloorKind = (typeof terrainFloorKinds)[number];
 
-export interface GameState {
-  phase: GamePhase
-  elapsedFrames: number
-  score: number
+export const terrainPropKinds = [
+  'crate_small', 'crate_medium', 'crate_stack', 'crate_large', 'generator', 'radar_left',
+  'bunker', 'platform', 'cargo_crate', 'cooling_tower', 'tank_cluster', 'solar_array', 'pipe_platform',
+] as const;
+export type TerrainPropKind = (typeof terrainPropKinds)[number];
+export const terrainStructureKinds = ['platform', 'ventRound', 'ventSquare', 'panel', 'arrows'] as const;
+export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
+
+export interface Progress {
+  credits: number;
+  unlockedLevel: number;
+  weapon: number;
+  armor: number;
+  generator: number;
+  skins: Skin[];
+  skin: Skin;
 }
+
+export interface RunResult {
+  won: boolean;
+  level: number;
+  score: number;
+}
+
+export interface Wave {
+  at: number;
+  count: number;
+  kind: 'scout' | 'fighter' | 'turret';
+  variant?: EnemyVariant;
+}
+
+export interface EnergyGateWave {
+  at: number;
+  left: number;
+  right: number;
+  mode: 'constant' | 'periodic';
+}
+
+export interface DefenseState {
+  health: number;
+  maxHealth: number;
+  shield: number;
+  maxShield: number;
+}
+
+export interface GameHudState {
+  score: number;
+  level: number;
+  weaponTier: number;
+  countdown: number;
+  phase: RunPhase;
+  won: boolean;
+  player: DefenseState;
+  boss: DefenseState | null;
+}
+
+export interface Level {
+  id: number;
+  name: string;
+  biome: string;
+  accent: number;
+  backgroundColor: string;
+  fleet: EnemyFleet;
+  terrain: {
+    floor: TerrainFloorKind;
+    decorations: 'props' | 'clouds';
+    props: TerrainPropKind[];
+    structures: TerrainStructureKind[];
+  };
+  duration: number;
+  bossHealth: number;
+  waves: Wave[];
+  gates: EnergyGateWave[];
+}
+import type { EnemyFleet, EnemyVariant } from './enemy';
+

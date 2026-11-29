@@ -1,0 +1,94 @@
+{
+  "frames": {
+    "fog_dense": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 600,
+        "h": 361
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 600,
+        "h": 361
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 600,
+        "h": 361
+      }
+    },
+    "fog_curl": {
+      "frame": {
+        "x": 4,
+        "y": 369,
+        "w": 592,
+        "h": 283
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 592,
+        "h": 283
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 592,
+        "h": 283
+      }
+    },
+    "cloud_wisp": {
+      "frame": {
+        "x": 4,
+        "y": 656,
+        "w": 582,
+        "h": 215
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 582,
+        "h": 215
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 582,
+        "h": 215
+      }
+    },
+    "cloud_small": {
+      "frame": {
+        "x": 590,
+        "y": 656,
+        "w": 257,
+        "h": 194
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 257,
+        "h": 194
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 257,
+        "h": 194
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "terrain-clouds-sprites-01.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 875
+    },
+    "scale": "1"
+  }
+}

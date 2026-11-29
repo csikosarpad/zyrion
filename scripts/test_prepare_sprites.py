@@ -1,0 +1,128 @@
+import unittest
+
+from PIL import Image, ImageDraw
+
+from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, prepare_frame, remove_background
+
+
+class SpritePreparationTests(unittest.TestCase):
+    def test_cloud_frames_have_transparent_matte_and_open_gaps_between_wisps(self):
+        config = SHEETS["terrain-clouds-sprites-01"]
+        with Image.open(ROOT / "plan" / "terrain-clouds-sprites-01.jpg") as source:
+            for name in config["frames"]:
+                result = prepare_frame(source, config, name)
+                self.assertEqual(result.getpixel((0, 0))[3], 0)
+                self.assertEqual(result.getchannel("A").getextrema(), (0, 255))
+                if name == "cloud_wisp":
+                    for point in config["hole_points"][name]:
+                        self.assertLess(result.getpixel(point)[3], 160)
+
+    def test_terrain_backgrounds_are_opaque_dark_and_match_at_the_vertical_wrap(self):
+        for name in ("terrain-bg-05", "terrain-bg-04", "terrain-bg-03"):
+            with self.subTest(name=name):
+                with Image.open(ROOT / "plan" / f"{name}.jpg") as source:
+                    result = prepare_frame(source, SHEETS[name], "floor")
+                self.assertEqual(result.size, (720, 1152))
+                self.assertEqual(result.getchannel("A").getextrema(), (255, 255))
+                self.assertEqual(result.crop((0, 0, 720, 1)).tobytes(),
+                                 result.crop((0, 1151, 720, 1152)).tobytes())
+                self.assertLessEqual(max(high for _, high in result.getextrema()[:3]), 120)
+
+    def test_ring_sentinel_side_windows_have_no_white_matte_and_the_core_stays_bright(self):
+        with Image.open(ROOT / "plan" / "ship_04.jpg") as source:
+            result = prepare_frame(source, SHEETS["ship_04"], "sentinel")
+        for point in [(151, 281), (467, 258), (472, 373), (394, 453), (214, 443)]:
+            self.assertEqual(result.getpixel(point)[3], 0)
+        self.assertEqual(result.getpixel((315, 281))[3], 255)
+        self.assertGreater(min(result.getpixel((315, 281))[:3]), 235)
+
+    def test_multiple_ring_windows_are_transparent_but_the_white_core_is_preserved(self):
+        source = Image.new("RGB", (22, 14), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((2, 2, 19, 11), fill=(30, 40, 50))
+        drawing.rectangle((4, 4, 7, 9), fill="white")
+        drawing.rectangle((14, 4, 17, 9), fill="white")
+        drawing.point((10, 7), fill="white")
+        result = prepare_frame(source, {
+            "frames": {"ring": (0, 0, 22, 14)},
+            "hole_points": {"ring": [(5, 5), (15, 5)]},
+        }, "ring")
+        self.assertEqual(result.getpixel((5, 5))[3], 0)
+        self.assertEqual(result.getpixel((15, 5))[3], 0)
+        self.assertEqual(result.getpixel((10, 7)), (255, 255, 255, 255))
+
+    def test_rotated_turret_frame_keeps_its_mount_centered_and_its_barrel(self):
+        source = Image.new("RGB", (10, 10), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((3, 5, 7, 9), fill=(30, 40, 50))
+        drawing.line((5, 1, 5, 8), fill=(150, 30, 40), width=2)
+        result = prepare_frame(source, {
+            "frames": {"head": (0, 0, 10, 10)},
+            "pivots": {"head": (5, 8)}, "rotations": {"head": 90},
+        }, "head")
+        self.assertEqual(result.size, (16, 10))
+        self.assertEqual(result.getpixel((8, 4)), (150, 30, 40, 255))
+        self.assertEqual(result.getpixel((1, 4)), (150, 30, 40, 255))
+
+    def test_white_background_and_halo_removed_but_enclosed_highlight_preserved(self):
+        source = Image.new("RGB", (12, 12), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((3, 3, 8, 8), fill=(30, 40, 50))
+        drawing.point((5, 5), fill="white")
+        drawing.point((1, 1), fill=(220, 255, 255))
+        result = remove_background(source)
+        self.assertEqual(result.getpixel((0, 0)), (0, 0, 0, 0))
+        self.assertEqual(result.getpixel((1, 1)), (0, 255, 255, 35))
+        self.assertEqual(result.getpixel((5, 5)), (255, 255, 255, 255))
+        self.assertEqual(result.getpixel((4, 4)), (30, 40, 50, 255))
+
+    def test_shield_center_can_be_transparent_without_removing_ring(self):
+        source = Image.new("RGB", (15, 15), "white")
+        ImageDraw.Draw(source).ellipse((3, 3, 11, 11), outline=(20, 80, 100), width=2)
+        result = remove_background(source, [(7, 7)])
+        self.assertEqual(result.getpixel((7, 7))[3], 0)
+        self.assertEqual(result.getpixel((7, 3))[3], 255)
+
+    def test_edge_connected_beam_highlight_is_opaque_without_restoring_the_matte(self):
+        source = Image.new("RGB", (12, 12), "white")
+        drawing = ImageDraw.Draw(source)
+        drawing.line((0, 4, 11, 4), fill=(200, 40, 50))
+        drawing.line((0, 6, 11, 6), fill=(200, 40, 50))
+        result = remove_background(source, opaque_region=[(0, 4), (11, 4), (11, 6), (0, 6)])
+        self.assertEqual(result.getpixel((6, 5)), (255, 255, 255, 255))
+        self.assertEqual(result.getpixel((0, 5))[3], 255)
+        self.assertEqual(result.getpixel((6, 0))[3], 0)
+
+    def test_packed_frames_keep_alpha_and_have_separate_bounds(self):
+        image = Image.new("RGBA", (16, 20), (40, 80, 120, 127))
+        atlas, frames = pack({"first": image, "second": image.copy()})
+        first = frames["first"]["frame"]
+        second = frames["second"]["frame"]
+        self.assertGreater(second["x"], first["x"] + first["w"])
+        self.assertEqual(atlas.getpixel((first["x"], first["y"]))[3], 127)
+        self.assertEqual(atlas.getpixel((0, 0))[3], 0)
+
+    def test_neighboring_sprite_fragment_is_not_included(self):
+        image = Image.new("RGBA", (16, 16))
+        drawing = ImageDraw.Draw(image)
+        drawing.rectangle((5, 5, 11, 11), fill=(40, 50, 60, 255))
+        drawing.rectangle((0, 0, 2, 3), fill=(255, 0, 0, 255))
+        result = isolate_sprite(image)
+        self.assertEqual(result.getpixel((1, 1))[3], 0)
+        self.assertEqual(result.getpixel((8, 8))[3], 255)
+
+    def test_turret_pivot_is_centered_without_cropping_the_barrels(self):
+        image = Image.new("RGBA", (12, 18))
+        image.putpixel((6, 15), (255, 100, 0, 255))
+        image.putpixel((2, 0), (30, 40, 50, 255))
+        result = center_pivot(image, (6, 15))
+        self.assertEqual(result.size, (12, 30))
+        self.assertEqual(result.getpixel((result.width // 2, result.height // 2)), (255, 100, 0, 255))
+        self.assertEqual(result.getpixel((2, 0)), (30, 40, 50, 255))
+        self.assertEqual(result.getpixel((0, 29))[3], 0)
+        with self.assertRaisesRegex(ValueError, "Pivot outside"):
+            center_pivot(image, (12, 15))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -8,8 +8,8 @@ import sourceNotesHu from './assets/licenses.hu.txt?raw';
 import sourceNotesEn from './assets/licenses.en.txt?raw';
 import sourceNotesDe from './assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
-import { primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from './types/weapon';
-import { MAX_UPGRADE, playerWeaponPrices, upgradePrice } from './game/rules';
+import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from './types/weapon';
+import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from './game/rules';
 import { useGameStore } from './store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from './i18n';
 
@@ -67,6 +67,12 @@ function ShipPreview({ skin, label, onError }: { skin: Skin; label: string; onEr
   return <div ref={host} className="ship-preview" role="img" aria-label={label} />;
 }
 
+function TierIndicator({ tier, maximum }: { tier: number; maximum: number }) {
+  return <span className="tier" aria-hidden="true">
+    {Array.from({ length: maximum + 1 }, (_, index) => <i key={index} className={index <= tier ? 'filled' : ''} />)}
+  </span>;
+}
+
 export function App() {
   const { progress, error, result, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress } | null>(null);
@@ -83,6 +89,15 @@ export function App() {
   const audio = useRef<AudioManager | null>(null);
   const creditsDialog = useRef<HTMLDialogElement>(null);
   const t = (key: TextKey) => text(language, key);
+  const power = loadoutDps(progress);
+  const upgrades: { key: Upgrade; label: string; tier: number; maximum: number }[] = [
+    { key: 'weapon', label: t(`${progress.primaryWeapon}Upgrade`),
+      tier: progress.weaponTiers[progress.primaryWeapon], maximum: MAX_WEAPON_UPGRADE },
+    ...(progress.secondaryWeapon ? [{ key: 'secondaryWeapon' as const, label: t(`${progress.secondaryWeapon}Upgrade`),
+      tier: progress.weaponTiers[progress.secondaryWeapon], maximum: MAX_WEAPON_UPGRADE }] : []),
+    { key: 'armor', label: t('armor'), tier: progress.armor, maximum: MAX_UPGRADE },
+    { key: 'generator', label: t('generator'), tier: progress.generator, maximum: MAX_UPGRADE },
+  ];
   const playShot = useCallback((sound: ShotSound) => audio.current?.playShot(sound), []);
   const playGate = useCallback((active: boolean) => audio.current?.setGateActive(active), []);
   const toggleSound = useCallback(() => {
@@ -164,25 +179,38 @@ export function App() {
           <div className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></div>
           {(['primaryWeapon', 'secondaryWeapon'] as const).map(slot =>
             <div className="weapon-slot" key={slot} role="group" aria-label={t(slot)}>
-              <strong>{t(slot)}</strong>
+              <strong>{t(slot)}<span className="weapon-slot-power" title={t('firepowerHint')}>
+                {format(language, 'primaryPower', {
+                  power: power[slot === 'primaryWeapon' ? 'primary' : 'secondary'].toLocaleString(language, { maximumFractionDigits: 1 }),
+                })}
+              </span></strong>
               <div>
                 {slot === 'secondaryWeapon' && <button disabled={run !== null} aria-pressed={progress.secondaryWeapon === null}
                   onClick={() => selectWeapon(null)}>{t('noWeapon')}</button>}
                 {(slot === 'primaryWeapon' ? primaryWeaponKinds : secondaryWeaponKinds).map(kind => {
                   const owned = progress.ownedWeapons.includes(kind);
+                  const tier = progress.weaponTiers[kind];
+                  const powerLabel = format(language, isPrimaryWeapon(kind) ? 'primaryPower' : 'secondaryPower', {
+                    power: playerWeaponPower(kind, tier).toLocaleString(language, { maximumFractionDigits: 1 }),
+                  });
                   return <button key={kind} aria-pressed={progress[slot] === kind}
+                    title={powerLabel}
                     disabled={run !== null || (!owned && progress.credits < playerWeaponPrices[kind])}
                     onClick={() => owned ? selectWeapon(kind) : buyWeapon(kind)}>
-                    <span>{t(kind)}</span><small>{owned ? t('select') : `${playerWeaponPrices[kind]} CR`}</small>
+                    <span className="weapon-power" aria-hidden="true" style={{ width: `${playerWeaponPowerFraction(kind, tier) * 100}%` }} />
+                    <span>{t(kind)}</span><small>{owned
+                      ? <>MK.{tier + 1}<TierIndicator tier={tier} maximum={MAX_WEAPON_UPGRADE} /></>
+                      : `${playerWeaponPrices[kind]} CR`}</small>
                   </button>;
                 })}
               </div>
             </div>)}
-          {(['weapon', 'armor', 'generator'] satisfies Upgrade[]).map(key =>
+          {upgrades.map(({ key, label, tier, maximum }) =>
             <div className="upgrade" key={key}>
-              <div><strong>{t(key)}</strong><small>MK.{progress[key] + 1} <span className="tier">{'▰'.repeat(progress[key] + 1)}{'▱'.repeat(MAX_UPGRADE - progress[key])}</span></small></div>
-              <button disabled={run !== null || progress[key] >= MAX_UPGRADE || progress.credits < upgradePrice(progress[key])}
-                onClick={() => buy(key)}>{progress[key] >= MAX_UPGRADE ? 'MAX' : `${upgradePrice(progress[key])} CR +`}</button>
+              <div><strong>{label}</strong><small>MK.{tier + 1}<TierIndicator tier={tier} maximum={maximum} /></small></div>
+              <button aria-label={`${label}: ${tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR`}`}
+                disabled={run !== null || tier >= maximum || progress.credits < upgradePrice(tier)}
+                onClick={() => buy(key)}>{tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`}</button>
             </div>)}
           <div className="skins"><span>{t('paint')} · 100 CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
             <button key={skin} className={`swatch ${skin} ${progress.skin === skin ? 'active' : ''}`}

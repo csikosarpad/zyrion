@@ -1,7 +1,7 @@
 import { Application, Container, Graphics, Sprite, type Texture, type Ticker } from 'pixi.js';
 import type { Enemy, EnemyVariant } from '../types/enemy';
 import type { DefenseState, Level, Progress, RunPhase, RunResult } from '../types/game-state';
-import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, ShotSound, Weapon } from '../types/weapon';
+import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, SecondaryWeapon, ShotSound, Weapon } from '../types/weapon';
 import { Background } from './Background';
 import { Input } from './Input';
 import { Pool } from './Pool';
@@ -11,7 +11,7 @@ import { SpectralWaves } from './SpectralWaves';
 import { PlayerSpecials } from './PlayerSpecials';
 import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { playerSpecialHits, secondaryWeaponFor, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { loadoutDps, playerSpecialHits, secondaryWeaponFor, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
 import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
@@ -74,6 +74,8 @@ export class Game {
   private invulnerability = 0;
   private score = 0;
   private weapon: Weapon;
+  private secondary: SecondaryWeapon | null;
+  private weaponPower: number;
   private paused = false;
   private hudCooldown = 0;
   private resizeObserver: ResizeObserver | null = null;
@@ -82,13 +84,16 @@ export class Game {
   constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu-HU') {
     this.host = host;
     this.level = level;
-    this.progress = { ...progress };
+    this.progress = { ...progress, weaponTiers: { ...progress.weaponTiers } };
     this.callbacks = callbacks;
     this.language = language;
     const health = 100 + progress.armor * 30;
     const shield = 60 + progress.generator * 25;
     this.defense = { health, maxHealth: health, shield, maxShield: shield };
-    this.weapon = weaponFor(progress.weapon, progress.primaryWeapon);
+    this.weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
+    this.secondary = progress.secondaryWeapon
+      ? secondaryWeaponFor(progress.secondaryWeapon, progress.weaponTiers[progress.secondaryWeapon]) : null;
+    this.weaponPower = loadoutDps(this.progress).total;
   }
 
   async init(): Promise<void> {
@@ -109,7 +114,7 @@ export class Game {
     this.background = new Background(this.app.renderer, this.level, sprites);
     this.background.ground.addChild(this.groundLayer);
     this.gates = new EnergyGates(sprites, this.level.gates, this.callbacks.gate);
-    this.spectralWaves = new SpectralWaves(this.app.renderer);
+    this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet);
     this.playerSpecials = new PlayerSpecials(this.app.renderer);
     this.hud = new GameHud(this.host, skinColors[this.progress.skin], () => {
       if (this.input) this.input.bombPressed = true;
@@ -263,8 +268,8 @@ export class Game {
       this.callbacks.shot?.(this.weapon.sound);
     }
     const secondary = this.progress.secondaryWeapon;
-    if (secondary && this.secondaryCooldown === 0 && (secondary === 'energyWave' ? firing : bombPressed)) {
-      const config = secondaryWeaponFor(secondary);
+    if (secondary && this.secondary && this.secondaryCooldown === 0 && (secondary === 'energyWave' ? firing : bombPressed)) {
+      const config = this.secondary;
       this.playerSpecials?.launch(secondary, this.ship.x, this.ship.y - (secondary === 'bomb' ? 180 : 0));
       this.secondaryCooldown = config.cooldown;
       if (secondary === 'energyWave') this.callbacks.shot?.(config.sound);
@@ -403,7 +408,8 @@ export class Game {
   private updateHud(): void {
     const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
     this.hud?.update({
-      score: this.score, levelName: this.level.name, weaponTier: this.progress.weapon,
+      score: this.score, levelName: this.level.name, weaponTier: this.progress.weaponTiers[this.progress.primaryWeapon],
+      weaponPower: this.weaponPower,
       primaryWeapon: this.progress.primaryWeapon, secondaryWeapon: this.progress.secondaryWeapon,
       secondaryCooldown: this.secondaryCooldown, paused: this.paused,
       countdown: this.level.duration - this.elapsed, phase: this.phase, won: this.outroWon,
@@ -640,8 +646,8 @@ export class Game {
   }
 
   private hitWithSpecial = (effect: PlayerSpecial): void => {
-    if (!this.enemies || this.isEnded() || this.isOutro()) return;
-    const config = secondaryWeaponFor(effect.kind);
+    if (!this.enemies || !this.secondary || this.isEnded() || this.isOutro()) return;
+    const config = this.secondary;
     if (effect.kind === 'bomb') this.callbacks.shot?.(config.sound);
     for (let i = 0; i < this.enemies.items.length; i++) {
       const enemy = this.enemies.items[i];

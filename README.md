@@ -5,6 +5,15 @@ TypeScript és PixiJS v8; helyben mentett előrehaladás Zustanddal.
 Az eredeti [favicon.jpg](./plan/favicon.jpg) alapján készült többméretű
 [favicon.ico](./public/favicon.ico) és 32 pixeles PNG adja a böngészőfül statikus ikonját.
 
+## Tervezés / Planning
+
+- [Fegyverfejlesztés és kampányskálázás](./docs/weapon-progression.hu.md):
+  magyar tervezési javaslat a fejlesztési maximum, a tüzelési ütem,
+  az ellenfelek és a gazdaság hosszabb kampányhoz igazításáról.
+- [Weapon progression and campaign scaling](./docs/weapon-progression.en.md):
+  English design proposal for adapting upgrade limits, firing intervals,
+  enemies and the economy to a longer campaign.
+
 ## Indítás
 
 Node.js 22.18+ és pnpm 12.21.0 szükséges (a verziót a `packageManager` mező rögzíti).
@@ -108,19 +117,41 @@ node --test scripts/deploy-ftp.test.mjs
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
   A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
   az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
-  A három főfegyver ugyanazt a meglévő MK-fejlesztést, sebzést, újratöltést és
-  két/három csövet használja; sebességük 17 / 20 / 24 pixel/delta.
+  Mind az öt fegyver külön MK.1–MK.5 szinttel rendelkezik. A plazma/lövedék/lézer
+  alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
+  A főfegyverek újratöltése 12-ről 8 deltaegységre csökken, MK.3-tól két helyett
+  három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
   A lézer impulzuslövedék, nem folyamatos sugár.
+- A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
+  üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
+  csere és újrajátszás után is megmaradnak. A négy fejlesztés ára fegyverenként
+  150 / 300 / 450 / 600 CR; az újonnan vásárolt fegyver MK.1-ről indul.
+  A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
+  pajzsgenerátor határától függetlenül.
+  A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
+  a halvány háttércsík pedig kategórián belül közös skálán a tényleges erőt.
+  Főfegyvernél ez az összesített sebzés/mp, másodlagosnál a sebzés/aktiválás;
+  a pontos érték a gomb súgójában olvasható.
+  A gombok fölött a kiválasztott fő- és másodlagos fegyver elméleti, egy célpontra
+  számolt sebzése/mp külön látszik. A másodlagos érték a sebzés/aktiválás osztva
+  az újratöltés másodperceivel; üres hely esetén 0. A HUD e két érték összegét
+  mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
-  célpontonként hullámonként egyszer 30 sebzést okoz, 3 másodperces újratöltéssel.
+  célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
-  robban 220 pixeles sugárral és 80 sebzéssel; újratöltése 8 másodperc.
+  robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
+  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.5-nél 60 / 160 sebzésig;
+  a hatótáv, késleltetés és újratöltés változatlan. A menet elején számított
+  fegyverkonfigurációt használjuk, nem hozunk létre új konfigurációt képkockánként.
   Mindkettő a légi/földi ellenfeleket és a bosst sebzi, pajzsra először,
   a játékost nem. A HUD mutatja a választott fegyvert és a másodlagos újratöltését;
   stílusuk a [hud.css](./src/game/hud.css) fájlban állítható.
   A poolozott hatások szünetben megállnak, levezetéskor és kilépéskor törlődnek.
 - A korábbi fegyverkészlet nélküli mentés plazma főfegyverrel és üres
   másodlagos hellyel töltődik be, a kreditek, fejlesztések és pályák megtartásával.
+  A régi közös főfegyver-MK minden már megvásárolt főfegyverhez átkerül;
+  a másodlagosak és a még meg nem vásárolt fegyverek MK.1-ről indulnak.
+  A mentés következő írásakor a fegyverenkénti `weaponTiers` váltja fel a régi `weapon` mezőt.
   Hiányos vagy érvénytelen új készletnél a meglévő mentést nem írjuk felül.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
@@ -178,9 +209,9 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 
 | Pálya | Alapszín | Főbb dekorációk | Boss páncél / pajzs |
 | --- | --- | --- | --- |
-| Neonkikötő | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
-| Ibolya-front | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
-| Smaragd-reaktor | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
+| Neonkapu | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
+| Ibolya-vonal | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
+| Smaragd-mag | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
@@ -320,9 +351,9 @@ amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások 
 
 | Pálya / készlet | Sentinel | Kis hajók és lövegek |
 | --- | --- | --- |
-| 1. Neonkikötő / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
-| 2. Ibolya-front / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
-| 3. Smaragd-reaktor / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
+| 1. Neonkapu / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
+| 2. Ibolya-vonal / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
+| 3. Smaragd-mag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;
@@ -346,7 +377,7 @@ ennek mértéke és aktiválási feltétele még egyeztetendő.
 Mindhárom Sentinel a megmaradt páncéléleterő 50%-ánál vagy alatta rohamozni kezd;
 a pajzs nem része a küszöbszámításnak. A két alapfegyvere tovább működik, mellé
 célzott, hármas flak kerül saját, 3 másodperces újratöltéssel. A boss a játékost
-követi 4,5 virtuális pixel/delta sebességgel, tehát lassabb a játékos
+követi 3 virtuális pixel/delta sebességgel, tehát lassabb a játékos
 7 pixel/delta billentyűzetes és 8 pixel/delta mutatós mozgásánál.
 Az érintkezés 90 alap sebzés/mp, az eddigi ellenfél-sebzésskálázással, először
 pajzsra. Figyelmen kívül hagyja a lövedéktalálat utáni sérthetetlenséget.
@@ -356,21 +387,30 @@ irányból, nem teljes képkockát számlázva. Szünetben a követés és az ex
 
 ### Sentinel: 30%-os energiafázis
 
-30% megmaradt páncélnál a roham és a korábbi fegyverek mellé teljes,
-menekülőrés nélküli energiagyűrű kerül. Saját újratöltése 3 másodperc; minden
+30% megmaradt páncélnál a roham és a korábbi fegyverek mellé küllős,
+menekülőrésekkel megszakított energiagyűrű kerül. Saját újratöltése 3 másodperc; minden
 hullám előtt 0,8 másodperces, fokozatosan erősödő előjelzés látszik.
 A középpont az előjelzés kezdetekor rögzül, nem követi utólag a hajót.
-A löket fényes fehér maggal és kék-cián additív fénnyel indul, majd a
+A löket egy pontból, fényes központi robbanással, fehér maggal és kék-cián additív fénnyel indul, majd a
 középponttól távolodva finoman szétszóródó energiarészecskékké porlasztódik.
 A porlasztódás vizuális; nem szünteti meg a gyűrű sebzését.
 
+- 1. pálya: hat fix, egyenként 20°-os menekülőrés.
+- 2. pálya: hat 20°-os rés, a gyűrűvel együtt 30°/másodperc sebességgel forogva.
+- 3. pálya: két robbanás ugyanabból a rögzített pontból, 0,6 másodperc különbséggel.
+  Az első négy 30°-os, a második nyolc 15°-os rést hagy; egyik sem forog.
+
+A rések szögszélessége állandó, fizikai szélességük a robbanás sugarával nő.
+Az egyik rés induláskor a játéktér közepe felé mutat.
 A hullám 35 alap sebzést okoz az ellenfél-sebzésskálázással, pajzsra először,
 hullámonként legfeljebb egyszer, a lövedék-sérthetetlenségtől függetlenül.
+A harmadik pálya két robbanása külön-külön okozhat sebzést.
 A mozgó játékos és a táguló gyűrű képkockák közötti keresztezését is ellenőrizzük;
-a teljes körön nincs biztonságos szögszektor. Négy újrahasznált gyűrű közös,
-egyszer generált energiatextúrát és gyűrűnként 96 előre létrehozott, közös
+a forgó szektorok köztes érintkezése sem marad ki. Négy újrahasznált gyűrű közös,
+egyszer generált energiaatlaszt, központi robbanás-sprite-ot és gyűrűnként 96 előre létrehozott, közös
 fehér textúrát használó részecskét használ, képkockánkénti
-grafika-/filterlétrehozás nélkül. Szünetben az előjelzés, a gyűrű,
+grafika-/filterlétrehozás nélkül. A részecskék csak a veszélyes szektorokban mozognak.
+Szünetben az előjelzés, a központi robbanás, a gyűrű,
 a részecskék és az újratöltés is áll; levezetéskor
 és kilépéskor minden hullám törlődik, a futam saját textúrája felszabadul.
 

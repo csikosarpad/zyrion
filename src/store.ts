@@ -1,24 +1,24 @@
 import { create } from 'zustand';
 import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
-import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, purchase, purchaseWeapon } from './game/rules.ts';
-import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, type PlayerWeaponKind } from './types/weapon.ts';
+import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from './game/rules.ts';
+import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from './types/weapon.ts';
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from './i18n.ts';
 import { levels } from './game/levels.ts';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
 const initial: Progress = {
-  credits: 0, unlockedLevel: 1, weapon: 0, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
+  credits: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
   ...defaultWeapons,
 };
 const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 'violet' || value === 'gold';
 
-function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons'> {
+function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
     && 'unlockedLevel' in value && Number.isInteger(value.unlockedLevel)
     && Number(value.unlockedLevel) >= 1 && Number(value.unlockedLevel) <= levels.length
-    && ['weapon', 'armor', 'generator'].every(key => {
+    && ['armor', 'generator'].every(key => {
       const tier = Reflect.get(value, key);
       return Number.isInteger(tier) && tier >= 0 && tier <= MAX_UPGRADE;
     })
@@ -26,7 +26,7 @@ function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | '
     && 'skin' in value && isSkin(value.skin) && value.skins.includes(value.skin);
 }
 
-function isLoadout(value: unknown): value is Progress {
+function isLoadout(value: unknown): value is Omit<Progress, 'weaponTiers'> {
   return isProgress(value)
     && 'primaryWeapon' in value && isPrimaryWeapon(value.primaryWeapon)
     && 'secondaryWeapon' in value && (value.secondaryWeapon === null || isSecondaryWeapon(value.secondaryWeapon))
@@ -36,6 +36,13 @@ function isLoadout(value: unknown): value is Progress {
     && new Set(value.ownedWeapons).size === value.ownedWeapons.length;
 }
 
+function isWeaponTiers(value: unknown): value is WeaponTiers {
+  return typeof value === 'object' && value !== null && playerWeaponKinds.every(kind => {
+    const tier = Reflect.get(value, kind);
+    return Number.isInteger(tier) && tier >= 0 && tier <= MAX_WEAPON_UPGRADE;
+  });
+}
+
 function load(): { progress: Progress; error: TextKey | null } {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -43,9 +50,31 @@ function load(): { progress: Progress; error: TextKey | null } {
     const parsed: unknown = JSON.parse(raw);
     const restored = typeof parsed === 'object' && parsed !== null
       && !('primaryWeapon' in parsed) && !('secondaryWeapon' in parsed) && !('ownedWeapons' in parsed)
-      ? { ...parsed, ...defaultWeapons } : parsed;
+      ? { ...parsed, primaryWeapon: defaultWeapons.primaryWeapon,
+        secondaryWeapon: defaultWeapons.secondaryWeapon, ownedWeapons: defaultWeapons.ownedWeapons } : parsed;
     if (!isLoadout(restored)) throw new Error('Érvénytelen mentett előrehaladás.');
-    return { progress: restored, error: null };
+    let weaponTiers: WeaponTiers;
+    if ('weaponTiers' in restored) {
+      if (!isWeaponTiers(restored.weaponTiers)) throw new Error('Invalid saved weapon tiers.');
+      weaponTiers = restored.weaponTiers;
+    } else {
+      if (!('weapon' in restored) || !Number.isInteger(restored.weapon)
+        || Number(restored.weapon) < 0 || Number(restored.weapon) > MAX_WEAPON_UPGRADE) {
+        throw new Error('Invalid legacy weapon tier.');
+      }
+      weaponTiers = { ...defaultWeapons.weaponTiers };
+      for (const kind of restored.ownedWeapons) {
+        if (isPrimaryWeapon(kind)) weaponTiers[kind] = Number(restored.weapon);
+      }
+    }
+    if (playerWeaponKinds.some(kind => !restored.ownedWeapons.includes(kind) && weaponTiers[kind] !== 0)) {
+      throw new Error('Saved upgrades belong to an unowned weapon.');
+    }
+    return { progress: {
+      credits: restored.credits, unlockedLevel: restored.unlockedLevel, armor: restored.armor, generator: restored.generator,
+      skins: restored.skins, skin: restored.skin, primaryWeapon: restored.primaryWeapon,
+      secondaryWeapon: restored.secondaryWeapon, ownedWeapons: restored.ownedWeapons, weaponTiers,
+    }, error: null };
   } catch (error) {
     console.error('Zyrion save loading failed', error);
     return { progress: initial, error: 'saveLoadError' };

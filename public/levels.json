@@ -1,7 +1,7 @@
 [
   {
     "id": 1,
-    "name": { "hu": "Neonkapu", "en": "Neon Gate", "de": "Neontor" },
+    "name": { "hu": "Neonkohó", "en": "Neon Forge", "de": "Neonwerk" },
     "biome": { "hu": "ORBITÁLIS IPARI ZÓNA", "en": "ORBITAL INDUSTRIAL ZONE", "de": "ORBITALE INDUSTRIEZONE" },
     "accent": 3594730,
     "backgroundColor": "#091422",
@@ -37,13 +37,13 @@
   },
   {
     "id": 2,
-    "name": { "hu": "Ibolya-vonal", "en": "Violet Line", "de": "Violette Linie" },
-    "biome": { "hu": "MÉLYŰRI ERŐD", "en": "DEEP SPACE FORTRESS", "de": "FESTUNG IM TIEFEN WELTRAUM" },
+    "name": { "hu": "Kristályhasadék", "en": "Crystal Rift", "de": "Kristallkluft" },
+    "biome": { "hu": "KRISTÁLYOS HEGYVILÁG", "en": "CRYSTALLINE MOUNTAIN WORLD", "de": "KRISTALLINE GEBIRGSWELT" },
     "accent": 11760895,
     "backgroundColor": "#160f24",
     "fleet": "fortress",
     "terrain": {
-      "floor": "ice",
+      "floor": "crystalline",
       "decorations": "clouds",
       "props": [],
       "structures": []
@@ -77,13 +77,13 @@
   },
   {
     "id": 3,
-    "name": { "hu": "Smaragd-mag", "en": "Emerald Core", "de": "Smaragdkern" },
-    "biome": { "hu": "REAKTORKOMPLEXUM", "en": "REACTOR COMPLEX", "de": "REAKTORKOMPLEX" },
+    "name": { "hu": "Magmamag", "en": "Magma Core", "de": "Magmakern" },
+    "biome": { "hu": "VULKANIKUS REAKTORKOMPLEXUM", "en": "VOLCANIC REACTOR COMPLEX", "de": "VULKANISCHER REAKTORKOMPLEX" },
     "accent": 5559981,
     "backgroundColor": "#0b1c19",
     "fleet": "reactor",
     "terrain": {
-      "floor": "lava",
+      "floor": "volcanic",
       "decorations": "props",
       "props": ["generator", "cooling_tower", "tank_cluster", "pipe_platform", "cargo_crate"],
       "structures": ["arrows", "ventSquare", "ventRound", "arrows", "ventSquare", "ventRound"]

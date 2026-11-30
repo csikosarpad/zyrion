@@ -23,7 +23,7 @@
   },
   "meta": {
     "app": "Zyrion local sprite preparation",
-    "image": "terrain-bg-03.png",
+    "image": "neon-forge-floor.png",
     "format": "RGBA8888",
     "size": {
       "w": 1024,

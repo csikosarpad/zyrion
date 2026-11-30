@@ -1,5 +1,7 @@
 # Sprite-atlasz optimalizálási terv
 
+Angol változat: [Sprite atlas optimization plan](./sprite-atlas-optimization-plan.en.md)
+
 ## Cél
 
 Csökkenteni a PixiJS sprite-ok futásidejű memória- és letöltési igényét úgy, hogy:
@@ -102,7 +104,53 @@ Az értékek a forrásbitmapok pixelszámán alapulnak, nem tartalmazzák a Pixi
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |
 | `reactor-fleet` | `ship_06` + `ship_07` + `ship_08` | 1024×1770 |
 
+### Biome-atlaszok és pályanevek
+
+| Pálya | Pályanév | Biome | Runtime atlasz |
+| --- | --- | --- | --- |
+| 1 | Neonkohó / Neon Forge / Neonwerk | Orbitális ipari zóna / Orbital Industrial Zone / Orbitale Industriezone | `neon-forge-floor` |
+| 2 | Kristályhasadék / Crystal Rift / Kristallkluft | Kristályos hegyvilág / Crystalline Mountain World / Kristalline Gebirgswelt | `crystal-rift-floor` |
+| 3 | Magmamag / Magma Core / Magmakern | Vulkanikus reaktorkomplexum / Volcanic Reactor Complex / Vulkanischer Reaktorkomplex | `magma-core-floor` |
+
+Az eredeti `terrain-bg-05.jpg`, `terrain-bg-04.jpg` és `terrain-bg-03.jpg` fájlok változatlan forrásképként megmaradnak a `plan/` könyvtárban.
+
 A komplett összevonás így is megőrzi az előző memóriahatárt: a jégtér, a felhők vagy a másik két flotta nem kerül egy közös atlaszba. A `prepare_sprites.py` paraméter nélküli futtatása csak a runtime-atlaszokat regenerálja; az eredeti JPG-k a `plan/` alatt továbbra is forrásnak maradnak, a régi komponensatlaszok külön paranccsal tovább generálhatók diagnosztikához.
+
+## Fejlesztési állapot
+
+Állapot rögzítve: **2026-11-30**
+
+Alapcommit: `69a841cf5dfc63052eeac81932692a4d6a33396b`
+
+A státusz a táblázatban nem commitolt munkakönyvtár-módosításokat is tartalmaz.
+
+| Mérés | Kiindulás | Jelenlegi | Eredmény |
+| --- | ---: | ---: | --- |
+| Atlaszpárok | 21 | 14 | **−7 pár** |
+| Összes PNG méret | 14,56 MiB | 12,70 MiB | **−1,86 MiB (−12,8%)** |
+| Összes JSON méret | 59,00 KiB | 47,05 KiB | **−11,95 KiB (−20,3%)** |
+| Teljes RGBA8 atlaszmemória | 78,07 MiB | 62,74 MiB | **−15,33 MiB (−19,6%)** |
+| Hangar betöltése | 21 atlasz / 78,07 MiB | 1 atlasz / 1,22 MiB | **−76,85 MiB (−98,4%)** |
+| 1. pálya futásidejű RGBA8 | 78,07 MiB | 38,97 MiB | **−39,10 MiB (−50,1%)** |
+| 2. pálya futásidejű RGBA8 | 78,07 MiB | 37,74 MiB | **−40,33 MiB (−51,7%)** |
+| 3. pálya futásidejű RGBA8 | 78,07 MiB | 42,57 MiB | **−35,50 MiB (−45,5%)** |
+| Runtime importok a loaderben | 21 PNG + 21 JSON | 14 PNG + 14 JSON | **−33,3%** |
+
+### Elkészült
+
+- Külön, minimális hangar-atlasz.
+- Pálya-, flotta- és biome-specifikus sprite-betöltés.
+- Terep-, harci és flottaatlaszok célzott összevonása.
+- Nem használt legacy és jövőbeli runtime-atlaszok eltávolítása.
+- Runtime-generálási lista és atlaszkompozíciós tesztek.
+- A harmadik pálya `ventRound` → `vent_round` névfeloldási regressziójának javítása.
+- Mindhárom pálya indítása vizuálisan ellenőrizve.
+
+### Következő javasolt lépések
+
+- A három aktív robbanásatlasz további, mérésalapú összevonásának vizsgálata.
+- A runtime betöltési sorrend párhuzamosítása, ha a mérésekben csökkenti az indulási időt.
+- A tényleges PixiJS GPU-textúrahasználat ellenőrzése valós célhardvereken.
 
 ## Megerősítés
 

@@ -13,6 +13,10 @@ Az eredeti [favicon.jpg](./plan/favicon.jpg) alapján készült többméretű
 - [Weapon progression and campaign scaling](./docs/weapon-progression.en.md):
   English design proposal for adapting upgrade limits, firing intervals,
   enemies and the economy to a longer campaign.
+- [Sprite-atlasz optimalizáció](./docs/sprite-atlas-optimization-plan.hu.md):
+  a runtime sprite-betöltés és atlaszösszevonás magyar terv- és állapotdokumentuma.
+- [Sprite atlas optimization](./docs/sprite-atlas-optimization-plan.en.md):
+  English plan and status for runtime sprite loading and atlas consolidation.
 
 ## Indítás
 
@@ -305,17 +309,17 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 
 | Pálya | Alapszín | Főbb dekorációk | Boss páncél / pajzs |
 | --- | --- | --- | --- |
-| Neonkapu | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
-| Ibolya-vonal | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
-| Smaragd-mag | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
+| Neonkohó / Neon Forge | `#091422`, orbitális ipari zóna | ládák, radar, platform, napelemek | 2200 / 550 |
+| Kristályhasadék / Crystal Rift | `#160f24`, kristályos hegyvilág | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
+| Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
 az `accent` a külön neonfények színe. A `terrain.floor` választja ki a
 képes, függőlegesen ismétlődő alapot: `industrial` az első pályán
-([terrain-bg-05.jpg](./plan/terrain-bg-05.jpg)), `ice` a másodikon
-([terrain-bg-04.jpg](./plan/terrain-bg-04.jpg)), `lava` a harmadikon
-([terrain-bg-03.jpg](./plan/terrain-bg-03.jpg)).
+([terrain-bg-05.jpg](./plan/terrain-bg-05.jpg)) → `neon-forge-floor`; az ipari zóna,
+a kristályos hegyvilág ([terrain-bg-04.jpg](./plan/terrain-bg-04.jpg)) → `crystal-rift-floor`,
+a vulkanikus zóna ([terrain-bg-03.jpg](./plan/terrain-bg-03.jpg)) → `magma-core-floor`.
 Az előkészítés aránytartó képkivágással, enyhe lágyítással, csökkentett
 telítettséggel és fényerővel készít 720×1152-es runtime frame-eket.
 A felső/alsó képrész 128 pixeles átkeverése és az azonos peremsor
@@ -471,9 +475,9 @@ amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások 
 
 | Pálya / készlet | Sentinel | Kis hajók és lövegek |
 | --- | --- | --- |
-| 1. Neonkapu / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
-| 2. Ibolya-vonal / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
-| 3. Smaragd-mag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
+| 1. Neonkohó / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
+| 2. Kristályhasadék / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
+| 3. Magmamag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;

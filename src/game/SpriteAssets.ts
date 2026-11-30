@@ -5,9 +5,9 @@ import terrainPropsData from '../assets/sprites/terrain-props.json';
 import assaultData from '../assets/sprites/ship_03.json';
 import fortressData from '../assets/sprites/fortress-fleet.json';
 import reactorData from '../assets/sprites/reactor-fleet.json';
-import industrialFloorData from '../assets/sprites/terrain-bg-05.json';
-import iceFloorData from '../assets/sprites/terrain-bg-04.json';
-import lavaFloorData from '../assets/sprites/terrain-bg-03.json';
+import industrialFloorData from '../assets/sprites/neon-forge-floor.json';
+import crystallineFloorData from '../assets/sprites/crystal-rift-floor.json';
+import volcanicFloorData from '../assets/sprites/magma-core-floor.json';
 import cloudData from '../assets/sprites/terrain-clouds-sprites-01.json';
 import shipExplosionData from '../assets/sprites/ship_explosion_sprite_01.json';
 import electricExplosionData from '../assets/sprites/ship_explosion_sprite_02.json';
@@ -19,9 +19,9 @@ import terrainPropsUrl from '../assets/sprites/terrain-props.png?url';
 import assaultUrl from '../assets/sprites/ship_03.png?url';
 import fortressUrl from '../assets/sprites/fortress-fleet.png?url';
 import reactorUrl from '../assets/sprites/reactor-fleet.png?url';
-import industrialFloorUrl from '../assets/sprites/terrain-bg-05.png?url';
-import iceFloorUrl from '../assets/sprites/terrain-bg-04.png?url';
-import lavaFloorUrl from '../assets/sprites/terrain-bg-03.png?url';
+import industrialFloorUrl from '../assets/sprites/neon-forge-floor.png?url';
+import crystallineFloorUrl from '../assets/sprites/crystal-rift-floor.png?url';
+import volcanicFloorUrl from '../assets/sprites/magma-core-floor.png?url';
 import cloudUrl from '../assets/sprites/terrain-clouds-sprites-01.png?url';
 import shipExplosionUrl from '../assets/sprites/ship_explosion_sprite_01.png?url';
 import electricExplosionUrl from '../assets/sprites/ship_explosion_sprite_02.png?url';
@@ -255,8 +255,8 @@ function sheetLoader(): LoadedSheets {
 
 const floors: Record<TerrainFloorKind, { url: string; data: SpritesheetData }> = {
   industrial: { url: industrialFloorUrl, data: industrialFloorData },
-  ice: { url: iceFloorUrl, data: iceFloorData },
-  lava: { url: lavaFloorUrl, data: lavaFloorData },
+  crystalline: { url: crystallineFloorUrl, data: crystallineFloorData },
+  volcanic: { url: volcanicFloorUrl, data: volcanicFloorData },
 };
 
 export async function loadHangarSpriteAssets(): Promise<HangarSpriteAssets> {

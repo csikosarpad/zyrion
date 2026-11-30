@@ -126,10 +126,11 @@ class SpritePreparationTests(unittest.TestCase):
                         self.assertLess(result.getpixel(point)[3], 160)
 
     def test_terrain_backgrounds_are_opaque_dark_and_match_at_the_vertical_wrap(self):
-        for name in ("terrain-bg-05", "terrain-bg-04", "terrain-bg-03"):
+        for name in ("neon-forge-floor", "crystal-rift-floor", "magma-core-floor"):
             with self.subTest(name=name):
-                with Image.open(ROOT / "plan" / f"{name}.jpg") as source:
-                    result = prepare_frame(source, SHEETS[name], "floor")
+                config = SHEETS[name]
+                with Image.open(ROOT / "plan" / f"{config['source']}.jpg") as source:
+                    result = prepare_frame(source, config, "floor")
                 self.assertEqual(result.size, (720, 1152))
                 self.assertEqual(result.getchannel("A").getextrema(), (255, 255))
                 self.assertEqual(result.crop((0, 0, 720, 1)).tobytes(),

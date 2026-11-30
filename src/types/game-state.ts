@@ -1,7 +1,7 @@
 export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
 export type Skin = 'cyan' | 'violet' | 'gold';
 export type Upgrade = 'weapon' | 'secondaryWeapon' | 'armor' | 'generator';
-export const terrainFloorKinds = ['industrial', 'ice', 'lava'] as const;
+export const terrainFloorKinds = ['industrial', 'crystalline', 'volcanic'] as const;
 export type TerrainFloorKind = (typeof terrainFloorKinds)[number];
 
 export const terrainPropKinds = [

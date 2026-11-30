@@ -171,9 +171,21 @@ SHEETS = {
         },
         "isolated": ["dart", "winged", "gunship"],
     },
-    "terrain-bg-05": {"frames": {"floor": (0, 0, 768, 1376)}, "background": True},
-    "terrain-bg-04": {"frames": {"floor": (0, 0, 896, 1200)}, "background": True},
-    "terrain-bg-03": {"frames": {"floor": (0, 0, 896, 1200)}, "background": True},
+    "neon-forge-floor": {
+        "source": "terrain-bg-05",
+        "frames": {"floor": (0, 0, 768, 1376)},
+        "background": True,
+    },
+    "crystal-rift-floor": {
+        "source": "terrain-bg-04",
+        "frames": {"floor": (0, 0, 896, 1200)},
+        "background": True,
+    },
+    "magma-core-floor": {
+        "source": "terrain-bg-03",
+        "frames": {"floor": (0, 0, 896, 1200)},
+        "background": True,
+    },
     "terrain-clouds-sprites-01": {
         "frames": {
             "fog_dense": (38, 35, 638, 396),
@@ -221,9 +233,9 @@ RUNTIME_SHEETS = (
     "ship_03",
     "fortress-fleet",
     "reactor-fleet",
-    "terrain-bg-05",
-    "terrain-bg-04",
-    "terrain-bg-03",
+    "neon-forge-floor",
+    "crystal-rift-floor",
+    "magma-core-floor",
     "terrain-clouds-sprites-01",
     "ship_explosion_sprite_01",
     "ship_explosion_sprite_02",

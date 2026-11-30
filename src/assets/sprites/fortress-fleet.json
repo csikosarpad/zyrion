@@ -1,9 +1,29 @@
 {
   "frames": {
+    "sentinel": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 631,
+        "h": 620
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 631,
+        "h": 620
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 631,
+        "h": 620
+      }
+    },
     "scout": {
       "frame": {
         "x": 448,
-        "y": 4,
+        "y": 628,
         "w": 204,
         "h": 312
       },
@@ -23,7 +43,7 @@
     "fighter": {
       "frame": {
         "x": 656,
-        "y": 4,
+        "y": 628,
         "w": 249,
         "h": 294
       },
@@ -43,7 +63,7 @@
     "turret_head": {
       "frame": {
         "x": 4,
-        "y": 4,
+        "y": 628,
         "w": 440,
         "h": 488
       },
@@ -63,11 +83,11 @@
   },
   "meta": {
     "app": "Zyrion local sprite preparation",
-    "image": "ship_05.png",
+    "image": "fortress-fleet.png",
     "format": "RGBA8888",
     "size": {
       "w": 1024,
-      "h": 496
+      "h": 1120
     },
     "scale": "1"
   }

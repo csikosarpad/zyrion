@@ -10,6 +10,16 @@ ATLAS_WIDTH = 1024
 PADDING = 4
 
 SHEETS = {
+    "player-core": {
+        "source": "ship_02",
+        "frames": {
+            "player": (104, 28, 429, 333),
+            "shield": (24, 483, 233, 695),
+        },
+        "sources": {"shield": "tereptargyak_effektek"},
+        "masks": ["player"],
+        "isolated": ["player"],
+    },
     "ship_02": {
         "frames": {
             "player": (104, 28, 429, 333),
@@ -197,6 +207,30 @@ for name in ("ship_explosion_sprite_01", "ship_explosion_sprite_02", "ship_explo
         "black_matte": True,
     }
 
+COMPOSITES = {
+    "terrain-combat": ("terrain-features-sprites", "terrain-features-sprites-02"),
+    "terrain-props": ("tereptargyak_effektek", "tereptargyak_sprite_01"),
+    "fortress-fleet": ("ship_04", "ship_05"),
+    "reactor-fleet": ("ship_06", "ship_07", "ship_08"),
+}
+
+RUNTIME_SHEETS = (
+    "player-core",
+    "terrain-combat",
+    "terrain-props",
+    "ship_03",
+    "fortress-fleet",
+    "reactor-fleet",
+    "terrain-bg-05",
+    "terrain-bg-04",
+    "terrain-bg-03",
+    "terrain-clouds-sprites-01",
+    "ship_explosion_sprite_01",
+    "ship_explosion_sprite_02",
+    "terrain_explosion_sprite_01",
+    "destroyed_cannon_01",
+)
+
 
 def remove_black_background(source):
     crop = source.convert("RGB").crop((3, 3, source.width - 3, source.height - 3))
@@ -377,24 +411,28 @@ def main():
     parser = argparse.ArgumentParser(description="Prepare selected sprite sheets, or all sheets when none are specified.")
     parser.add_argument("sheets", nargs="*", metavar="SHEET")
     args = parser.parse_args()
-    unknown = [name for name in args.sheets if name not in SHEETS]
+    unknown = [name for name in args.sheets if name not in SHEETS and name not in COMPOSITES]
     if unknown:
         parser.error(f"Unknown sprite sheets: {', '.join(unknown)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    for name in args.sheets or SHEETS:
-        config = SHEETS[name]
-        source_path = ROOT / "plan" / f"{name}.jpg"
+    selected = args.sheets or RUNTIME_SHEETS
+    for name in selected:
         images = {}
-        with Image.open(source_path) as source:
+        members = COMPOSITES.get(name, (name,))
+        for member in members:
+            config = SHEETS[member]
+            default_source = config.get("source", member)
+            member_images = {}
             for frame in config["frames"]:
-                extra_source = config.get("sources", {}).get(frame)
-                if extra_source:
-                    with Image.open(ROOT / "plan" / f"{extra_source}.jpg") as frame_source:
-                        images[frame] = prepare_frame(frame_source, config, frame)
-                else:
-                    images[frame] = prepare_frame(source, config, frame)
-        for frame in config.get("masks", []):
-            images[f"{frame}_light"] = light_mask(images[frame])
+                source_name = config.get("sources", {}).get(frame, default_source)
+                with Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+                    member_images[frame] = prepare_frame(source, config, frame)
+            for frame in config.get("masks", []):
+                member_images[f"{frame}_light"] = light_mask(member_images[frame])
+            overlaps = images.keys() & member_images.keys()
+            if overlaps:
+                raise ValueError(f"Frame names overlap while composing {name}: {', '.join(sorted(overlaps))}")
+            images.update(member_images)
         atlas, frames = pack(images)
         atlas.save(OUTPUT / f"{name}.png", optimize=True)
         data = {
@@ -407,7 +445,7 @@ def main():
                 "scale": "1",
             },
         }
-        if config.get("black_matte"):
+        if name in SHEETS and SHEETS[name].get("black_matte"):
             data["animations"] = {"explosion": list(frames)}
         (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")

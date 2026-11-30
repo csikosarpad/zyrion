@@ -106,7 +106,7 @@ export class Game {
     });
     this.initialized = true;
     if (this.disposed) { this.app.destroy(true, { children: true }); return; }
-    const sprites = await loadSpriteAssets();
+    const sprites = await loadSpriteAssets(this.level);
     if (this.disposed) { sprites.destroy(); return; }
     this.sprites = sprites;
     this.host.appendChild(this.app.canvas);
@@ -137,7 +137,7 @@ export class Game {
       if (this.input) this.input.bombPressed = true;
       this.app.canvas.focus({ preventScroll: true });
     });
-    const fleet = sprites.fleets[this.level.fleet];
+    const fleet = sprites.fleet;
     const enemyTexture = fleet.scout;
     this.projectileVisuals = projectileTextures(this.app.renderer);
     const defaultProjectile = this.projectileVisuals.playerPlasma;
@@ -192,8 +192,10 @@ export class Game {
         damageMultiplier: 1, cooldownMultiplier: 1,
       };
     });
+    const firstExplosionFrame = sprites.explosions.ship?.[0];
+    if (!firstExplosionFrame) throw new Error('Missing ship explosion sprite.');
     this.explosions = new Pool(48, () => {
-      const sprite = new Sprite(sprites.explosions.ship[0]);
+      const sprite = new Sprite(firstExplosionFrame);
       sprite.anchor.set(0.5);
       sprite.visible = false;
       this.effectLayer.addChild(sprite);
@@ -343,6 +345,7 @@ export class Game {
       if (!explosion.active) continue;
       explosion.age += dt;
       const frames = this.sprites.explosions[explosion.kind];
+      if (!frames) throw new Error(`Explosion sprite was not loaded: ${explosion.kind}`);
       const texture = frames[Math.floor(explosion.age / EXPLOSION_FRAME_TIME)];
       if (!texture) { explosion.active = false; explosion.sprite.visible = false; continue; }
       explosion.sprite.texture = texture;
@@ -381,7 +384,7 @@ export class Game {
     explosion.size = size;
     explosion.kind = kind;
     explosion.ground = ground;
-    const texture = this.sprites?.explosions[kind][0];
+    const texture = this.sprites?.explosions[kind]?.[0];
     if (!texture) throw new Error('Missing explosion sprite.');
     explosion.sprite.texture = texture;
     explosion.sprite.position.set(x, y);
@@ -521,8 +524,9 @@ export class Game {
     foe.secondaryCooldown = loadout.secondary ? hostileWeaponFor(loadout.secondary).cooldown * foe.cooldownMultiplier : 0;
     foe.assaultCooldown = 0;
     foe.spectrumCooldown = 0;
-    const fleet = this.sprites.fleets[this.level.fleet];
+    const fleet = this.sprites.fleet;
     const texture = variant ? this.sprites.reactorVariants[variant] : fleet[kind];
+    if (!texture) throw new Error(`Missing enemy sprite variant: ${variant ?? kind}`);
     foe.sprite.texture = texture;
     foe.sprite.rotation = kind === 'boss' || turret ? 0 : Math.PI;
     foe.sprite.position.set(x, y);
@@ -583,7 +587,7 @@ export class Game {
     const weapon = hostileWeaponFor(kind);
     const turret = enemy.kind === 'turret';
     const angle = turret ? Math.PI - enemy.head.rotation : Math.atan2(this.ship.x - enemy.sprite.x, this.ship.y - enemy.sprite.y);
-    const muzzle = this.sprites.fleets[this.level.fleet].turretMuzzle;
+    const muzzle = this.sprites.fleet.turretMuzzle;
     const x = enemy.sprite.x + (turret ? Math.sin(enemy.head.rotation) * muzzle : 0);
     const y = enemy.sprite.y + (turret ? -Math.cos(enemy.head.rotation) * muzzle : weapon.pattern === 'radial' ? 0 : 35);
     for (let i = 0; i < weapon.shots; i++) {

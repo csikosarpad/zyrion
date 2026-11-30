@@ -1,11 +1,73 @@
+import json
 import unittest
 
 from PIL import Image, ImageDraw
 
-from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, prepare_frame, remove_background, remove_black_background
+from prepare_sprites import (
+    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, center_pivot, isolate_sprite, light_mask,
+    pack, prepare_frame, remove_background, remove_black_background,
+)
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_composite_atlases_have_unique_frames_and_stay_within_texture_limits(self):
+        for composite, members in COMPOSITES.items():
+            with self.subTest(composite=composite):
+                frame_areas = {}
+                images = {}
+                for member in members:
+                    config = SHEETS[member]
+                    member_frame_names = set(config["frames"])
+                    member_frame_names.update(f"{frame}_light" for frame in config.get("masks", []))
+                    self.assertFalse(images.keys() & member_frame_names)
+                    for frame in config["frames"]:
+                        default_source = config.get("source", member)
+                        source_name = config.get("sources", {}).get(frame, default_source)
+                        with Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+                            image = prepare_frame(source, config, frame)
+                        images[frame] = image
+                        frame_areas[frame] = image.width * image.height
+                    for frame in config.get("masks", []):
+                        images[f"{frame}_light"] = light_mask(images[frame])
+                atlas, _ = pack(images)
+                self.assertLessEqual(atlas.width, 2048)
+                self.assertLessEqual(atlas.height, 2048)
+
+    def test_default_sprite_generation_contains_only_runtime_atlases(self):
+        configured = set(SHEETS) | set(COMPOSITES)
+        self.assertTrue(set(RUNTIME_SHEETS) <= configured)
+        self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
+        self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
+
+    def test_level_structures_resolve_to_runtime_atlas_frame_names(self):
+        structure_frames = {
+            "platform": "platform",
+            "ventRound": "vent_round",
+            "ventSquare": "vent_square",
+            "panel": "dock_panel",
+            "arrows": "arrow_cyan",
+        }
+        atlas = json.loads(
+            (ROOT / "src" / "assets" / "sprites" / "terrain-combat.json").read_text(encoding="utf-8")
+        )
+        for level_kind, frame in structure_frames.items():
+            with self.subTest(level_kind=level_kind):
+                self.assertIn(frame, atlas["frames"])
+                self.assertIn(f"{frame}_light", atlas["frames"])
+
+    def test_player_core_contains_only_hangar_frames_from_shared_sources(self):
+        config = SHEETS["player-core"]
+        prepared = {}
+        for frame in config["frames"]:
+            source_name = config.get("sources", {}).get(frame, config["source"])
+            with Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+                prepared[frame] = prepare_frame(source, config, frame)
+        prepared["player_light"] = light_mask(prepared["player"])
+        atlas, frames = pack(prepared)
+        self.assertEqual(set(frames), {"player", "player_light", "shield"})
+        self.assertLessEqual(atlas.width, 1024)
+        self.assertLessEqual(atlas.height, 512)
+
     def test_wreck_frames_preserve_art_and_clear_white_matte(self):
         examples = (
             ("terrain-features-sprites", "destroyed_gate_01", "gate_wreck_left", (164, 203)),

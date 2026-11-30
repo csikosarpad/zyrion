@@ -1,6 +1,6 @@
 import { Application, type Ticker } from 'pixi.js';
 import type { Skin } from '../types/game-state';
-import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
+import { loadHangarSpriteAssets, type HangarSpriteAssets } from './SpriteAssets';
 import { Ship } from './visuals';
 
 export class HangarPreview {
@@ -8,7 +8,7 @@ export class HangarPreview {
   private host: HTMLElement;
   private skin: Skin;
   private ship: Ship | null = null;
-  private assets: SpriteAssets | null = null;
+  private assets: HangarSpriteAssets | null = null;
   private initialized = false;
   private disposed = false;
   private animationTime = 0;
@@ -25,7 +25,7 @@ export class HangarPreview {
     });
     this.initialized = true;
     if (this.disposed) { this.app.destroy(true, { children: true }); return; }
-    const assets = await loadSpriteAssets();
+    const assets = await loadHangarSpriteAssets();
     if (this.disposed) { assets.destroy(); return; }
     this.assets = assets;
     this.ship = new Ship(assets.player, assets.paint, assets.shield, this.skin);

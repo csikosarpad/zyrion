@@ -1,73 +1,73 @@
 {
   "frames": {
-    "dart": {
+    "player": {
       "frame": {
         "x": 4,
         "y": 4,
-        "w": 418,
-        "h": 469
+        "w": 325,
+        "h": 305
       },
       "rotated": false,
       "trimmed": false,
       "sourceSize": {
-        "w": 418,
-        "h": 469
+        "w": 325,
+        "h": 305
       },
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 418,
-        "h": 469
+        "w": 325,
+        "h": 305
       }
     },
-    "winged": {
+    "shield": {
       "frame": {
-        "x": 4,
-        "y": 477,
-        "w": 442,
-        "h": 365
-      },
-      "rotated": false,
-      "trimmed": false,
-      "sourceSize": {
-        "w": 442,
-        "h": 365
-      },
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 442,
-        "h": 365
-      }
-    },
-    "gunship": {
-      "frame": {
-        "x": 426,
+        "x": 662,
         "y": 4,
-        "w": 409,
-        "h": 432
+        "w": 209,
+        "h": 212
       },
       "rotated": false,
       "trimmed": false,
       "sourceSize": {
-        "w": 409,
-        "h": 432
+        "w": 209,
+        "h": 212
       },
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 409,
-        "h": 432
+        "w": 209,
+        "h": 212
+      }
+    },
+    "player_light": {
+      "frame": {
+        "x": 333,
+        "y": 4,
+        "w": 325,
+        "h": 305
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 325,
+        "h": 305
       }
     }
   },
   "meta": {
     "app": "Zyrion local sprite preparation",
-    "image": "ship_08.png",
+    "image": "player-core.png",
     "format": "RGBA8888",
     "size": {
       "w": 1024,
-      "h": 846
+      "h": 313
     },
     "scale": "1"
   }

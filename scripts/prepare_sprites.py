@@ -5,6 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
+SOURCE_IMAGES = ROOT / "plan" / "images"
 OUTPUT = ROOT / "src" / "assets" / "sprites"
 ATLAS_WIDTH = 1024
 PADDING = 4
@@ -437,7 +438,7 @@ def main():
             member_images = {}
             for frame in config["frames"]:
                 source_name = config.get("sources", {}).get(frame, default_source)
-                with Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+                with Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
                     member_images[frame] = prepare_frame(source, config, frame)
             for frame in config.get("masks", []):
                 member_images[f"{frame}_light"] = light_mask(member_images[frame])

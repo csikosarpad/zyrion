@@ -590,6 +590,12 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
     assert.deepEqual(newModule.useGameStore.getState().progress, thirdLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify({ ...thirdLevelProgress, unlockedLevel: 4 }));
+    const shorterCampaignModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
+    assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);
+    assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
       ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,

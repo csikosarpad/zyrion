@@ -16,8 +16,8 @@ const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 
 function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
-    && 'unlockedLevel' in value && Number.isInteger(value.unlockedLevel)
-    && Number(value.unlockedLevel) >= 1 && Number(value.unlockedLevel) <= levels.length
+    && 'unlockedLevel' in value && Number.isSafeInteger(value.unlockedLevel)
+    && Number(value.unlockedLevel) >= 1
     && ['armor', 'generator'].every(key => {
       const tier = Reflect.get(value, key);
       return Number.isInteger(tier) && tier >= 0 && tier <= MAX_UPGRADE;
@@ -71,7 +71,8 @@ function load(): { progress: Progress; error: TextKey | null } {
       throw new Error('Saved upgrades belong to an unowned weapon.');
     }
     return { progress: {
-      credits: restored.credits, unlockedLevel: restored.unlockedLevel, armor: restored.armor, generator: restored.generator,
+      credits: restored.credits, unlockedLevel: Math.min(restored.unlockedLevel, levels.length),
+      armor: restored.armor, generator: restored.generator,
       skins: restored.skins, skin: restored.skin, primaryWeapon: restored.primaryWeapon,
       secondaryWeapon: restored.secondaryWeapon, ownedWeapons: restored.ownedWeapons, weaponTiers,
     }, error: null };

@@ -4,8 +4,9 @@ import unittest
 from PIL import Image, ImageDraw
 
 from prepare_sprites import (
-    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, center_pivot, isolate_sprite, light_mask,
-    pack, prepare_frame, remove_background, remove_black_background,
+    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, center_pivot,
+    isolate_sprite, light_mask, pack, prepare_frame, remove_background,
+    remove_black_background,
 )
 
 
@@ -23,7 +24,7 @@ class SpritePreparationTests(unittest.TestCase):
                     for frame in config["frames"]:
                         default_source = config.get("source", member)
                         source_name = config.get("sources", {}).get(frame, default_source)
-                        with Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+                        with Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
                             image = prepare_frame(source, config, frame)
                         images[frame] = image
                         frame_areas[frame] = image.width * image.height
@@ -60,7 +61,7 @@ class SpritePreparationTests(unittest.TestCase):
         prepared = {}
         for frame in config["frames"]:
             source_name = config.get("sources", {}).get(frame, config["source"])
-            with Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+            with Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
                 prepared[frame] = prepare_frame(source, config, frame)
         prepared["player_light"] = light_mask(prepared["player"])
         atlas, frames = pack(prepared)
@@ -76,7 +77,7 @@ class SpritePreparationTests(unittest.TestCase):
             ("destroyed_cannon_01", "destroyed_cannon_01", "cannon_wreck_red", (184, 256)),
         )
         for sheet, source_name, frame, size in examples:
-            with self.subTest(frame=frame), Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+            with self.subTest(frame=frame), Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
                 image = prepare_frame(source, SHEETS[sheet], frame)
                 self.assertEqual(image.size, size)
                 self.assertEqual(image.getpixel((0, 0))[3], 0)
@@ -101,7 +102,7 @@ class SpritePreparationTests(unittest.TestCase):
     def test_explosion_frames_keep_a_shared_center_and_transparent_edges(self):
         for name in ("ship_explosion_sprite_01", "ship_explosion_sprite_02",
                      "ship_explosion_sprite_03", "terrain_explosion_sprite_01"):
-            with self.subTest(name=name), Image.open(ROOT / "plan" / f"{name}.jpg") as source:
+            with self.subTest(name=name), Image.open(SOURCE_IMAGES / f"{name}.jpg") as source:
                 config = SHEETS[name]
                 self.assertEqual(len(config["frames"]), 16)
                 for frame in config["frames"]:
@@ -116,7 +117,7 @@ class SpritePreparationTests(unittest.TestCase):
 
     def test_cloud_frames_have_transparent_matte_and_open_gaps_between_wisps(self):
         config = SHEETS["terrain-clouds-sprites-01"]
-        with Image.open(ROOT / "plan" / "terrain-clouds-sprites-01.jpg") as source:
+        with Image.open(SOURCE_IMAGES / "terrain-clouds-sprites-01.jpg") as source:
             for name in config["frames"]:
                 result = prepare_frame(source, config, name)
                 self.assertEqual(result.getpixel((0, 0))[3], 0)
@@ -129,7 +130,7 @@ class SpritePreparationTests(unittest.TestCase):
         for name in ("neon-forge-floor", "crystal-rift-floor", "magma-core-floor"):
             with self.subTest(name=name):
                 config = SHEETS[name]
-                with Image.open(ROOT / "plan" / f"{config['source']}.jpg") as source:
+                with Image.open(SOURCE_IMAGES / f"{config['source']}.jpg") as source:
                     result = prepare_frame(source, config, "floor")
                 self.assertEqual(result.size, (720, 1152))
                 self.assertEqual(result.getchannel("A").getextrema(), (255, 255))
@@ -138,7 +139,7 @@ class SpritePreparationTests(unittest.TestCase):
                 self.assertLessEqual(max(high for _, high in result.getextrema()[:3]), 120)
 
     def test_ring_sentinel_side_windows_have_no_white_matte_and_the_core_stays_bright(self):
-        with Image.open(ROOT / "plan" / "ship_04.jpg") as source:
+        with Image.open(SOURCE_IMAGES / "ship_04.jpg") as source:
             result = prepare_frame(source, SHEETS["ship_04"], "sentinel")
         for point in [(151, 281), (467, 258), (472, 373), (394, 453), (214, 443)]:
             self.assertEqual(result.getpixel(point)[3], 0)

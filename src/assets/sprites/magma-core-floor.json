@@ -2,8 +2,8 @@
   "frames": {
     "floor": {
       "frame": {
-        "x": 4,
-        "y": 4,
+        "x": 0,
+        "y": 0,
         "w": 720,
         "h": 1152
       },
@@ -26,8 +26,8 @@
     "image": "magma-core-floor.png",
     "format": "RGBA8888",
     "size": {
-      "w": 1024,
-      "h": 1160
+      "w": 720,
+      "h": 1152
     },
     "scale": "1"
   }

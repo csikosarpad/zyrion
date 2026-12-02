@@ -366,6 +366,11 @@ A három háttér saját, átlátszatlan 720×1152-es `floor` textúrát haszná
 [prepare_sprites.py](./scripts/prepare_sprites.py) generálja. A Neon Forge
 `floor-light` csak előkészített opcionális textúra, jelenleg nincs betöltve
 runtime-ba a memóriaigény miatt.
+
+A Magma Core alapháttér is 720×1152-es, közvetlen floor textúra; a hatframe-es
+új `magma-core-fleet` atlasz hat szerepköre felülírja a régi `reactor-fleet`
+alapegységeit. A régi reactor-atlasz csak akkor töltődik be, ha a kampány
+`dart`/`winged`/`gunship` grafikai variánsait valóban használja.
 Betöltésük és saját frame-jeik felszabadítása a többi atlaszhoz hasonlóan történik,
 a megosztott PNG-források cache-ben maradnak.
 Az új ipari dekorációk forrása a
@@ -439,11 +444,15 @@ A Neon Forge fényatlasz külön is újragenerálható:
 Minden ilyen `*-fleet-light` cél a vele azonos nevű alap-atlasz meglévő PNG- és
 JSON-fájlját használja, és a frame-koordinátákat, valamint a trim-metaadatokat
 változatlanul másolja át.
-Az első pályás floort és a bomber-bomba atlaszt így lehet újragenerálni:
+Az első pályás floort és a fényatlaszt így lehet újragenerálni:
 
 ```sh
-python scripts\prepare_sprites.py neon-forge-floor combat-weapon neon-forge-fleet-light
+python scripts\prepare_sprites.py neon-forge-floor neon-forge-fleet-light
 ```
+
+A `combat-weapon.png/.json` külső, kézzel készített kétframe-es atlasz
+(`bomber_bomb`, `magma_bomb`). A sprite-generátor csak a jelenlegi fájlokat
+ellenőrzi; automatikusan nem írja felül.
 
 A [ship_explosion_sprite_01.jpg](./plan/images/ship_explosion_sprite_01.jpg) hajókhoz,
 a [terrain_explosion_sprite_01.jpg](./plan/images/terrain_explosion_sprite_01.jpg)

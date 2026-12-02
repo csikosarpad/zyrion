@@ -2,8 +2,8 @@
   "frames": {
     "bomber_bomb": {
       "frame": {
-        "x": 111,
-        "y": 76,
+        "x": 12,
+        "y": 12,
         "w": 34,
         "h": 104
       },
@@ -19,6 +19,26 @@
         "w": 34,
         "h": 104
       }
+    },
+    "magma_bomb": {
+      "frame": {
+        "x": 70,
+        "y": 12,
+        "w": 56,
+        "h": 104
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      },
+      "spriteSourceSize": {
+        "x": 36,
+        "y": 12,
+        "w": 56,
+        "h": 104
+      }
     }
   },
   "meta": {
@@ -26,7 +46,7 @@
     "image": "combat-weapon.png",
     "format": "RGBA8888",
     "size": {
-      "w": 256,
+      "w": 512,
       "h": 256
     },
     "scale": "1"

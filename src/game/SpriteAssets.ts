@@ -4,8 +4,10 @@ import terrainCombatData from '@/assets/sprites/terrain-combat.json';
 import terrainPropsData from '@/assets/sprites/terrain-props.json';
 import neonFleetData from '@/assets/sprites/neon-forge-fleet.json';
 import neonFleetLightData from '@/assets/sprites/neon-forge-fleet-light.json';
-import fortressData from '@/assets/sprites/fortress-fleet.json';
-import reactorData from '@/assets/sprites/reactor-fleet.json';
+import crystalFleetData from '@/assets/sprites/crystal-rift-fleet.json';
+import crystalFleetLightData from '@/assets/sprites/crystal-rift-fleet-light.json';
+import magmaFleetData from '@/assets/sprites/magma-core-fleet.json';
+import magmaFleetLightData from '@/assets/sprites/magma-core-fleet-light.json';
 import industrialFloorData from '@/assets/sprites/neon-forge-floor.json';
 import crystallineFloorData from '@/assets/sprites/crystal-rift-floor.json';
 import volcanicFloorData from '@/assets/sprites/magma-core-floor.json';
@@ -14,14 +16,17 @@ import shipExplosionData from '@/assets/sprites/ship_explosion_sprite_01.json';
 import electricExplosionData from '@/assets/sprites/ship_explosion_sprite_02.json';
 import terrainExplosionData from '@/assets/sprites/terrain_explosion_sprite_01.json';
 import cannonWreckData from '@/assets/sprites/destroyed_cannon_01.json';
+import destroySpriteData from '@/assets/sprites/destroy-sprite.json';
 import combatWeaponData from '@/assets/sprites/combat-weapon.json';
 import coreUrl from '@/assets/sprites/player-core.png?url';
 import terrainCombatUrl from '@/assets/sprites/terrain-combat.png?url';
 import terrainPropsUrl from '@/assets/sprites/terrain-props.png?url';
 import neonFleetUrl from '@/assets/sprites/neon-forge-fleet.png?url';
 import neonFleetLightUrl from '@/assets/sprites/neon-forge-fleet-light.png?url';
-import fortressUrl from '@/assets/sprites/fortress-fleet.png?url';
-import reactorUrl from '@/assets/sprites/reactor-fleet.png?url';
+import crystalFleetUrl from '@/assets/sprites/crystal-rift-fleet.png?url';
+import crystalFleetLightUrl from '@/assets/sprites/crystal-rift-fleet-light.png?url';
+import magmaFleetUrl from '@/assets/sprites/magma-core-fleet.png?url';
+import magmaFleetLightUrl from '@/assets/sprites/magma-core-fleet-light.png?url';
 import industrialFloorUrl from '@/assets/sprites/neon-forge-floor.png?url';
 import crystallineFloorUrl from '@/assets/sprites/crystal-rift-floor.png?url';
 import volcanicFloorUrl from '@/assets/sprites/magma-core-floor.png?url';
@@ -30,11 +35,11 @@ import shipExplosionUrl from '@/assets/sprites/ship_explosion_sprite_01.png?url'
 import electricExplosionUrl from '@/assets/sprites/ship_explosion_sprite_02.png?url';
 import terrainExplosionUrl from '@/assets/sprites/terrain_explosion_sprite_01.png?url';
 import cannonWreckUrl from '@/assets/sprites/destroyed_cannon_01.png?url';
+import destroySpriteUrl from '@/assets/sprites/destroy-sprite.png?url';
 import combatWeaponUrl from '@/assets/sprites/combat-weapon.png?url';
 import type {
   ExplosionKind, Level, TerrainFloorKind, TerrainPropKind, TerrainStructureKind,
 } from '@/types/game-state';
-import type { EnemyVariant } from '@/types/enemy';
 
 export interface TerrainProp { body: Texture; light: Texture }
 
@@ -112,11 +117,16 @@ export class SpriteAssets extends SheetOwner {
   readonly turretHead: Texture;
   readonly turretLight: Texture;
   readonly gate: { left: Texture; right: Texture; beam: Texture };
-  readonly wrecks: { gateLeft: Texture; gateRight: Texture; cannon: Texture; cannonRed: Texture };
+  readonly wrecks: {
+    gateLeft: Texture;
+    gateRight: Texture;
+    cannon: Texture;
+    crystal: Texture;
+    reactor: Texture;
+  };
   readonly props: Partial<Record<TerrainPropKind, TerrainProp>>;
   readonly structures: Partial<Record<TerrainStructureKind, TerrainProp>>;
   readonly fleet: FleetSprites;
-  readonly reactorVariants: Partial<Record<EnemyVariant, Texture>>;
   readonly floor: Texture;
   readonly clouds: { low: readonly Texture[]; high: readonly Texture[] } | null;
   readonly explosions: Partial<Record<ExplosionKind, readonly Texture[]>>;
@@ -130,21 +140,25 @@ export class SpriteAssets extends SheetOwner {
       terrainCombat: Spritesheet;
       neonFleet: Spritesheet | null;
       neonFleetLight: Spritesheet | null;
-      fortress: Spritesheet | null;
-      reactor: Spritesheet | null;
+      crystalFleet: Spritesheet | null;
+      crystalFleetLight: Spritesheet | null;
+      magmaFleet: Spritesheet | null;
+      magmaFleetLight: Spritesheet | null;
       floor: Spritesheet;
       clouds: Spritesheet | null;
       shipExplosion: Spritesheet;
       electricExplosion: Spritesheet;
       terrainExplosion: Spritesheet;
       cannonWrecks: Spritesheet;
+      destroySprites: Spritesheet;
       combatWeapon: Spritesheet | null;
     },
   ) {
     super([
       core, assets.terrainCombat, assets.floor, assets.shipExplosion, assets.electricExplosion,
-      assets.terrainExplosion, assets.cannonWrecks,
-      ...([assets.terrainProps, assets.neonFleet, assets.neonFleetLight, assets.fortress, assets.reactor, assets.clouds,
+      assets.terrainExplosion, assets.cannonWrecks, assets.destroySprites,
+      ...([assets.terrainProps, assets.neonFleet, assets.neonFleetLight, assets.crystalFleet,
+        assets.crystalFleetLight, assets.magmaFleet, assets.magmaFleetLight, assets.clouds,
         assets.combatWeapon]
         .filter((sheet): sheet is Spritesheet => sheet !== null)),
     ]);
@@ -155,7 +169,9 @@ export class SpriteAssets extends SheetOwner {
     this.turretHead = frame(assets.terrainCombat, 'turret_head');
     this.turretLight = frame(assets.terrainCombat, 'platform_light');
     this.floor = frame(assets.floor, 'floor');
-    this.bomberBomb = assets.combatWeapon ? frame(assets.combatWeapon, 'bomber_bomb') : null;
+    this.bomberBomb = assets.combatWeapon
+      ? frame(assets.combatWeapon, level.fleet === 'reactor' ? 'magma_bomb' : 'bomber_bomb')
+      : null;
     this.gate = {
       left: frame(assets.terrainCombat, 'gate_left'),
       right: frame(assets.terrainCombat, 'gate_right'),
@@ -165,7 +181,8 @@ export class SpriteAssets extends SheetOwner {
       gateLeft: frame(assets.terrainCombat, 'gate_wreck_left'),
       gateRight: frame(assets.terrainCombat, 'gate_wreck_right'),
       cannon: frame(assets.cannonWrecks, 'cannon_wreck'),
-      cannonRed: frame(assets.cannonWrecks, 'cannon_wreck_red'),
+      crystal: frame(assets.destroySprites, 'crystal_rift_turret_wreck'),
+      reactor: frame(assets.destroySprites, 'reactor_turret_wreck'),
     };
     this.clouds = assets.clouds ? {
       low: [frame(assets.clouds, 'fog_dense'), frame(assets.clouds, 'fog_curl')],
@@ -197,11 +214,6 @@ export class SpriteAssets extends SheetOwner {
                 : kind,
       );
     }
-    this.reactorVariants = assets.reactor ? {
-      dart: frame(assets.reactor, 'dart'),
-      winged: frame(assets.reactor, 'winged'),
-      gunship: frame(assets.reactor, 'gunship'),
-    } : {};
     if (level.fleet === 'harbor') {
       const fleet = required(assets.neonFleet, 'Neon Forge fleet');
       const lights = assets.neonFleetLight;
@@ -225,50 +237,52 @@ export class SpriteAssets extends SheetOwner {
         } : {},
       };
     } else if (level.fleet === 'fortress') {
-      const fleet = required(assets.fortress, 'fortress fleet');
-      this.fleet = this.fleetSprites(fleet, 'scout', 'fighter', 'scout', 'fighter', 'sentinel',
-        assets.terrainCombat, 52, fleet);
-    } else {
-      const fleet = required(assets.reactor, 'reactor fleet');
+      const fleet = required(assets.crystalFleet, 'Crystal Rift fleet');
+      const lights = assets.crystalFleetLight;
       this.fleet = {
-        scout: frame(fleet, 'green_ship'),
-        fighter: frame(fleet, 'green_ship'),
-        heavy: frame(fleet, 'green_ship'),
-        bomber: frame(fleet, 'green_ship'),
-        boss: frame(fleet, 'sentinel'),
+        scout: frame(fleet, 'scout'),
+        fighter: frame(fleet, 'fighter'),
+        heavy: frame(fleet, 'heavy'),
+        bomber: frame(fleet, 'bomber'),
+        boss: frame(fleet, 'crystal_rift_boss'),
+        turret: frame(assets.terrainCombat, 'platform'),
+        turretHead: frame(fleet, 'turret_head'),
+        turretLight: lights ? frame(lights, 'turret_head_light') : this.turretLight,
+        turretMuzzle: 52,
+        lights: lights ? {
+          scout: frame(lights, 'scout_light'),
+          fighter: frame(lights, 'fighter_light'),
+          heavy: frame(lights, 'heavy_light'),
+          bomber: frame(lights, 'bomber_light'),
+          boss: frame(lights, 'crystal_rift_boss_light'),
+          turret: frame(lights, 'turret_head_light'),
+        } : {},
+      };
+    } else {
+      const fleet = required(assets.magmaFleet, 'Magma Core fleet');
+      const lights = assets.magmaFleetLight;
+      this.fleet = {
+        scout: frame(fleet, 'scout'),
+        fighter: frame(fleet, 'fighter'),
+        heavy: frame(fleet, 'heavy'),
+        bomber: frame(fleet, 'bomber'),
+        boss: frame(fleet, 'magma_core_boss'),
         turret: this.turret,
         turretHead: frame(fleet, 'turret_head'),
-        turretLight: this.turretLight,
+        turretLight: lights ? frame(lights, 'turret_head_light') : this.turretLight,
         turretMuzzle: 52,
-        lights: {},
+        lights: lights ? {
+          scout: frame(lights, 'scout_light'),
+          fighter: frame(lights, 'fighter_light'),
+          heavy: frame(lights, 'heavy_light'),
+          bomber: frame(lights, 'bomber_light'),
+          boss: frame(lights, 'magma_core_boss_light'),
+          turret: frame(lights, 'turret_head_light'),
+        } : {},
       };
     }
   }
 
-  private fleetSprites(
-    fleet: Spritesheet,
-    scout: string,
-    fighter: string,
-    heavy: string,
-    bomber: string,
-    boss: string,
-    docks: Spritesheet,
-    turretMuzzle: number,
-    turretHeadSheet = docks,
-  ): FleetSprites {
-    return {
-      scout: frame(fleet, scout),
-      fighter: frame(fleet, fighter),
-      heavy: frame(fleet, heavy),
-      bomber: frame(fleet, bomber),
-      boss: frame(fleet, boss),
-      turret: frame(docks, 'platform'),
-      turretHead: frame(turretHeadSheet, 'turret_head'),
-      turretLight: frame(docks, 'platform_light'),
-      turretMuzzle,
-      lights: {},
-    };
-  }
 }
 
 interface LoadedSheets {
@@ -316,12 +330,19 @@ export async function loadSpriteAssets(level: Level): Promise<SpriteAssets> {
     const needsTerrainProps = level.terrain.props.some(kind => kind !== 'bunker' && kind !== 'platform');
     const terrainProps = needsTerrainProps ? await loader.load(terrainPropsUrl, terrainPropsData) : null;
     const terrainCombat = await loader.load(terrainCombatUrl, terrainCombatData);
-    const neonFleet = level.fleet === 'harbor' ? await loader.load(neonFleetUrl, neonFleetData) : null;
     const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-    const loadFleetLights = level.fleet === 'harbor' && (memory === undefined || memory >= 4);
-    const neonFleetLight = loadFleetLights ? await loader.load(neonFleetLightUrl, neonFleetLightData) : null;
-    const fortress = level.fleet === 'fortress' ? await loader.load(fortressUrl, fortressData) : null;
-    const reactor = level.fleet === 'reactor' ? await loader.load(reactorUrl, reactorData) : null;
+    const loadFleetLights = (level.fleet === 'harbor' || level.fleet === 'fortress'
+      || level.fleet === 'reactor')
+      && (memory === undefined || memory >= 4);
+    const neonFleet = level.fleet === 'harbor' ? await loader.load(neonFleetUrl, neonFleetData) : null;
+    const neonFleetLight = loadFleetLights && level.fleet === 'harbor'
+      ? await loader.load(neonFleetLightUrl, neonFleetLightData) : null;
+    const crystalFleet = level.fleet === 'fortress' ? await loader.load(crystalFleetUrl, crystalFleetData) : null;
+    const crystalFleetLight = loadFleetLights && level.fleet === 'fortress'
+      ? await loader.load(crystalFleetLightUrl, crystalFleetLightData) : null;
+    const magmaFleet = level.fleet === 'reactor' ? await loader.load(magmaFleetUrl, magmaFleetData) : null;
+    const magmaFleetLight = loadFleetLights && level.fleet === 'reactor'
+      ? await loader.load(magmaFleetLightUrl, magmaFleetLightData) : null;
     const floorDefinition = floors[level.terrain.floor];
     const floor = await loader.load(floorDefinition.url, floorDefinition.data);
     const clouds = level.terrain.decorations === 'clouds' ? await loader.load(cloudUrl, cloudData) : null;
@@ -329,11 +350,14 @@ export async function loadSpriteAssets(level: Level): Promise<SpriteAssets> {
     const electricExplosion = await loader.load(electricExplosionUrl, electricExplosionData);
     const terrainExplosion = await loader.load(terrainExplosionUrl, terrainExplosionData);
     const cannonWrecks = await loader.load(cannonWreckUrl, cannonWreckData);
+    const destroySprites = await loader.load(destroySpriteUrl, destroySpriteData);
     const combatWeapon = level.waves.some(wave => wave.kind === 'bomber')
       ? await loader.load(combatWeaponUrl, combatWeaponData) : null;
     return new SpriteAssets(level, core, {
-      terrainProps, terrainCombat, neonFleet, neonFleetLight, fortress, reactor,
-      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, cannonWrecks, combatWeapon,
+      terrainProps, terrainCombat, neonFleet, neonFleetLight, crystalFleet, crystalFleetLight,
+      magmaFleet, magmaFleetLight,
+      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, cannonWrecks,
+      destroySprites, combatWeapon,
     });
   } catch (error) {
     return loader.fail(error);

@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, Sprite, type Texture, type Ticker } from 'pixi.js';
-import type { Enemy, EnemyVariant } from '@/types/enemy';
+import type { Enemy } from '@/types/enemy';
 import type { DefenseState, ExplosionKind, ExplosionState, Level, Progress, RunPhase, RunResult } from '@/types/game-state';
 import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, SecondaryWeapon, ShotSound, Weapon } from '@/types/weapon';
 import { Background } from '@/game/Background';
@@ -331,7 +331,7 @@ export class Game {
         : CORE_CONFIG.enemies.spawn.normalMargin;
       for (let i = 0; i < wave.count; i++) this.spawn(wave.kind,
         margin + i * (WIDTH - margin * 2) / Math.max(1, wave.count - 1),
-        CORE_CONFIG.enemies.spawn.y - (i % 2) * CORE_CONFIG.enemies.spawn.rowOffset, wave.variant);
+        CORE_CONFIG.enemies.spawn.y - (i % 2) * CORE_CONFIG.enemies.spawn.rowOffset);
       this.wave++;
     }
     if (this.phase === 'waves' && this.elapsed >= this.level.duration) {
@@ -533,7 +533,7 @@ export class Game {
       HEIGHT - CORE_CONFIG.player.movement.bottomInset);
   }
 
-  private spawn(kind: Foe['kind'], x: number, y: number, variant?: EnemyVariant): void {
+  private spawn(kind: Foe['kind'], x: number, y: number): void {
     if (!this.sprites) return;
     const foe = this.enemies?.acquire();
     if (!foe) return;
@@ -561,8 +561,8 @@ export class Game {
     foe.assaultCooldown = 0;
     foe.spectrumCooldown = 0;
     const fleet = this.sprites.fleet;
-    const texture = variant ? this.sprites.reactorVariants[variant] : fleet[kind];
-    if (!texture) throw new Error(`Missing enemy sprite variant: ${variant ?? kind}`);
+    const texture = fleet[kind];
+    if (!texture) throw new Error(`Missing enemy sprite: ${kind}`);
     foe.sprite.texture = texture;
     foe.sprite.rotation = enemySpriteRotation(kind, this.level.fleet);
     foe.sprite.position.set(x, y);
@@ -882,7 +882,9 @@ export class Game {
     enemy.hitGlow.reset();
     if (!killed) return;
     if (enemy.kind === 'turret' && this.sprites) {
-      const texture = this.level.fleet === 'fortress' ? this.sprites.wrecks.cannonRed : this.sprites.wrecks.cannon;
+      const texture = this.level.fleet === 'fortress'
+        ? this.sprites.wrecks.crystal
+        : this.level.fleet === 'reactor' ? this.sprites.wrecks.reactor : this.sprites.wrecks.cannon;
       this.leaveWreck(enemy.sprite.x, enemy.sprite.y, texture, 76, 85, enemy.head.rotation);
     }
     if (enemy.kind !== 'boss') this.explode(enemy.sprite.x, enemy.sprite.y, 1,

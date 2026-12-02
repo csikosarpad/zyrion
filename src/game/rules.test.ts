@@ -332,17 +332,10 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
   assert.equal(hostileWeaponFor('bossAssault').speed, 3.8);
 });
 
-test('reactor reinforcements are assigned to compatible waves without changing other fleets', () => {
-  const variants = new Set<string>();
-  for (const level of levels) {
-    for (const wave of level.waves) {
-      if (!wave.variant) continue;
-      assert.equal(level.fleet, 'reactor');
-      assert.equal(wave.kind, wave.variant === 'dart' ? 'scout' : 'fighter');
-      variants.add(wave.variant);
-    }
-  }
-  assert.deepEqual([...variants].sort(), ['dart', 'gunship', 'winged']);
+test('all reactor waves use the active Magma Core fleet atlas', () => {
+  const reactor = levels.find(level => level.fleet === 'reactor');
+  assert.ok(reactor);
+  assert.ok(reactor.waves.every(wave => !wave.variant));
 });
 
 test('boss combat phases switch exactly at half and thirty percent of remaining armor', () => {

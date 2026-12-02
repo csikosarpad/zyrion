@@ -242,7 +242,6 @@ RUNTIME_SHEETS = (
     "ship_explosion_sprite_02",
     "terrain_explosion_sprite_01",
     "destroyed_cannon_01",
-    "combat-weapon",
     "neon-forge-fleet-light",
 )
 LIGHT_ATLASES = ("neon-forge-fleet",)
@@ -483,44 +482,16 @@ def write_light_atlas(name):
 
 
 def write_combat_weapon_atlas():
-    with Image.open(SOURCE_IMAGES / "bomber-bomb-source.png") as source:
-        image = remove_background(source)
-    bbox = image.getchannel("A").point(lambda alpha: 255 if alpha >= 8 else 0).getbbox()
-    if bbox is None:
-        raise ValueError("Bomber bomb source has no visible pixels")
-    image = image.crop(bbox)
-    image.thumbnail((34, 104), Image.Resampling.LANCZOS)
-    frame = Image.new("RGBA", (128, 128))
-    x = (frame.width - image.width) // 2
-    y = (frame.height - image.height) // 2
-    frame.alpha_composite(image, (x, y))
-    atlas = Image.new("RGBA", (256, 256))
-    position = ((atlas.width - image.width) // 2, (atlas.height - image.height) // 2)
-    atlas.alpha_composite(image, position)
-    atlas.save(OUTPUT / "combat-weapon.png", optimize=True)
-    data = {
-        "frames": {
-            "bomber_bomb": {
-                "frame": {
-                    "x": position[0], "y": position[1],
-                    "w": image.width, "h": image.height,
-                },
-                "rotated": False,
-                "trimmed": True,
-                "sourceSize": {"w": frame.width, "h": frame.height},
-                "spriteSourceSize": {"x": x, "y": y, "w": image.width, "h": image.height},
-            },
-        },
-        "meta": {
-            "app": "Zyrion local sprite preparation",
-            "image": "combat-weapon.png",
-            "format": "RGBA8888",
-            "size": {"w": atlas.width, "h": atlas.height},
-            "scale": "1",
-        },
-    }
-    (OUTPUT / "combat-weapon.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    print(f"combat-weapon: 1 frame, {atlas.width}x{atlas.height}")
+    atlas_path = OUTPUT / "combat-weapon.png"
+    data_path = OUTPUT / "combat-weapon.json"
+    if not atlas_path.exists() or not data_path.exists():
+        raise FileNotFoundError("combat-weapon assets must be prepared externally")
+    data = json.loads(data_path.read_text(encoding="utf-8"))
+    required_frames = {"bomber_bomb", "magma_bomb"}
+    missing = required_frames - data["frames"].keys()
+    if missing:
+        raise ValueError(f"combat-weapon is missing frames: {', '.join(sorted(missing))}")
+    print(f"combat-weapon: validated {len(required_frames)} externally prepared frames")
 
 
 def center_pivot(image, pivot):

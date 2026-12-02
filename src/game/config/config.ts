@@ -82,6 +82,7 @@ interface CoreConfig {
       waveStartRadius: number;
       waveHalfWidth: number;
       waveExpansionSpeed: number;
+      waveProjectileSweepRadius: number;
       blastVisualDuration: number;
       bombLaunchOffset: number;
     };
@@ -225,6 +226,7 @@ export const CORE_CONFIG = {
     secondaryDamagePerTier: 0.25,
     playerSpecial: {
       waveStartRadius: 55, waveHalfWidth: 55, waveExpansionSpeed: 8,
+      waveProjectileSweepRadius: 6,
       blastVisualDuration: 30, bombLaunchOffset: 180,
     },
   },
@@ -252,8 +254,8 @@ export const CORE_CONFIG = {
     },
   },
   bomber: {
-    warning: 48, speed: 2.4, damage: 30, cooldown: 150, launchOffset: 35,
-    steering: 0.075, maximumAge: 240, detonationRadius: 75,
+    warning: 48, speed: 3.4, damage: 30, cooldown: 70, launchOffset: 35,
+    steering: 0.09, maximumAge: 240, detonationRadius: 75,
   },
   visuals: {
     hitGlowDuration: 8, hitGlowAlpha: 0.72, hudRefresh: 6,

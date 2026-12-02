@@ -14,7 +14,7 @@ export class Input {
     const options = { signal: this.abort.signal };
     window.addEventListener('keydown', event => {
       if (event.target instanceof HTMLElement && event.target.closest('button, a, input, select, textarea, dialog, [contenteditable="true"]')) return;
-      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyP', 'Escape'].includes(event.code)) return;
+      if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlLeft', 'ControlRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyP', 'KeyT', 'KeyV', 'Escape'].includes(event.code)) return;
       event.preventDefault();
       if (!event.repeat && (event.code === 'KeyP' || event.code === 'Escape')) this.pausePressed = true;
       if (!event.repeat && event.code === 'Space') this.bombPressed = true;

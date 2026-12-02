@@ -237,6 +237,7 @@ export function App() {
         <div className="controls"><span>{t('controls')}</span><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
           <kbd>CTRL</kbd> · {t('shooting')} / {t('energyWave')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
           <kbd>SPACE</kbd> · {t('bombControls')}<br />
+          <kbd>T</kbd> / <kbd>V</kbd> · {t('waveDirection')}<br />
           <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></div>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>

@@ -21,6 +21,7 @@ export function isPlayerWeapon(value: unknown): value is PlayerWeaponKind {
   return isPrimaryWeapon(value) || isSecondaryWeapon(value);
 }
 export type ProjectileKind = 'playerPlasma' | 'playerKinetic' | 'playerLaser' | 'laser' | 'greenLaser' | 'plasma' | 'heavyPlasma' | 'flak' | 'turretBolt';
+export type WaveOrientation = 'side' | 'forward';
 export type HostileWeaponKind = 'laser' | 'plasma' | 'bossFan' | 'bossCannon' | 'flak'
   | 'plasmaSpread' | 'doubleFlak' | 'laserRing' | 'tripleCannon' | 'greenLaser' | 'reactorFan' | 'wideCannon' | 'reactorPlasma' | 'bossAssault';
 
@@ -60,6 +61,7 @@ export interface SecondaryWeapon {
 export interface PlayerSpecial {
   active: boolean;
   kind: SecondaryWeaponKind;
+  orientation: WaveOrientation;
   age: number;
   x: number;
   y: number;

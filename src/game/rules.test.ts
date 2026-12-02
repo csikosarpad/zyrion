@@ -144,7 +144,7 @@ test('reactor double blasts have four then eight stationary escape gaps', () => 
 });
 
 test('player waves sweep both sides up to 320px and bombs use a 220px blast radius', () => {
-  const wave = { kind: 'energyWave', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  const wave = { kind: 'energyWave', orientation: 'side', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
   assert.equal(playerSpecialHits(wave, 250, 400, 250, 400, 27), true);
   assert.equal(playerSpecialHits(wave, -220, 400, -220, 400, 27), true);
   assert.equal(playerSpecialHits(wave, 447, 400, 447, 400, 27), true);
@@ -155,6 +155,15 @@ test('player waves sweep both sides up to 320px and bombs use a 220px blast radi
   const bomb = { ...wave, kind: 'bomb' } as const;
   assert.equal(playerSpecialHits(bomb, 347, 400, 347, 400, 27), true);
   assert.equal(playerSpecialHits(bomb, 347.01, 400, 347.01, 400, 27), false);
+});
+
+test('forward-tilted waves sweep the 45-degree diagonals instead of the sides', () => {
+  const wave = { kind: 'energyWave', orientation: 'forward', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  assert.equal(playerSpecialHits(wave, 250, 250, 250, 250, 27), true);
+  assert.equal(playerSpecialHits(wave, -50, 250, -50, 250, 27), true);
+  assert.equal(playerSpecialHits(wave, 400, 400, 400, 400, 27), false);
+  assert.equal(playerSpecialHits(wave, 100, 250, 100, 250, 27), false);
+  assert.equal(playerSpecialHits({ ...wave, orientation: 'side' }, 250, 250, 250, 250, 27), false);
 });
 
 test('fast bullets hit crossed targets but not nearby misses', () => {

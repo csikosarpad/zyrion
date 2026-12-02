@@ -315,7 +315,8 @@ export function secondaryWeaponFor(kind: SecondaryWeaponKind, tier = 0): Seconda
   return { ...config, damage: config.damage * (1 + tier * CORE_CONFIG.weapons.secondaryDamagePerTier) };
 }
 
-export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y' | 'previousDistance' | 'distance'>,
+export function playerSpecialHits(
+  effect: Pick<PlayerSpecial, 'kind' | 'orientation' | 'x' | 'y' | 'previousDistance' | 'distance'>,
   previousX: number, previousY: number, x: number, y: number, radius: number): boolean {
   const range = secondaryWeaponFor(effect.kind).range;
   x -= effect.x; y -= effect.y;
@@ -325,8 +326,13 @@ export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y'
   const previous = effect.previousDistance - startRadius;
   const distance = effect.distance - startRadius;
   const halfWidth = CORE_CONFIG.weapons.playerSpecial.waveHalfWidth;
-  return segmentHitsCircle(previousX - previous, previousY, x - distance, y, 0, 0, radius + halfWidth)
-    || segmentHitsCircle(previousX + previous, previousY, x + distance, y, 0, 0, radius + halfWidth);
+  const diagonal = Math.SQRT1_2;
+  const directions = effect.orientation === 'forward'
+    ? [[-diagonal, -diagonal], [diagonal, -diagonal]] as const
+    : [[-1, 0], [1, 0]] as const;
+  return directions.some(([ux, uy]) => segmentHitsCircle(
+    previousX - ux * previous, previousY - uy * previous,
+    x - ux * distance, y - uy * distance, 0, 0, radius + halfWidth));
 }
 
 export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Weapon {

@@ -1,7 +1,7 @@
 import { Application, Container, Graphics, Sprite, type Texture, type Ticker } from 'pixi.js';
 import type { Enemy } from '@/types/enemy';
 import type { DefenseState, ExplosionKind, ExplosionState, Level, Progress, RunPhase, RunResult } from '@/types/game-state';
-import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, SecondaryWeapon, ShotSound, Weapon } from '@/types/weapon';
+import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, SecondaryWeapon, ShotSound, WaveOrientation, Weapon } from '@/types/weapon';
 import { Background } from '@/game/Background';
 import { Input } from '@/game/Input';
 import { Pool } from '@/game/Pool';
@@ -85,6 +85,7 @@ export class Game {
   private wave = 0;
   private shotCooldown = 0;
   private secondaryCooldown = 0;
+  private waveOrientation: WaveOrientation = 'side';
   private spawnSequence = 0;
   private shieldCooldown = 0;
   private defense: DefenseState;
@@ -146,7 +147,8 @@ export class Game {
       if (disabled) this.awardCredits(GATE_REWARD);
     }, this.callbacks.gate);
     this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet);
-    this.playerSpecials = new PlayerSpecials(this.app.renderer, MAX_ENEMY_POOL_SIZE + this.level.gates.length * 2);
+    this.playerSpecials = new PlayerSpecials(this.app.renderer,
+      MAX_ENEMY_POOL_SIZE + this.level.gates.length * 2, this.progress.weaponTiers.energyWave);
     this.hud = new GameHud(this.host, skinColors[this.progress.skin], () => {
       if (this.input) this.input.bombPressed = true;
       this.app.canvas.focus({ preventScroll: true });
@@ -309,6 +311,8 @@ export class Game {
     this.shotCooldown -= dt;
     this.secondaryCooldown = Math.max(0, this.secondaryCooldown - dt);
     const firing = this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer !== null;
+    if (this.input.keys.has('KeyT')) this.waveOrientation = 'side';
+    if (this.input.keys.has('KeyV')) this.waveOrientation = 'forward';
     if (firing && this.shotCooldown <= 0) {
       for (const point of [this.ship.leftWing, this.ship.rightWing]) {
         this.fire(this.ship.x + point.x, this.ship.y + point.y, 0, -this.weapon.speed, this.weapon.projectile, this.weapon.damage);
@@ -321,7 +325,8 @@ export class Game {
     if (secondary && this.secondary && this.secondaryCooldown === 0 && (secondary === 'energyWave' ? firing : bombPressed)) {
       const config = this.secondary;
       this.playerSpecials?.launch(secondary, this.ship.x,
-        this.ship.y - (secondary === 'bomb' ? CORE_CONFIG.weapons.playerSpecial.bombLaunchOffset : 0));
+        this.ship.y - (secondary === 'bomb' ? CORE_CONFIG.weapons.playerSpecial.bombLaunchOffset : 0),
+        this.waveOrientation);
       this.secondaryCooldown = config.cooldown;
       if (secondary === 'energyWave') this.callbacks.shot?.(config.sound);
     }
@@ -858,6 +863,18 @@ export class Game {
       if (this.isEnded() || this.isOutro()) return;
     }
     this.gates?.hitSpecial(effect, config.damage);
+    if (effect.kind === 'energyWave' && this.bullets) {
+      // The wave sweeps hostile projectiles out of its path.
+      const sweepRadius = CORE_CONFIG.weapons.playerSpecial.waveProjectileSweepRadius;
+      for (const bullet of this.bullets.items) {
+        if (!bullet.active || !bullet.hostile) continue;
+        if (!playerSpecialHits(effect, bullet.previousX, bullet.previousY,
+          bullet.sprite.x, bullet.sprite.y, sweepRadius)) continue;
+        bullet.active = false;
+        bullet.sprite.visible = false;
+        bullet.glow.visible = false;
+      }
+    }
   };
 
   private awardCredits(credits: number): void {

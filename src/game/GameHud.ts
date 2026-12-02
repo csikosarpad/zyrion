@@ -1,6 +1,7 @@
-import type { DefenseState, GameHudState } from '../types/game-state';
-import { format, levelName, text, type Language } from '../i18n';
-import { clamp } from './rules';
+import type { DefenseState, GameHudState } from '@/types/game-state';
+import { format, levelName, text, type Language } from '@/i18n';
+import { clamp } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 import './hud.css';
 
 class DefenseBars {
@@ -103,7 +104,8 @@ export class GameHud {
       power: state.weaponPower.toLocaleString(language, { maximumFractionDigits: 1 }),
     });
     this.power.title = text(language, 'firepowerHint');
-    const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready') : `${(state.secondaryCooldown / 60).toFixed(1)}s`;
+    const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready')
+      : `${(state.secondaryCooldown / CORE_CONFIG.timing.framesPerSecond).toFixed(1)}s`;
     this.secondary.textContent = state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');
     this.bombButton.hidden = state.secondaryWeapon !== 'bomb';
     this.bombButton.disabled = state.paused || state.secondaryCooldown > 0 || (state.phase !== 'waves' && state.phase !== 'boss');

@@ -195,6 +195,9 @@ node --test scripts/deploy-ftp.test.mjs
 A React a hangárt és a játék életciklusát kezeli. A szimuláció és
 PixiJS-renderelés a [src/game](./src/game) TypeScript-osztályaiban található;
 a közös típusok a [src/types](./src/types) könyvtárban.
+A `src/` alatti, szülőkönyvtárat átlépő importok az `@/` aliast használják.
+Például `@/types/game-state` a `src/types/game-state.ts` fájlra mutat; a TypeScript
+és a Vite beállítás ugyanazt az útvonalat oldja fel.
 Az önálló nyelvi szótárak a [hu.ts](./src/locales/hu.ts), [en.ts](./src/locales/en.ts)
 és [de.ts](./src/locales/de.ts) fájlokban vannak; a közös segédfüggvények az
 [i18n.ts](./src/i18n.ts) fájlban maradnak. A magyar szótár kulcsai adják a

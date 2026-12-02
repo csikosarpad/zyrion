@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from './rules.ts';
-import { Pool } from './Pool.ts';
-import type { Progress } from '../types/game-state.ts';
-import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '../i18n.ts';
-import hu from '../locales/hu.ts';
-import en from '../locales/en.ts';
-import de from '../locales/de.ts';
+import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { Pool } from '@/game/Pool';
+import type { Progress } from '@/types/game-state';
+import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
+import hu from '@/locales/hu';
+import en from '@/locales/en';
+import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from './levels.ts';
+import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 
 levels.push(...validateLevelCatalog(levelData));
 

@@ -1,6 +1,7 @@
 import { Container, Graphics, Sprite, type Texture, type Renderer } from 'pixi.js';
-import type { Skin } from '../types/game-state';
-import type { ProjectileKind } from '../types/weapon';
+import type { Skin } from '@/types/game-state';
+import type { ProjectileKind } from '@/types/weapon';
+import { CORE_CONFIG } from '@/game/config/config';
 
 export const skinColors: Record<Skin, number> = { cyan: 0x50edff, violet: 0xb877ff, gold: 0xffce70 };
 
@@ -38,7 +39,7 @@ export function projectileTextures(renderer: Renderer): Record<ProjectileKind, P
 
 export class HitGlow extends Sprite {
   private remaining = 0;
-  private duration = 8;
+  private duration = CORE_CONFIG.visuals.hitGlowDuration;
   private readonly defaultTexture: Texture;
 
   constructor(texture: Texture, color: number) {
@@ -50,18 +51,18 @@ export class HitGlow extends Sprite {
     this.visible = false;
   }
 
-  flash(texture = this.defaultTexture, color = this.tint, duration = 8): void {
+  flash(texture = this.defaultTexture, color = this.tint, duration = CORE_CONFIG.visuals.hitGlowDuration): void {
     this.texture = texture;
     this.tint = color;
     this.remaining = duration;
     this.duration = duration;
-    this.alpha = 0.72;
+    this.alpha = CORE_CONFIG.visuals.hitGlowAlpha;
     this.visible = true;
   }
 
   update(dt: number): void {
     this.remaining = Math.max(0, this.remaining - dt);
-    this.alpha = 0.72 * this.remaining / this.duration;
+    this.alpha = CORE_CONFIG.visuals.hitGlowAlpha * this.remaining / this.duration;
     this.visible = this.remaining > 0;
   }
 

@@ -1,9 +1,10 @@
 import { Container, Sprite } from 'pixi.js';
-import type { EnergyGateDefense, EnergyGateWave, GateSide } from '../types/game-state';
-import type { PlayerSpecial } from '../types/weapon';
-import type { SpriteAssets } from './SpriteAssets';
-import { Pool } from './Pool';
-import { beamContact, damageGatePole, GATE_DAMAGE_PER_SECOND, GATE_POLE_HEALTH, GATE_POLE_RADIUS, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, MAX_ENEMY_POOL_SIZE, playerSpecialHits, segmentCircleEntry, TERRAIN_SCROLL_SPEED } from './rules';
+import type { EnergyGateDefense, EnergyGateWave, GateSide } from '@/types/game-state';
+import type { PlayerSpecial } from '@/types/weapon';
+import type { SpriteAssets } from '@/game/SpriteAssets';
+import { Pool } from '@/game/Pool';
+import { beamContact, damageGatePole, GATE_DAMAGE_PER_SECOND, GATE_POLE_HEALTH, GATE_POLE_RADIUS, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, MAX_ENEMY_POOL_SIZE, playerSpecialHits, segmentCircleEntry, TERRAIN_SCROLL_SPEED } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 
 const gateSides = ['left', 'right'] as const;
 
@@ -105,7 +106,7 @@ export class EnergyGates extends Container {
       this.next++;
     }
     let audible = false;
-    const seconds = dt / 60;
+    const seconds = dt / CORE_CONFIG.timing.framesPerSecond;
     for (const gate of this.pool.items) {
       if (!gate.active) continue;
       gate.previousY = gate.body.y;
@@ -131,7 +132,7 @@ export class EnergyGates extends Container {
     for (const gate of this.pool.items) {
       if (!gate.active || gate.disabled) continue;
       const contact = beamContact(previousX, previousY - gate.previousY - gate.beam.y, x, y - gate.body.y - gate.beam.y,
-        gate.left.x - 1, gate.right.x + 1, 26);
+        gate.left.x - 1, gate.right.x + 1, CORE_CONFIG.gates.beamHalfHeight);
       if (contact) damage += GATE_DAMAGE_PER_SECOND * gateActiveSeconds(gate.mode,
         gate.previousAge + contact[0] * gate.stepSeconds, gate.previousAge + contact[1] * gate.stepSeconds);
     }

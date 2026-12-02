@@ -1,7 +1,8 @@
 import { Container, Graphics, Sprite, TilingSprite, Texture, type Renderer } from 'pixi.js';
-import { HEIGHT, TERRAIN_SCROLL_SPEED, WIDTH } from './rules';
-import type { SpriteAssets, TerrainProp } from './SpriteAssets';
-import type { Level, TerrainStructureKind } from '../types/game-state';
+import { HEIGHT, TERRAIN_SCROLL_SPEED, WIDTH } from '@/game/rules';
+import type { SpriteAssets, TerrainProp } from '@/game/SpriteAssets';
+import type { Level, TerrainStructureKind } from '@/types/game-state';
+import { CORE_CONFIG } from '@/game/config/config';
 
 interface TerrainObject { body: Sprite; shadow: Sprite; light: Sprite; frame: Sprite; phase: number; lightStrength: number }
 interface Chunk { terrain: Container; lights: Container; props: TerrainObject[]; structures: TerrainObject[] }
@@ -213,7 +214,7 @@ export class Background extends Container {
 
   update(dt: number): void {
     this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * TERRAIN_SCROLL_SPEED) % this.floor.texture.orig.height;
-    this.pulseTime = (this.pulseTime + dt / 60 * 1.4) % (Math.PI * 2);
+    this.pulseTime = (this.pulseTime + dt / CORE_CONFIG.timing.framesPerSecond * 1.4) % (Math.PI * 2);
     for (const light of this.lights) {
       light.light.alpha = light.lightStrength * (0.8 + 0.2 * Math.sin(this.pulseTime + light.phase));
     }

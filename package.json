@@ -8,7 +8,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit -p tsconfig.app.json && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --experimental-strip-types --test src/game/rules.test.ts",
+    "test": "tsx --tsconfig tsconfig.app.json --test src/game/rules.test.ts",
     "validate:levels": "node --experimental-strip-types scripts/validate-levels.mjs",
     "deploy:ftp": "pnpm run build && node scripts/deploy-ftp.mjs",
     "deploy:ftp:only": "node scripts/deploy-ftp.mjs"
@@ -21,11 +21,12 @@
     "zustand": "^5.0.8"
   },
   "devDependencies": {
-    "basic-ftp": "^6.2.6",
     "@types/howler": "^2.2.12",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "basic-ftp": "^6.2.6",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^7.2.0"
   }

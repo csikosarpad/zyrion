@@ -115,6 +115,6 @@ export interface Level {
   waves: Wave[];
   gates: EnergyGateWave[];
 }
-import type { EnemyFleet, EnemyVariant } from './enemy';
-import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WeaponTiers } from './weapon';
+import type { EnemyFleet, EnemyVariant } from '@/types/enemy';
+import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WeaponTiers } from '@/types/weapon';
 

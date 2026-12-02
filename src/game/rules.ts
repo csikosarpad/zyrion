@@ -1,55 +1,34 @@
-import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, Progress, SpectralPattern, Upgrade } from '../types/game-state.ts';
-import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '../types/weapon.ts';
-import type { EnemyFleet, EnemyKind, EnemyScaling } from '../types/enemy.ts';
-import { GameRuleError } from '../i18n.ts';
+import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, Progress, SpectralPattern, Upgrade } from '@/types/game-state';
+import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '@/types/weapon';
+import type { EnemyFleet, EnemyKind, EnemyScaling } from '@/types/enemy';
+import { GameRuleError } from '@/i18n';
+import { CORE_CONFIG, type EnemyProfile } from '@/game/config/config';
 
-export interface EnemyProfile {
-  health: number;
-  width: number;
-  height: number;
-  speed: number;
-  radius: number;
-  reward: number;
-}
+export type { EnemyProfile } from '@/game/config/config';
 
-export const WIDTH = 720;
-export const HEIGHT = 1280;
-export const MAX_UPGRADE = 4;
-export const MAX_WEAPON_UPGRADE = 5;
-export const MAX_ENEMY_POOL_SIZE = 40;
-export const TERRAIN_SCROLL_SPEED = 1.3;
-export const PLAYER_SPEED = 7;
-export const PLAYER_POINTER_SPEED = 8;
-export const GATE_DAMAGE_PER_SECOND = 90;
-export const GATE_POLE_HEALTH = 150;
-export const GATE_POLE_RADIUS = 37;
-export const GATE_REWARD = 35;
-export const EXPLOSION_FRAME_TIME = 4;
-export const BOSS_CONTACT_DAMAGE_PER_SECOND = 90;
-export const BOSS_CHASE_SPEED = 3;
-export const SPECTRAL_WARNING = 48;
-export const SPECTRAL_COOLDOWN = 180;
-export const SPECTRAL_SPEED = 6;
-export const SPECTRAL_DAMAGE = 35;
-export const SPECTRAL_HALF_WIDTH = 1 / 64;
+export const WIDTH = CORE_CONFIG.viewport.width;
+export const HEIGHT = CORE_CONFIG.viewport.height;
+export const MAX_UPGRADE = CORE_CONFIG.upgrades.defenseLimit;
+export const MAX_WEAPON_UPGRADE = CORE_CONFIG.upgrades.weaponLimit;
+export const MAX_ENEMY_POOL_SIZE = CORE_CONFIG.pools.enemies;
+export const TERRAIN_SCROLL_SPEED = CORE_CONFIG.terrain.scrollSpeed;
+export const PLAYER_SPEED = CORE_CONFIG.player.keyboardSpeed;
+export const PLAYER_POINTER_SPEED = CORE_CONFIG.player.pointerSpeed;
+export const GATE_DAMAGE_PER_SECOND = CORE_CONFIG.gates.damagePerSecond;
+export const GATE_POLE_HEALTH = CORE_CONFIG.gates.poleHealth;
+export const GATE_POLE_RADIUS = CORE_CONFIG.gates.poleRadius;
+export const GATE_REWARD = CORE_CONFIG.gates.reward;
+export const EXPLOSION_FRAME_TIME = CORE_CONFIG.visuals.explosionFrameTime;
+export const BOSS_CONTACT_DAMAGE_PER_SECOND = CORE_CONFIG.boss.contactDamagePerSecond;
+export const BOSS_CHASE_SPEED = CORE_CONFIG.boss.chaseSpeed;
+export const SPECTRAL_WARNING = CORE_CONFIG.boss.spectral.warning;
+export const SPECTRAL_COOLDOWN = CORE_CONFIG.boss.spectral.cooldown;
+export const SPECTRAL_SPEED = CORE_CONFIG.boss.spectral.speed;
+export const SPECTRAL_DAMAGE = CORE_CONFIG.boss.spectral.damage;
+export const SPECTRAL_HALF_WIDTH = CORE_CONFIG.boss.spectral.halfWidth;
 
-const enemyProfiles: Record<EnemyKind, EnemyProfile> = {
-  scout: { health: 12, width: 56, height: 62, speed: 3.5, radius: 24, reward: 10 },
-  fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },
-  heavy: { health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25 },
-  bomber: { health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30 },
-  turret: { health: 90, width: 76, height: 85, speed: TERRAIN_SCROLL_SPEED, radius: 37, reward: 35 },
-  boss: { health: 0, width: 210, height: 228, speed: 2, radius: 65, reward: 150 },
-};
-
-const spectralPatterns: Record<EnemyFleet, readonly SpectralPattern[]> = {
-  harbor: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: 0, delay: 0 }],
-  fortress: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: Math.PI / 360, delay: 0 }],
-  reactor: [
-    { gapCount: 4, gapWidth: Math.PI / 6, rotationSpeed: 0, delay: 0 },
-    { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: 0, delay: 36 },
-  ],
-};
+const enemyProfiles: Record<EnemyKind, EnemyProfile> = CORE_CONFIG.enemies.profiles;
+const spectralPatterns: Record<EnemyFleet, readonly SpectralPattern[]> = CORE_CONFIG.boss.spectral.patterns;
 
 export function spectralPatternsFor(fleet: EnemyFleet): readonly SpectralPattern[] {
   return spectralPatterns[fleet];
@@ -170,7 +149,8 @@ export function spectralWaveHits(
 
 export function bossCombatPhase(health: number, maxHealth: number): 0 | 1 | 2 {
   const ratio = health / maxHealth;
-  return ratio <= 0.3 ? 2 : ratio <= 0.5 ? 1 : 0;
+  return ratio <= CORE_CONFIG.boss.phaseTwoThreshold ? 2
+    : ratio <= CORE_CONFIG.boss.phaseOneThreshold ? 1 : 0;
 }
 
 export function circleContactFraction(x1: number, y1: number, x2: number, y2: number, radius: number): number {
@@ -194,8 +174,9 @@ export function applyDefenseDamage(target: DefenseState, damage: number): void {
 
 export function gatePhase(mode: EnergyGateWave['mode'], age: number): 'off' | 'warning' | 'active' {
   if (mode === 'constant') return 'active';
-  const phase = age % 6;
-  return phase < 3 ? 'off' : phase < 4 ? 'warning' : 'active';
+  const phase = age % CORE_CONFIG.gates.periodicDuration;
+  return phase < CORE_CONFIG.gates.periodicOff
+    ? 'off' : phase < CORE_CONFIG.gates.periodicOff + CORE_CONFIG.gates.periodicWarning ? 'warning' : 'active';
 }
 
 export function gateSoundActive(mode: EnergyGateWave['mode'], age: number, beamY: number, beamHeight: number): boolean {
@@ -214,7 +195,11 @@ export function damageGatePole(gate: EnergyGateDefense, side: GateSide, damage: 
 
 export function gateActiveSeconds(mode: EnergyGateWave['mode'], start: number, end: number): number {
   if (mode === 'constant') return end - start;
-  const cumulative = (age: number) => Math.floor(age / 6) * 2 + clamp(age % 6 - 4, 0, 2);
+  const activeDuration = CORE_CONFIG.gates.periodicDuration
+    - CORE_CONFIG.gates.periodicOff - CORE_CONFIG.gates.periodicWarning;
+  const activeStart = CORE_CONFIG.gates.periodicOff + CORE_CONFIG.gates.periodicWarning;
+  const cumulative = (age: number) => Math.floor(age / CORE_CONFIG.gates.periodicDuration) * activeDuration
+    + clamp(age % CORE_CONFIG.gates.periodicDuration - activeStart, 0, activeDuration);
   return cumulative(end) - cumulative(start);
 }
 
@@ -242,39 +227,8 @@ export function beamContact(
   return [entry, exit];
 }
 
-const hostileWeapons: Record<HostileWeaponKind, HostileWeapon> = {
-  laser: { pattern: 'aimed', projectile: 'laser', damage: 12, cooldown: 150, speed: 4.5, shots: 1, spread: 0, sound: 'enemyLaser' },
-  plasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 180, speed: 3.6, shots: 1, spread: 0, sound: 'enemyPlasma' },
-  bossFan: { pattern: 'aimed', projectile: 'laser', damage: 18, cooldown: 65, speed: 4.5, shots: 5, spread: 0.22, sound: 'bossLaser' },
-  bossCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 140, speed: 3.2, shots: 2, spread: 0.18, sound: 'bossCannon' },
-  flak: { pattern: 'aimed', projectile: 'turretBolt', damage: 14, cooldown: 120, speed: 7.6, shots: 1, spread: 0, sound: 'turretCannon' },
-  plasmaSpread: { pattern: 'aimed', projectile: 'plasma', damage: 14, cooldown: 240, speed: 3.6, shots: 3, spread: 0.2, sound: 'enemyPlasma' },
-  doubleFlak: { pattern: 'aimed', projectile: 'turretBolt', damage: 14, cooldown: 150, speed: 7.6, shots: 2, spread: 0, sound: 'turretCannon' },
-  laserRing: { pattern: 'radial', projectile: 'laser', damage: 18, cooldown: 110, speed: 3.8, shots: 8, spread: 0, sound: 'bossLaser' },
-  tripleCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 200, speed: 3.2, shots: 3, spread: 0.16, sound: 'bossCannon' },
-  greenLaser: { pattern: 'aimed', projectile: 'greenLaser', damage: 14, cooldown: 135, speed: 5.4, shots: 1, spread: 0, sound: 'enemyLaser' },
-  reactorFan: { pattern: 'aimed', projectile: 'greenLaser', damage: 18, cooldown: 90, speed: 5, shots: 3, spread: 0.12, sound: 'bossLaser' },
-  wideCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 220, speed: 2.8, shots: 5, spread: 0.24, sound: 'bossCannon' },
-  reactorPlasma: { pattern: 'aimed', projectile: 'turretBolt', damage: 16, cooldown: 240, speed: 7.6, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
-  bossAssault: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 180, speed: 3.8, shots: 3, spread: 0.18, sound: 'turretCannon' },
-};
-const enemyLoadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>> = {
-  harbor: {
-    scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasma', secondary: null },
-    heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasma', secondary: null },
-    turret: { primary: 'flak', secondary: null }, boss: { primary: 'bossFan', secondary: 'bossCannon' },
-  },
-  fortress: {
-    scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
-    heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasmaSpread', secondary: null },
-    turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'laserRing', secondary: 'tripleCannon' },
-  },
-  reactor: {
-    scout: { primary: 'greenLaser', secondary: null }, fighter: { primary: 'greenLaser', secondary: null },
-    heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'greenLaser', secondary: null },
-    turret: { primary: 'reactorPlasma', secondary: null }, boss: { primary: 'reactorFan', secondary: 'wideCannon' },
-  },
-};
+const hostileWeapons: Record<HostileWeaponKind, HostileWeapon> = CORE_CONFIG.enemies.weapons;
+const enemyLoadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>> = CORE_CONFIG.enemies.loadouts;
 
 export function hostileWeaponFor(kind: HostileWeaponKind): HostileWeapon {
   return hostileWeapons[kind];
@@ -304,9 +258,9 @@ export function steerBomberBomb(
   const dx = targetX - x;
   const dy = targetY - y;
   const length = Math.hypot(dx, dy) || 1;
-  const desiredX = dx / length * 2.4;
-  const desiredY = dy / length * 2.4;
-  const turn = Math.min(1, 0.075 * dt);
+  const desiredX = dx / length * CORE_CONFIG.bomber.speed;
+  const desiredY = dy / length * CORE_CONFIG.bomber.speed;
+  const turn = Math.min(1, CORE_CONFIG.bomber.steering * dt);
   return {
     x: velocityX + (desiredX - velocityX) * turn,
     y: velocityY + (desiredY - velocityY) * turn,
@@ -321,23 +275,24 @@ export function hostileShotAngle(weapon: HostileWeapon, aim: number, age: number
 export function enemyHorizontalOffset(kind: EnemyKind, fleet: EnemyFleet, age: number): number {
   if (kind === 'turret') return 0;
   if (kind === 'boss') return Math.sin(age / 90) * 190;
-  if (kind === 'heavy') return Math.sin(age / 58) * 18;
-  if (kind === 'bomber') return Math.sin(age / 52) * 10;
-  if (kind === 'fighter' && fleet === 'fortress') return Math.asin(Math.sin(age / 35)) * 96 / Math.PI;
-  return Math.sin(age / 40) * 28;
+  const movement = CORE_CONFIG.enemies.movement;
+  if (kind === 'heavy') return Math.sin(age / movement.heavyPeriod) * movement.heavyAmplitude;
+  if (kind === 'bomber') return Math.sin(age / movement.bomberPeriod) * movement.bomberAmplitude;
+  if (kind === 'fighter' && fleet === 'fortress') return Math.asin(Math.sin(age / movement.fighterPeriod))
+    * movement.fighterAmplitude / Math.PI;
+  return Math.sin(age / movement.scoutPeriod) * movement.scoutAmplitude;
 }
 
 export function bossHoverOffset(fleet: EnemyFleet, age: number): number {
-  return fleet === 'reactor' && age >= 180 ? Math.sin((age - 180) / 90) * 22 : 0;
+  return fleet === 'reactor' && age >= CORE_CONFIG.boss.entryAge
+    ? Math.sin((age - CORE_CONFIG.boss.entryAge) / 90) * 22 : 0;
 }
 
 export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> = {
   primaryWeapon: 'plasma', secondaryWeapon: null, ownedWeapons: ['plasma'],
   weaponTiers: { plasma: 0, kinetic: 0, laser: 0, energyWave: 0, bomb: 0 },
 };
-export const playerWeaponPrices: Record<PlayerWeaponKind, number> = {
-  plasma: 0, kinetic: 300, laser: 450, energyWave: 500, bomb: 750,
-};
+export const playerWeaponPrices: Record<PlayerWeaponKind, number> = CORE_CONFIG.weapons.prices;
 
 export function equipWeapon(progress: Progress, kind: PlayerWeaponKind | null): Progress {
   if (kind === null) return { ...progress, secondaryWeapon: null };
@@ -353,14 +308,11 @@ export function purchaseWeapon(progress: Progress, kind: PlayerWeaponKind): Prog
   return equipWeapon({ ...progress, credits: progress.credits - price, ownedWeapons: [...progress.ownedWeapons, kind] }, kind);
 }
 
-const secondaryWeapons: Record<SecondaryWeaponKind, SecondaryWeapon> = {
-  energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },
-  bomb: { damage: 80, cooldown: 480, range: 220, delay: 36, sound: 'bossCannon' },
-};
+const secondaryWeapons: Record<SecondaryWeaponKind, SecondaryWeapon> = CORE_CONFIG.weapons.secondary;
 export function secondaryWeaponFor(kind: SecondaryWeaponKind, tier = 0): SecondaryWeapon {
   const config = secondaryWeapons[kind];
   if (tier === 0) return config;
-  return { ...config, damage: config.damage * (1 + tier * 0.25) };
+  return { ...config, damage: config.damage * (1 + tier * CORE_CONFIG.weapons.secondaryDamagePerTier) };
 }
 
 export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y' | 'previousDistance' | 'distance'>,
@@ -369,25 +321,29 @@ export function playerSpecialHits(effect: Pick<PlayerSpecial, 'kind' | 'x' | 'y'
   x -= effect.x; y -= effect.y;
   if (effect.kind === 'bomb') return Math.hypot(x, y) <= range + radius;
   previousX -= effect.x; previousY -= effect.y;
-  const previous = effect.previousDistance - 55;
-  const distance = effect.distance - 55;
-  return segmentHitsCircle(previousX - previous, previousY, x - distance, y, 0, 0, radius + 55)
-    || segmentHitsCircle(previousX + previous, previousY, x + distance, y, 0, 0, radius + 55);
+  const startRadius = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
+  const previous = effect.previousDistance - startRadius;
+  const distance = effect.distance - startRadius;
+  const halfWidth = CORE_CONFIG.weapons.playerSpecial.waveHalfWidth;
+  return segmentHitsCircle(previousX - previous, previousY, x - distance, y, 0, 0, radius + halfWidth)
+    || segmentHitsCircle(previousX + previous, previousY, x + distance, y, 0, 0, radius + halfWidth);
 }
 
 export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Weapon {
+  const config = CORE_CONFIG.weapons.primary;
   return {
     projectile: kind === 'plasma' ? 'playerPlasma' : kind === 'kinetic' ? 'playerKinetic' : 'playerLaser',
-    damage: (kind === 'plasma' ? 6 : kind === 'kinetic' ? 8 : 10) + tier * 2,
-    cooldown: 12 - tier, speed: kind === 'plasma' ? 17 : kind === 'kinetic' ? 20 : 24,
-    barrels: tier >= 2 ? 3 : 2, sound: kind === 'laser' ? 'enemyLaser' : tier >= 2 ? 'triplePlasma' : 'plasma',
+    damage: config.baseDamage[kind] + tier * config.damagePerTier,
+    cooldown: config.baseCooldown - tier * config.cooldownReductionPerTier, speed: config.speed[kind],
+    barrels: tier >= config.tripleBarrelTier ? config.tripleBarrels : config.doubleBarrels,
+    sound: kind === 'laser' ? 'enemyLaser' : tier >= config.tripleBarrelTier ? 'triplePlasma' : 'plasma',
   };
 }
 
 export function playerWeaponPower(kind: PlayerWeaponKind, tier: number): number {
   if (!isPrimaryWeapon(kind)) return secondaryWeaponFor(kind, tier).damage;
   const weapon = weaponFor(tier, kind);
-  return weapon.damage * weapon.barrels * 60 / weapon.cooldown;
+  return weapon.damage * weapon.barrels * CORE_CONFIG.timing.framesPerSecond / weapon.cooldown;
 }
 
 export function playerWeaponPowerFraction(kind: PlayerWeaponKind, tier: number): number {
@@ -400,25 +356,32 @@ export function loadoutDps(progress: Progress): LoadoutDps {
   const primary = playerWeaponPower(progress.primaryWeapon, progress.weaponTiers[progress.primaryWeapon]);
   const weapon = progress.secondaryWeapon
     ? secondaryWeaponFor(progress.secondaryWeapon, progress.weaponTiers[progress.secondaryWeapon]) : null;
-  const secondary = weapon ? weapon.damage * 60 / weapon.cooldown : 0;
+  const secondary = weapon
+    ? weapon.damage * CORE_CONFIG.timing.framesPerSecond / weapon.cooldown : 0;
   return { primary, secondary, total: primary + secondary };
 }
 
 export function enemyBaseHealth(kind: Exclude<EnemyKind, 'boss'>, level: number): number {
   return enemyProfiles[kind].health
-    + (kind === 'turret' ? (level - 1) * 30 : kind === 'scout' || kind === 'fighter' ? (level - 1) * 6 : 0);
+    + (kind === 'turret' ? (level - 1) * CORE_CONFIG.enemies.scaling.turretLevelHealth
+      : kind === 'scout' || kind === 'fighter'
+        ? (level - 1) * CORE_CONFIG.enemies.scaling.scoutFighterLevelHealth : 0);
 }
 
 export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind, level = 1): EnemyScaling {
+  const scaling = CORE_CONFIG.enemies.scaling;
   const healthMultiplier = loadoutHealthMultiplier(progress);
-  const defense = (160 + progress.armor * 30 + progress.generator * 25) / 160;
+  const defense = (scaling.baselineCapacity + progress.armor * CORE_CONFIG.player.armorStep
+    + progress.generator * CORE_CONFIG.player.generatorStep) / scaling.baselineCapacity;
   const approach = kind === 'boss' || kind === 'turret'
     ? 0 : clamp(elapsed / Math.max(1, duration), 0, 1);
-  const levelDamage = kind === 'scout' || kind === 'fighter' ? 1 + (level - 1) * 0.15 : 1;
+  const levelDamage = kind === 'scout' || kind === 'fighter'
+    ? 1 + (level - 1) * scaling.scoutFighterLevelDamage : 1;
   return {
-    healthMultiplier: healthMultiplier * (1 + approach * 1.2),
-    damageMultiplier: Math.min(1.5, Math.sqrt(defense)) * (1 + approach * 0.4) * levelDamage,
-    cooldownMultiplier: 1 / (1 + approach * 0.25),
+    healthMultiplier: healthMultiplier * (1 + approach * scaling.stageHealthGrowth),
+    damageMultiplier: Math.min(scaling.damageCap, Math.sqrt(defense))
+      * (1 + approach * scaling.stageDamageGrowth) * levelDamage,
+    cooldownMultiplier: 1 / (1 + approach * scaling.stageCooldownGrowth),
   };
 }
 
@@ -426,11 +389,11 @@ export function loadoutHealthMultiplier(progress: Progress): number {
   const weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
   const base = weaponFor(0);
   const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
-  return Math.min(2.25, Math.sqrt(firepower));
+  return Math.min(CORE_CONFIG.enemies.scaling.healthCap, Math.sqrt(firepower));
 }
 
 export function upgradePrice(tier: number): number {
-  return 150 * (tier + 1);
+  return CORE_CONFIG.upgrades.basePrice * (tier + 1);
 }
 
 export function purchase(progress: Progress, upgrade: Upgrade): Progress {

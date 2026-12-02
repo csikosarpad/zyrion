@@ -1,8 +1,9 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from 'pixi.js';
-import { Pool } from './Pool';
-import type { SpectralPattern } from '../types/game-state';
-import type { EnemyFleet } from '../types/enemy';
-import { clamp, HEIGHT, SPECTRAL_DAMAGE, SPECTRAL_SPEED, SPECTRAL_WARNING, spectralPatternsFor, spectralWaveHits, WIDTH } from './rules';
+import { Pool } from '@/game/Pool';
+import type { SpectralPattern } from '@/types/game-state';
+import type { EnemyFleet } from '@/types/enemy';
+import { clamp, HEIGHT, SPECTRAL_DAMAGE, SPECTRAL_SPEED, SPECTRAL_WARNING, spectralPatternsFor, spectralWaveHits, WIDTH } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 
 interface Spark {
   sprite: Sprite;
@@ -63,7 +64,7 @@ export class SpectralWaves extends Container {
       8: new Texture({ source: this.texture.source, frame: new Rectangle(1120, 0, 560, 560) }),
     };
     this.flashTexture = new Texture({ source: this.texture.source, frame: new Rectangle(1680, 0, 560, 560) });
-    this.pool = new Pool(4, () => {
+    this.pool = new Pool(CORE_CONFIG.pools.spectralWaves, () => {
       const sprite = new Sprite(this.frames[first.gapCount]);
       sprite.anchor.set(0.5);
       sprite.blendMode = 'add';
@@ -166,7 +167,7 @@ export class SpectralWaves extends Container {
         wave.hit = true;
         damage += wave.damage;
       }
-      if (radius > 1600) {
+      if (radius > CORE_CONFIG.boss.spectral.maximumRadius) {
         wave.active = false;
         wave.sprite.visible = false;
         wave.flash.visible = false;

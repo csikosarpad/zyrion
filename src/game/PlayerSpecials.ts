@@ -1,7 +1,8 @@
 import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from 'pixi.js';
-import type { PlayerSpecial, SecondaryWeaponKind } from '../types/weapon';
-import { Pool } from './Pool';
-import { MAX_ENEMY_POOL_SIZE, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from './rules';
+import type { PlayerSpecial, SecondaryWeaponKind } from '@/types/weapon';
+import { Pool } from '@/game/Pool';
+import { MAX_ENEMY_POOL_SIZE, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 
 interface SpecialVisual extends PlayerSpecial {
   body: Container;
@@ -14,7 +15,7 @@ export class PlayerSpecials extends Container {
   private pool: Pool<SpecialVisual>;
   private textures: [Texture, Texture, Texture];
 
-  constructor(renderer: Renderer, targetCapacity = MAX_ENEMY_POOL_SIZE) {
+  constructor(renderer: Renderer, targetCapacity: number = MAX_ENEMY_POOL_SIZE) {
     super();
     const wave = new Graphics();
     for (const [width, alpha, color] of [[24, 0.15, 0x83ddff], [9, 0.8, 0x83ddff], [2, 1, 0xffffff]] as const) {
@@ -31,7 +32,7 @@ export class PlayerSpecials extends Container {
     const blastTexture = renderer.generateTexture({ target: blast, frame: new Rectangle(-110, -110, 220, 220) });
     wave.destroy(); bomb.destroy(); blast.destroy();
     this.textures = [waveTexture, bombTexture, blastTexture];
-    this.pool = new Pool(4, () => {
+    this.pool = new Pool(CORE_CONFIG.pools.playerSpecials, () => {
       const body = new Container();
       const left = new Sprite(waveTexture);
       const right = new Sprite(waveTexture);
@@ -43,8 +44,9 @@ export class PlayerSpecials extends Container {
       body.addChild(left, right, explosion);
       body.visible = false;
       this.addChild(body);
+      const startRadius = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
       return { active: false, kind: 'energyWave', age: 0, x: 0, y: 0,
-        previousDistance: 55, distance: 55, hits: new Array<number>(targetCapacity).fill(0),
+        previousDistance: startRadius, distance: startRadius, hits: new Array<number>(targetCapacity).fill(0),
         body, left, right, blast: explosion };
     });
   }
@@ -56,7 +58,7 @@ export class PlayerSpecials extends Container {
     effect.age = 0;
     effect.x = x;
     effect.y = y;
-    effect.previousDistance = effect.distance = 55;
+    effect.previousDistance = effect.distance = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
     effect.hits.fill(0);
     effect.body.position.set(x, y);
     effect.body.visible = true;
@@ -78,10 +80,12 @@ export class PlayerSpecials extends Container {
       effect.age += dt;
       const config = secondaryWeaponFor(effect.kind);
       if (effect.kind === 'energyWave') {
+        const startRadius = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
         effect.previousDistance = effect.distance;
-        effect.distance = Math.min(config.range, 55 + effect.age * 8);
-        effect.left.x = -(effect.distance - 55);
-        effect.right.x = effect.distance - 55;
+        effect.distance = Math.min(config.range,
+          startRadius + effect.age * CORE_CONFIG.weapons.playerSpecial.waveExpansionSpeed);
+        effect.left.x = -(effect.distance - startRadius);
+        effect.right.x = effect.distance - startRadius;
         attack(effect);
         if (!effect.active) continue;
         if (effect.distance >= config.range) effect.active = false;
@@ -97,8 +101,9 @@ export class PlayerSpecials extends Container {
           effect.blast.visible = true;
           effect.blast.scale.set(config.range / 100);
         }
-        effect.blast.alpha = Math.max(0, 0.8 * (1 - (effect.age - config.delay) / 30));
-        if (effect.age >= config.delay + 30) effect.active = false;
+        effect.blast.alpha = Math.max(0, 0.8
+          * (1 - (effect.age - config.delay) / CORE_CONFIG.weapons.playerSpecial.blastVisualDuration));
+        if (effect.age >= config.delay + CORE_CONFIG.weapons.playerSpecial.blastVisualDuration) effect.active = false;
       }
       effect.body.visible = effect.active;
     }

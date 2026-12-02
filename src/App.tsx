@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Game } from './game/Game';
-import { AudioManager, type AudioScene } from './game/AudioManager';
-import { SpriteAssetError } from './game/SpriteAssets';
-import { HangarPreview } from './game/HangarPreview';
-import { levels } from './game/levels';
-import sourceNotesHu from './assets/licenses.hu.txt?raw';
-import sourceNotesEn from './assets/licenses.en.txt?raw';
-import sourceNotesDe from './assets/licenses.de.txt?raw';
-import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
-import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from './types/weapon';
-import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from './game/rules';
-import { useGameStore } from './store';
-import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from './i18n';
+import { Game } from '@/game/Game';
+import { AudioManager, type AudioScene } from '@/game/AudioManager';
+import { SpriteAssetError } from '@/game/SpriteAssets';
+import { HangarPreview } from '@/game/HangarPreview';
+import { levels } from '@/game/levels';
+import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
+import sourceNotesEn from '@/assets/licenses.en.txt?raw';
+import sourceNotesDe from '@/assets/licenses.de.txt?raw';
+import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
+import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
+import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
+import { useGameStore } from '@/store';
+import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,

@@ -1,7 +1,7 @@
-import hu, { type Translations } from './locales/hu.ts';
-import en from './locales/en.ts';
-import de from './locales/de.ts';
-import type { LocalizedText } from './types/game-state.ts';
+import hu, { type Translations } from '@/locales/hu';
+import en from '@/locales/en';
+import de from '@/locales/de';
+import type { LocalizedText } from '@/types/game-state';
 
 export const languages = ['hu-HU', 'en-US', 'de-DE'] as const;
 export type Language = (typeof languages)[number];

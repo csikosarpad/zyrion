@@ -1,4 +1,4 @@
-import { clamp, HEIGHT, WIDTH } from './rules';
+import { clamp, HEIGHT, WIDTH } from '@/game/rules';
 
 export class Input {
   readonly keys = new Set<string>();

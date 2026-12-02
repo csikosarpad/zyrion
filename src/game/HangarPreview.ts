@@ -1,7 +1,8 @@
 import { Application, type Ticker } from 'pixi.js';
-import type { Skin } from '../types/game-state';
-import { loadHangarSpriteAssets, type HangarSpriteAssets } from './SpriteAssets';
-import { Ship } from './visuals';
+import type { Skin } from '@/types/game-state';
+import { loadHangarSpriteAssets, type HangarSpriteAssets } from '@/game/SpriteAssets';
+import { Ship } from '@/game/visuals';
+import { CORE_CONFIG } from '@/game/config/config';
 
 export class HangarPreview {
   private app = new Application();
@@ -44,7 +45,8 @@ export class HangarPreview {
 
   private animate = (ticker: Ticker): void => {
     if (!this.ship || this.disposed) return;
-    this.animationTime = (this.animationTime + Math.min(ticker.deltaTime, 3) / 60) % (Math.PI * 2);
+    this.animationTime = (this.animationTime + Math.min(ticker.deltaTime, CORE_CONFIG.timing.maximumDeltaTime)
+      / CORE_CONFIG.timing.framesPerSecond) % (Math.PI * 2);
     this.ship.position.set(160 + Math.sin(this.animationTime) * 8, 160 + Math.sin(this.animationTime * 2) * 6);
     this.ship.flame.scale.y = 0.36 + Math.sin(this.animationTime * 24) * 0.04;
   };

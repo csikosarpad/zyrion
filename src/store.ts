@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
-import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from './game/rules.ts';
-import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from './types/weapon.ts';
-import { GameRuleError, normalizeLanguage, type Language, type TextKey } from './i18n.ts';
-import { levels } from './game/levels.ts';
+import type { Progress, RunResult, Skin, Upgrade } from '@/types/game-state';
+import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
+import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
+import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
+import { levels } from '@/game/levels';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };

@@ -9,6 +9,10 @@
     // See also https://aka.ms/tsconfig/module
     "module": "esnext",
     "moduleResolution": "bundler",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
     "target": "esnext",
     "types": ["vite/client", "node"],
     "lib": ["esnext", "dom", "dom.iterable"],

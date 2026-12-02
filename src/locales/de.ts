@@ -1,4 +1,4 @@
-import type { Translations } from './hu.ts';
+import type { Translations } from '@/locales/hu';
 
 const de: Translations = {
   home: 'Zyrion-Startseite', program: 'RAUMJÄGERPROGRAMM / 01',

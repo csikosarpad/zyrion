@@ -1,4 +1,4 @@
-import type { Translations } from './hu.ts';
+import type { Translations } from '@/locales/hu';
 
 const en: Translations = {
   home: 'Zyrion home', program: 'STARFIGHTER PROGRAM / 01',

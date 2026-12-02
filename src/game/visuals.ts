@@ -76,12 +76,12 @@ export class Ship extends Container {
   readonly nose = new Container();
   readonly leftWing = new Container();
   readonly rightWing = new Container();
-  readonly shield: Sprite;
+  readonly noseCannon: Sprite;
   readonly flame = new Graphics().poly([-19, 0, -14, 65, -9, 0]).fill(0xffffff)
     .poly([9, 0, 14, 65, 19, 0]).fill(0xffffff);
   private paintMask: Sprite;
 
-  constructor(texture: Texture, paint: Texture, shield: Texture, skin: Skin) {
+  constructor(texture: Texture, paint: Texture, noseCannon: Texture, skin: Skin) {
     super();
     const hull = new Sprite(texture);
     hull.anchor.set(0.5);
@@ -90,14 +90,16 @@ export class Ship extends Container {
     mask.anchor.set(0.5);
     mask.scale.copyFrom(hull.scale);
     this.paintMask = mask;
-    this.shield = new Sprite(shield);
-    this.shield.anchor.set(0.5);
-    this.shield.width = this.shield.height = 118;
+    // Canvas-aligned upgrade layer: same box as the hull, so no extra offset is needed.
+    this.noseCannon = new Sprite(noseCannon);
+    this.noseCannon.anchor.set(0.5);
+    this.noseCannon.scale.copyFrom(hull.scale);
+    this.noseCannon.visible = false;
     this.flame.position.set(0, 35);
     this.nose.position.set(0, -45);
     this.leftWing.position.set(-22, -10);
     this.rightWing.position.set(22, -10);
-    this.addChild(this.flame, this.shield, hull, mask, this.nose, this.leftWing, this.rightWing);
+    this.addChild(this.flame, hull, mask, this.noseCannon, this.nose, this.leftWing, this.rightWing);
     this.setSkin(skin);
   }
 

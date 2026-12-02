@@ -40,6 +40,7 @@ import combatWeaponUrl from '@/assets/sprites/combat-weapon.png?url';
 import type {
   ExplosionKind, Level, TerrainFloorKind, TerrainPropKind, TerrainStructureKind,
 } from '@/types/game-state';
+import type { PrimaryWeaponKind } from '@/types/weapon';
 
 export interface TerrainProp { body: Texture; light: Texture }
 
@@ -67,6 +68,16 @@ function frame(sheet: Spritesheet, name: string): Texture {
   const texture = sheet.textures[name];
   if (!texture) throw new Error(`Missing sprite frame: ${name}`);
   return texture;
+}
+
+// Weapon-specific MK.3 nose cannons; missing variants fall back to the neutral barrel.
+function noseCannons(core: Spritesheet): Record<PrimaryWeaponKind, Texture> {
+  const fallback = frame(core, 'nose_cannon');
+  return {
+    plasma: core.textures['nose_plasma'] ?? fallback,
+    kinetic: core.textures['nose_kinetic'] ?? fallback,
+    laser: core.textures['nose_laser'] ?? fallback,
+  };
 }
 
 function prop(sheet: Spritesheet, name: string): TerrainProp {
@@ -99,20 +110,20 @@ class SheetOwner {
 export class HangarSpriteAssets extends SheetOwner {
   readonly player: Texture;
   readonly paint: Texture;
-  readonly shield: Texture;
+  readonly noseCannons: Record<PrimaryWeaponKind, Texture>;
 
   constructor(core: Spritesheet) {
     super([core]);
     this.player = frame(core, 'player');
     this.paint = frame(core, 'player_light');
-    this.shield = frame(core, 'shield');
+    this.noseCannons = noseCannons(core);
   }
 }
 
 export class SpriteAssets extends SheetOwner {
   readonly player: Texture;
   readonly paint: Texture;
-  readonly shield: Texture;
+  readonly noseCannons: Record<PrimaryWeaponKind, Texture>;
   readonly turret: Texture;
   readonly turretHead: Texture;
   readonly turretLight: Texture;
@@ -164,7 +175,7 @@ export class SpriteAssets extends SheetOwner {
     ]);
     this.player = frame(core, 'player');
     this.paint = frame(core, 'player_light');
-    this.shield = frame(core, 'shield');
+    this.noseCannons = noseCannons(core);
     this.turret = frame(assets.terrainCombat, 'platform');
     this.turretHead = frame(assets.terrainCombat, 'turret_head');
     this.turretLight = frame(assets.terrainCombat, 'platform_light');

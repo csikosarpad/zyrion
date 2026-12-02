@@ -15,11 +15,12 @@ SHEETS = {
         "source": "ship_02",
         "frames": {
             "player": (104, 28, 429, 333),
-            "shield": (24, 483, 233, 695),
         },
-        "sources": {"shield": "tereptargyak_effektek"},
         "masks": ["player"],
         "isolated": ["player"],
+        # Transparent, pre-composed 325x305 canvases from plan/images/<name>.png,
+        # stored as trimmed frames; the content offset is recovered from the alpha bbox.
+        "prepared": ("nose_cannon", "nose_kinetic", "nose_plasma", "nose_laser"),
     },
     "ship_02": {
         "frames": {
@@ -505,7 +506,7 @@ def center_pivot(image, pivot):
     return result
 
 
-def pack(images, width=ATLAS_WIDTH):
+def pack(images, width=ATLAS_WIDTH, trims=None):
     positions = {}
     x = y = PADDING
     row_height = 0
@@ -527,12 +528,14 @@ def pack(images, width=ATLAS_WIDTH):
     for name, image in images.items():
         x, y = positions[name]
         atlas.paste(image, (x, y))
+        trim = (trims or {}).get(name)
         frames[name] = {
             "frame": {"x": x, "y": y, "w": image.width, "h": image.height},
             "rotated": False,
-            "trimmed": False,
-            "sourceSize": {"w": image.width, "h": image.height},
-            "spriteSourceSize": {"x": 0, "y": 0, "w": image.width, "h": image.height},
+            "trimmed": trim is not None,
+            "sourceSize": {"w": trim[0], "h": trim[1]} if trim else {"w": image.width, "h": image.height},
+            "spriteSourceSize": {"x": trim[2], "y": trim[3], "w": image.width, "h": image.height}
+            if trim else {"x": 0, "y": 0, "w": image.width, "h": image.height},
         }
     return atlas, frames
 
@@ -591,6 +594,7 @@ def main():
             selected = tuple(item for item in selected if item != name)
     for name in selected:
         images = {}
+        trims = {}
         members = COMPOSITES.get(name, (name,))
         for member in members:
             config = SHEETS[member]
@@ -602,6 +606,14 @@ def main():
                     member_images[frame] = prepare_frame(source, config, frame)
             for frame in config.get("masks", []):
                 member_images[f"{frame}_light"] = light_mask(member_images[frame])
+            for frame in config.get("prepared", ()):
+                with Image.open(SOURCE_IMAGES / f"{frame}.png") as source:
+                    canvas = source.convert("RGBA")
+                bbox = canvas.getchannel("A").getbbox()
+                if bbox is None:
+                    raise ValueError(f"Prepared frame is empty: {frame}")
+                trims[frame] = (canvas.width, canvas.height, bbox[0], bbox[1])
+                member_images[frame] = canvas.crop(bbox)
             overlaps = images.keys() & member_images.keys()
             if overlaps:
                 raise ValueError(f"Frame names overlap while composing {name}: {', '.join(sorted(overlaps))}")
@@ -619,7 +631,7 @@ def main():
                 },
             }
         else:
-            atlas, frames = pack(images)
+            atlas, frames = pack(images, trims=trims)
         atlas.save(OUTPUT / f"{name}.png", optimize=True)
         if background:
             floor_light = floor_light_mask(atlas)

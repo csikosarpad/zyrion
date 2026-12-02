@@ -26,7 +26,7 @@ Combining JSON files alone provides negligible savings. The relevant costs are t
 
 ### 1. Minimal hangar assets
 
-The hangar loads only `player-core`, containing the player ship, paint mask, and shield.
+The hangar loads only `player-core`, containing the player ship, its paint mask and the four nose cannons.
 
 Acceptance criteria:
 
@@ -67,7 +67,7 @@ Safe consolidations are grouped by purpose:
 
 | New atlas | Consolidated source atlases | Dimensions |
 | --- | --- | --- |
-| `player-core` | `ship_02` player + `tereptargyak_effektek` shield | 1024×313 |
+| `player-core` | `ship_02` player, light mask + four `nose_*` barrels (`plan/images/nose_*.png`) | 1024×313 |
 | `terrain-combat` | `terrain-features-sprites` + `terrain-features-sprites-02` | 1024×1237 |
 | `terrain-props` | `tereptargyak_effektek` + `tereptargyak_sprite_01` | 1024×1463 |
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |

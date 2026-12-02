@@ -156,8 +156,9 @@ export class Game {
     this.projectileVisuals = projectileTextures(this.app.renderer);
     const defaultProjectile = this.projectileVisuals.playerPlasma;
     for (const visual of Object.values(this.projectileVisuals)) this.textures.push(visual.core, visual.glow);
-    this.ship = new Ship(sprites.player, sprites.paint, sprites.shield, this.progress.skin);
-    this.ship.shield.visible = false;
+    this.ship = new Ship(sprites.player, sprites.paint,
+      sprites.noseCannons[this.progress.primaryWeapon], this.progress.skin);
+    this.ship.noseCannon.visible = this.weapon.barrels === 3;
     this.ship.position.set(WIDTH / 2, HEIGHT - 170);
     this.shipsLayer.addChild(this.ship);
     this.playerHitGlow = new HitGlow(sprites.player, skinColors[this.progress.skin]);

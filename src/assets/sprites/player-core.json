@@ -20,26 +20,6 @@
         "h": 305
       }
     },
-    "shield": {
-      "frame": {
-        "x": 662,
-        "y": 4,
-        "w": 209,
-        "h": 212
-      },
-      "rotated": false,
-      "trimmed": false,
-      "sourceSize": {
-        "w": 209,
-        "h": 212
-      },
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 209,
-        "h": 212
-      }
-    },
     "player_light": {
       "frame": {
         "x": 333,
@@ -58,6 +38,86 @@
         "y": 0,
         "w": 325,
         "h": 305
+      }
+    },
+    "nose_cannon": {
+      "frame": {
+        "x": 716,
+        "y": 4,
+        "w": 50,
+        "h": 219
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 0,
+        "w": 50,
+        "h": 219
+      }
+    },
+    "nose_kinetic": {
+      "frame": {
+        "x": 824,
+        "y": 4,
+        "w": 50,
+        "h": 92
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 58,
+        "w": 50,
+        "h": 92
+      }
+    },
+    "nose_plasma": {
+      "frame": {
+        "x": 770,
+        "y": 4,
+        "w": 50,
+        "h": 167
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 0,
+        "w": 50,
+        "h": 167
+      }
+    },
+    "nose_laser": {
+      "frame": {
+        "x": 662,
+        "y": 4,
+        "w": 50,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 305
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 0,
+        "w": 50,
+        "h": 263
       }
     }
   },

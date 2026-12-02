@@ -26,7 +26,7 @@ A JSON-ok összevonása önmagában jelentéktelen megtakarítás. A fő költs�
 
 ### 1. Minimális hangar-készlet
 
-A hangar csak a játékos hajóját, a festésmaszkot és a pajzsot tartalmazó `player-core` atlaszt tölti be.
+A hangar csak a játékos hajóját, a festésmaszkot és a négy orr-ágyút tartalmazó `player-core` atlaszt tölti be.
 
 Elfogadási feltételek:
 
@@ -98,7 +98,7 @@ Az értékek a forrásbitmapok pixelszámán alapulnak, nem tartalmazzák a Pixi
 
 | Új atlasz | Összevont forrásatlaszok | Méret |
 | --- | --- | --- |
-| `player-core` | `ship_02` játékos + `tereptargyak_effektek` pajzs | 1024×313 |
+| `player-core` | `ship_02` játékos, fénymaszk + négy `nose_*` cső (`plan/images/nose_*.png`) | 1024×313 |
 | `terrain-combat` | `terrain-features-sprites` + `terrain-features-sprites-02` | 1024×1237 |
 | `terrain-props` | `tereptargyak_effektek` + `tereptargyak_sprite_01` | 1024×1463 |
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |

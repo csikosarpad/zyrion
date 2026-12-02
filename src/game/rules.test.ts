@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
+import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from './rules.ts';
 import { Pool } from './Pool.ts';
 import type { Progress } from '../types/game-state.ts';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '../i18n.ts';
@@ -30,7 +30,36 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, at: level.duration }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 0 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
+  assert.equal(isValidLevel({ ...level, waves: [
+    { at: 1, count: 1, kind: 'heavy' }, { at: 2, count: 1, kind: 'bomber' },
+  ] }), true);
+  assert.equal(isValidLevel({ ...level, waves: [{ ...wave, kind: 'unknown' }] }), false);
   assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
+});
+
+test('heavy and bomber use independent profiles and small-enemy stage scaling', () => {
+  assert.deepEqual(enemyProfileFor('heavy'), {
+    health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25,
+  });
+  assert.deepEqual(enemyProfileFor('bomber'), {
+    health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30,
+  });
+  assert.equal(enemyBaseHealth('heavy', 3), 48);
+  assert.equal(enemyBaseHealth('bomber', 3), 36);
+  const approach = enemyScalingFor(progress, 75, 150, 'bomber', 3);
+  assert.equal(approach.healthMultiplier, 1.6);
+  assert.equal(approach.cooldownMultiplier, 1 / 1.125);
+  assert.equal(enemyScalingFor(progress, 150, 150, 'turret', 3).healthMultiplier, 1);
+  const scout = enemyProfileFor('scout');
+  const scale = enemySpriteScale(scout, 72, 132);
+  assert.equal(72 * scale.x, scout.width);
+  assert.equal(132 * scale.y, scout.height);
+  assert.equal(enemySpriteRotation('scout', 'harbor'), 0);
+  assert.equal(enemySpriteRotation('scout', 'fortress'), Math.PI);
+  const down = steerBomberBomb(0, 2.4, 100, 100, 300, 100, 1);
+  assert.ok(down.x > 0);
+  assert.ok(down.y < 2.4);
+  assert.ok(Math.hypot(down.x, down.y) < 2.5);
 });
 
 test('external campaigns validate atomically before replacing the shared level list', async t => {

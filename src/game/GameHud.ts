@@ -3,8 +3,6 @@ import { format, levelName, text, type Language } from '../i18n';
 import { clamp } from './rules';
 import './hud.css';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 class DefenseBars {
   readonly element = document.createElement('div');
   private rows = (['shield', 'hull'] as const).map(key => {
@@ -44,39 +42,6 @@ class DefenseBars {
   }
 }
 
-class DefenseSectors {
-  readonly element = document.createElementNS(SVG_NS, 'g');
-  private circles = (['hull', 'shield'] as const).map(key => {
-    const circle = document.createElementNS(SVG_NS, 'circle');
-    circle.classList.add('hud-defense-sector', `hud-defense-sector--${key}`);
-    circle.setAttribute('pathLength', '100');
-    circle.setAttribute('stroke-dasharray', '100 100');
-    circle.setAttribute('transform', 'rotate(-90)');
-    this.element.append(circle);
-    return { key, circle };
-  });
-
-  constructor(boss: boolean) {
-    this.element.classList.add('hud-defense-sectors', boss ? 'hud-defense-sectors--boss' : 'hud-defense-sectors--player');
-    this.circles[0]?.circle.setAttribute('r', boss ? '123' : '55');
-    this.circles[1]?.circle.setAttribute('r', boss ? '137' : '67');
-  }
-
-  update(x: number, y: number, health: number, maxHealth: number, shield: number, maxShield: number): void {
-    this.element.setAttribute('transform', `translate(${x} ${y})`);
-    this.element.style.display = health > 0 ? '' : 'none';
-    for (const { key, circle } of this.circles) {
-      const ratio = clamp(key === 'hull' ? health / maxHealth : shield / maxShield, 0, 1);
-      circle.style.setProperty('--status', String(ratio));
-      circle.setAttribute('stroke-dashoffset', String(100 * (1 - ratio)));
-    }
-  }
-
-  hide(): void {
-    this.element.style.display = 'none';
-  }
-}
-
 export class GameHud {
   readonly element = document.createElement('div');
   private content = document.createElement('div');
@@ -91,8 +56,6 @@ export class GameHud {
   private playerBars = new DefenseBars('hud-player-defense');
   private bossBars = new DefenseBars('hud-boss-defense');
   private bossTitle = document.createElement('div');
-  private playerSectors = new DefenseSectors(false);
-  private bossSectors = new DefenseSectors(true);
 
   constructor(host: HTMLElement, paint: number, onBomb: () => void) {
     this.element.className = 'game-hud';
@@ -113,11 +76,6 @@ export class GameHud {
       }
       header.append(line);
     }
-    const sectors = document.createElementNS(SVG_NS, 'svg');
-    sectors.classList.add('hud-sectors');
-    sectors.setAttribute('viewBox', '0 0 720 1280');
-    sectors.setAttribute('aria-hidden', 'true');
-    sectors.append(this.playerSectors.element, this.bossSectors.element);
     this.bossTitle.className = 'hud-boss-title';
     this.bossTitle.textContent = 'SENTINEL';
     this.bossBars.element.prepend(this.bossTitle);
@@ -127,10 +85,9 @@ export class GameHud {
     this.bombButton.className = 'hud-bomb-button';
     this.bombButton.type = 'button';
     this.bombButton.addEventListener('click', onBomb);
-    this.content.append(sectors, header, this.bossBars.element, this.playerBars.element, this.secondary, this.bombButton);
+    this.content.append(header, this.bossBars.element, this.playerBars.element, this.secondary, this.bombButton);
     this.element.append(this.content, this.message);
     this.bossBars.element.hidden = true;
-    this.bossSectors.hide();
     host.append(this.element);
   }
 
@@ -158,15 +115,6 @@ export class GameHud {
     this.playerBars.update(state.player, language);
     this.bossBars.element.hidden = !state.boss;
     if (state.boss) this.bossBars.update(state.boss, language);
-    else this.bossSectors.hide();
-  }
-
-  updatePlayer(x: number, y: number, health: number, maxHealth: number, shield: number, maxShield: number): void {
-    this.playerSectors.update(x, y, health, maxHealth, shield, maxShield);
-  }
-
-  updateBoss(x: number, y: number, state: DefenseState): void {
-    this.bossSectors.update(x, y, state.health, state.maxHealth, state.shield, state.maxShield);
   }
 
   showMessage(message: string): void {

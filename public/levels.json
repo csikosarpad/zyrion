@@ -23,16 +23,21 @@
       { "at": 1, "count": 4, "kind": "scout" },
       { "at": 8, "count": 5, "kind": "scout" },
       { "at": 15, "count": 3, "kind": "fighter" },
+      { "at": 19, "count": 1, "kind": "bomber" },
       { "at": 22, "count": 6, "kind": "scout" },
       { "at": 28, "count": 2, "kind": "turret" },
-      { "at": 34, "count": 4, "kind": "fighter" },
+      { "at": 34, "count": 3, "kind": "fighter" },
+      { "at": 38, "count": 2, "kind": "heavy" },
       { "at": 41, "count": 6, "kind": "scout" },
-      { "at": 48, "count": 5, "kind": "fighter" },
+      { "at": 48, "count": 4, "kind": "fighter" },
+      { "at": 51, "count": 1, "kind": "bomber" },
       { "at": 55, "count": 5, "kind": "scout" },
       { "at": 62, "count": 2, "kind": "turret" },
-      { "at": 68, "count": 4, "kind": "fighter" },
+      { "at": 68, "count": 3, "kind": "fighter" },
+      { "at": 72, "count": 2, "kind": "heavy" },
       { "at": 75, "count": 6, "kind": "scout" },
-      { "at": 82, "count": 5, "kind": "fighter" }
+      { "at": 82, "count": 4, "kind": "fighter" },
+      { "at": 86, "count": 1, "kind": "bomber" }
     ]
   },
   {

@@ -36,36 +36,32 @@ export function projectileTextures(renderer: Renderer): Record<ProjectileKind, P
   };
 }
 
-export function hitGlowTexture(renderer: Renderer): Texture {
-  const glow = new Graphics().ellipse(0, 0, 48, 58).fill({ color: 0xffffff, alpha: 0.06 });
-  for (const [width, alpha] of [[16, 0.04], [8, 0.1], [2, 0.65]] as const) {
-    glow.ellipse(0, 0, 48, 58).stroke({ color: 0xffffff, width, alpha });
-  }
-  const texture = renderer.generateTexture({ target: glow });
-  glow.destroy();
-  return texture;
-}
-
 export class HitGlow extends Sprite {
   private remaining = 0;
+  private duration = 8;
+  private readonly defaultTexture: Texture;
 
   constructor(texture: Texture, color: number) {
     super(texture);
+    this.defaultTexture = texture;
     this.anchor.set(0.5);
     this.tint = color;
     this.blendMode = 'add';
     this.visible = false;
   }
 
-  flash(): void {
-    this.remaining = 18;
-    this.alpha = 0.65;
+  flash(texture = this.defaultTexture, color = this.tint, duration = 8): void {
+    this.texture = texture;
+    this.tint = color;
+    this.remaining = duration;
+    this.duration = duration;
+    this.alpha = 0.72;
     this.visible = true;
   }
 
   update(dt: number): void {
     this.remaining = Math.max(0, this.remaining - dt);
-    this.alpha = 0.65 * this.remaining / 18;
+    this.alpha = 0.72 * this.remaining / this.duration;
     this.visible = this.remaining > 0;
   }
 

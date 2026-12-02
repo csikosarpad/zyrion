@@ -34,7 +34,7 @@ export interface RunResult {
 export interface Wave {
   at: number;
   count: number;
-  kind: 'scout' | 'fighter' | 'turret';
+  kind: 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret';
   variant?: EnemyVariant;
 }
 

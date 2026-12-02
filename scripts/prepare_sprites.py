@@ -242,7 +242,21 @@ RUNTIME_SHEETS = (
     "ship_explosion_sprite_02",
     "terrain_explosion_sprite_01",
     "destroyed_cannon_01",
+    "combat-weapon",
+    "neon-forge-fleet-light",
 )
+LIGHT_ATLASES = ("neon-forge-fleet",)
+LIGHT_FRAME_GAINS = {
+    "neon-forge-fleet": {
+        "bomber": 1.15,
+        "neon_forge_boss": 1.4,
+    },
+}
+LIGHT_FRAME_NAMES = {
+    "neon-forge-fleet": (
+        "scout", "fighter", "heavy", "turret_head", "bomber", "neon_forge_boss",
+    ),
+}
 
 
 def remove_black_background(source):
@@ -261,6 +275,50 @@ def remove_black_background(source):
     return result
 
 
+def blend_wrap_seam(image, radius=40, blur_radius=9):
+    image = image.convert("RGB")
+    wrap = Image.blend(
+        image.crop((0, 0, image.width, 1)),
+        image.crop((0, image.height - 1, image.width, image.height)),
+        0.5,
+    )
+    result = image.copy()
+    result.paste(wrap, (0, 0))
+    result.paste(wrap, (0, result.height - 1))
+    blurred = result.filter(ImageFilter.GaussianBlur(blur_radius))
+    for row in range(radius):
+        weight = 1 - row / radius
+        original_rows = result.crop((0, row, result.width, row + 1))
+        blurred_rows = blurred.crop((0, row, result.width, row + 1))
+        blended_rows = Image.blend(original_rows, blurred_rows, weight)
+        result.paste(blended_rows, (0, row))
+        bottom_row = result.height - row - 1
+        original_rows = result.crop((0, bottom_row, result.width, bottom_row + 1))
+        blurred_rows = blurred.crop((0, bottom_row, result.width, bottom_row + 1))
+        blended_rows = Image.blend(original_rows, blurred_rows, weight)
+        result.paste(blended_rows, (0, bottom_row))
+    first = result.crop((0, 0, result.width, 1))
+    last = result.crop((0, result.height - 1, result.width, result.height))
+    averaged = Image.blend(first, last, 0.5)
+    result.paste(averaged, (0, 0))
+    result.paste(averaged, (0, result.height - 1))
+    return result
+
+
+def floor_light_mask(image):
+    pixels = []
+    for red, green, blue in image.convert("RGB").get_flattened_data():
+        maximum = max(red, green, blue)
+        saturation = (maximum - min(red, green, blue)) / max(maximum, 1)
+        luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        light = max(0, min(1, (luminance - 80) / 110)) ** 1.5
+        light *= min(1, saturation * 3.2)
+        pixels.append((round(light * 255),))
+    mask = Image.new("L", image.size)
+    mask.putdata([value for (value,) in pixels])
+    return Image.merge("RGBA", (*((image.convert("RGB").getchannel(channel)) for channel in "RGB"), mask))
+
+
 def prepare_background(source):
     image = ImageOps.fit(source.convert("RGB"), (720, 1280), method=Image.Resampling.LANCZOS)
     image = ImageEnhance.Color(image).enhance(0.65)
@@ -276,7 +334,7 @@ def prepare_background(source):
     result.paste(transition, (0, result.height - overlap))
     # Match the wrap boundary exactly, without stretching the portrait artwork.
     result.paste(result.crop((0, 0, result.width, 1)), (0, result.height - 1))
-    return result.convert("RGBA")
+    return blend_wrap_seam(result).convert("RGBA")
 
 
 def remove_background(source, holes=(), opaque_region=()):
@@ -343,6 +401,128 @@ def light_mask(image):
     return mask
 
 
+def adaptive_light_mask(image, gain=1):
+    rgba = image.convert("RGBA")
+    luminances = []
+    measurements = []
+    for red, green, blue, alpha in rgba.get_flattened_data():
+        maximum = max(red, green, blue)
+        minimum = min(red, green, blue)
+        saturation = (maximum - minimum) / max(maximum, 1)
+        luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue
+        measurements.append((red, green, blue, alpha, saturation, luminance))
+        if alpha > 8:
+            luminances.append(luminance)
+    if not luminances:
+        return Image.new("RGBA", image.size)
+    luminances.sort()
+    percentile = luminances[min(len(luminances) - 1, round((len(luminances) - 1) * 0.82))]
+    mask_pixels = []
+    for _, _, _, alpha, saturation, luminance in measurements:
+        gate = min(1, saturation * 3)
+        glow = max(0, min(1, (luminance - percentile * 0.72) / max(percentile * 0.45, 1))) ** 1.3
+        value = min(1, glow * gate * gain)
+        mask_pixels.append(round((value if alpha > 8 else 0) * 255))
+    mask = Image.new("L", image.size)
+    mask.putdata(mask_pixels)
+    blurred = mask.filter(ImageFilter.GaussianBlur(1.1))
+    blurred_pixels = []
+    for blurred_value, value in zip(blurred.get_flattened_data(), mask_pixels):
+        blurred_pixels.append(round(min(255, blurred_value * 1.25) if value > 20 else 0))
+    soft = Image.new("L", image.size)
+    soft.putdata(blurred_pixels)
+    soft = soft.filter(ImageFilter.GaussianBlur(0.8))
+    return Image.merge("RGBA", (
+        rgba.getchannel("R"), rgba.getchannel("G"), rgba.getchannel("B"), soft,
+    ))
+
+
+def write_light_atlas(name):
+    atlas_path = OUTPUT / f"{name}.png"
+    data_path = OUTPUT / f"{name}.json"
+    if not atlas_path.exists() or not data_path.exists():
+        raise FileNotFoundError(f"Missing base fleet atlas for {name}")
+    data = json.loads(data_path.read_text(encoding="utf-8"))
+    with Image.open(atlas_path) as source:
+        atlas = source.convert("RGBA")
+    light = Image.new("RGBA", atlas.size)
+    gains = LIGHT_FRAME_GAINS.get(name, {})
+    images = {}
+    frames = {}
+    for frame_name in LIGHT_FRAME_NAMES.get(name, tuple(data["frames"])):
+        frame_data = data["frames"][frame_name]
+        frame = frame_data["frame"]
+        box = (frame["x"], frame["y"], frame["x"] + frame["w"], frame["y"] + frame["h"])
+        light_frame = adaptive_light_mask(atlas.crop(box), gains.get(frame_name, 1))
+        images[f"{frame_name}_light"] = (light_frame, frame_data)
+    light, positions = pack({name: image for name, (image, _) in images.items()}, 512)
+    frames = {}
+    for key, (image, frame_data) in images.items():
+        x = positions[key]["frame"]["x"]
+        y = positions[key]["frame"]["y"]
+        frames[key] = {
+            **frame_data,
+            "frame": {"x": x, "y": y, "w": image.width, "h": image.height},
+        }
+    light_name = f"{name}-light"
+    light_path = OUTPUT / f"{light_name}.png"
+    light.save(light_path, optimize=True)
+    light_data = {
+        "frames": frames,
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": light_path.name,
+            "format": "RGBA8888",
+            "size": {"w": light.width, "h": light.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / f"{light_name}.json").write_text(
+        json.dumps(light_data, indent=2) + "\n", encoding="utf-8")
+    print(f"{light_name}: {len(frames)} frames, {light.width}x{light.height}")
+
+
+def write_combat_weapon_atlas():
+    with Image.open(SOURCE_IMAGES / "bomber-bomb-source.png") as source:
+        image = remove_background(source)
+    bbox = image.getchannel("A").point(lambda alpha: 255 if alpha >= 8 else 0).getbbox()
+    if bbox is None:
+        raise ValueError("Bomber bomb source has no visible pixels")
+    image = image.crop(bbox)
+    image.thumbnail((34, 104), Image.Resampling.LANCZOS)
+    frame = Image.new("RGBA", (128, 128))
+    x = (frame.width - image.width) // 2
+    y = (frame.height - image.height) // 2
+    frame.alpha_composite(image, (x, y))
+    atlas = Image.new("RGBA", (256, 256))
+    position = ((atlas.width - image.width) // 2, (atlas.height - image.height) // 2)
+    atlas.alpha_composite(image, position)
+    atlas.save(OUTPUT / "combat-weapon.png", optimize=True)
+    data = {
+        "frames": {
+            "bomber_bomb": {
+                "frame": {
+                    "x": position[0], "y": position[1],
+                    "w": image.width, "h": image.height,
+                },
+                "rotated": False,
+                "trimmed": True,
+                "sourceSize": {"w": frame.width, "h": frame.height},
+                "spriteSourceSize": {"x": x, "y": y, "w": image.width, "h": image.height},
+            },
+        },
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": "combat-weapon.png",
+            "format": "RGBA8888",
+            "size": {"w": atlas.width, "h": atlas.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / "combat-weapon.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    print(f"combat-weapon: 1 frame, {atlas.width}x{atlas.height}")
+
+
 def center_pivot(image, pivot):
     x, y = pivot
     if not (0 <= x < image.width and 0 <= y < image.height):
@@ -354,14 +534,14 @@ def center_pivot(image, pivot):
     return result
 
 
-def pack(images):
+def pack(images, width=ATLAS_WIDTH):
     positions = {}
     x = y = PADDING
     row_height = 0
     for name, image in sorted(images.items(), key=lambda entry: entry[1].height, reverse=True):
-        if image.width + PADDING * 2 > ATLAS_WIDTH:
+        if image.width + PADDING * 2 > width:
             raise ValueError(f"Frame too wide: {name}")
-        if x + image.width + PADDING > ATLAS_WIDTH:
+        if x + image.width + PADDING > width:
             x = PADDING
             y += row_height + PADDING
             row_height = 0
@@ -371,7 +551,7 @@ def pack(images):
     height = y + row_height + PADDING
     if height > 2048:
         raise ValueError(f"Atlas exceeds the 2048px height limit: {height}")
-    atlas = Image.new("RGBA", (ATLAS_WIDTH, height))
+    atlas = Image.new("RGBA", (width, height))
     frames = {}
     for name, image in images.items():
         x, y = positions[name]
@@ -424,11 +604,20 @@ def main():
     parser = argparse.ArgumentParser(description="Prepare selected sprite sheets, or all sheets when none are specified.")
     parser.add_argument("sheets", nargs="*", metavar="SHEET")
     args = parser.parse_args()
-    unknown = [name for name in args.sheets if name not in SHEETS and name not in COMPOSITES]
+    unknown = [name for name in args.sheets if name != "combat-weapon"
+               and name not in SHEETS and name not in COMPOSITES
+               and name.removesuffix("-light") not in LIGHT_ATLASES]
     if unknown:
         parser.error(f"Unknown sprite sheets: {', '.join(unknown)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     selected = args.sheets or RUNTIME_SHEETS
+    if "combat-weapon" in selected:
+        write_combat_weapon_atlas()
+        selected = tuple(item for item in selected if item != "combat-weapon")
+    for name in tuple(selected):
+        if name.removesuffix("-light") in LIGHT_ATLASES:
+            write_light_atlas(name.removesuffix("-light"))
+            selected = tuple(item for item in selected if item != name)
     for name in selected:
         images = {}
         members = COMPOSITES.get(name, (name,))
@@ -446,8 +635,24 @@ def main():
             if overlaps:
                 raise ValueError(f"Frame names overlap while composing {name}: {', '.join(sorted(overlaps))}")
             images.update(member_images)
-        atlas, frames = pack(images)
+        background = len(images) == 1 and len(members) == 1 and SHEETS[members[0]].get("background")
+        if background:
+            frame_name, atlas = next(iter(images.items()))
+            frames = {
+                frame_name: {
+                    "frame": {"x": 0, "y": 0, "w": atlas.width, "h": atlas.height},
+                    "rotated": False,
+                    "trimmed": False,
+                    "sourceSize": {"w": atlas.width, "h": atlas.height},
+                    "spriteSourceSize": {"x": 0, "y": 0, "w": atlas.width, "h": atlas.height},
+                },
+            }
+        else:
+            atlas, frames = pack(images)
         atlas.save(OUTPUT / f"{name}.png", optimize=True)
+        if background:
+            floor_light = floor_light_mask(atlas)
+            floor_light.save(OUTPUT / f"{name}-light.png", optimize=True)
         data = {
             "frames": frames,
             "meta": {

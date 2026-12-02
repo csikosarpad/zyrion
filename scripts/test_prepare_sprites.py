@@ -4,9 +4,9 @@ import unittest
 from PIL import Image, ImageDraw
 
 from prepare_sprites import (
-    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, center_pivot,
-    isolate_sprite, light_mask, pack, prepare_frame, remove_background,
-    remove_black_background,
+    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, adaptive_light_mask,
+    blend_wrap_seam, center_pivot, floor_light_mask, isolate_sprite, light_mask,
+    pack, prepare_frame, remove_background, remove_black_background,
 )
 
 
@@ -35,7 +35,7 @@ class SpritePreparationTests(unittest.TestCase):
                 self.assertLessEqual(atlas.height, 2048)
 
     def test_default_sprite_generation_contains_only_runtime_atlases(self):
-        configured = set(SHEETS) | set(COMPOSITES)
+        configured = set(SHEETS) | set(COMPOSITES) | {"combat-weapon", "neon-forge-fleet-light"}
         self.assertTrue(set(RUNTIME_SHEETS) <= configured)
         self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
         self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
@@ -137,6 +137,35 @@ class SpritePreparationTests(unittest.TestCase):
                 self.assertEqual(result.crop((0, 0, 720, 1)).tobytes(),
                                  result.crop((0, 1151, 720, 1152)).tobytes())
                 self.assertLessEqual(max(high for _, high in result.getextrema()[:3]), 120)
+
+    def test_floor_light_mask_preserves_size_and_colored_neon(self):
+        source = Image.new("RGB", (20, 20), (20, 20, 20))
+        ImageDraw.Draw(source).rectangle((4, 4, 15, 15), fill=(40, 220, 230))
+        result = floor_light_mask(source)
+        self.assertEqual(result.size, source.size)
+        self.assertEqual(result.getpixel((0, 0))[3], 0)
+        self.assertGreater(result.getpixel((10, 10))[3], 0)
+
+    def test_wrap_blending_keeps_an_exact_matching_first_and_last_row(self):
+        source = Image.new("RGB", (32, 80))
+        drawing = ImageDraw.Draw(source)
+        for row in range(source.height):
+            drawing.line((0, row, source.width, row), fill=(row * 3, 10, 255 - row * 2))
+        result = blend_wrap_seam(source)
+        self.assertEqual(
+            result.crop((0, 0, result.width, 1)).tobytes(),
+            result.crop((0, result.height - 1, result.width, result.height)).tobytes(),
+        )
+
+    def test_adaptive_light_mask_keeps_red_and_green_neon(self):
+        for color in ((240, 35, 30), (35, 240, 90)):
+            with self.subTest(color=color):
+                source = Image.new("RGBA", (12, 12), (20, 20, 20, 255))
+                drawing = ImageDraw.Draw(source)
+                drawing.rectangle((4, 4, 7, 7), fill=(*color, 255))
+                result = adaptive_light_mask(source)
+                self.assertEqual(result.size, source.size)
+                self.assertGreater(result.getpixel((5, 5))[3], 0)
 
     def test_ring_sentinel_side_windows_have_no_white_matte_and_the_core_stays_bright(self):
         with Image.open(SOURCE_IMAGES / "ship_04.jpg") as source:

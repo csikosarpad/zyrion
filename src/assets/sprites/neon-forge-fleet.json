@@ -1,0 +1,134 @@
+{
+  "frames": {
+    "scout": {
+      "frame": {
+        "x": 14,
+        "y": 14,
+        "w": 72,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 144,
+        "h": 160
+      },
+      "spriteSourceSize": {
+        "x": 36,
+        "y": 14,
+        "w": 72,
+        "h": 132
+      }
+    },
+    "fighter": {
+      "frame": {
+        "x": 114,
+        "y": 14,
+        "w": 85,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 176,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 14,
+        "w": 85,
+        "h": 164
+      }
+    },
+    "heavy": {
+      "frame": {
+        "x": 227,
+        "y": 14,
+        "w": 138,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 224,
+        "h": 224
+      },
+      "spriteSourceSize": {
+        "x": 43,
+        "y": 14,
+        "w": 138,
+        "h": 196
+      }
+    },
+    "turret_head": {
+      "frame": {
+        "x": 393,
+        "y": 14,
+        "w": 118,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 192,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 37,
+        "y": 14,
+        "w": 118,
+        "h": 164
+      }
+    },
+    "bomber": {
+      "frame": {
+        "x": 14,
+        "y": 238,
+        "w": 188,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 216,
+        "h": 176
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 21,
+        "w": 188,
+        "h": 134
+      }
+    },
+    "neon_forge_boss": {
+      "frame": {
+        "x": 230,
+        "y": 238,
+        "w": 350,
+        "h": 484
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 81,
+        "y": 14,
+        "w": 350,
+        "h": 484
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "neon-forge-fleet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 736
+    },
+    "scale": "1"
+  }
+}

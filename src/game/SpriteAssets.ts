@@ -2,7 +2,8 @@ import { Assets, Spritesheet, type SpritesheetData, type Texture } from 'pixi.js
 import coreData from '../assets/sprites/player-core.json';
 import terrainCombatData from '../assets/sprites/terrain-combat.json';
 import terrainPropsData from '../assets/sprites/terrain-props.json';
-import assaultData from '../assets/sprites/ship_03.json';
+import neonFleetData from '../assets/sprites/neon-forge-fleet.json';
+import neonFleetLightData from '../assets/sprites/neon-forge-fleet-light.json';
 import fortressData from '../assets/sprites/fortress-fleet.json';
 import reactorData from '../assets/sprites/reactor-fleet.json';
 import industrialFloorData from '../assets/sprites/neon-forge-floor.json';
@@ -13,10 +14,12 @@ import shipExplosionData from '../assets/sprites/ship_explosion_sprite_01.json';
 import electricExplosionData from '../assets/sprites/ship_explosion_sprite_02.json';
 import terrainExplosionData from '../assets/sprites/terrain_explosion_sprite_01.json';
 import cannonWreckData from '../assets/sprites/destroyed_cannon_01.json';
+import combatWeaponData from '../assets/sprites/combat-weapon.json';
 import coreUrl from '../assets/sprites/player-core.png?url';
 import terrainCombatUrl from '../assets/sprites/terrain-combat.png?url';
 import terrainPropsUrl from '../assets/sprites/terrain-props.png?url';
-import assaultUrl from '../assets/sprites/ship_03.png?url';
+import neonFleetUrl from '../assets/sprites/neon-forge-fleet.png?url';
+import neonFleetLightUrl from '../assets/sprites/neon-forge-fleet-light.png?url';
 import fortressUrl from '../assets/sprites/fortress-fleet.png?url';
 import reactorUrl from '../assets/sprites/reactor-fleet.png?url';
 import industrialFloorUrl from '../assets/sprites/neon-forge-floor.png?url';
@@ -27,6 +30,7 @@ import shipExplosionUrl from '../assets/sprites/ship_explosion_sprite_01.png?url
 import electricExplosionUrl from '../assets/sprites/ship_explosion_sprite_02.png?url';
 import terrainExplosionUrl from '../assets/sprites/terrain_explosion_sprite_01.png?url';
 import cannonWreckUrl from '../assets/sprites/destroyed_cannon_01.png?url';
+import combatWeaponUrl from '../assets/sprites/combat-weapon.png?url';
 import type {
   ExplosionKind, Level, TerrainFloorKind, TerrainPropKind, TerrainStructureKind,
 } from '../types/game-state';
@@ -37,11 +41,14 @@ export interface TerrainProp { body: Texture; light: Texture }
 interface FleetSprites {
   scout: Texture;
   fighter: Texture;
+  heavy: Texture;
+  bomber: Texture;
   boss: Texture;
   turret: Texture;
   turretHead: Texture;
   turretLight: Texture;
   turretMuzzle: number;
+  lights: Partial<Record<'scout' | 'fighter' | 'heavy' | 'bomber' | 'boss' | 'turret', Texture>>;
 }
 
 export class SpriteAssetError extends Error {
@@ -113,6 +120,7 @@ export class SpriteAssets extends SheetOwner {
   readonly floor: Texture;
   readonly clouds: { low: readonly Texture[]; high: readonly Texture[] } | null;
   readonly explosions: Partial<Record<ExplosionKind, readonly Texture[]>>;
+  readonly bomberBomb: Texture | null;
 
   constructor(
     level: Level,
@@ -120,7 +128,8 @@ export class SpriteAssets extends SheetOwner {
     assets: {
       terrainProps: Spritesheet | null;
       terrainCombat: Spritesheet;
-      assault: Spritesheet | null;
+      neonFleet: Spritesheet | null;
+      neonFleetLight: Spritesheet | null;
       fortress: Spritesheet | null;
       reactor: Spritesheet | null;
       floor: Spritesheet;
@@ -129,12 +138,14 @@ export class SpriteAssets extends SheetOwner {
       electricExplosion: Spritesheet;
       terrainExplosion: Spritesheet;
       cannonWrecks: Spritesheet;
+      combatWeapon: Spritesheet | null;
     },
   ) {
     super([
       core, assets.terrainCombat, assets.floor, assets.shipExplosion, assets.electricExplosion,
       assets.terrainExplosion, assets.cannonWrecks,
-      ...([assets.terrainProps, assets.assault, assets.fortress, assets.reactor, assets.clouds]
+      ...([assets.terrainProps, assets.neonFleet, assets.neonFleetLight, assets.fortress, assets.reactor, assets.clouds,
+        assets.combatWeapon]
         .filter((sheet): sheet is Spritesheet => sheet !== null)),
     ]);
     this.player = frame(core, 'player');
@@ -144,6 +155,7 @@ export class SpriteAssets extends SheetOwner {
     this.turretHead = frame(assets.terrainCombat, 'turret_head');
     this.turretLight = frame(assets.terrainCombat, 'platform_light');
     this.floor = frame(assets.floor, 'floor');
+    this.bomberBomb = assets.combatWeapon ? frame(assets.combatWeapon, 'bomber_bomb') : null;
     this.gate = {
       left: frame(assets.terrainCombat, 'gate_left'),
       right: frame(assets.terrainCombat, 'gate_right'),
@@ -191,21 +203,44 @@ export class SpriteAssets extends SheetOwner {
       gunship: frame(assets.reactor, 'gunship'),
     } : {};
     if (level.fleet === 'harbor') {
-      const fleet = required(assets.assault, 'harbor fleet');
-      this.fleet = this.fleetSprites(fleet, 'scout', 'fighter', 'sentinel', assets.terrainCombat, 32);
+      const fleet = required(assets.neonFleet, 'Neon Forge fleet');
+      const lights = assets.neonFleetLight;
+      this.fleet = {
+        scout: frame(fleet, 'scout'),
+        fighter: frame(fleet, 'fighter'),
+        heavy: frame(fleet, 'heavy'),
+        bomber: frame(fleet, 'bomber'),
+        boss: frame(fleet, 'neon_forge_boss'),
+        turret: frame(assets.terrainCombat, 'platform'),
+        turretHead: frame(fleet, 'turret_head'),
+        turretLight: lights ? frame(lights, 'turret_head_light') : this.turretLight,
+        turretMuzzle: 32,
+        lights: lights ? {
+          scout: frame(lights, 'scout_light'),
+          fighter: frame(lights, 'fighter_light'),
+          heavy: frame(lights, 'heavy_light'),
+          bomber: frame(lights, 'bomber_light'),
+          boss: frame(lights, 'neon_forge_boss_light'),
+          turret: frame(lights, 'turret_head_light'),
+        } : {},
+      };
     } else if (level.fleet === 'fortress') {
       const fleet = required(assets.fortress, 'fortress fleet');
-      this.fleet = this.fleetSprites(fleet, 'scout', 'fighter', 'sentinel', assets.terrainCombat, 52, fleet);
+      this.fleet = this.fleetSprites(fleet, 'scout', 'fighter', 'scout', 'fighter', 'sentinel',
+        assets.terrainCombat, 52, fleet);
     } else {
       const fleet = required(assets.reactor, 'reactor fleet');
       this.fleet = {
         scout: frame(fleet, 'green_ship'),
         fighter: frame(fleet, 'green_ship'),
+        heavy: frame(fleet, 'green_ship'),
+        bomber: frame(fleet, 'green_ship'),
         boss: frame(fleet, 'sentinel'),
         turret: this.turret,
         turretHead: frame(fleet, 'turret_head'),
         turretLight: this.turretLight,
         turretMuzzle: 52,
+        lights: {},
       };
     }
   }
@@ -214,6 +249,8 @@ export class SpriteAssets extends SheetOwner {
     fleet: Spritesheet,
     scout: string,
     fighter: string,
+    heavy: string,
+    bomber: string,
     boss: string,
     docks: Spritesheet,
     turretMuzzle: number,
@@ -222,11 +259,14 @@ export class SpriteAssets extends SheetOwner {
     return {
       scout: frame(fleet, scout),
       fighter: frame(fleet, fighter),
+      heavy: frame(fleet, heavy),
+      bomber: frame(fleet, bomber),
       boss: frame(fleet, boss),
       turret: frame(docks, 'platform'),
       turretHead: frame(turretHeadSheet, 'turret_head'),
       turretLight: frame(docks, 'platform_light'),
       turretMuzzle,
+      lights: {},
     };
   }
 }
@@ -276,7 +316,10 @@ export async function loadSpriteAssets(level: Level): Promise<SpriteAssets> {
     const needsTerrainProps = level.terrain.props.some(kind => kind !== 'bunker' && kind !== 'platform');
     const terrainProps = needsTerrainProps ? await loader.load(terrainPropsUrl, terrainPropsData) : null;
     const terrainCombat = await loader.load(terrainCombatUrl, terrainCombatData);
-    const assault = level.fleet === 'harbor' ? await loader.load(assaultUrl, assaultData) : null;
+    const neonFleet = level.fleet === 'harbor' ? await loader.load(neonFleetUrl, neonFleetData) : null;
+    const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+    const loadFleetLights = level.fleet === 'harbor' && (memory === undefined || memory >= 4);
+    const neonFleetLight = loadFleetLights ? await loader.load(neonFleetLightUrl, neonFleetLightData) : null;
     const fortress = level.fleet === 'fortress' ? await loader.load(fortressUrl, fortressData) : null;
     const reactor = level.fleet === 'reactor' ? await loader.load(reactorUrl, reactorData) : null;
     const floorDefinition = floors[level.terrain.floor];
@@ -286,9 +329,11 @@ export async function loadSpriteAssets(level: Level): Promise<SpriteAssets> {
     const electricExplosion = await loader.load(electricExplosionUrl, electricExplosionData);
     const terrainExplosion = await loader.load(terrainExplosionUrl, terrainExplosionData);
     const cannonWrecks = await loader.load(cannonWreckUrl, cannonWreckData);
+    const combatWeapon = level.waves.some(wave => wave.kind === 'bomber')
+      ? await loader.load(combatWeaponUrl, combatWeaponData) : null;
     return new SpriteAssets(level, core, {
-      terrainProps, terrainCombat, assault, fortress, reactor,
-      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, cannonWrecks,
+      terrainProps, terrainCombat, neonFleet, neonFleetLight, fortress, reactor,
+      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, cannonWrecks, combatWeapon,
     });
   } catch (error) {
     return loader.fail(error);

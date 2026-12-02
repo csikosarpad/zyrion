@@ -72,6 +72,9 @@ Safe consolidations are grouped by purpose:
 | `terrain-props` | `tereptargyak_effektek` + `tereptargyak_sprite_01` | 1024×1463 |
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |
 | `reactor-fleet` | `ship_06` + `ship_07` + `ship_08` | 1024×1770 |
+| `neon-forge-fleet` | scout + fighter + heavy + bomber + boss + turret head | 1024×736 |
+| `neon-forge-fleet-light` | all six fleet light frames | 512×660 |
+| `combat-weapon` | bomber bomb frame | 256×256 |
 
 ### Biome atlases and level names
 
@@ -81,7 +84,7 @@ Safe consolidations are grouped by purpose:
 | 2 | Kristályhasadék / Crystal Rift / Kristallkluft | Crystalline Mountain World | `crystal-rift-floor` |
 | 3 | Magmamag / Magma Core / Magmakern | Volcanic Reactor Complex | `magma-core-floor` |
 
-The original `terrain-bg-05.jpg`, `terrain-bg-04.jpg`, and `terrain-bg-03.jpg` source images remain unchanged under `plan/`.
+The original `terrain-bg-05.jpg`, `terrain-bg-04.jpg`, and `terrain-bg-03.jpg` source images remain unchanged under `plan/images/`.
 
 The floors remain separate by biome. Fleets remain separate so loading the first level does not upload fortress or reactor textures. Running `prepare_sprites.py` without arguments regenerates only runtime atlases; original JPG sources remain under `plan/`.
 
@@ -116,6 +119,13 @@ Calculated RGBA8 values are based on bitmap dimensions and exclude PixiJS object
 - Runtime generation list and atlas composition tests.
 - Fixed the level 3 `ventRound` → `vent_round` frame-resolution regression.
 - Visually verified hangar and all three level starts.
+- Neon Forge now replaces the former `ship_03` harbor atlas on level 1.
+- `neon-forge-floor` is a direct 720×1152 texture without the former 1024×1160 padding canvas.
+- `neon-forge-floor-light` is generated but is not currently loaded at runtime.
+- The bomber bomb atlas loads only when the validated campaign contains a bomber wave.
+- The neon light atlas retains all six fleet frames in a 512×660 compact layout and is skipped on devices reporting less than 4 GB of memory.
+- Hit feedback uses a pooled additive copy of the hit ship's own texture rather than a separate full-circle texture.
+- Player and boss defense state is shown only by segmented HUD bars.
 
 ## Validation
 

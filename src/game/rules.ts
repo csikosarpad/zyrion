@@ -3,6 +3,15 @@ import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, t
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '../types/enemy.ts';
 import { GameRuleError } from '../i18n.ts';
 
+export interface EnemyProfile {
+  health: number;
+  width: number;
+  height: number;
+  speed: number;
+  radius: number;
+  reward: number;
+}
+
 export const WIDTH = 720;
 export const HEIGHT = 1280;
 export const MAX_UPGRADE = 4;
@@ -23,6 +32,15 @@ export const SPECTRAL_COOLDOWN = 180;
 export const SPECTRAL_SPEED = 6;
 export const SPECTRAL_DAMAGE = 35;
 export const SPECTRAL_HALF_WIDTH = 1 / 64;
+
+const enemyProfiles: Record<EnemyKind, EnemyProfile> = {
+  scout: { health: 12, width: 56, height: 62, speed: 3.5, radius: 24, reward: 10 },
+  fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },
+  heavy: { health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25 },
+  bomber: { health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30 },
+  turret: { health: 90, width: 76, height: 85, speed: TERRAIN_SCROLL_SPEED, radius: 37, reward: 35 },
+  boss: { health: 0, width: 210, height: 228, speed: 2, radius: 65, reward: 150 },
+};
 
 const spectralPatterns: Record<EnemyFleet, readonly SpectralPattern[]> = {
   harbor: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: 0, delay: 0 }],
@@ -243,14 +261,17 @@ const hostileWeapons: Record<HostileWeaponKind, HostileWeapon> = {
 const enemyLoadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>> = {
   harbor: {
     scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasma', secondary: null },
+    heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasma', secondary: null },
     turret: { primary: 'flak', secondary: null }, boss: { primary: 'bossFan', secondary: 'bossCannon' },
   },
   fortress: {
     scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
+    heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasmaSpread', secondary: null },
     turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'laserRing', secondary: 'tripleCannon' },
   },
   reactor: {
     scout: { primary: 'greenLaser', secondary: null }, fighter: { primary: 'greenLaser', secondary: null },
+    heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'greenLaser', secondary: null },
     turret: { primary: 'reactorPlasma', secondary: null }, boss: { primary: 'reactorFan', secondary: 'wideCannon' },
   },
 };
@@ -263,6 +284,35 @@ export function enemyLoadoutFor(kind: EnemyKind, fleet: EnemyFleet = 'harbor'): 
   return enemyLoadouts[fleet][kind];
 }
 
+export function enemyProfileFor(kind: EnemyKind): EnemyProfile {
+  return enemyProfiles[kind];
+}
+
+export function enemySpriteScale(profile: Pick<EnemyProfile, 'width' | 'height'>,
+  frameWidth: number, frameHeight: number): { x: number; y: number } {
+  return { x: profile.width / frameWidth, y: profile.height / frameHeight };
+}
+
+export function enemySpriteRotation(kind: EnemyKind, fleet: EnemyFleet): number {
+  return kind === 'boss' || kind === 'turret' || fleet === 'harbor' ? 0 : Math.PI;
+}
+
+export function steerBomberBomb(
+  velocityX: number, velocityY: number, x: number, y: number,
+  targetX: number, targetY: number, dt: number,
+): { x: number; y: number } {
+  const dx = targetX - x;
+  const dy = targetY - y;
+  const length = Math.hypot(dx, dy) || 1;
+  const desiredX = dx / length * 2.4;
+  const desiredY = dy / length * 2.4;
+  const turn = Math.min(1, 0.075 * dt);
+  return {
+    x: velocityX + (desiredX - velocityX) * turn,
+    y: velocityY + (desiredY - velocityY) * turn,
+  };
+}
+
 export function hostileShotAngle(weapon: HostileWeapon, aim: number, age: number, index: number): number {
   return weapon.pattern === 'radial' ? age / 120 + index * Math.PI * 2 / weapon.shots
     : aim + (index - (weapon.shots - 1) / 2) * weapon.spread;
@@ -271,6 +321,8 @@ export function hostileShotAngle(weapon: HostileWeapon, aim: number, age: number
 export function enemyHorizontalOffset(kind: EnemyKind, fleet: EnemyFleet, age: number): number {
   if (kind === 'turret') return 0;
   if (kind === 'boss') return Math.sin(age / 90) * 190;
+  if (kind === 'heavy') return Math.sin(age / 58) * 18;
+  if (kind === 'bomber') return Math.sin(age / 52) * 10;
   if (kind === 'fighter' && fleet === 'fortress') return Math.asin(Math.sin(age / 35)) * 96 / Math.PI;
   return Math.sin(age / 40) * 28;
 }
@@ -353,14 +405,15 @@ export function loadoutDps(progress: Progress): LoadoutDps {
 }
 
 export function enemyBaseHealth(kind: Exclude<EnemyKind, 'boss'>, level: number): number {
-  return (kind === 'turret' ? 90 : kind === 'fighter' ? 24 : 12)
-    + (level - 1) * (kind === 'turret' ? 30 : 6);
+  return enemyProfiles[kind].health
+    + (kind === 'turret' ? (level - 1) * 30 : kind === 'scout' || kind === 'fighter' ? (level - 1) * 6 : 0);
 }
 
 export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind, level = 1): EnemyScaling {
   const healthMultiplier = loadoutHealthMultiplier(progress);
   const defense = (160 + progress.armor * 30 + progress.generator * 25) / 160;
-  const approach = kind === 'boss' ? 0 : clamp(elapsed / Math.max(1, duration), 0, 1);
+  const approach = kind === 'boss' || kind === 'turret'
+    ? 0 : clamp(elapsed / Math.max(1, duration), 0, 1);
   const levelDamage = kind === 'scout' || kind === 'fighter' ? 1 + (level - 1) * 0.15 : 1;
   return {
     healthMultiplier: healthMultiplier * (1 + approach * 1.2),

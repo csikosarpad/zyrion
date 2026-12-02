@@ -5,19 +5,30 @@ import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, Seco
 import { Background } from './Background';
 import { Input } from './Input';
 import { Pool } from './Pool';
-import { HitGlow, Ship, hitGlowTexture, projectileTextures, skinColors, type ProjectileVisual } from './visuals';
+import { HitGlow, Ship, projectileTextures, skinColors, type ProjectileVisual } from './visuals';
 import { EnergyGates } from './EnergyGates';
 import { SpectralWaves } from './SpectralWaves';
 import { PlayerSpecials } from './PlayerSpecials';
 import { GameHud } from './GameHud';
 import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerSpecialHits, secondaryWeaponFor, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
+import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerSpecialHits, secondaryWeaponFor, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from './rules';
 import { text, type Language } from '../i18n';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
 interface Foe extends Enemy { sprite: Sprite; head: Sprite; shadow: Sprite; baseLight: Sprite; hitGlow: HitGlow }
 interface Explosion extends ExplosionState { sprite: Sprite }
 interface Wreck { active: boolean; sprite: Sprite }
+interface HostileBomb {
+  active: boolean;
+  warning: number;
+  age: number;
+  targetY: number;
+  velocityX: number;
+  velocityY: number;
+  damage: number;
+  sprite: Sprite;
+  indicator: Graphics;
+}
 interface GameCallbacks {
   reward: (credits: number) => void;
   finish: (result: RunResult) => void;
@@ -47,12 +58,14 @@ export class Game {
   private enemies: Pool<Foe> | null = null;
   private explosions: Pool<Explosion> | null = null;
   private wrecks: Pool<Wreck> | null = null;
+  private hostileBombs: Pool<HostileBomb> | null = null;
   private wreckLayer = new Container();
   private textures: Texture[] = [];
   private projectileVisuals: Record<ProjectileKind, ProjectileVisual> | null = null;
   private sprites: SpriteAssets | null = null;
   private world = new Container();
   private shipsLayer = new Container();
+  private shipLightLayer = new Container();
   private groundLayer = new Container();
   private bulletLayer = new Container();
   private projectileLightLayer = new Container();
@@ -146,11 +159,9 @@ export class Game {
     this.ship.shield.visible = false;
     this.ship.position.set(WIDTH / 2, HEIGHT - 170);
     this.shipsLayer.addChild(this.ship);
-    const glowTexture = hitGlowTexture(this.app.renderer);
-    this.textures.push(glowTexture);
-    this.playerHitGlow = new HitGlow(glowTexture, skinColors[this.progress.skin]);
-    this.playerHitGlow.width = 124;
-    this.playerHitGlow.height = 138;
+    this.playerHitGlow = new HitGlow(sprites.player, skinColors[this.progress.skin]);
+    this.playerHitGlow.width = 88;
+    this.playerHitGlow.height = 88;
     this.effectLayer.addChild(this.playerHitGlow);
     this.bullets = new Pool(320, () => {
       const sprite = new Sprite(defaultProjectile.core);
@@ -165,6 +176,23 @@ export class Game {
       this.bulletLayer.addChild(sprite);
       return { active: false, kind: 'playerPlasma', sprite, glow, hostile: false, damage: 0, vx: 0, vy: 0, previousX: 0, previousY: 0 };
     });
+    if (sprites.bomberBomb) {
+      const bombTexture = sprites.bomberBomb;
+      this.hostileBombs = new Pool(24, () => {
+        const sprite = new Sprite(bombTexture);
+        sprite.anchor.set(0.5);
+        sprite.width = 32;
+        sprite.height = 96;
+        sprite.visible = false;
+        const indicator = new Graphics();
+        indicator.visible = false;
+        this.effectLayer.addChild(indicator, sprite);
+        return {
+          active: false, warning: 48, age: 0, targetY: 0,
+          velocityX: 0, velocityY: 2.4, damage: 30, sprite, indicator,
+        };
+      });
+    }
     this.enemies = new Pool(MAX_ENEMY_POOL_SIZE, () => {
       const sprite = new Sprite(enemyTexture);
       sprite.anchor.set(0.5);
@@ -180,11 +208,10 @@ export class Game {
       }
       shadow.tint = 0x000000;
       shadow.alpha = 0.5;
-      baseLight.tint = this.level.accent;
-      baseLight.alpha = 0.24;
+      baseLight.alpha = 0.28;
       baseLight.blendMode = 'add';
       this.groundLayer.addChild(shadow, baseLight, head);
-      const hitGlow = new HitGlow(glowTexture, 0xffab75);
+      const hitGlow = new HitGlow(enemyTexture, 0xffab75);
       this.effectLayer.addChild(hitGlow);
       return {
         active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, head, shadow, baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
@@ -203,7 +230,8 @@ export class Game {
     });
     this.danger.alpha = 0;
     this.danger.visible = false;
-    this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
+    this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.shipLightLayer,
+      this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
     this.shockwave.visible = false;
     this.effectLayer.addChild(this.playerSpecials);
     this.effectLayer.addChild(this.shockwave);
@@ -305,6 +333,7 @@ export class Game {
       this.callbacks.phase?.('boss');
     }
     this.updateEnemies(dt, previousX, previousY);
+    this.updateHostileBombs(dt);
     if (this.isEnded() || this.isOutro()) return;
     this.playerSpecials?.update(dt, this.hitWithSpecial);
     if (this.isEnded() || this.isOutro()) return;
@@ -317,7 +346,6 @@ export class Game {
     if (gateDamage > 0) this.damagePlayer(gateDamage, true);
     if (this.isEnded() || this.isOutro()) return;
     this.updateDanger(dt);
-    this.updateSectors();
     this.updateExplosions(dt);
     this.hudCooldown -= dt;
     if (this.hudCooldown <= 0) {
@@ -421,6 +449,11 @@ export class Game {
       bullet.sprite.visible = false;
       bullet.glow.visible = false;
     }
+    for (const bomb of this.hostileBombs?.items ?? []) {
+      bomb.active = false;
+      bomb.sprite.visible = false;
+      bomb.indicator.visible = false;
+    }
     this.explode(x, y, 4);
     this.shockwave.position.set(x, y);
     this.shockwave.scale.set(1);
@@ -451,7 +484,6 @@ export class Game {
     }
     this.fade.alpha = clamp((this.outroElapsed - 120) / 60, 0, 1);
     this.hud?.fade(this.fade.alpha);
-    this.updateSectors();
     if (this.outroElapsed >= 180) {
       this.world.position.set(0, 0);
       this.end(this.outroWon);
@@ -468,15 +500,6 @@ export class Game {
       countdown: this.level.duration - this.elapsed, phase: this.phase, won: this.outroWon,
       player: this.defense, boss: boss ?? null,
     }, this.language);
-    this.updateSectors();
-  }
-
-  private updateSectors(): void {
-    if (!this.ship || !this.hud) return;
-    this.hud.updatePlayer(this.ship.x + this.world.x, this.ship.y + this.world.y,
-      this.defense.health, this.defense.maxHealth, this.defense.shield, this.defense.maxShield);
-    const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
-    if (boss) this.hud.updateBoss(boss.sprite.x + this.world.x, boss.sprite.y + this.world.y, boss);
   }
 
   private movePlayer(dt: number): void {
@@ -517,7 +540,8 @@ export class Game {
     foe.maxShield = foe.shield = kind === 'boss' ? Math.ceil(foe.maxHealth * 0.25) : 0;
     foe.damageMultiplier = scaling.damageMultiplier;
     foe.cooldownMultiplier = scaling.cooldownMultiplier;
-    foe.radius = kind === 'boss' ? 65 : turret ? 37 : 27;
+    const profile = enemyProfileFor(kind);
+    foe.radius = profile.radius;
     foe.originX = x;
     foe.age = 0;
     foe.cooldown = (kind === 'boss' ? 75 : 100) * foe.cooldownMultiplier;
@@ -528,29 +552,40 @@ export class Game {
     const texture = variant ? this.sprites.reactorVariants[variant] : fleet[kind];
     if (!texture) throw new Error(`Missing enemy sprite variant: ${variant ?? kind}`);
     foe.sprite.texture = texture;
-    foe.sprite.rotation = kind === 'boss' || turret ? 0 : Math.PI;
+    foe.sprite.rotation = enemySpriteRotation(kind, this.level.fleet);
     foe.sprite.position.set(x, y);
-    const width = kind === 'boss' ? 190 : turret ? 76 : kind === 'fighter' ? 80 : 64;
-    const height = kind === 'boss' ? 215 : turret ? 85 : kind === 'fighter' ? 86 : 76;
-    foe.sprite.scale.set(Math.min(width / texture.orig.width, height / texture.orig.height));
+    const scale = enemySpriteScale(profile, texture.frame.width, texture.frame.height);
+    foe.sprite.scale.set(scale.x, scale.y);
     foe.sprite.tint = 0xffffff;
     foe.sprite.visible = true;
-    foe.head.visible = foe.shadow.visible = foe.baseLight.visible = turret;
+    const light = fleet.lights[kind === 'turret' || kind === 'boss' ? kind : kind];
+    foe.head.visible = foe.shadow.visible = turret;
+    foe.baseLight.visible = light !== undefined;
+    if (light) foe.baseLight.texture = light;
     if (turret) {
       foe.head.texture = fleet.turretHead;
       foe.shadow.texture = fleet.turret;
-      foe.baseLight.texture = fleet.turretLight;
       this.groundLayer.addChild(foe.sprite, foe.baseLight, foe.head);
-      for (const visual of [foe.head, foe.shadow, foe.baseLight]) visual.scale.copyFrom(foe.sprite.scale);
+      foe.shadow.scale.copyFrom(foe.sprite.scale);
+      const headScale = enemySpriteScale(profile, foe.head.texture.frame.width, foe.head.texture.frame.height);
+      foe.head.scale.set(headScale.x, headScale.y);
+      foe.baseLight.scale.set(headScale.x, headScale.y);
+      foe.baseLight.tint = 0xffffff;
       foe.head.rotation = this.ship ? Math.atan2(this.ship.x - x, y - this.ship.y) : Math.PI;
       this.updateTurret(foe, 0);
     } else {
       this.shipsLayer.addChild(foe.sprite);
+      if (light) this.shipLightLayer.addChild(foe.baseLight);
+      foe.baseLight.scale.copyFrom(foe.sprite.scale);
+      foe.baseLight.position.copyFrom(foe.sprite.position);
+      foe.baseLight.rotation = foe.sprite.rotation;
       foe.head.rotation = 0;
     }
     foe.hitGlow.reset();
-    foe.hitGlow.width = foe.sprite.width + 35;
-    foe.hitGlow.height = (turret ? 85 : foe.sprite.height) + 35;
+    foe.hitGlow.texture = foe.sprite.texture;
+    foe.hitGlow.width = foe.sprite.width * 1.04;
+    foe.hitGlow.height = foe.sprite.height * 1.04;
+    foe.hitGlow.rotation = foe.sprite.rotation;
     foe.hitGlow.position.copyFrom(foe.sprite.position);
   }
 
@@ -559,8 +594,74 @@ export class Game {
     const target = Math.atan2(this.ship.x - enemy.sprite.x, enemy.sprite.y - this.ship.y);
     enemy.head.rotation = turnTowards(enemy.head.rotation, target, 0.04 * dt);
     enemy.head.position.copyFrom(enemy.sprite.position);
-    enemy.baseLight.position.copyFrom(enemy.sprite.position);
+    enemy.baseLight.position.copyFrom(enemy.head.position);
+    enemy.baseLight.rotation = enemy.head.rotation;
+    enemy.baseLight.scale.copyFrom(enemy.head.scale);
     enemy.shadow.position.set(enemy.sprite.x + 15, enemy.sprite.y + 18);
+  }
+
+  private launchBomberBomb(enemy: Foe): void {
+    const bomb = this.hostileBombs?.acquire();
+    if (!bomb) return;
+    bomb.warning = 48;
+    bomb.age = 0;
+    bomb.targetY = this.ship?.y ?? Math.min(enemy.sprite.y + 190, HEIGHT - 140);
+    const dx = (this.ship?.x ?? enemy.sprite.x) - enemy.sprite.x;
+    const dy = bomb.targetY - (enemy.sprite.y + 35);
+    const length = Math.hypot(dx, dy) || 1;
+    bomb.velocityX = dx / length * 2.4;
+    bomb.velocityY = dy / length * 2.4;
+    bomb.damage = Math.round(30 * enemy.damageMultiplier);
+    bomb.sprite.position.set(enemy.sprite.x, enemy.sprite.y + 35);
+    bomb.sprite.visible = true;
+    bomb.sprite.alpha = 1;
+    bomb.indicator.position.set(enemy.sprite.x, bomb.targetY);
+    bomb.indicator.clear()
+      .circle(0, 0, 55).stroke({ color: 0xff4b3d, width: 2, alpha: 0.85 })
+      .circle(0, 0, 8).stroke({ color: 0xffc05c, width: 2, alpha: 0.9 })
+      .moveTo(-55, 0).lineTo(-38, 0).moveTo(38, 0).lineTo(55, 0)
+      .moveTo(0, -55).lineTo(0, -38).moveTo(0, 38).lineTo(0, 55)
+      .stroke({ color: 0xff4b3d, width: 3, alpha: 0.85 });
+    bomb.indicator.alpha = 1;
+    bomb.indicator.visible = true;
+    this.callbacks.shot?.('bossCannon');
+  }
+
+  private updateHostileBombs(dt: number): void {
+    if (!this.hostileBombs || !this.ship) return;
+    for (const bomb of this.hostileBombs.items) {
+      if (!bomb.active) continue;
+      if (bomb.warning > 0) {
+        bomb.warning -= dt;
+        bomb.targetY = this.ship.y;
+        bomb.indicator.position.set(this.ship.x, this.ship.y);
+        bomb.indicator.alpha = 0.35 + 0.35 * (1 + Math.sin(bomb.warning * 0.45));
+        if (bomb.warning > 0) continue;
+        bomb.indicator.visible = false;
+      }
+      bomb.age += dt;
+      const dx = this.ship.x - bomb.sprite.x;
+      const dy = this.ship.y - bomb.sprite.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const velocity = steerBomberBomb(
+        bomb.velocityX, bomb.velocityY, bomb.sprite.x, bomb.sprite.y,
+        this.ship.x, this.ship.y, dt);
+      bomb.velocityX = velocity.x;
+      bomb.velocityY = velocity.y;
+      bomb.sprite.x += bomb.velocityX * dt;
+      bomb.sprite.y += bomb.velocityY * dt;
+      if (distance > 34 + 20 && bomb.age < 240
+        && bomb.sprite.x > -50 && bomb.sprite.x < WIDTH + 50
+        && bomb.sprite.y > -50 && bomb.sprite.y < HEIGHT + 50) continue;
+      bomb.indicator.visible = false;
+      bomb.active = false;
+      bomb.sprite.visible = false;
+      this.explode(bomb.sprite.x, bomb.sprite.y, 0.65, 'terrain', true);
+      if (distance <= 75) {
+        this.damagePlayer(bomb.damage);
+      }
+      if (this.isEnded() || this.isOutro()) return;
+    }
   }
 
   private fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number): void {
@@ -623,18 +724,25 @@ export class Game {
         }
       } else {
         enemy.sprite.y = boss ? enemy.age >= 180 ? 255 + bossHoverOffset(this.level.fleet, enemy.age) : Math.min(255, enemy.sprite.y + dt * 2)
-          : enemy.sprite.y + dt * (turret ? TERRAIN_SCROLL_SPEED : enemy.kind === 'fighter' ? 2.5 : 3.5);
+          : enemy.sprite.y + dt * enemyProfileFor(enemy.kind).speed;
         const x = enemy.originX + enemyHorizontalOffset(enemy.kind, this.level.fleet, enemy.age);
         enemy.sprite.x = enemy.kind === 'fighter' && this.level.fleet === 'fortress' ? clamp(x, 45, WIDTH - 45) : x;
       }
       if (turret) this.updateTurret(enemy, dt);
+      else if (enemy.baseLight.visible) {
+        enemy.baseLight.position.copyFrom(enemy.sprite.position);
+        enemy.baseLight.rotation = enemy.sprite.rotation;
+        enemy.baseLight.alpha = 0.2 + 0.08 * (1 + Math.sin(this.elapsed * 0.12 + enemy.spawnId));
+      }
       enemy.hitGlow.position.copyFrom(enemy.sprite.position);
+      enemy.hitGlow.rotation = enemy.sprite.rotation;
       enemy.hitGlow.update(dt);
       enemy.cooldown -= dt;
       if (enemy.secondaryWeapon) enemy.secondaryCooldown -= dt;
       if (enemy.cooldown <= 0 && enemy.sprite.y > 100 && enemy.sprite.y < HEIGHT - 80) {
-        this.fireEnemyWeapon(enemy, enemy.weapon);
-        const cooldown = hostileWeaponFor(enemy.weapon).cooldown;
+        if (enemy.kind === 'bomber') this.launchBomberBomb(enemy);
+        else this.fireEnemyWeapon(enemy, enemy.weapon);
+        const cooldown = enemy.kind === 'bomber' ? 150 : hostileWeaponFor(enemy.weapon).cooldown;
         enemy.cooldown = (boss ? Math.max(25, cooldown - (1 - enemy.health / enemy.maxHealth) * 30) : cooldown) * enemy.cooldownMultiplier;
       }
       if (enemy.secondaryWeapon && enemy.secondaryCooldown <= 0 && enemy.sprite.y > 100 && enemy.sprite.y < HEIGHT - 80) {
@@ -695,8 +803,9 @@ export class Game {
         if (this.gates?.hitProjectile(bullet.previousX, bullet.previousY, bullet.sprite.x, bullet.sprite.y, bullet.damage, first)) {
           bullet.active = false;
         } else if (target) {
+          const color = target.shield > 0 ? 0x70edff : 0xffb05c;
           applyDefenseDamage(target, bullet.damage);
-          target.hitGlow.flash();
+          target.hitGlow.flash(target.sprite.texture, color);
           bullet.active = false;
           if (target.health <= 0) this.removeEnemy(target, true);
         }
@@ -717,8 +826,9 @@ export class Game {
       if (!enemy || !enemy.active || effect.hits[i] === enemy.spawnId) continue;
       if (!playerSpecialHits(effect, enemy.previousX, enemy.previousY, enemy.sprite.x, enemy.sprite.y, enemy.radius)) continue;
       effect.hits[i] = enemy.spawnId;
+      const color = enemy.shield > 0 ? 0x70edff : 0xffb05c;
       applyDefenseDamage(enemy, config.damage);
-      enemy.hitGlow.flash();
+      enemy.hitGlow.flash(enemy.sprite.texture, color);
       if (enemy.health <= 0) this.removeEnemy(enemy, true);
       if (this.isEnded() || this.isOutro()) return;
     }
@@ -732,10 +842,11 @@ export class Game {
 
   private damagePlayer(damage: number, continuous = false): void {
     if ((!continuous && this.invulnerability > 0) || this.isEnded() || this.isOutro()) return;
+    const color = this.defense.shield > 0 ? 0x70edff : skinColors[this.progress.skin];
     applyDefenseDamage(this.defense, damage);
     this.shieldCooldown = 180;
     if (!continuous) this.invulnerability = 35;
-    this.playerHitGlow?.flash();
+    this.playerHitGlow?.flash(this.sprites?.player, color);
     if (!continuous) this.updateHud();
     if (this.defense.health <= 0 && this.ship) this.beginOutro(this.ship.x, this.ship.y, false);
   }
@@ -752,8 +863,7 @@ export class Game {
     }
     if (enemy.kind !== 'boss') this.explode(enemy.sprite.x, enemy.sprite.y, 1,
       enemy.kind === 'turret' ? 'terrain' : 'ship', enemy.kind === 'turret');
-    const reward = enemy.kind === 'boss' ? 150 : enemy.kind === 'turret' ? 35 : enemy.kind === 'fighter' ? 15 : 10;
-    this.awardCredits(reward);
+    this.awardCredits(enemyProfileFor(enemy.kind).reward);
     if (enemy.kind === 'boss') this.beginOutro(enemy.sprite.x, enemy.sprite.y, true);
   }
 
@@ -782,6 +892,11 @@ export class Game {
     this.gates?.clear();
     this.spectralWaves?.clear();
     this.playerSpecials?.clear();
+    for (const bomb of this.hostileBombs?.items ?? []) {
+      bomb.active = false;
+      bomb.sprite.visible = false;
+      bomb.indicator.visible = false;
+    }
     this.hud?.destroy();
     if (!this.initialized) return;
     this.app.ticker.remove(this.tick);

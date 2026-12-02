@@ -103,6 +103,9 @@ Az értékek a forrásbitmapok pixelszámán alapulnak, nem tartalmazzák a Pixi
 | `terrain-props` | `tereptargyak_effektek` + `tereptargyak_sprite_01` | 1024×1463 |
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |
 | `reactor-fleet` | `ship_06` + `ship_07` + `ship_08` | 1024×1770 |
+| `neon-forge-fleet` | scout + fighter + heavy + bomber + boss + lövegfej | 1024×736 |
+| `neon-forge-fleet-light` | hat flotttaframe fényrétege | 512×660 |
+| `combat-weapon` | bomber bombaframe | 256×256 |
 
 ### Biome-atlaszok és pályanevek
 
@@ -112,7 +115,7 @@ Az értékek a forrásbitmapok pixelszámán alapulnak, nem tartalmazzák a Pixi
 | 2 | Kristályhasadék / Crystal Rift / Kristallkluft | Kristályos hegyvilág / Crystalline Mountain World / Kristalline Gebirgswelt | `crystal-rift-floor` |
 | 3 | Magmamag / Magma Core / Magmakern | Vulkanikus reaktorkomplexum / Volcanic Reactor Complex / Vulkanischer Reaktorkomplex | `magma-core-floor` |
 
-Az eredeti `terrain-bg-05.jpg`, `terrain-bg-04.jpg` és `terrain-bg-03.jpg` fájlok változatlan forrásképként megmaradnak a `plan/` könyvtárban.
+Az eredeti `terrain-bg-05.jpg`, `terrain-bg-04.jpg` és `terrain-bg-03.jpg` fájlok változatlan forrásképként megmaradnak a `plan/images/` könyvtárban.
 
 A komplett összevonás így is megőrzi az előző memóriahatárt: a jégtér, a felhők vagy a másik két flotta nem kerül egy közös atlaszba. A `prepare_sprites.py` paraméter nélküli futtatása csak a runtime-atlaszokat regenerálja; az eredeti JPG-k a `plan/` alatt továbbra is forrásnak maradnak, a régi komponensatlaszok külön paranccsal tovább generálhatók diagnosztikához.
 
@@ -145,6 +148,13 @@ A státusz a táblázatban nem commitolt munkakönyvtár-módosításokat is tar
 - Runtime-generálási lista és atlaszkompozíciós tesztek.
 - A harmadik pálya `ventRound` → `vent_round` névfeloldási regressziójának javítása.
 - Mindhárom pálya indítása vizuálisan ellenőrizve.
+- A Neon Forge flotta az első pályán leváltotta a korábbi `ship_03` atlaszt.
+- A `neon-forge-floor` közvetlenül 720×1152-es textúra, felesleges 1024×1160-as atlaszvászon nélkül.
+- A `neon-forge-floor-light` elkészül, de jelenleg nincs runtime-ba betöltve.
+- A bomber bombája csak bomber hullám esetén töltődik be.
+- A neon fényatlasz mind a hat flottaframe-et megtartja 512×660-as kompakt csomagolással, és 4 GB alatti jelentett eszközmemórián nem töltődik be.
+- A találati effekt saját hajótextúrájú additív glow, ezért nincs külön teljes kör textúrája.
+- A játékos és boss állapota kizárólag a szegmentált HUD-csíkokon jelenik meg.
 
 ### Következő javasolt lépések
 

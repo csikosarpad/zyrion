@@ -121,7 +121,7 @@ Calculated RGBA8 values are based on bitmap dimensions and exclude PixiJS object
 - Visually verified hangar and all three level starts.
 - Neon Forge now replaces the former `ship_03` harbor atlas on level 1.
 - `neon-forge-floor` is a direct 720×1152 texture without the former 1024×1160 padding canvas.
-- `neon-forge-floor-light` is generated but is not currently loaded at runtime.
+- Unused `ship_03`, `fortress-fleet`, and `reactor-fleet` atlas pairs, the three floor light images, and Crystal Rift `_old` copies have been removed from the runtime sprite directory. The generator no longer produces these by default.
 - The bomber bomb atlas loads only when the validated campaign contains a bomber wave.
 - The neon light atlas retains all six fleet frames in a 512×660 compact layout and is skipped on devices reporting less than 4 GB of memory.
 - Hit feedback uses a pooled additive copy of the hit ship's own texture rather than a separate full-circle texture.

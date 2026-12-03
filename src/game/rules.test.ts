@@ -55,7 +55,10 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
   assert.equal(72 * scale.x, scout.width);
   assert.equal(132 * scale.y, scout.height);
   assert.equal(enemySpriteRotation('scout', 'harbor'), 0);
-  assert.equal(enemySpriteRotation('scout', 'fortress'), Math.PI);
+  for (const kind of ['scout', 'fighter', 'heavy', 'bomber'] as const) {
+    assert.equal(enemySpriteRotation(kind, 'fortress'), 0);
+    assert.equal(enemySpriteRotation(kind, 'reactor'), Math.PI);
+  }
   const down = steerBomberBomb(0, 2.4, 100, 100, 300, 100, 1);
   assert.ok(down.x > 0);
   assert.ok(down.y < 2.4);

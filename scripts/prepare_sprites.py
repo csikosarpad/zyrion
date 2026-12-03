@@ -232,9 +232,6 @@ RUNTIME_SHEETS = (
     "player-core",
     "terrain-combat",
     "terrain-props",
-    "ship_03",
-    "fortress-fleet",
-    "reactor-fleet",
     "neon-forge-floor",
     "crystal-rift-floor",
     "magma-core-floor",
@@ -633,9 +630,6 @@ def main():
         else:
             atlas, frames = pack(images, trims=trims)
         atlas.save(OUTPUT / f"{name}.png", optimize=True)
-        if background:
-            floor_light = floor_light_mask(atlas)
-            floor_light.save(OUTPUT / f"{name}-light.png", optimize=True)
         data = {
             "frames": frames,
             "meta": {

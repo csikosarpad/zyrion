@@ -586,8 +586,9 @@ export class Game {
       this.groundLayer.addChild(foe.sprite, foe.baseLight, foe.head);
       foe.shadow.scale.copyFrom(foe.sprite.scale);
       const headScale = enemySpriteScale(profile, foe.head.texture.frame.width, foe.head.texture.frame.height);
-      foe.head.scale.set(headScale.x, headScale.y);
-      foe.baseLight.scale.set(headScale.x, headScale.y);
+      const headOrientation = this.level.fleet === 'fortress' ? -1 : 1;
+      foe.head.scale.set(headScale.x * headOrientation, headScale.y * headOrientation);
+      foe.baseLight.scale.copyFrom(foe.head.scale);
       foe.baseLight.tint = 0xffffff;
       foe.head.rotation = this.ship ? Math.atan2(this.ship.x - x, y - this.ship.y) : Math.PI;
       this.updateTurret(foe, 0);

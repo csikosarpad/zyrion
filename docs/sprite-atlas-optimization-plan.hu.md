@@ -150,7 +150,7 @@ A státusz a táblázatban nem commitolt munkakönyvtár-módosításokat is tar
 - Mindhárom pálya indítása vizuálisan ellenőrizve.
 - A Neon Forge flotta az első pályán leváltotta a korábbi `ship_03` atlaszt.
 - A `neon-forge-floor` közvetlenül 720×1152-es textúra, felesleges 1024×1160-as atlaszvászon nélkül.
-- A `neon-forge-floor-light` elkészül, de jelenleg nincs runtime-ba betöltve.
+- A nem használt `ship_03`, `fortress-fleet`, `reactor-fleet` atlaszpárok, a három padló-fénykép és a Crystal Rift `_old` másolatai kikerültek a runtime sprite-mappából. A generátor alapértelmezésben nem állítja elő újra ezeket.
 - A bomber bombája csak bomber hullám esetén töltődik be.
 - A neon fényatlasz mind a hat flottaframe-et megtartja 512×660-as kompakt csomagolással, és 4 GB alatti jelentett eszközmemórián nem töltődik be.
 - A találati effekt saját hajótextúrájú additív glow, ezért nincs külön teljes kör textúrája.

@@ -147,6 +147,18 @@ test('reactor double blasts have four then eight stationary escape gaps', () => 
   assert.equal(spectralWaveHits(diagonal, diagonal, diagonal, diagonal, 450, 550, second), false);
 });
 
+test('antarctic double blasts rotate oppositely with delayed second wave', () => {
+  const [first, second] = spectralPatternsFor('antarctic');
+  assert.ok(first);
+  assert.ok(second);
+  assert.equal(first.gapCount, 8);
+  assert.equal(second.gapCount, 8);
+  assert.equal(first.rotationSpeed, Math.PI / 360);
+  assert.equal(second.rotationSpeed, -Math.PI / 360);
+  assert.equal(first.delay, 0);
+  assert.equal(second.delay, 36);
+});
+
 test('player waves sweep both sides up to 320px and bombs use a 220px blast radius', () => {
   const wave = { kind: 'energyWave', orientation: 'side', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
   assert.equal(playerSpecialHits(wave, 250, 400, 250, 400, 27), true);

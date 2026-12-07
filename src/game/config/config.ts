@@ -255,7 +255,10 @@ export const CORE_CONFIG = {
           { gapCount: 4, gapWidth: Math.PI / 6, rotationSpeed: 0, delay: 0 },
           { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: 0, delay: 36 },
         ],
-        antarctic: [{ gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: Math.PI / 360, delay: 0 }],
+        antarctic: [
+          { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: Math.PI / 360, delay: 0 },
+          { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: -Math.PI / 360, delay: 36 },
+        ],
       },
     },
   },

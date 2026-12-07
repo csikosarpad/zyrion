@@ -98,7 +98,7 @@ Az értékek a forrásbitmapok pixelszámán alapulnak, nem tartalmazzák a Pixi
 
 | Új atlasz | Összevont forrásatlaszok | Méret |
 | --- | --- | --- |
-| `player-core` | `ship_02` játékos, fénymaszk + négy `nose_*` cső (`plan/images/nose_*.png`) | 1024×313 |
+| `player-core` | referencia Tier 3 játékos (`plan/images/player-reference-tier3.png`), fénymaszk + négy `nose_*` cső (`plan/images/nose_*.png`) | 1024×428 |
 | `terrain-combat` | `terrain-features-sprites` + `terrain-features-sprites-02` | 1024×1237 |
 | `terrain-props` | `tereptargyak_effektek` + `tereptargyak_sprite_01` | 1024×1463 |
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |

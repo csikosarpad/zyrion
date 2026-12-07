@@ -1,5 +1,6 @@
 import json
 import unittest
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
@@ -35,7 +36,10 @@ class SpritePreparationTests(unittest.TestCase):
                 self.assertLessEqual(atlas.height, 2048)
 
     def test_default_sprite_generation_contains_only_runtime_atlases(self):
-        configured = set(SHEETS) | set(COMPOSITES) | {"combat-weapon", "neon-forge-fleet-light"}
+        configured = set(SHEETS) | set(COMPOSITES) | {
+            "combat-weapon", "neon-forge-fleet-light",
+            "antarctic-fleet", "antarctic-fleet-light",
+        }
         self.assertTrue(set(RUNTIME_SHEETS) <= configured)
         self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
         self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
@@ -61,13 +65,15 @@ class SpritePreparationTests(unittest.TestCase):
         prepared = {}
         for frame in config["frames"]:
             source_name = config.get("sources", {}).get(frame, config["source"])
-            with Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
+            source_filename = source_name if Path(source_name).suffix else f"{source_name}.jpg"
+            with Image.open(SOURCE_IMAGES / source_filename) as source:
                 prepared[frame] = prepare_frame(source, config, frame)
         prepared["player_light"] = light_mask(prepared["player"])
         atlas, frames = pack(prepared)
-        self.assertEqual(set(frames), {"player", "player_light", "shield"})
+        self.assertEqual(set(frames), {"player", "player_light"})
+        self.assertEqual(prepared["player"].size, (325, 420))
         self.assertLessEqual(atlas.width, 1024)
-        self.assertLessEqual(atlas.height, 512)
+        self.assertLessEqual(atlas.height, 1024)
 
     def test_wreck_frames_preserve_art_and_clear_white_matte(self):
         examples = (

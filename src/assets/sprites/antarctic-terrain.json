@@ -1,0 +1,690 @@
+{
+  "frames": {
+    "ice_rock": {
+      "frame": {
+        "x": 714,
+        "y": 500,
+        "w": 120,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 120,
+        "h": 80
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 80
+      }
+    },
+    "ice_cluster": {
+      "frame": {
+        "x": 138,
+        "y": 391,
+        "w": 140,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 140,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 100
+      }
+    },
+    "ice_spire": {
+      "frame": {
+        "x": 148,
+        "y": 168,
+        "w": 120,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 120,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 105
+      }
+    },
+    "snow_bank": {
+      "frame": {
+        "x": 282,
+        "y": 391,
+        "w": 170,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 170,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 100
+      }
+    },
+    "ice_arch": {
+      "frame": {
+        "x": 322,
+        "y": 4,
+        "w": 150,
+        "h": 120
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 150,
+        "h": 120
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 150,
+        "h": 120
+      }
+    },
+    "research_station": {
+      "frame": {
+        "x": 878,
+        "y": 4,
+        "w": 140,
+        "h": 110
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 140,
+        "h": 110
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 110
+      }
+    },
+    "camp_tent": {
+      "frame": {
+        "x": 272,
+        "y": 168,
+        "w": 170,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 170,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 105
+      }
+    },
+    "communications": {
+      "frame": {
+        "x": 446,
+        "y": 168,
+        "w": 150,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 150,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 150,
+        "h": 105
+      }
+    },
+    "solar_station": {
+      "frame": {
+        "x": 600,
+        "y": 168,
+        "w": 145,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 145,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 145,
+        "h": 105
+      }
+    },
+    "cargo_containers": {
+      "frame": {
+        "x": 749,
+        "y": 168,
+        "w": 190,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 190,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 190,
+        "h": 105
+      }
+    },
+    "ice_barrier": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 155,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 155,
+        "h": 160
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 155,
+        "h": 160
+      }
+    },
+    "arrows": {
+      "frame": {
+        "x": 476,
+        "y": 4,
+        "w": 120,
+        "h": 120
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 120,
+        "h": 120
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 120
+      }
+    },
+    "platform": {
+      "frame": {
+        "x": 148,
+        "y": 500,
+        "w": 145,
+        "h": 95
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 145,
+        "h": 95
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 145,
+        "h": 95
+      }
+    },
+    "vent_round": {
+      "frame": {
+        "x": 297,
+        "y": 500,
+        "w": 130,
+        "h": 95
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 130,
+        "h": 95
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 130,
+        "h": 95
+      }
+    },
+    "vent_square": {
+      "frame": {
+        "x": 4,
+        "y": 282,
+        "w": 130,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 130,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 130,
+        "h": 105
+      }
+    },
+    "panel": {
+      "frame": {
+        "x": 456,
+        "y": 391,
+        "w": 140,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 140,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 100
+      }
+    },
+    "ice_rock_light": {
+      "frame": {
+        "x": 838,
+        "y": 500,
+        "w": 120,
+        "h": 80
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 120,
+        "h": 80
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 80
+      }
+    },
+    "ice_cluster_light": {
+      "frame": {
+        "x": 600,
+        "y": 391,
+        "w": 140,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 140,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 100
+      }
+    },
+    "ice_spire_light": {
+      "frame": {
+        "x": 138,
+        "y": 282,
+        "w": 120,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 120,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 105
+      }
+    },
+    "snow_bank_light": {
+      "frame": {
+        "x": 744,
+        "y": 391,
+        "w": 170,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 170,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 100
+      }
+    },
+    "ice_arch_light": {
+      "frame": {
+        "x": 600,
+        "y": 4,
+        "w": 150,
+        "h": 120
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 150,
+        "h": 120
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 150,
+        "h": 120
+      }
+    },
+    "research_station_light": {
+      "frame": {
+        "x": 4,
+        "y": 168,
+        "w": 140,
+        "h": 110
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 140,
+        "h": 110
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 110
+      }
+    },
+    "camp_tent_light": {
+      "frame": {
+        "x": 262,
+        "y": 282,
+        "w": 170,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 170,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 105
+      }
+    },
+    "communications_light": {
+      "frame": {
+        "x": 436,
+        "y": 282,
+        "w": 150,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 150,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 150,
+        "h": 105
+      }
+    },
+    "solar_station_light": {
+      "frame": {
+        "x": 590,
+        "y": 282,
+        "w": 145,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 145,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 145,
+        "h": 105
+      }
+    },
+    "cargo_containers_light": {
+      "frame": {
+        "x": 739,
+        "y": 282,
+        "w": 190,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 190,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 190,
+        "h": 105
+      }
+    },
+    "ice_barrier_light": {
+      "frame": {
+        "x": 163,
+        "y": 4,
+        "w": 155,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 155,
+        "h": 160
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 155,
+        "h": 160
+      }
+    },
+    "arrows_light": {
+      "frame": {
+        "x": 754,
+        "y": 4,
+        "w": 120,
+        "h": 120
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 120,
+        "h": 120
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 120,
+        "h": 120
+      }
+    },
+    "platform_light": {
+      "frame": {
+        "x": 431,
+        "y": 500,
+        "w": 145,
+        "h": 95
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 145,
+        "h": 95
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 145,
+        "h": 95
+      }
+    },
+    "vent_round_light": {
+      "frame": {
+        "x": 580,
+        "y": 500,
+        "w": 130,
+        "h": 95
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 130,
+        "h": 95
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 130,
+        "h": 95
+      }
+    },
+    "vent_square_light": {
+      "frame": {
+        "x": 4,
+        "y": 391,
+        "w": 130,
+        "h": 105
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 130,
+        "h": 105
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 130,
+        "h": 105
+      }
+    },
+    "panel_light": {
+      "frame": {
+        "x": 4,
+        "y": 500,
+        "w": 140,
+        "h": 100
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 140,
+        "h": 100
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 140,
+        "h": 100
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "antarctic-terrain.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 604
+    },
+    "scale": "1"
+  },
+  "animations": {
+    "explosion": [
+      "ice_rock",
+      "ice_cluster",
+      "ice_spire",
+      "snow_bank",
+      "ice_arch",
+      "research_station",
+      "camp_tent",
+      "communications",
+      "solar_station",
+      "cargo_containers",
+      "ice_barrier",
+      "arrows",
+      "platform",
+      "vent_round",
+      "vent_square",
+      "panel",
+      "ice_rock_light",
+      "ice_cluster_light",
+      "ice_spire_light",
+      "snow_bank_light",
+      "ice_arch_light",
+      "research_station_light",
+      "camp_tent_light",
+      "communications_light",
+      "solar_station_light",
+      "cargo_containers_light",
+      "ice_barrier_light",
+      "arrows_light",
+      "platform_light",
+      "vent_round_light",
+      "vent_square_light",
+      "panel_light"
+    ]
+  }
+}

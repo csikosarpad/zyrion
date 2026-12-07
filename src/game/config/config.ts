@@ -183,6 +183,11 @@ export const CORE_CONFIG = {
         heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'greenLaser', secondary: null },
         turret: { primary: 'reactorPlasma', secondary: null }, boss: { primary: 'reactorFan', secondary: 'wideCannon' },
       },
+      antarctic: {
+        scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
+        heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'plasma', secondary: null },
+        turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'bossFan', secondary: 'wideCannon' },
+      },
     },
     weapons: {
       laser: { pattern: 'aimed', projectile: 'laser', damage: 12, cooldown: 150, speed: 4.5, shots: 1, spread: 0, sound: 'enemyLaser' },
@@ -250,6 +255,7 @@ export const CORE_CONFIG = {
           { gapCount: 4, gapWidth: Math.PI / 6, rotationSpeed: 0, delay: 0 },
           { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: 0, delay: 36 },
         ],
+        antarctic: [{ gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: Math.PI / 360, delay: 0 }],
       },
     },
   },

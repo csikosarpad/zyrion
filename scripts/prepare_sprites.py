@@ -12,14 +12,15 @@ PADDING = 4
 
 SHEETS = {
     "player-core": {
-        "source": "ship_02",
+        "source": "player-reference-tier3.png",
         "frames": {
-            "player": (104, 28, 429, 333),
+            "player": (0, 0, 1024, 1024),
         },
         "masks": ["player"],
-        "isolated": ["player"],
+        "reference_player": True,
+        "reference_weapon_layers": "player-reference-terv_01.jpg",
         # Transparent, pre-composed 325x305 canvases from plan/images/<name>.png,
-        # stored as trimmed frames; the content offset is recovered from the alpha bbox.
+        # expanded to the player's 325x420 source canvas and stored as trimmed frames.
         "prepared": ("nose_cannon", "nose_kinetic", "nose_plasma", "nose_laser"),
     },
     "ship_02": {
@@ -188,6 +189,36 @@ SHEETS = {
         "frames": {"floor": (0, 0, 896, 1200)},
         "background": True,
     },
+    "antarctic-floor": {
+        "source": "antarktis-floor.jpg",
+        "source_dir": "runtime",
+        "frames": {"floor": (0, 0, 1024, 1024)},
+        "background": True,
+    },
+    "antarctic-terrain": {
+        "source": "antarktis-terrain-props.jpeg",
+        "source_dir": "runtime",
+        "frames": {
+            "ice_rock": (0, 0, 120, 80),
+            "ice_cluster": (120, 0, 260, 100),
+            "ice_spire": (285, 75, 405, 180),
+            "snow_bank": (0, 160, 170, 260),
+            "ice_arch": (420, 150, 570, 270),
+            "research_station": (350, 180, 490, 290),
+            "camp_tent": (0, 285, 170, 390),
+            "communications": (500, 300, 650, 405),
+            "solar_station": (650, 300, 795, 405),
+            "cargo_containers": (350, 420, 540, 525),
+            "ice_barrier": (790, 210, 945, 370),
+            "arrows": (160, 240, 280, 360),
+            "platform": (390, 175, 535, 270),
+            "vent_round": (530, 175, 660, 270),
+            "vent_square": (350, 420, 480, 525),
+            "panel": (640, 220, 780, 320),
+        },
+        "black_matte": True,
+        "adaptive_masks": True,
+    },
     "terrain-clouds-sprites-01": {
         "frames": {
             "fog_dense": (38, 35, 638, 396),
@@ -235,6 +266,10 @@ RUNTIME_SHEETS = (
     "neon-forge-floor",
     "crystal-rift-floor",
     "magma-core-floor",
+    "antarctic-floor",
+    "antarctic-terrain",
+    "antarctic-fleet",
+    "antarctic-fleet-light",
     "terrain-clouds-sprites-01",
     "ship_explosion_sprite_01",
     "ship_explosion_sprite_02",
@@ -242,7 +277,7 @@ RUNTIME_SHEETS = (
     "destroyed_cannon_01",
     "neon-forge-fleet-light",
 )
-LIGHT_ATLASES = ("neon-forge-fleet",)
+LIGHT_ATLASES = ("neon-forge-fleet", "antarctic-fleet")
 LIGHT_FRAME_GAINS = {
     "neon-forge-fleet": {
         "bomber": 1.15,
@@ -252,6 +287,9 @@ LIGHT_FRAME_GAINS = {
 LIGHT_FRAME_NAMES = {
     "neon-forge-fleet": (
         "scout", "fighter", "heavy", "turret_head", "bomber", "neon_forge_boss",
+    ),
+    "antarctic-fleet": (
+        "scout", "fighter", "heavy", "turret_head", "bomber", "antarctic_boss",
     ),
 }
 
@@ -334,6 +372,44 @@ def prepare_background(source):
     return blend_wrap_seam(result).convert("RGBA")
 
 
+def prepare_reference_player(source):
+    image = source.convert("RGBA")
+    alpha = image.getchannel("A").point(lambda value: 0 if value < 48 else value)
+    image.putalpha(alpha)
+    bbox = alpha.getbbox()
+    if bbox is None:
+        raise ValueError("Reference player image is empty")
+    crop = image.crop(bbox)
+    crop.thumbnail((305, 390), Image.Resampling.LANCZOS)
+    result = Image.new("RGBA", (325, 420))
+    result.alpha_composite(crop, ((result.width - crop.width) // 2,
+                                  (result.height - crop.height) // 2))
+    return result
+
+
+def prepare_reference_weapon_layers(source):
+    boxes = {
+        "plasma": (15, 378, 150, 443),
+        "kinetic": (15, 485, 150, 545),
+        "laser": (5, 585, 155, 637),
+    }
+    layers = {}
+    for kind, box in boxes.items():
+        weapon = remove_background(source.crop(box))
+        bounds = weapon.getchannel("A").getbbox()
+        if bounds is None:
+            raise ValueError(f"Reference weapon image is empty: {kind}")
+        weapon = weapon.crop(bounds).transpose(Image.Transpose.ROTATE_270)
+        weapon.thumbnail((62, 148), Image.Resampling.LANCZOS)
+        for side, x in (("left", 49), ("right", 251)):
+            canvas = Image.new("RGBA", (325, 420))
+            if side == "right":
+                weapon = ImageOps.mirror(weapon)
+            canvas.alpha_composite(weapon, (x - weapon.width // 2, 240 - weapon.height // 2))
+            layers[f"wing_{kind}_{side}"] = canvas
+    return layers
+
+
 def remove_background(source, holes=(), opaque_region=()):
     source = source.convert("RGB")
     width, height = source.size
@@ -372,6 +448,29 @@ def remove_background(source, holes=(), opaque_region=()):
     return image
 
 
+def remove_white_matte(source):
+    source = source.convert("RGB")
+    pixels = []
+    for red, green, blue in source.get_flattened_data():
+        white = min(red, green, blue)
+        if white >= 246:
+            pixels.append((0, 0, 0, 0))
+            continue
+        alpha = min(255, round((255 - white) * 2.2))
+        if alpha < 6:
+            pixels.append((0, 0, 0, 0))
+            continue
+        pixels.append((
+            min(255, round((red - white) * 255 / max(alpha, 1) + white)),
+            min(255, round((green - white) * 255 / max(alpha, 1) + white)),
+            min(255, round((blue - white) * 255 / max(alpha, 1) + white)),
+            alpha,
+        ))
+    image = Image.new("RGBA", source.size)
+    image.putdata(pixels)
+    return image
+
+
 def isolate_sprite(image):
     mask = image.getchannel("A").point(lambda alpha: 255 if alpha >= 8 else 0)
     center = (image.width // 2, image.height // 2)
@@ -380,6 +479,26 @@ def isolate_sprite(image):
     ImageDraw.floodfill(mask, center, 128)
     result = image.copy()
     result.paste((0, 0, 0, 0), mask=mask.point(lambda value: 0 if value == 128 else 255))
+    return result
+
+
+def isolate_largest_component(image):
+    mask = image.getchannel("A").point(lambda alpha: 255 if alpha >= 8 else 0)
+    best = Image.new("L", image.size)
+    best_count = 0
+    for y in range(mask.height):
+        for x in range(mask.width):
+            if mask.getpixel((x, y)) != 255:
+                continue
+            ImageDraw.floodfill(mask, (x, y), 128)
+            count = sum(1 for value in mask.get_flattened_data() if value == 128)
+            component = mask.point(lambda value: 255 if value == 128 else 0)
+            mask = ImageChops.difference(mask, component.point(lambda value: 64 if value else 0))
+            if count > best_count:
+                best_count = count
+                best = component
+    result = image.copy()
+    result.putalpha(ImageChops.multiply(image.getchannel("A"), best))
     return result
 
 
@@ -542,6 +661,8 @@ def prepare_frame(source, config, frame):
     if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
         raise ValueError(f"Frame outside source image: {frame}")
     crop = source.crop((left, top, right, bottom))
+    if config.get("reference_player"):
+        return prepare_reference_player(crop)
     if config.get("black_matte"):
         return remove_black_background(crop)
     if config.get("background"):
@@ -571,11 +692,50 @@ def prepare_frame(source, config, frame):
     return image
 
 
+def write_antarctic_fleet():
+    atlas_path = OUTPUT / "antarctic-fleet.png"
+    with Image.open(atlas_path) as atlas_image:
+        atlas = atlas_image.convert("RGBA")
+    definitions = {
+        "scout": (0, 0, 80, 208),
+        "fighter": (101, 18, 253, 215),
+        "heavy": (287, 13, 547, 291),
+        "bomber": (766, 325, 1013, 523),
+        "turret_ring": (830, 40, 1010, 285),
+        "turret_head": (830, 40, 1010, 285),
+        "antarctic_boss": (17, 344, 407, 1003),
+    }
+    frames = {}
+    for name, box in definitions.items():
+        component = atlas.crop(box)
+        if component.getchannel("A").getbbox() is None:
+            raise ValueError(f"Antarctic fleet frame is empty: {name}")
+        left, top, right, bottom = box
+        frames[name] = {
+            "frame": {"x": left, "y": top, "w": right - left, "h": bottom - top},
+            "rotated": False,
+            "trimmed": False,
+            "sourceSize": {"w": right - left, "h": bottom - top},
+            "spriteSourceSize": {"x": 0, "y": 0, "w": right - left, "h": bottom - top},
+        }
+    data = {
+        "frames": frames,
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": "antarctic-fleet.png",
+            "format": "RGBA8888",
+            "size": {"w": atlas.width, "h": atlas.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / "antarctic-fleet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Prepare selected sprite sheets, or all sheets when none are specified.")
     parser.add_argument("sheets", nargs="*", metavar="SHEET")
     args = parser.parse_args()
-    unknown = [name for name in args.sheets if name != "combat-weapon"
+    unknown = [name for name in args.sheets if name not in ("combat-weapon", "antarctic-fleet")
                and name not in SHEETS and name not in COMPOSITES
                and name.removesuffix("-light") not in LIGHT_ATLASES]
     if unknown:
@@ -585,6 +745,9 @@ def main():
     if "combat-weapon" in selected:
         write_combat_weapon_atlas()
         selected = tuple(item for item in selected if item != "combat-weapon")
+    if "antarctic-fleet" in selected or "antarctic-fleet-light" in selected:
+        write_antarctic_fleet()
+        selected = tuple(item for item in selected if item != "antarctic-fleet")
     for name in tuple(selected):
         if name.removesuffix("-light") in LIGHT_ATLASES:
             write_light_atlas(name.removesuffix("-light"))
@@ -599,13 +762,30 @@ def main():
             member_images = {}
             for frame in config["frames"]:
                 source_name = config.get("sources", {}).get(frame, default_source)
-                with Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
+                source_filename = source_name if Path(source_name).suffix else f"{source_name}.jpg"
+                source_dir = OUTPUT if config.get("source_dir") == "runtime" else SOURCE_IMAGES
+                with Image.open(source_dir / source_filename) as source:
                     member_images[frame] = prepare_frame(source, config, frame)
             for frame in config.get("masks", []):
                 member_images[f"{frame}_light"] = light_mask(member_images[frame])
+            if config.get("adaptive_masks"):
+                for frame in config["frames"]:
+                    member_images[f"{frame}_light"] = adaptive_light_mask(member_images[frame])
+            if "reference_weapon_layers" in config:
+                with Image.open(SOURCE_IMAGES / config["reference_weapon_layers"]) as source:
+                    for frame, canvas in prepare_reference_weapon_layers(source.convert("RGB")).items():
+                        bbox = canvas.getchannel("A").getbbox()
+                        if bbox is None:
+                            raise ValueError(f"Prepared frame is empty: {frame}")
+                        trims[frame] = (canvas.width, canvas.height, bbox[0], bbox[1])
+                        member_images[frame] = canvas.crop(bbox)
             for frame in config.get("prepared", ()):
                 with Image.open(SOURCE_IMAGES / f"{frame}.png") as source:
                     canvas = source.convert("RGBA")
+                if name == "player-core":
+                    expanded = Image.new("RGBA", member_images["player"].size)
+                    expanded.paste(canvas, (0, 0))
+                    canvas = expanded
                 bbox = canvas.getchannel("A").getbbox()
                 if bbox is None:
                     raise ValueError(f"Prepared frame is empty: {frame}")

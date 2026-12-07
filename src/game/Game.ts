@@ -158,8 +158,12 @@ export class Game {
     this.projectileVisuals = projectileTextures(this.app.renderer);
     const defaultProjectile = this.projectileVisuals.playerPlasma;
     for (const visual of Object.values(this.projectileVisuals)) this.textures.push(visual.core, visual.glow);
-    this.ship = new Ship(sprites.player, sprites.paint,
-      sprites.noseCannons[this.progress.primaryWeapon], this.progress.skin);
+    const playerWing = sprites.wingCannons[this.progress.primaryWeapon];
+    this.ship = new Ship(
+      sprites.player, sprites.paint, playerWing.left, playerWing.right,
+      sprites.noseCannons[this.progress.primaryWeapon], this.progress.skin,
+      this.progress.primaryWeapon, this.progress.weaponTiers[this.progress.primaryWeapon],
+    );
     this.ship.noseCannon.visible = this.weapon.barrels === 3;
     this.ship.position.set(WIDTH / 2, HEIGHT - 170);
     this.shipsLayer.addChild(this.ship);
@@ -586,7 +590,8 @@ export class Game {
       this.groundLayer.addChild(foe.sprite, foe.baseLight, foe.head);
       foe.shadow.scale.copyFrom(foe.sprite.scale);
       const headScale = enemySpriteScale(profile, foe.head.texture.frame.width, foe.head.texture.frame.height);
-      const headOrientation = this.level.fleet === 'fortress' ? -1 : 1;
+      const headOrientation = this.level.fleet === 'fortress'
+        || this.level.fleet === 'antarctic' ? -1 : 1;
       foe.head.scale.set(headScale.x * headOrientation, headScale.y * headOrientation);
       foe.baseLight.scale.copyFrom(foe.head.scale);
       foe.baseLight.tint = 0xffffff;

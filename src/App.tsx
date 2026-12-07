@@ -9,7 +9,7 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice, weaponFor } from '@/game/rules';
+import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 
@@ -49,15 +49,15 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
   return <div ref={host} className="game-host" />;
 }
 
-function ShipPreview({ skin, primaryWeapon, tripleBarrel, label, onError }: {
-  skin: Skin; primaryWeapon: Progress['primaryWeapon']; tripleBarrel: boolean;
+function ShipPreview({ skin, primaryWeapon, weaponTier, label, onError }: {
+  skin: Skin; primaryWeapon: Progress['primaryWeapon']; weaponTier: number;
   label: string; onError: (key: TextKey) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<HangarPreview | null>(null);
   useEffect(() => {
     if (!host.current) return;
-    const view = new HangarPreview(host.current, skin, { primaryWeapon, tripleBarrel });
+    const view = new HangarPreview(host.current, skin, { primaryWeapon, weaponTier });
     preview.current = view;
     let active = true;
     void view.init().catch(error => {
@@ -68,8 +68,8 @@ function ShipPreview({ skin, primaryWeapon, tripleBarrel, label, onError }: {
   }, [onError]);
   useEffect(() => { preview.current?.setSkin(skin); }, [skin]);
   useEffect(() => {
-    preview.current?.setLoadout({ primaryWeapon, tripleBarrel });
-  }, [primaryWeapon, tripleBarrel]);
+    preview.current?.setLoadout({ primaryWeapon, weaponTier });
+  }, [primaryWeapon, weaponTier]);
   return <div ref={host} className="ship-preview" role="img" aria-label={label} />;
 }
 
@@ -249,7 +249,7 @@ export function App() {
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
               primaryWeapon={progress.primaryWeapon}
-              tripleBarrel={weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon).barrels === 3}
+              weaponTier={progress.weaponTiers[progress.primaryWeapon]}
               onError={setPreviewError} /></div>
             <div className="standby-panel">
               <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>

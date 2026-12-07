@@ -7,7 +7,7 @@ import { CORE_CONFIG } from '@/game/config/config';
 
 export interface HangarLoadout {
   primaryWeapon: PrimaryWeaponKind;
-  tripleBarrel: boolean;
+  weaponTier: number;
 }
 
 export class HangarPreview {
@@ -37,9 +37,13 @@ export class HangarPreview {
     const assets = await loadHangarSpriteAssets();
     if (this.disposed) { assets.destroy(); return; }
     this.assets = assets;
-    this.ship = new Ship(assets.player, assets.paint,
-      assets.noseCannons[this.loadout.primaryWeapon], this.skin);
-    this.ship.noseCannon.visible = this.loadout.tripleBarrel;
+    const wing = assets.wingCannons[this.loadout.primaryWeapon];
+    this.ship = new Ship(
+      assets.player, assets.paint, wing.left, wing.right,
+      assets.noseCannons[this.loadout.primaryWeapon], this.skin,
+      this.loadout.primaryWeapon, this.loadout.weaponTier,
+    );
+    this.ship.noseCannon.visible = this.loadout.weaponTier >= 2;
     this.ship.position.set(160, 160);
     this.ship.scale.set(2.4);
     this.ship.flame.scale.y = 0.36;
@@ -69,8 +73,12 @@ export class HangarPreview {
   setLoadout(loadout: HangarLoadout): void {
     this.loadout = loadout;
     if (!this.ship || !this.assets) return;
-    this.ship.noseCannon.texture = this.assets.noseCannons[loadout.primaryWeapon];
-    this.ship.noseCannon.visible = loadout.tripleBarrel;
+    const wing = this.assets.wingCannons[loadout.primaryWeapon];
+    this.ship.setWeapon(
+      wing.left, wing.right, this.assets.noseCannons[loadout.primaryWeapon],
+      loadout.primaryWeapon, loadout.weaponTier,
+    );
+    this.ship.noseCannon.visible = loadout.weaponTier >= 2;
     if (!this.disposed) this.app.renderer.render(this.app.stage);
   }
 

@@ -58,6 +58,7 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
   for (const kind of ['scout', 'fighter', 'heavy', 'bomber'] as const) {
     assert.equal(enemySpriteRotation(kind, 'fortress'), 0);
     assert.equal(enemySpriteRotation(kind, 'reactor'), Math.PI);
+    assert.equal(enemySpriteRotation(kind, 'antarctic'), 0);
   }
   const down = steerBomberBomb(0, 2.4, 100, 100, 300, 100, 1);
   assert.ok(down.x > 0);
@@ -67,23 +68,23 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
 
 test('external campaigns validate atomically before replacing the shared level list', async t => {
   const previous = [...levels];
-  const fourth = { ...structuredClone(previous[2]), id: 4 };
-  const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([...previous, fourth])));
+  const fifth = { ...structuredClone(previous[3]), id: 5 };
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([...previous, fifth])));
   try {
     await loadLevelCatalog('./levels.json');
-    assert.equal(levels.length, 4);
-    assert.equal(levels[3]?.id, 4);
+    assert.equal(levels.length, 5);
+    assert.equal(levels[4]?.id, 5);
     assert.deepEqual(request.mock.calls[0]?.arguments, ['./levels.json', { cache: 'no-store' }]);
-    request.mock.mockImplementation(async () => new Response(JSON.stringify([previous[0], { ...fourth, id: 3 }])));
+    request.mock.mockImplementation(async () => new Response(JSON.stringify([previous[0], { ...fifth, id: 3 }])));
     await assert.rejects(loadLevelCatalog('./levels.json'), /id 2/);
-    assert.equal(levels.length, 4);
+    assert.equal(levels.length, 5);
     request.mock.mockImplementation(async () => new Response('unavailable', { status: 503 }));
     await assert.rejects(loadLevelCatalog('./levels.json'), /503/);
     request.mock.mockImplementation(async () => new Response('<html>'));
     await assert.rejects(loadLevelCatalog('./levels.json'), SyntaxError);
-    assert.equal(levels.length, 4);
+    assert.equal(levels.length, 5);
     assert.throws(() => validateLevelCatalog([]), /non-empty/);
-    assert.throws(() => validateLevelCatalog([previous[0], { ...fourth, fleet: 'unknown' }]), /index 1/);
+    assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
     levels.splice(0, levels.length, ...previous);
   }
@@ -315,7 +316,7 @@ test('small enemies keep one weapon while the boss has two distinct firing patte
   assert.ok(cannon.damage > fan.damage);
 });
 
-test('the three fleets keep one small-enemy weapon and two distinct boss weapons', () => {
+test('the four fleets keep one small-enemy weapon and two distinct boss weapons', () => {
   const bosses = new Set<string>();
   for (const level of levels) {
     for (const kind of ['scout', 'fighter', 'turret'] as const) {
@@ -323,11 +324,11 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
     }
     const boss = enemyLoadoutFor('boss', level.fleet);
     assert.ok(boss.secondary);
-    bosses.add(boss.primary);
+    bosses.add(`${boss.primary}:${boss.secondary}`);
     assert.notEqual(hostileWeaponFor(boss.primary).projectile, hostileWeaponFor(boss.secondary).projectile);
     assert.notEqual(hostileWeaponFor(boss.primary).cooldown, hostileWeaponFor(boss.secondary).cooldown);
   }
-  assert.equal(bosses.size, 3);
+  assert.equal(bosses.size, 4);
   assert.equal(hostileWeaponFor(enemyLoadoutFor('fighter', 'fortress').primary).shots, 3);
   assert.equal(hostileWeaponFor(enemyLoadoutFor('turret', 'fortress').primary).shots, 2);
   const green = hostileWeaponFor(enemyLoadoutFor('scout', 'reactor').primary);
@@ -335,7 +336,9 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
   assert.ok(green.speed > hostileWeaponFor('laser').speed);
   const reactorTurret = hostileWeaponFor(enemyLoadoutFor('turret', 'reactor').primary);
   assert.equal(reactorTurret.shots, 3);
-  for (const [fleet, oldSpeed] of [['harbor', 3.8], ['fortress', 3.8], ['reactor', 2.8]] as const) {
+  for (const [fleet, oldSpeed] of [
+    ['harbor', 3.8], ['fortress', 3.8], ['reactor', 2.8], ['antarctic', 3.8],
+  ] as const) {
     const turret = hostileWeaponFor(enemyLoadoutFor('turret', fleet).primary);
     assert.equal(turret.projectile, 'turretBolt');
     assert.ok(turret.speed >= oldSpeed * 2);
@@ -618,13 +621,14 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3 };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
     oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length) };
     oldStore.getState().finish({ won: true, level: 1, score: 1000 });
-    assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
+    assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
-    assert.deepEqual(newModule.useGameStore.getState().progress, thirdLevelProgress);
+    assert.deepEqual(newModule.useGameStore.getState().progress, fourthLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...thirdLevelProgress, unlockedLevel: 4 }));
+    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, unlockedLevel: 5 }));
     const shorterCampaignModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
     assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);

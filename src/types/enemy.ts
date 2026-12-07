@@ -2,7 +2,7 @@ import type { HostileWeaponKind } from '@/types/weapon';
 import type { DefenseState } from '@/types/game-state';
 
 export type EnemyKind = 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret' | 'boss';
-export const enemyFleetKinds = ['harbor', 'fortress', 'reactor'] as const;
+export const enemyFleetKinds = ['harbor', 'fortress', 'reactor', 'antarctic'] as const;
 export type EnemyFleet = (typeof enemyFleetKinds)[number];
 export const enemyVariantKinds = ['dart', 'winged', 'gunship'] as const;
 export type EnemyVariant = (typeof enemyVariantKinds)[number];

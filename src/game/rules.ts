@@ -248,7 +248,8 @@ export function enemySpriteScale(profile: Pick<EnemyProfile, 'width' | 'height'>
 }
 
 export function enemySpriteRotation(kind: EnemyKind, fleet: EnemyFleet): number {
-  return kind === 'boss' || kind === 'turret' || fleet !== 'reactor' ? 0 : Math.PI;
+  return kind === 'boss' || kind === 'turret'
+    || fleet !== 'reactor' ? 0 : Math.PI;
 }
 
 export function steerBomberBomb(
@@ -284,7 +285,7 @@ export function enemyHorizontalOffset(kind: EnemyKind, fleet: EnemyFleet, age: n
 }
 
 export function bossHoverOffset(fleet: EnemyFleet, age: number): number {
-  return fleet === 'reactor' && age >= CORE_CONFIG.boss.entryAge
+  return (fleet === 'reactor' || fleet === 'antarctic') && age >= CORE_CONFIG.boss.entryAge
     ? Math.sin((age - CORE_CONFIG.boss.entryAge) / 90) * 22 : 0;
 }
 

@@ -67,7 +67,7 @@ Safe consolidations are grouped by purpose:
 
 | New atlas | Consolidated source atlases | Dimensions |
 | --- | --- | --- |
-| `player-core` | `ship_02` player, light mask + four `nose_*` barrels (`plan/images/nose_*.png`) | 1024×313 |
+| `player-core` | Tier 3 reference player (`plan/images/player-reference-tier3.png`), light mask + four `nose_*` barrels (`plan/images/nose_*.png`) | 1024×428 |
 | `terrain-combat` | `terrain-features-sprites` + `terrain-features-sprites-02` | 1024×1237 |
 | `terrain-props` | `tereptargyak_effektek` + `tereptargyak_sprite_01` | 1024×1463 |
 | `fortress-fleet` | `ship_04` + `ship_05` | 1024×1120 |

@@ -471,5 +471,77 @@
                           "kind":  "fighter"
                       }
                   ]
+    },
+    {
+        "id":  4,
+        "name":  {
+                     "hu":  "Sarkvidéki Front",
+                     "en":  "Polar Front",
+                     "de":  "Polarfront"
+                 },
+        "biome":  {
+                      "hu":  "ANTARKTISZI KUTATÓBÁZIS",
+                      "en":  "ANTARCTIC RESEARCH BASE",
+                      "de":  "ANTARKTISCHE FORSCHUNGSBASIS"
+                  },
+        "accent":  12189799,
+        "backgroundColor":  "#10232c",
+        "fleet":  "antarctic",
+        "terrain":  {
+                        "floor":  "antarctic",
+                        "decorations":  "props",
+                        "props":  [
+                                      "ice_rock",
+                                      "ice_cluster",
+                                      "ice_spire",
+                                      "snow_bank",
+                                      "research_station",
+                                      "camp_tent",
+                                      "communications",
+                                      "solar_station",
+                                      "cargo_containers",
+                                      "ice_barrier"
+                                  ],
+                        "structures":  [
+                                           "arrows",
+                                           "platform",
+                                           "ventRound",
+                                           "arrows",
+                                           "ventSquare",
+                                           "panel"
+                                       ]
+                    },
+        "duration":  180,
+        "bossHealth":  6500,
+        "gates":  [
+                      { "at":  14, "left":  295, "right":  655, "mode":  "constant" },
+                      { "at":  43, "left":  32, "right":  688, "mode":  "periodic" },
+                      { "at":  78, "left":  65, "right":  425, "mode":  "constant" },
+                      { "at":  111, "left":  32, "right":  688, "mode":  "periodic" },
+                      { "at":  148, "left":  295, "right":  655, "mode":  "constant" }
+                  ],
+        "waves":  [
+                      { "at":  1, "count":  7, "kind":  "scout" },
+                      { "at":  9, "count":  7, "kind":  "fighter" },
+                      { "at":  18, "count":  9, "kind":  "scout" },
+                      { "at":  27, "count":  2, "kind":  "bomber" },
+                      { "at":  35, "count":  3, "kind":  "turret" },
+                      { "at":  44, "count":  8, "kind":  "fighter" },
+                      { "at":  53, "count":  3, "kind":  "heavy" },
+                      { "at":  62, "count":  10, "kind":  "scout" },
+                      { "at":  71, "count":  8, "kind":  "fighter" },
+                      { "at":  80, "count":  2, "kind":  "bomber" },
+                      { "at":  89, "count":  3, "kind":  "turret" },
+                      { "at":  98, "count":  10, "kind":  "scout" },
+                      { "at":  107, "count":  9, "kind":  "fighter" },
+                      { "at":  116, "count":  4, "kind":  "heavy" },
+                      { "at":  125, "count":  10, "kind":  "scout" },
+                      { "at":  134, "count":  8, "kind":  "fighter" },
+                      { "at":  143, "count":  2, "kind":  "bomber" },
+                      { "at":  152, "count":  3, "kind":  "turret" },
+                      { "at":  161, "count":  10, "kind":  "scout" },
+                      { "at":  170, "count":  9, "kind":  "fighter" },
+                      { "at":  176, "count":  3, "kind":  "heavy" }
+                  ]
     }
 ]

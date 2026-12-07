@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, type Texture, type Renderer } from 'pixi.js';
 import type { Skin } from '@/types/game-state';
-import type { ProjectileKind } from '@/types/weapon';
+import type { PrimaryWeaponKind, ProjectileKind } from '@/types/weapon';
 import { CORE_CONFIG } from '@/game/config/config';
 
 export const skinColors: Record<Skin, number> = { cyan: 0x50edff, violet: 0xb877ff, gold: 0xffce70 };
@@ -77,11 +77,24 @@ export class Ship extends Container {
   readonly leftWing = new Container();
   readonly rightWing = new Container();
   readonly noseCannon: Sprite;
+  readonly leftCannon: Sprite;
+  readonly rightCannon: Sprite;
   readonly flame = new Graphics().poly([-19, 0, -14, 65, -9, 0]).fill(0xffffff)
     .poly([9, 0, 14, 65, 19, 0]).fill(0xffffff);
   private paintMask: Sprite;
+  private leftTier = new Graphics();
+  private rightTier = new Graphics();
 
-  constructor(texture: Texture, paint: Texture, noseCannon: Texture, skin: Skin) {
+  constructor(
+    texture: Texture,
+    paint: Texture,
+    leftCannon: Texture,
+    rightCannon: Texture,
+    noseCannon: Texture,
+    skin: Skin,
+    kind: PrimaryWeaponKind,
+    tier: number,
+  ) {
     super();
     const hull = new Sprite(texture);
     hull.anchor.set(0.5);
@@ -95,16 +108,59 @@ export class Ship extends Container {
     this.noseCannon.anchor.set(0.5);
     this.noseCannon.scale.copyFrom(hull.scale);
     this.noseCannon.visible = false;
-    this.flame.position.set(0, 35);
-    this.nose.position.set(0, -45);
+    this.leftCannon = new Sprite(leftCannon);
+    this.leftCannon.anchor.set(0.5);
+    this.leftCannon.scale.copyFrom(hull.scale);
+    this.rightCannon = new Sprite(rightCannon);
+    this.rightCannon.anchor.set(0.5);
+    this.rightCannon.scale.copyFrom(hull.scale);
+    this.flame.position.set(0, 52);
+    this.nose.position.set(0, -57);
     this.leftWing.position.set(-22, -10);
     this.rightWing.position.set(22, -10);
-    this.addChild(this.flame, hull, mask, this.noseCannon, this.nose, this.leftWing, this.rightWing);
+    this.leftWing.addChild(this.leftTier);
+    this.rightWing.addChild(this.rightTier);
+    this.leftTier.position.set(-4, 28);
+    this.rightTier.position.set(-4, 28);
+    this.addChild(
+      this.flame, hull, mask, this.leftCannon, this.rightCannon, this.noseCannon,
+      this.nose, this.leftWing, this.rightWing,
+    );
     this.setSkin(skin);
+    this.setWeaponTier(kind, tier);
   }
 
   setSkin(skin: Skin): void {
     this.paintMask.tint = skinColors[skin];
     this.flame.tint = skinColors[skin];
+  }
+
+  setWeapon(
+    leftCannon: Texture,
+    rightCannon: Texture,
+    noseCannon: Texture,
+    kind: PrimaryWeaponKind,
+    tier: number,
+  ): void {
+    this.leftCannon.texture = leftCannon;
+    this.rightCannon.texture = rightCannon;
+    this.noseCannon.texture = noseCannon;
+    this.setWeaponTier(kind, tier);
+  }
+
+  setWeaponTier(kind: PrimaryWeaponKind, tier: number): void {
+    const colors: Record<PrimaryWeaponKind, number> = {
+      plasma: 0x50edff,
+      kinetic: 0xffce70,
+      laser: 0xff5c72,
+    };
+    const active = Math.min(3, Math.floor(tier / 2) + 1);
+    for (const indicator of [this.leftTier, this.rightTier]) {
+      indicator.clear();
+      for (let index = 0; index < 3; index++) {
+        indicator.roundRect(index * 5, 0, 3, 2, 1)
+          .fill(index < active ? colors[kind] : 0x17242b);
+      }
+    }
   }
 }

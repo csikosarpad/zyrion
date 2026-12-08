@@ -88,6 +88,11 @@ interface CoreConfig {
     };
   };
   upgrades: { defenseLimit: number; weaponLimit: number; basePrice: number };
+  progression: {
+    calibrationUnlockLevel: number;
+    calibrationDamageMultiplier: number;
+    calibrationDefenseMultiplier: number;
+  };
   gates: {
     damagePerSecond: number;
     poleHealth: number;
@@ -236,6 +241,9 @@ export const CORE_CONFIG = {
     },
   },
   upgrades: { defenseLimit: 4, weaponLimit: 5, basePrice: 150 },
+  progression: {
+    calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,
+  },
   gates: {
     damagePerSecond: 90, poleHealth: 150, poleRadius: 37, reward: 35,
     periodicOff: 3, periodicWarning: 1, periodicDuration: 6, beamHalfHeight: 26,

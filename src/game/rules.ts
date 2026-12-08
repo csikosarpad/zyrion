@@ -347,22 +347,54 @@ export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Wea
   };
 }
 
-export function playerWeaponPower(kind: PlayerWeaponKind, tier: number): number {
-  if (!isPrimaryWeapon(kind)) return secondaryWeaponFor(kind, tier).damage;
-  const weapon = weaponFor(tier, kind);
-  return weapon.damage * weapon.barrels * CORE_CONFIG.timing.framesPerSecond / weapon.cooldown;
+export function frontlineCalibrationUnlocked(progress: Progress): boolean {
+  return progress.unlockedLevel >= CORE_CONFIG.progression.calibrationUnlockLevel;
 }
 
-export function playerWeaponPowerFraction(kind: PlayerWeaponKind, tier: number): number {
+export function playerDamageMultiplier(progress: Progress): number {
+  return frontlineCalibrationUnlocked(progress) ? CORE_CONFIG.progression.calibrationDamageMultiplier : 1;
+}
+
+function calibratedDamage<T extends { damage: number }>(weapon: T, progress: Progress): T {
+  const multiplier = playerDamageMultiplier(progress);
+  return multiplier === 1 ? weapon : { ...weapon, damage: weapon.damage * multiplier };
+}
+
+export function primaryWeaponForProgress(progress: Progress): Weapon {
+  return calibratedDamage(weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon), progress);
+}
+
+export function secondaryWeaponForProgress(progress: Progress): SecondaryWeapon | null {
+  return progress.secondaryWeapon
+    ? calibratedDamage(secondaryWeaponFor(progress.secondaryWeapon, progress.weaponTiers[progress.secondaryWeapon]), progress)
+    : null;
+}
+
+export function playerDefenseFor(progress: Progress): DefenseState {
+  const multiplier = frontlineCalibrationUnlocked(progress)
+    ? CORE_CONFIG.progression.calibrationDefenseMultiplier : 1;
+  const health = Math.ceil((CORE_CONFIG.player.baseHealth + progress.armor * CORE_CONFIG.player.armorStep) * multiplier);
+  const shield = Math.ceil((CORE_CONFIG.player.baseShield + progress.generator * CORE_CONFIG.player.generatorStep) * multiplier);
+  return { health, maxHealth: health, shield, maxShield: shield };
+}
+
+export function playerWeaponPower(kind: PlayerWeaponKind, tier: number, damageMultiplier = 1): number {
+  if (!isPrimaryWeapon(kind)) return secondaryWeaponFor(kind, tier).damage * damageMultiplier;
+  const weapon = weaponFor(tier, kind);
+  return weapon.damage * damageMultiplier * weapon.barrels * CORE_CONFIG.timing.framesPerSecond / weapon.cooldown;
+}
+
+export function playerWeaponPowerFraction(kind: PlayerWeaponKind, tier: number, damageMultiplier = 1): number {
   const maximum = isPrimaryWeapon(kind)
-    ? playerWeaponPower('laser', MAX_WEAPON_UPGRADE) : playerWeaponPower('bomb', MAX_WEAPON_UPGRADE);
-  return clamp(playerWeaponPower(kind, tier) / maximum, 0, 1);
+    ? playerWeaponPower('laser', MAX_WEAPON_UPGRADE, damageMultiplier)
+    : playerWeaponPower('bomb', MAX_WEAPON_UPGRADE, damageMultiplier);
+  return clamp(playerWeaponPower(kind, tier, damageMultiplier) / maximum, 0, 1);
 }
 
 export function loadoutDps(progress: Progress): LoadoutDps {
-  const primary = playerWeaponPower(progress.primaryWeapon, progress.weaponTiers[progress.primaryWeapon]);
-  const weapon = progress.secondaryWeapon
-    ? secondaryWeaponFor(progress.secondaryWeapon, progress.weaponTiers[progress.secondaryWeapon]) : null;
+  const multiplier = playerDamageMultiplier(progress);
+  const primary = playerWeaponPower(progress.primaryWeapon, progress.weaponTiers[progress.primaryWeapon], multiplier);
+  const weapon = secondaryWeaponForProgress(progress);
   const secondary = weapon
     ? weapon.damage * CORE_CONFIG.timing.framesPerSecond / weapon.cooldown : 0;
   return { primary, secondary, total: primary + secondary };
@@ -378,8 +410,8 @@ export function enemyBaseHealth(kind: Exclude<EnemyKind, 'boss'>, level: number)
 export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind, level = 1): EnemyScaling {
   const scaling = CORE_CONFIG.enemies.scaling;
   const healthMultiplier = loadoutHealthMultiplier(progress);
-  const defense = (scaling.baselineCapacity + progress.armor * CORE_CONFIG.player.armorStep
-    + progress.generator * CORE_CONFIG.player.generatorStep) / scaling.baselineCapacity;
+  const playerDefense = playerDefenseFor(progress);
+  const defense = (playerDefense.maxHealth + playerDefense.maxShield) / scaling.baselineCapacity;
   const approach = kind === 'boss' || kind === 'turret'
     ? 0 : clamp(elapsed / Math.max(1, duration), 0, 1);
   const levelDamage = kind === 'scout' || kind === 'fighter'
@@ -393,7 +425,7 @@ export function enemyScalingFor(progress: Progress, elapsed: number, duration: n
 }
 
 export function loadoutHealthMultiplier(progress: Progress): number {
-  const weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
+  const weapon = primaryWeaponForProgress(progress);
   const base = weaponFor(0);
   const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
   return Math.min(CORE_CONFIG.enemies.scaling.healthCap, Math.sqrt(firepower));
@@ -421,7 +453,10 @@ export function completedProgress(progress: Progress, level: number, totalLevels
   if (level > progress.unlockedLevel || level < 1 || level > totalLevels) {
     throw new GameRuleError('invalidLevel');
   }
-  return { ...progress, unlockedLevel: Math.max(progress.unlockedLevel, Math.min(totalLevels, level + 1)) };
+  return {
+    ...progress,
+    unlockedLevel: Math.max(progress.unlockedLevel, Math.min(totalLevels, level + 1)),
+  };
 }
 
 export function clamp(value: number, min: number, max: number): number {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import type { Progress } from '@/types/game-state';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
@@ -225,6 +225,30 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   assert.equal(completed.credits, 250);
   assert.deepEqual(completedProgress(completed, 1, 2), completed);
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
+});
+
+test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
+  const thirdLevelProgress = { ...progress, unlockedLevel: 3 };
+  const unlocked = completedProgress(thirdLevelProgress, 3, 4);
+  assert.equal(unlocked.unlockedLevel, 4);
+  assert.equal(unlocked.credits, thirdLevelProgress.credits);
+  assert.deepEqual(completedProgress(unlocked, 3, 4), unlocked);
+  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3), thirdLevelProgress);
+  assert.equal(frontlineCalibrationUnlocked(thirdLevelProgress), false);
+  assert.equal(playerDamageMultiplier(thirdLevelProgress), 1);
+  assert.equal(frontlineCalibrationUnlocked(unlocked), true);
+  assert.equal(playerDamageMultiplier(unlocked), 1.25);
+  assert.deepEqual(loadoutDps(unlocked), { primary: 75, secondary: 0, total: 75 });
+  assert.equal(primaryWeaponForProgress({ ...unlocked, weaponTiers: { ...unlocked.weaponTiers, plasma: 2 } }).damage, 12.5);
+
+  const bombLoadout = {
+    ...unlocked, secondaryWeapon: 'bomb' as const,
+    ownedWeapons: [...unlocked.ownedWeapons, 'bomb' as const],
+    weaponTiers: { ...unlocked.weaponTiers, bomb: 2 },
+  };
+  assert.equal(secondaryWeaponForProgress(bombLoadout)?.damage, 150);
+  assert.deepEqual(playerDefenseFor({ ...unlocked, armor: 4, generator: 4 }),
+    { health: 264, maxHealth: 264, shield: 192, maxShield: 192 });
 });
 
 test('purchases cannot overspend or exceed the upgrade cap', () => {

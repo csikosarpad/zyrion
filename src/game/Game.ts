@@ -11,7 +11,7 @@ import { SpectralWaves } from '@/game/SpectralWaves';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { GameHud } from '@/game/GameHud';
 import { loadSpriteAssets, type SpriteAssets } from '@/game/SpriteAssets';
-import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerSpecialHits, secondaryWeaponFor, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor, WIDTH } from '@/game/rules';
+import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerDefenseFor, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 
@@ -105,12 +105,9 @@ export class Game {
     this.progress = { ...progress, weaponTiers: { ...progress.weaponTiers } };
     this.callbacks = callbacks;
     this.language = language;
-    const health = CORE_CONFIG.player.baseHealth + progress.armor * CORE_CONFIG.player.armorStep;
-    const shield = CORE_CONFIG.player.baseShield + progress.generator * CORE_CONFIG.player.generatorStep;
-    this.defense = { health, maxHealth: health, shield, maxShield: shield };
-    this.weapon = weaponFor(progress.weaponTiers[progress.primaryWeapon], progress.primaryWeapon);
-    this.secondary = progress.secondaryWeapon
-      ? secondaryWeaponFor(progress.secondaryWeapon, progress.weaponTiers[progress.secondaryWeapon]) : null;
+    this.defense = playerDefenseFor(progress);
+    this.weapon = primaryWeaponForProgress(progress);
+    this.secondary = secondaryWeaponForProgress(progress);
     this.weaponPower = loadoutDps(this.progress).total;
   }
 

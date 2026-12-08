@@ -9,7 +9,7 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
+import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 
@@ -96,6 +96,8 @@ export function App() {
   const creditsDialog = useRef<HTMLDialogElement>(null);
   const t = (key: TextKey) => text(language, key);
   const power = loadoutDps(progress);
+  const damageMultiplier = playerDamageMultiplier(progress);
+  const calibrationUnlocked = frontlineCalibrationUnlocked(progress);
   const upgrades: { key: Upgrade; label: string; tier: number; maximum: number }[] = [
     { key: 'weapon', label: t(`${progress.primaryWeapon}Upgrade`),
       tier: progress.weaponTiers[progress.primaryWeapon], maximum: MAX_WEAPON_UPGRADE },
@@ -197,13 +199,13 @@ export function App() {
                   const owned = progress.ownedWeapons.includes(kind);
                   const tier = progress.weaponTiers[kind];
                   const powerLabel = format(language, isPrimaryWeapon(kind) ? 'primaryPower' : 'secondaryPower', {
-                    power: playerWeaponPower(kind, tier).toLocaleString(language, { maximumFractionDigits: 1 }),
+                    power: playerWeaponPower(kind, tier, damageMultiplier).toLocaleString(language, { maximumFractionDigits: 1 }),
                   });
                   return <button key={kind} aria-pressed={progress[slot] === kind}
                     title={powerLabel}
                     disabled={run !== null || (!owned && progress.credits < playerWeaponPrices[kind])}
                     onClick={() => owned ? selectWeapon(kind) : buyWeapon(kind)}>
-                    <span className="weapon-power" aria-hidden="true" style={{ width: `${playerWeaponPowerFraction(kind, tier) * 100}%` }} />
+                    <span className="weapon-power" aria-hidden="true" style={{ width: `${playerWeaponPowerFraction(kind, tier, damageMultiplier) * 100}%` }} />
                     <span>{t(kind)}</span><small>{owned
                       ? <>MK.{tier + 1}<TierIndicator tier={tier} maximum={MAX_WEAPON_UPGRADE} /></>
                       : `${playerWeaponPrices[kind]} CR`}</small>
@@ -218,6 +220,10 @@ export function App() {
                 disabled={run !== null || tier >= maximum || progress.credits < upgradePrice(tier)}
                 onClick={() => buy(key)}>{tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`}</button>
             </div>)}
+          <div className={`upgrade calibration ${calibrationUnlocked ? 'active' : ''}`} role="status">
+            <div><strong>{t('frontlineCalibration')}</strong>
+              <small>{t(calibrationUnlocked ? 'calibrationActive' : 'calibrationLocked')}</small></div>
+          </div>
           <div className="skins"><span>{t('paint')} · 100 CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
             <button key={skin} className={`swatch ${skin} ${progress.skin === skin ? 'active' : ''}`}
               aria-label={`${format(language, 'skinLabel', { color: t(skin) })}${progress.skins.includes(skin) ? '' : t('skinCost')}`}

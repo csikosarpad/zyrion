@@ -2,7 +2,7 @@
 
 Tyrian ihlette, vertikális shoot 'em up prototípus. Vite, React,
 TypeScript és PixiJS v8; helyben mentett előrehaladás Zustanddal.
-Az eredeti [favicon.jpg](./plan/favicon.jpg) alapján készült többméretű
+Az eredeti [favicon.jpg](./plan/images/favicon.jpg) alapján készült többméretű
 [favicon.ico](./public/favicon.ico) és 32 pixeles PNG adja a böngészőfül statikus ikonját.
 
 ## Tervezés / Planning
@@ -13,6 +13,10 @@ Az eredeti [favicon.jpg](./plan/favicon.jpg) alapján készült többméretű
 - [Weapon progression and campaign scaling](./docs/weapon-progression.en.md):
   English design proposal for adapting upgrade limits, firing intervals,
   enemies and the economy to a longer campaign.
+- [Sprite-atlasz optimalizáció](./docs/sprite-atlas-optimization-plan.hu.md):
+  a runtime sprite-betöltés és atlaszösszevonás magyar terv- és állapotdokumentuma.
+- [Sprite atlas optimization](./docs/sprite-atlas-optimization-plan.en.md):
+  English plan and status for runtime sprite loading and atlas consolidation.
 
 ## Indítás
 
@@ -171,7 +175,7 @@ node --test scripts/deploy-ftp.test.mjs
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;
   az animációt a Pixi delta idő alapú ciklusa kezeli.
-  A készenléti háttér a [hangárképet](./plan/image_67937eed.jpg) használja;
+  A készenléti háttér a [hangárképet](./plan/images/image_67937eed.jpg) használja;
   az éles build a [runtime példányt](./src/assets/hangar-background.jpg) tartalmazza.
 - A HU / EN / DE gombokkal a teljes felület és a játék HUD-ja nyelvet vált; a választás
   `hu-HU`, `en-US` vagy `de-DE` BCP 47 címkeként marad meg a böngészőben.
@@ -181,6 +185,9 @@ node --test scripts/deploy-ftp.test.mjs
   kattintás vagy billentyűnyomás oldja fel a hangindítást. A hangok az M
   billentyűvel vagy a hanggombbal némíthatók. A zene és az effektek hangereje külön állítható.
 - Az előrehaladás a böngésző `localStorage` tárában marad, az adott originhez kötve.
+  Ha a szerveres kampány átmenetileg kevesebb pályát tartalmaz, mint a korábban
+  feloldott legmagasabb pálya, a mentés továbbra is érvényes marad. A futó játék
+  a feloldást a betöltött pályalista felső korlátjához igazítja.
   Nincs szükség PHP-ra vagy adatbázisra ehhez a prototípushoz.
 
 ## Felépítés és korlátok
@@ -188,6 +195,9 @@ node --test scripts/deploy-ftp.test.mjs
 A React a hangárt és a játék életciklusát kezeli. A szimuláció és
 PixiJS-renderelés a [src/game](./src/game) TypeScript-osztályaiban található;
 a közös típusok a [src/types](./src/types) könyvtárban.
+A `src/` alatti, szülőkönyvtárat átlépő importok az `@/` aliast használják.
+Például `@/types/game-state` a `src/types/game-state.ts` fájlra mutat; a TypeScript
+és a Vite beállítás ugyanazt az útvonalat oldja fel.
 Az önálló nyelvi szótárak a [hu.ts](./src/locales/hu.ts), [en.ts](./src/locales/en.ts)
 és [de.ts](./src/locales/de.ts) fájlokban vannak; a közös segédfüggvények az
 [i18n.ts](./src/i18n.ts) fájlban maradnak. A magyar szótár kulcsai adják a
@@ -249,7 +259,8 @@ jelenik meg, a mentés érintetlen marad.
   boss-alappáncél (a pajzs és a skálázás játéklogika). A kis hajók ereje a
   pályaszámmal és az eltelt idővel is nő.
 - `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
-  `fighter` vagy `turret`. Az idő nemnegatív és kisebb a `duration` értékénél.
+  `fighter`, `heavy`, `bomber` vagy `turret`. Az idő nemnegatív és kisebb a
+  `duration` értékénél. A bomber külön célkövető bombamechanikát használ.
   Csak `reactor` esetén adható `variant`: scouthoz `dart`, fighterhez `winged`
   vagy `gunship`.
 - `gates`: időrendi `at`, `left`, `right`, `mode`: `constant` vagy `periodic`.
@@ -305,17 +316,17 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 
 | Pálya | Alapszín | Főbb dekorációk | Boss páncél / pajzs |
 | --- | --- | --- | --- |
-| Neonkapu | `#091422`, kékesszürke | ládák, radar, platform, napelemek | 2200 / 550 |
-| Ibolya-vonal | `#160f24`, lilásszürke | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
-| Smaragd-mag | `#0b1c19`, zöldesszürke | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
+| Neonkohó / Neon Forge | `#091422`, orbitális ipari zóna | ládák, radar, platform, napelemek | 2200 / 550 |
+| Kristályhasadék / Crystal Rift | `#160f24`, kristályos hegyvilág | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
+| Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
 az `accent` a külön neonfények színe. A `terrain.floor` választja ki a
 képes, függőlegesen ismétlődő alapot: `industrial` az első pályán
-([terrain-bg-05.jpg](./plan/terrain-bg-05.jpg)), `ice` a másodikon
-([terrain-bg-04.jpg](./plan/terrain-bg-04.jpg)), `lava` a harmadikon
-([terrain-bg-03.jpg](./plan/terrain-bg-03.jpg)).
+([terrain-bg-05.jpg](./plan/images/terrain-bg-05.jpg)) → `neon-forge-floor`; az ipari zóna,
+a kristályos hegyvilág ([terrain-bg-04.jpg](./plan/images/terrain-bg-04.jpg)) → `crystal-rift-floor`,
+a vulkanikus zóna ([terrain-bg-03.jpg](./plan/images/terrain-bg-03.jpg)) → `magma-core-floor`.
 Az előkészítés aránytartó képkivágással, enyhe lágyítással, csökkentett
 telítettséggel és fényerővel készít 720×1152-es runtime frame-eket.
 A felső/alsó képrész 128 pixeles átkeverése és az azonos peremsor
@@ -331,7 +342,7 @@ A `terrain.props` a pályán engedélyezett dekorációk listája, a
 `terrain.structures` hat elemű padlóminta `terrain.decorations: "props"` esetén.
 A 2. pálya `"clouds"` módot használ: a két dekorációlista üres, így nem rajzolunk
 lebegő ládákat, platformokat, árnyékokat vagy neon padlókereteket.
-A [terrain-clouds-sprites-01.jpg](./plan/terrain-clouds-sprites-01.jpg) négy
+A [terrain-clouds-sprites-01.jpg](./plan/images/terrain-clouds-sprites-01.jpg) négy
 feliratmentes frame-jéből öt széles ködfoszlány (0,9 pixel/delta, alpha 0,10)
 úszik az alap felett, a folyó középső sávjában; fölöttük hat könnyebb felhő
 (4,6 pixel/delta, alpha 0,18) mozog. Mindkét réteg a hajók/lövedékek mögött
@@ -344,41 +355,57 @@ listáiból választ; az atlaszok és sprite-készletek továbbra is megosztotta
 
 ## Sprite-atlaszok
 
-A [src/assets/sprites](./src/assets/sprites) tizenhat RGBA PNG-atlaszt és hozzájuk
-PixiJS v8 `Spritesheet` JSON-leírókat tartalmaz. Az eredeti
-[ship_02.jpg](./plan/ship_02.jpg), [ships_sprite_01.jpg](./plan/ships_sprite_01.jpg)
-és [tereptargyak_effektek.jpg](./plan/tereptargyak_effektek.jpg), továbbá a
-[terrain-features-sprites.jpg](./plan/terrain-features-sprites.jpg) és
-[terrain-features-sprites-02.jpg](./plan/terrain-features-sprites-02.jpg) a `plan`-ben marad.
-A három háttér saját, átlátszatlan `floor` frame-et tartalmazó atlaszt használ;
-ezeket is a [prepare_sprites.py](./scripts/prepare_sprites.py) generálja.
+A [src/assets/sprites](./src/assets/sprites) célhoz kötött RGBA PNG-atlaszokat és
+hozzájuk PixiJS v8 `Spritesheet` JSON-leírókat tartalmaz. Az eredeti
+[ship_02.jpg](./plan/images/ship_02.jpg), [ships_sprite_01.jpg](./plan/images/ships_sprite_01.jpg)
+és [tereptargyak_effektek.jpg](./plan/images/tereptargyak_effektek.jpg), továbbá a
+[terrain-features-sprites.jpg](./plan/images/terrain-features-sprites.jpg) és
+[terrain-features-sprites-02.jpg](./plan/images/terrain-features-sprites-02.jpg) a `plan/images` alatt marad.
+A három háttér saját, átlátszatlan 720×1152-es `floor` textúrát használ, külön
+1024-es atlaszvászon nélkül; ezeket is a
+[prepare_sprites.py](./scripts/prepare_sprites.py) generálja. A Neon Forge
+`floor-light` csak előkészített opcionális textúra, jelenleg nincs betöltve
+runtime-ba a memóriaigény miatt.
+
+A Magma Core alapháttér is 720×1152-es, közvetlen floor textúra; a hatframe-es
+új `magma-core-fleet` atlasz hat szerepköre felülírja a régi `reactor-fleet`
+alapegységeit. A régi reactor-atlasz csak akkor töltődik be, ha a kampány
+`dart`/`winged`/`gunship` grafikai variánsait valóban használja.
 Betöltésük és saját frame-jeik felszabadítása a többi atlaszhoz hasonlóan történik,
 a megosztott PNG-források cache-ben maradnak.
 Az új ipari dekorációk forrása a
-[tereptargyak_sprite_01.jpg](./plan/tereptargyak_sprite_01.jpg); az öt kiválasztott
+[tereptargyak_sprite_01.jpg](./plan/images/tereptargyak_sprite_01.jpg); az öt kiválasztott
 elem és illeszkedő fénymaszkja külön atlaszt alkot, számozott képfeliratok nélkül.
 A második `terrain-features-sprites` kép teljes toronynézeteiből nem készül feltételezett irányanimáció:
 az északi fej külön, talp nélküli kivágást kapott, a forgáspontját áttetsző
 kitöltéssel a frame közepére igazítottuk. A talp külön platform-sprite.
 A kapu két oszlopa és sugara külön frame az első terepatlaszban.
-A [destroyed_gate_01.jpg](./plan/destroyed_gate_01.jpg) bal és jobb romja
-ugyanebbe az atlaszba kerül; a [destroyed_cannon_01.jpg](./plan/destroyed_cannon_01.jpg)
+A [destroyed_gate_01.jpg](./plan/images/destroyed_gate_01.jpg) bal és jobb romja
+ugyanebbe az atlaszba kerül; a [destroyed_cannon_01.jpg](./plan/images/destroyed_cannon_01.jpg)
 cián és vörös lövegromja külön atlaszt kap. A lövegrom a fej utolsó irányát követi,
 az erőd vörös, a többi flotta cián változatot használ.
 A sugár szélekig érő világos magját explicit maszk őrzi meg a fehér matte eltávolításakor.
-Az első három pálya új ellenfelei a [ship_03.jpg](./plan/ship_03.jpg),
-[ship_04.jpg](./plan/ship_04.jpg), [ship_05.jpg](./plan/ship_05.jpg),
-[ship_06.jpg](./plan/ship_06.jpg) és [ship_07.jpg](./plan/ship_07.jpg) tíz kiválasztott
-frame-jéből készülnek. A körgyűrűs Sentinel hét belső ablaka explicit átlátszó
+A Neon Forge flottát a hat frame-es `neon-forge-fleet` atlasz adja:
+`scout`, `fighter`, `heavy`, `bomber`, `neon_forge_boss`, `turret_head`.
+A második és harmadik pálya a [ship_04.jpg](./plan/images/ship_04.jpg),
+[ship_05.jpg](./plan/images/ship_05.jpg), [ship_06.jpg](./plan/images/ship_06.jpg)
+és [ship_07.jpg](./plan/images/ship_07.jpg) kiválasztott frame-jeiből készül.
+A körgyűrűs Sentinel hét belső ablaka explicit átlátszó
 kivágást kapott, a világos reaktormag megmarad. A vörös és zöld löveg fejét
 a talptól leválasztjuk, a forgáspont köré kitöltjük és északi irányba forgatjuk;
 a zöld hajók szintén a játékbeli irányhoz igazított frame-eket használnak.
 A többi új Sentinel és színváltozat egyelőre nem szerepel a runtime atlaszokban.
-A [ship_08.jpg](./plan/ship_08.jpg) felső jobb (`dart`), felső bal (`winged`)
+A [ship_08.jpg](./plan/images/ship_08.jpg) felső jobb (`dart`), felső bal (`winged`)
 és alsó bal (`gunship`) hajója külön atlaszban bővíti a harmadik pályát.
 A JSON-hullámok opcionális `variant` mezője csak a reaktorpályán használható:
 `dart` felderítőhöz, `winged` és `gunship` vadászhoz. A mező kizárólag a grafikát
 választja; a harci értékek, méretek, mozgás és jutalmak a meglévő típust követik.
+
+A Neon Forge fényatlasza mind a hat szerep saját light frame-jét tartalmazza,
+512×660-as kompakt csomagolással és körülbelül 1,29 MiB RGBA8 memóriával.
+Kizárólag megfelelő memóriajelzésű eszközön töltődik be.
+A bomber bombája külön `combat-weapon` atlaszból érkezik, és csak akkor töltődik,
+ha a validált kampány ténylegesen tartalmaz bomber hullámot.
 
 A [SpriteAssets](./src/game/SpriteAssets.ts) `Assets.load` után `Spritesheet.parse()`
 segítségével tölti be a frame-eket. A PNG-k Vite által hash-elt URL-jeit használja;
@@ -391,6 +418,10 @@ szkripttel reprodukálható. A fehér hátterű JPG-ből visszanyert áttetsző 
 az átfedő effektcsoportok nem szerepelnek önálló animációs képkockákként.
 A hajók kivágásából a szomszédos elemeket leválasztjuk. A külön szín-/fénymaszkok
 megőrzik a hajó neonszínezését és a terepfények eltolt fázisú pulzálását.
+Floor-generáláskor a `*-floor-light.png` fájl ugyanabban a 720×1152-es
+hasznos méretben készül el, a varrat pedig 40 soros átmenettel simul.
+Elkészült flottaatlaszhoz a pályaspecifikus light-atlasz képkockánkénti
+fényerő- és színküszöböt kap, hogy a vörös/narancs neon ne halványuljon ki.
 
 Python és Pillow csak az atlaszok újragenerálásához kell, a játék futtatásához nem:
 
@@ -408,11 +439,26 @@ python scripts\prepare_sprites.py ship_explosion_sprite_01 ship_explosion_sprite
 
 A romok atlaszai külön: `python scripts\prepare_sprites.py terrain-features-sprites destroyed_cannon_01`.
 
-A [ship_explosion_sprite_01.jpg](./plan/ship_explosion_sprite_01.jpg) hajókhoz,
-a [terrain_explosion_sprite_01.jpg](./plan/terrain_explosion_sprite_01.jpg)
-földi lövegekhez, a [ship_explosion_sprite_02.jpg](./plan/ship_explosion_sprite_02.jpg)
+A Neon Forge fényatlasz külön is újragenerálható:
+`python scripts\prepare_sprites.py neon-forge-fleet-light`.
+Minden ilyen `*-fleet-light` cél a vele azonos nevű alap-atlasz meglévő PNG- és
+JSON-fájlját használja, és a frame-koordinátákat, valamint a trim-metaadatokat
+változatlanul másolja át.
+Az első pályás floort és a fényatlaszt így lehet újragenerálni:
+
+```sh
+python scripts\prepare_sprites.py neon-forge-floor neon-forge-fleet-light
+```
+
+A `combat-weapon.png/.json` külső, kézzel készített kétframe-es atlasz
+(`bomber_bomb`, `magma_bomb`). A sprite-generátor csak a jelenlegi fájlokat
+ellenőrzi; automatikusan nem írja felül.
+
+A [ship_explosion_sprite_01.jpg](./plan/images/ship_explosion_sprite_01.jpg) hajókhoz,
+a [terrain_explosion_sprite_01.jpg](./plan/images/terrain_explosion_sprite_01.jpg)
+földi lövegekhez, a [ship_explosion_sprite_02.jpg](./plan/images/ship_explosion_sprite_02.jpg)
 energiakapu-oszlopok elektromos robbanásához használatos. A
-[ship_explosion_sprite_03.jpg](./plan/ship_explosion_sprite_03.jpg) zöldplazma-sorozata
+[ship_explosion_sprite_03.jpg](./plan/images/ship_explosion_sprite_03.jpg) zöldplazma-sorozata
 előkészített, de jelenleg nincs hozzá új fegyvermechanika bekapcsolva.
 A fekete matte és a rácsvonalak eltávolítása után mindegyik atlasz 16 középre
 igazított képkockát tartalmaz; egy képkocka négy deltaegységig látszik.
@@ -422,34 +468,31 @@ négyzetes lecsengéssel nullához tart, csökkentve a késői képkockák négy
 
 ## Harci látvány és fegyverek
 
-A [gameplay_02.jpg](./plan/gameplay_02.jpg) alapján a boss keskeny, szegmentált,
+A [gameplay_02.jpg](./plan/images/gameplay_02.jpg) alapján a boss keskeny, szegmentált,
 vörös életerősávot kapott cián műszaki kerettel és százalékos kijelzéssel.
 A boss alap-páncéléletereje 2200 / 3600 / 5000; ezen felül 25% pajzsot
 kap (alapértéken 550 / 900 / 1250), ugyanazzal a hajófüggő skálázással, regeneráció nélkül.
 A lövedék először a pajzsot sebzi, a fennmaradó sebzés a páncélra kerül.
-A saját hajó és a Sentinel körül két körcikk mutatja az állapotot:
-belül a festésszínű, illetve bossnál vörös páncél; kívül a cián pajzs.
-A körív hossza az adott maximális értékhez viszonyított százalékot követi,
-fényereje az állapottal arányosan csökken; nullánál az ív eltűnik.
 Az alsó HUD és a boss felső kijelzője külön szegmentált pajzs- és páncélsávot
-mutat százalékos feliratokkal. A felső általános HUD már nem ismétli a két
-nyers életerőértéket. A hajó és körcikkei a 90 pixeles alsó HUD fölött maradnak.
+mutat százalékos feliratokkal. Ezek az elsődleges állapotkijelzések; a hajók
+körül nincs külön teljes körív. A saját páncél a festésszínt, a boss páncélja
+vöröset, a pajzs ciánt használ.
 
 ### A HUD formázása
 
 A teljes játéktér-HUD stílusa külön [hud.css](./src/game/hud.css) fájlban
-módosítható: betűk, színek, panelek, szegmentált sávok, körcikkek és
+módosítható: betűk, színek, panelek, szegmentált sávok és
 szünet/levezetés feliratok. Például `--shield-color`, `--boss-armor-color`,
-`--hud-frame-color`, `--hud-background`, `--hud-font`, illetve
-`.hud-defense-sector` `stroke-width` értéke szabályozza a látványt.
+`--hud-frame-color`, `--hud-background`, `--hud-font` értéke szabályozza a látványt.
 A játékos `--armor-color` változóját a kiválasztott festés adja.
-A [GameHud](./src/game/GameHud.ts) imperatív HTML/SVG-réteget kezel,
+A [GameHud](./src/game/GameHud.ts) imperatív HTML-réteget kezel,
 a Pixi vászonnal együtt skálázva a 720 × 1280 virtuális térben.
-A körcikkek a játékciklusból követik a hajót, a szöveges/sávos HUD
-legfeljebb 10 Hz-cel és sebzéskor frissül; nincs kockánkénti React- vagy store-frissítés.
+A szöveges/sávos HUD legfeljebb 10 Hz-cel és sebzéskor frissül; nincs
+kockánkénti React- vagy store-frissítés.
 
-Elfogadott találatkor rövid, additív izzó burok jelenik meg: a saját hajón a festés
-színével, az ellenfeleken meleg narancsszínnel. A burok delta idővel halványul;
+Elfogadott találatkor rövid, a hajóformát követő additív glow jelenik meg.
+Pajzstalálat cián, páncéltalálat sárgás-narancs/vörös. A találati effekt a cél
+saját atlasztextúráját használja 4%-os felnagyítással, ezért nincs külön kör,
 szünetben megáll, újrahasznosításkor és pusztuláskor eltűnik.
 30% alatti páncéléleterőnél a háttér finoman vörösen pulzál (0,35 Hz);
 10% alatt gyorsabban (0,9 Hz). A sima pulzus legfeljebb 12%-os fedettségű,
@@ -471,9 +514,9 @@ amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások 
 
 | Pálya / készlet | Sentinel | Kis hajók és lövegek |
 | --- | --- | --- |
-| 1. Neonkapu / `harbor` | A `ship_03` bal oldali, széles vörös hajója: 5 lézeres legyező + 2 célzott nehéz plazma | `ship_03` felderítő és vadász: az eredeti lézer/plazma; az eredeti forgófejes flakágyú |
-| 2. Ibolya-vonal / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
-| 3. Smaragd-mag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
+| 1. Neonkohó / `harbor` | Új ipari `neon_forge_boss`: 5 lézeres legyező + 2 célzott nehéz plazma | Scout 56×62, fighter 72×78, heavy 92×98, bomber 96×78; az első három hagyományos fegyvermintát, a bomber poolozott célkövető bombát használ |
+| 2. Kristályhasadék / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
+| 3. Magmamag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;
@@ -481,11 +524,17 @@ a cikcakkos vadászok teljes hajóteste a játéktéren belül marad.
 Minden Sentinel két, egymástól független delta-idős újratöltést használ.
 A lövéshangok továbbra is fegyverhez kötöttek, a meglévő hangkészletből.
 
+A bomber bomba 0,8 másodperces előjelzése alatt a célkereszt a játékos aktuális
+pozícióját követi. Ezután a bomba 2,4 pixel/delta sebességgel, korlátozott
+fordulással továbbra is a játékost közelíti, miközben a függőleges sprite nem
+forog. Becsapódáskor egyszeri 30 alap-sebzést ad 55 pixeles sugárban, majd eltűnik;
+a bombázó pusztulása után is végigfut.
+
 Egy kis ellenség fegyvere az élettartama alatt nem változik; a boss két
 alapfegyvert használ. A pályaórát és a görgetést az egyszerű ágyúk nem lassítják.
 A földi ágyúk külön platformon állnak, fejüket delta idővel a hajó felé fordítják,
 és a cső irányában, annak végétől lőnek. A talp és árnyéka nem forog.
-A fej, talp, fénymaszk, árnyék és találati burok együtt hasznosul újra;
+A fej, talp, fénymaszk, árnyék és találati glow együtt hasznosul újra;
 a 37 pixeles ütközési sugár és 35 CR jutalom megmaradtak. Az új készletek
 csak a jóváhagyott mozgás- és fegyvermintákban térnek el; az életerők, pajzsok,
 ütközési méretek, jutalmak és hajófüggő/pályaelőrehaladási skálázás nem változtak.

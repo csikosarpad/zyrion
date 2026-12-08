@@ -1,7 +1,8 @@
 import { Container, Graphics, Sprite, TilingSprite, Texture, type Renderer } from 'pixi.js';
-import { HEIGHT, TERRAIN_SCROLL_SPEED, WIDTH } from './rules';
-import type { SpriteAssets, TerrainProp } from './SpriteAssets';
-import type { Level, TerrainStructureKind } from '../types/game-state';
+import { HEIGHT, TERRAIN_SCROLL_SPEED, WIDTH } from '@/game/rules';
+import type { SpriteAssets, TerrainProp } from '@/game/SpriteAssets';
+import type { Level, TerrainStructureKind } from '@/types/game-state';
+import { CORE_CONFIG } from '@/game/config/config';
 
 interface TerrainObject { body: Sprite; shadow: Sprite; light: Sprite; frame: Sprite; phase: number; lightStrength: number }
 interface Chunk { terrain: Container; lights: Container; props: TerrainObject[]; structures: TerrainObject[] }
@@ -30,13 +31,18 @@ export class Background extends Container {
     const accent = level.accent;
     this.assets = assets;
     this.accent = accent;
-    this.props = level.terrain.props.map(kind => assets.props[kind]);
+    this.props = level.terrain.props.map(kind => {
+      const texture = assets.props[kind];
+      if (!texture) throw new Error(`Missing level prop sprite: ${kind}`);
+      return texture;
+    });
     this.structureKinds = level.terrain.structures;
-    this.floor = new TilingSprite({ texture: assets.floors[level.terrain.floor], width: WIDTH, height: HEIGHT });
+    this.floor = new TilingSprite({ texture: assets.floor, width: WIDTH, height: HEIGHT });
     this.addChild(this.ground, this.air);
     this.ground.addChild(this.floor);
     const clouds = level.terrain.decorations === 'clouds';
     if (clouds) {
+      if (!assets.clouds) throw new Error('Missing level cloud sprites');
       this.air.addChild(this.createCloudLayer(assets.clouds.low, 5, true));
     } else {
       const frame = new Graphics().roundRect(2, 2, 156, 64, 8).stroke({ color: 0xffffff, width: 2 });
@@ -59,6 +65,7 @@ export class Background extends Container {
     }
     this.ground.addChild(this.lightLayer);
     if (clouds) {
+      if (!assets.clouds) throw new Error('Missing level cloud sprites');
       this.cloudSpeed = 4.6;
       this.air.addChild(this.createCloudLayer(assets.clouds.high, 6, false));
     } else {
@@ -172,6 +179,7 @@ export class Background extends Container {
       const kind = this.structureKinds[i];
       if (!object || !kind) throw new Error('Missing structural terrain sprite');
       const prop = this.assets.structures[kind];
+      if (!prop) throw new Error(`Missing level structure sprite: ${kind}`);
       object.body.texture = object.shadow.texture = prop.body;
       object.light.texture = prop.light;
       const arrows = kind === 'arrows';
@@ -206,7 +214,7 @@ export class Background extends Container {
 
   update(dt: number): void {
     this.floor.tilePosition.y = (this.floor.tilePosition.y + dt * TERRAIN_SCROLL_SPEED) % this.floor.texture.orig.height;
-    this.pulseTime = (this.pulseTime + dt / 60 * 1.4) % (Math.PI * 2);
+    this.pulseTime = (this.pulseTime + dt / CORE_CONFIG.timing.framesPerSecond * 1.4) % (Math.PI * 2);
     for (const light of this.lights) {
       light.light.alpha = light.lightStrength * (0.8 + 0.2 * Math.sin(this.pulseTime + light.phase));
     }

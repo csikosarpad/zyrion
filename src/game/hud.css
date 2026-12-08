@@ -22,15 +22,6 @@
 .hud-header-line { display: flex; justify-content: space-between; gap: 20px; line-height: 30px; }
 .hud-header-line--loadout { gap: 12px; }
 .hud-firepower { font-size: 16px; color: var(--hud-frame-color); white-space: nowrap; }
-.hud-sectors { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.hud-defense-sector {
-  fill: none;
-  stroke-width: 3;
-  stroke-opacity: calc(var(--status) * .8);
-}
-.hud-defense-sector--hull { stroke: var(--armor-color); }
-.hud-defense-sector--shield { stroke: var(--shield-color); }
-.hud-defense-sectors--boss { --armor-color: var(--boss-armor-color); }
 .hud-player-defense, .hud-boss-defense {
   position: absolute;
   width: 100%;

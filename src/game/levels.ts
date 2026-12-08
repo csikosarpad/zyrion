@@ -1,6 +1,6 @@
-import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '../types/game-state.ts';
-import { MAX_ENEMY_POOL_SIZE, WIDTH } from './rules.ts';
-import { enemyFleetKinds, enemyVariantKinds, type EnemyFleet } from '../types/enemy.ts';
+import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '@/types/game-state';
+import { MAX_ENEMY_POOL_SIZE, WIDTH } from '@/game/rules';
+import { enemyFleetKinds, enemyVariantKinds, type EnemyFleet } from '@/types/enemy';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -12,7 +12,8 @@ function isWave(value: unknown, fleet: EnemyFleet, duration: number): value is L
   if (!isRecord(value) || !isFiniteNumber(value.at) || value.at < 0 || value.at >= duration
     || !isFiniteNumber(value.count) || !Number.isInteger(value.count)
     || value.count < 1 || value.count > MAX_ENEMY_POOL_SIZE
-    || (value.kind !== 'scout' && value.kind !== 'fighter' && value.kind !== 'turret')) return false;
+    || (value.kind !== 'scout' && value.kind !== 'fighter' && value.kind !== 'heavy'
+      && value.kind !== 'bomber' && value.kind !== 'turret')) return false;
 
   const variant = value.variant;
   return variant === undefined || (fleet === 'reactor'

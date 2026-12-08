@@ -37,7 +37,7 @@ Sources: [weapon and scaling rules](../src/game/rules.ts),
 The current formula increases damage and firing frequency simultaneously.
 Keeping it unchanged would produce the following laser progression:
 
-| Maximum | Laser damage/s | Theoretical Emerald Core boss defeat time | Upgrade cost per weapon |
+| Maximum | Laser damage/s | Theoretical Magma Core boss defeat time | Upgrade cost per weapon |
 |---|---:|---:|---:|
 | MK.5 | 405 | 34.7 s | 1500 CR |
 | MK.6 | 514.3 | 27.3 s | 2250 CR |

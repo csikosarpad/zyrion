@@ -1,0 +1,275 @@
+import type { SpectralPattern } from '@/types/game-state';
+import type { EnemyFleet, EnemyKind } from '@/types/enemy';
+import type {
+  EnemyLoadout,
+  HostileWeapon,
+  HostileWeaponKind,
+  PlayerWeaponKind,
+  SecondaryWeapon,
+  SecondaryWeaponKind,
+} from '@/types/weapon';
+
+export interface EnemyProfile {
+  health: number;
+  width: number;
+  height: number;
+  speed: number;
+  radius: number;
+  reward: number;
+}
+
+interface CoreConfig {
+  viewport: { width: number; height: number };
+  timing: { framesPerSecond: number; maximumDeltaTime: number };
+  player: {
+    baseHealth: number;
+    armorStep: number;
+    baseShield: number;
+    generatorStep: number;
+    keyboardSpeed: number;
+    pointerSpeed: number;
+    movement: { left: number; rightInset: number; top: number; bottomInset: number };
+    collisionRadius: number;
+    shieldCooldown: number;
+    shieldRegenerationBase: number;
+    shieldRegenerationPerGenerator: number;
+    projectileInvulnerability: number;
+  };
+  terrain: { scrollSpeed: number };
+  pools: { enemies: number; projectiles: number; hostileBombs: number; explosions: number; playerSpecials: number; spectralWaves: number };
+  enemies: {
+    profiles: Record<EnemyKind, EnemyProfile>;
+    loadouts: Record<EnemyFleet, Record<EnemyKind, EnemyLoadout>>;
+    weapons: Record<HostileWeaponKind, HostileWeapon>;
+    spawn: { normalMargin: number; turretMargin: number; y: number; rowOffset: number };
+    scaling: {
+      baselineCapacity: number;
+      healthCap: number;
+      damageCap: number;
+      stageHealthGrowth: number;
+      stageDamageGrowth: number;
+      stageCooldownGrowth: number;
+      scoutFighterLevelHealth: number;
+      scoutFighterLevelDamage: number;
+      turretLevelHealth: number;
+    };
+    movement: {
+      heavyPeriod: number;
+      heavyAmplitude: number;
+      bomberPeriod: number;
+      bomberAmplitude: number;
+      fighterPeriod: number;
+      fighterAmplitude: number;
+      scoutPeriod: number;
+      scoutAmplitude: number;
+    };
+  };
+  weapons: {
+    prices: Record<PlayerWeaponKind, number>;
+    primary: {
+      baseDamage: Record<'plasma' | 'kinetic' | 'laser', number>;
+      speed: Record<'plasma' | 'kinetic' | 'laser', number>;
+      damagePerTier: number;
+      baseCooldown: number;
+      cooldownReductionPerTier: number;
+      doubleBarrels: number;
+      tripleBarrels: number;
+      tripleBarrelTier: number;
+    };
+    secondary: Record<SecondaryWeaponKind, SecondaryWeapon>;
+    secondaryDamagePerTier: number;
+    playerSpecial: {
+      waveStartRadius: number;
+      waveHalfWidth: number;
+      waveExpansionSpeed: number;
+      waveProjectileSweepRadius: number;
+      blastVisualDuration: number;
+      bombLaunchOffset: number;
+    };
+  };
+  upgrades: { defenseLimit: number; weaponLimit: number; basePrice: number };
+  gates: {
+    damagePerSecond: number;
+    poleHealth: number;
+    poleRadius: number;
+    reward: number;
+    periodicOff: number;
+    periodicWarning: number;
+    periodicDuration: number;
+    beamHalfHeight: number;
+  };
+  boss: {
+    phaseTwoThreshold: number;
+    phaseOneThreshold: number;
+    shieldFraction: number;
+    entryAge: number;
+    targetY: number;
+    approachSpeed: number;
+    chaseSpeed: number;
+    contactDamagePerSecond: number;
+    contactRadiusPadding: number;
+    initialCooldown: number;
+    minimumRageCooldown: number;
+    rageCooldownReduction: number;
+    movement: { left: number; rightInset: number; bottomInset: number };
+    spectral: {
+      warning: number;
+      cooldown: number;
+      speed: number;
+      damage: number;
+      halfWidth: number;
+      maximumRadius: number;
+      patterns: Record<EnemyFleet, readonly SpectralPattern[]>;
+    };
+  };
+  bomber: {
+    warning: number;
+    speed: number;
+    damage: number;
+    cooldown: number;
+    launchOffset: number;
+    steering: number;
+    maximumAge: number;
+    detonationRadius: number;
+  };
+  visuals: {
+    hitGlowDuration: number;
+    hitGlowAlpha: number;
+    hudRefresh: number;
+    dangerLowThreshold: number;
+    dangerCriticalThreshold: number;
+    dangerLowFrequency: number;
+    dangerCriticalFrequency: number;
+    dangerMaximumAlpha: number;
+    explosionFrameTime: number;
+  };
+}
+
+export const CORE_CONFIG = {
+  viewport: { width: 720, height: 1280 },
+  timing: { framesPerSecond: 60, maximumDeltaTime: 3 },
+  player: {
+    baseHealth: 100, armorStep: 30, baseShield: 60, generatorStep: 25,
+    keyboardSpeed: 7, pointerSpeed: 8,
+    movement: { left: 70, rightInset: 70, top: 165, bottomInset: 170 },
+    collisionRadius: 20, shieldCooldown: 180,
+    shieldRegenerationBase: 0.06, shieldRegenerationPerGenerator: 0.03,
+    projectileInvulnerability: 35,
+  },
+  terrain: { scrollSpeed: 1.3 },
+  pools: { enemies: 40, projectiles: 320, hostileBombs: 24, explosions: 48, playerSpecials: 4, spectralWaves: 4 },
+  enemies: {
+    profiles: {
+      scout: { health: 12, width: 56, height: 62, speed: 3.5, radius: 24, reward: 10 },
+      fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },
+      heavy: { health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25 },
+      bomber: { health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30 },
+      turret: { health: 90, width: 76, height: 85, speed: 1.3, radius: 37, reward: 35 },
+      boss: { health: 0, width: 210, height: 228, speed: 2, radius: 65, reward: 150 },
+    },
+    loadouts: {
+      harbor: {
+        scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasma', secondary: null },
+        heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasma', secondary: null },
+        turret: { primary: 'flak', secondary: null }, boss: { primary: 'bossFan', secondary: 'bossCannon' },
+      },
+      fortress: {
+        scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
+        heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasmaSpread', secondary: null },
+        turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'laserRing', secondary: 'tripleCannon' },
+      },
+      reactor: {
+        scout: { primary: 'greenLaser', secondary: null }, fighter: { primary: 'greenLaser', secondary: null },
+        heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'greenLaser', secondary: null },
+        turret: { primary: 'reactorPlasma', secondary: null }, boss: { primary: 'reactorFan', secondary: 'wideCannon' },
+      },
+      antarctic: {
+        scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
+        heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'plasma', secondary: null },
+        turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'bossFan', secondary: 'wideCannon' },
+      },
+    },
+    weapons: {
+      laser: { pattern: 'aimed', projectile: 'laser', damage: 12, cooldown: 150, speed: 4.5, shots: 1, spread: 0, sound: 'enemyLaser' },
+      plasma: { pattern: 'aimed', projectile: 'plasma', damage: 16, cooldown: 180, speed: 3.6, shots: 1, spread: 0, sound: 'enemyPlasma' },
+      bossFan: { pattern: 'aimed', projectile: 'laser', damage: 18, cooldown: 65, speed: 4.5, shots: 5, spread: 0.22, sound: 'bossLaser' },
+      bossCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 140, speed: 3.2, shots: 2, spread: 0.18, sound: 'bossCannon' },
+      flak: { pattern: 'aimed', projectile: 'turretBolt', damage: 14, cooldown: 120, speed: 7.6, shots: 1, spread: 0, sound: 'turretCannon' },
+      plasmaSpread: { pattern: 'aimed', projectile: 'plasma', damage: 14, cooldown: 240, speed: 3.6, shots: 3, spread: 0.2, sound: 'enemyPlasma' },
+      doubleFlak: { pattern: 'aimed', projectile: 'turretBolt', damage: 14, cooldown: 150, speed: 7.6, shots: 2, spread: 0, sound: 'turretCannon' },
+      laserRing: { pattern: 'radial', projectile: 'laser', damage: 18, cooldown: 110, speed: 3.8, shots: 8, spread: 0, sound: 'bossLaser' },
+      tripleCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 200, speed: 3.2, shots: 3, spread: 0.16, sound: 'bossCannon' },
+      greenLaser: { pattern: 'aimed', projectile: 'greenLaser', damage: 14, cooldown: 135, speed: 5.4, shots: 1, spread: 0, sound: 'enemyLaser' },
+      reactorFan: { pattern: 'aimed', projectile: 'greenLaser', damage: 18, cooldown: 90, speed: 5, shots: 3, spread: 0.12, sound: 'bossLaser' },
+      wideCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 220, speed: 2.8, shots: 5, spread: 0.24, sound: 'bossCannon' },
+      reactorPlasma: { pattern: 'aimed', projectile: 'turretBolt', damage: 16, cooldown: 240, speed: 7.6, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
+      bossAssault: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 180, speed: 3.8, shots: 3, spread: 0.18, sound: 'turretCannon' },
+    },
+    spawn: { normalMargin: 70, turretMargin: 150, y: -60, rowOffset: 65 },
+    scaling: {
+      baselineCapacity: 160, healthCap: 2.25, damageCap: 1.5,
+      stageHealthGrowth: 1.2, stageDamageGrowth: 0.4, stageCooldownGrowth: 0.25,
+      scoutFighterLevelHealth: 6, scoutFighterLevelDamage: 0.15, turretLevelHealth: 30,
+    },
+    movement: {
+      heavyPeriod: 58, heavyAmplitude: 18, bomberPeriod: 52, bomberAmplitude: 10,
+      fighterPeriod: 35, fighterAmplitude: 96, scoutPeriod: 40, scoutAmplitude: 28,
+    },
+  },
+  weapons: {
+    prices: { plasma: 0, kinetic: 300, laser: 450, energyWave: 500, bomb: 750 },
+    primary: {
+      baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
+      speed: { plasma: 17, kinetic: 20, laser: 24 },
+      damagePerTier: 2, baseCooldown: 12, cooldownReductionPerTier: 1,
+      doubleBarrels: 2, tripleBarrels: 3, tripleBarrelTier: 2,
+    },
+    secondary: {
+      energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },
+      bomb: { damage: 80, cooldown: 480, range: 220, delay: 36, sound: 'bossCannon' },
+    },
+    secondaryDamagePerTier: 0.25,
+    playerSpecial: {
+      waveStartRadius: 55, waveHalfWidth: 55, waveExpansionSpeed: 8,
+      waveProjectileSweepRadius: 6,
+      blastVisualDuration: 30, bombLaunchOffset: 180,
+    },
+  },
+  upgrades: { defenseLimit: 4, weaponLimit: 5, basePrice: 150 },
+  gates: {
+    damagePerSecond: 90, poleHealth: 150, poleRadius: 37, reward: 35,
+    periodicOff: 3, periodicWarning: 1, periodicDuration: 6, beamHalfHeight: 26,
+  },
+  boss: {
+    phaseTwoThreshold: 0.3, phaseOneThreshold: 0.5, shieldFraction: 0.25,
+    entryAge: 180, targetY: 255, approachSpeed: 2, chaseSpeed: 3,
+    contactDamagePerSecond: 90, contactRadiusPadding: 20,
+    initialCooldown: 75, minimumRageCooldown: 25, rageCooldownReduction: 30,
+    movement: { left: 137, rightInset: 137, bottomInset: 230 },
+    spectral: {
+      warning: 48, cooldown: 180, speed: 6, damage: 35, halfWidth: 1 / 64, maximumRadius: 1600,
+      patterns: {
+        harbor: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: 0, delay: 0 }],
+        fortress: [{ gapCount: 6, gapWidth: Math.PI / 9, rotationSpeed: Math.PI / 360, delay: 0 }],
+        reactor: [
+          { gapCount: 4, gapWidth: Math.PI / 6, rotationSpeed: 0, delay: 0 },
+          { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: 0, delay: 36 },
+        ],
+        antarctic: [
+          { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: Math.PI / 360, delay: 0 },
+          { gapCount: 8, gapWidth: Math.PI / 12, rotationSpeed: -Math.PI / 360, delay: 36 },
+        ],
+      },
+    },
+  },
+  bomber: {
+    warning: 48, speed: 3.4, damage: 30, cooldown: 70, launchOffset: 35,
+    steering: 0.09, maximumAge: 240, detonationRadius: 75,
+  },
+  visuals: {
+    hitGlowDuration: 8, hitGlowAlpha: 0.72, hudRefresh: 6,
+    dangerLowThreshold: 0.3, dangerCriticalThreshold: 0.1,
+    dangerLowFrequency: 0.35, dangerCriticalFrequency: 0.9, dangerMaximumAlpha: 0.12,
+    explosionFrameTime: 4,
+  },
+} as const satisfies CoreConfig;

@@ -1,4 +1,4 @@
-import type { Translations } from './hu.ts';
+import type { Translations } from '@/locales/hu';
 
 const en: Translations = {
   home: 'Zyrion home', program: 'STARFIGHTER PROGRAM / 01',
@@ -15,7 +15,7 @@ const en: Translations = {
   primaryWeapon: 'PRIMARY', secondaryWeapon: 'SECONDARY', kinetic: 'KINETIC', laser: 'LASER',
   energyWave: 'ENERGY WAVE', bomb: 'BOMB', noWeapon: 'NONE', ready: 'READY',
   weaponNotOwned: 'You have not purchased this weapon.', weaponOwned: 'You already own this weapon.',
-  bombControls: 'bomb',
+  bombControls: 'bomb', waveDirection: 'energy wave direction: sideways / 45° forward',
   cyan: 'Cyan', violet: 'Violet', gold: 'Gold', skinLabel: '{color} paint', skinCost: ', 100 credits',
   select: 'Select', controls: 'CONTROLS', arrows: 'arrows', movement: 'move', shooting: 'fire',
   pause: 'pause', pointerControls: 'Touch / drag · move and fire; separate bomb button',
@@ -27,7 +27,7 @@ const en: Translations = {
   launchFailed: 'Launch failed.', victory: 'Mission complete.', defeat: 'Ship lost.',
   result: 'Score: {score}. Earned credits are retained.', backHangar: 'BACK TO HANGAR',
   assault: 'VERTICAL ASSAULT', abortMission: 'ABORT MISSION',
-  canvasLabel: 'Zyrion game area. Move: WASD or arrows; fire and energy wave: CTRL; bomb: space.',
+  canvasLabel: 'Zyrion game area. Move: WASD or arrows; fire and energy wave: CTRL; bomb: space; wave direction: T or V.',
   paused: 'PAUSED\nP / ESC to resume', score: 'SCORE', shield: 'SHIELD', hull: 'ARMOR',
   plasma: 'PLASMA', boss: 'BOSS FIGHT', bossCountdown: 'BOSS', bossDestroyed: 'SENTINEL DESTROYED',
   shipDestroyed: 'SHIP DESTROYED',

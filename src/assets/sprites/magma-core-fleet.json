@@ -1,0 +1,134 @@
+{
+  "frames": {
+    "scout": {
+      "frame": {
+        "x": 24,
+        "y": 24,
+        "w": 38,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 144,
+        "h": 160
+      },
+      "spriteSourceSize": {
+        "x": 53,
+        "y": 14,
+        "w": 38,
+        "h": 132
+      }
+    },
+    "fighter": {
+      "frame": {
+        "x": 86,
+        "y": 24,
+        "w": 148,
+        "h": 145
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 176,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 23,
+        "w": 148,
+        "h": 145
+      }
+    },
+    "heavy": {
+      "frame": {
+        "x": 258,
+        "y": 24,
+        "w": 196,
+        "h": 192
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 224,
+        "h": 224
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 16,
+        "w": 196,
+        "h": 192
+      }
+    },
+    "turret_head": {
+      "frame": {
+        "x": 478,
+        "y": 24,
+        "w": 128,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 192,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 32,
+        "y": 14,
+        "w": 128,
+        "h": 164
+      }
+    },
+    "bomber": {
+      "frame": {
+        "x": 630,
+        "y": 24,
+        "w": 188,
+        "h": 139
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 216,
+        "h": 176
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 18,
+        "w": 188,
+        "h": 139
+      }
+    },
+    "magma_core_boss": {
+      "frame": {
+        "x": 24,
+        "y": 240,
+        "w": 484,
+        "h": 354
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 79,
+        "w": 484,
+        "h": 354
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "magma-core-fleet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 618
+    },
+    "scale": "1"
+  }
+}

@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import { loadLevelCatalog } from './game/levels';
-import { normalizeLanguage, text, type Language } from './i18n';
+import { loadLevelCatalog } from '@/game/levels';
+import { normalizeLanguage, text, type Language } from '@/i18n';
 import './style.css';
 
 const root = document.getElementById('root');
@@ -12,7 +12,7 @@ async function start(): Promise<void> {
   try {
     await loadLevelCatalog(`${import.meta.env.BASE_URL}levels.json`);
     loadingLevels = false;
-    const { App } = await import('./App');
+    const { App } = await import('@/App');
     appRoot.render(<App />);
   } catch (error) {
     console.error('Zyrion startup failed', error);

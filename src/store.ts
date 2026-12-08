@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import type { Progress, RunResult, Skin, Upgrade } from './types/game-state.ts';
-import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from './game/rules.ts';
-import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from './types/weapon.ts';
-import { GameRuleError, normalizeLanguage, type Language, type TextKey } from './i18n.ts';
-import { levels } from './game/levels.ts';
+import type { Progress, RunResult, Skin, Upgrade } from '@/types/game-state';
+import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
+import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
+import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
+import { levels } from '@/game/levels';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
@@ -16,8 +16,8 @@ const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 
 function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
-    && 'unlockedLevel' in value && Number.isInteger(value.unlockedLevel)
-    && Number(value.unlockedLevel) >= 1 && Number(value.unlockedLevel) <= levels.length
+    && 'unlockedLevel' in value && Number.isSafeInteger(value.unlockedLevel)
+    && Number(value.unlockedLevel) >= 1
     && ['armor', 'generator'].every(key => {
       const tier = Reflect.get(value, key);
       return Number.isInteger(tier) && tier >= 0 && tier <= MAX_UPGRADE;
@@ -71,7 +71,8 @@ function load(): { progress: Progress; error: TextKey | null } {
       throw new Error('Saved upgrades belong to an unowned weapon.');
     }
     return { progress: {
-      credits: restored.credits, unlockedLevel: restored.unlockedLevel, armor: restored.armor, generator: restored.generator,
+      credits: restored.credits, unlockedLevel: Math.min(restored.unlockedLevel, levels.length),
+      armor: restored.armor, generator: restored.generator,
       skins: restored.skins, skin: restored.skin, primaryWeapon: restored.primaryWeapon,
       secondaryWeapon: restored.secondaryWeapon, ownedWeapons: restored.ownedWeapons, weaponTiers,
     }, error: null };

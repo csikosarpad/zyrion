@@ -1,12 +1,14 @@
 export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
 export type Skin = 'cyan' | 'violet' | 'gold';
 export type Upgrade = 'weapon' | 'secondaryWeapon' | 'armor' | 'generator';
-export const terrainFloorKinds = ['industrial', 'ice', 'lava'] as const;
+export const terrainFloorKinds = ['industrial', 'crystalline', 'volcanic', 'antarctic'] as const;
 export type TerrainFloorKind = (typeof terrainFloorKinds)[number];
 
 export const terrainPropKinds = [
   'crate_small', 'crate_medium', 'crate_stack', 'crate_large', 'generator', 'radar_left',
   'bunker', 'platform', 'cargo_crate', 'cooling_tower', 'tank_cluster', 'solar_array', 'pipe_platform',
+  'ice_rock', 'ice_cluster', 'ice_spire', 'snow_bank', 'ice_arch', 'research_station',
+  'camp_tent', 'communications', 'solar_station', 'cargo_containers', 'ice_barrier',
 ] as const;
 export type TerrainPropKind = (typeof terrainPropKinds)[number];
 export const terrainStructureKinds = ['platform', 'ventRound', 'ventSquare', 'panel', 'arrows'] as const;
@@ -34,7 +36,7 @@ export interface RunResult {
 export interface Wave {
   at: number;
   count: number;
-  kind: 'scout' | 'fighter' | 'turret';
+  kind: 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret';
   variant?: EnemyVariant;
 }
 
@@ -115,6 +117,6 @@ export interface Level {
   waves: Wave[];
   gates: EnergyGateWave[];
 }
-import type { EnemyFleet, EnemyVariant } from './enemy';
-import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WeaponTiers } from './weapon';
+import type { EnemyFleet, EnemyVariant } from '@/types/enemy';
+import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WeaponTiers } from '@/types/weapon';
 

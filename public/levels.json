@@ -1,122 +1,652 @@
 [
-  {
-    "id": 1,
-    "name": { "hu": "Neonkapu", "en": "Neon Gate", "de": "Neontor" },
-    "biome": { "hu": "ORBITÁLIS IPARI ZÓNA", "en": "ORBITAL INDUSTRIAL ZONE", "de": "ORBITALE INDUSTRIEZONE" },
-    "accent": 3594730,
-    "backgroundColor": "#091422",
-    "fleet": "harbor",
-    "terrain": {
-      "floor": "industrial",
-      "decorations": "props",
-      "props": ["crate_small", "crate_medium", "crate_large", "cargo_crate", "radar_left", "platform", "solar_array"],
-      "structures": ["arrows", "panel", "ventSquare", "arrows", "panel", "ventSquare"]
+    {
+        "id": 1,
+        "name": {
+            "hu": "Neonkohó",
+            "en": "Neon Forge",
+            "de": "Neonwerk"
+        },
+        "biome": {
+            "hu": "ORBITÁLIS IPARI ZÓNA",
+            "en": "ORBITAL INDUSTRIAL ZONE",
+            "de": "ORBITALE INDUSTRIEZONE"
+        },
+        "accent": 3594730,
+        "backgroundColor": "#091422",
+        "fleet": "harbor",
+        "terrain": {
+            "floor": "industrial",
+            "decorations": "props",
+            "props": [
+                "crate_small",
+                "crate_medium",
+                "crate_large",
+                "cargo_crate",
+                "radar_left",
+                "platform",
+                "solar_array"
+            ],
+            "structures": [
+                "arrows",
+                "panel",
+                "ventSquare",
+                "arrows",
+                "panel",
+                "ventSquare"
+            ]
+        },
+        "duration": 60,
+        "bossHealth": 2200,
+        "gates": [
+            {
+                "at": 7,
+                "left": 65,
+                "right": 425,
+                "mode": "constant"
+            },
+            {
+                "at": 23,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            },
+            {
+                "at": 40,
+                "left": 295,
+                "right": 655,
+                "mode": "constant"
+            }
+        ],
+        "waves": [
+            {
+                "at": 1,
+                "count": 4,
+                "kind": "scout"
+            },
+            {
+                "at": 5,
+                "count": 5,
+                "kind": "scout"
+            },
+            {
+                "at": 10,
+                "count": 3,
+                "kind": "fighter"
+            },
+            {
+                "at": 13,
+                "count": 1,
+                "kind": "bomber"
+            },
+            {
+                "at": 15,
+                "count": 6,
+                "kind": "scout"
+            },
+            {
+                "at": 19,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 23,
+                "count": 3,
+                "kind": "fighter"
+            },
+            {
+                "at": 25,
+                "count": 2,
+                "kind": "heavy"
+            },
+            {
+                "at": 27,
+                "count": 6,
+                "kind": "scout"
+            },
+            {
+                "at": 32,
+                "count": 4,
+                "kind": "fighter"
+            },
+            {
+                "at": 34,
+                "count": 1,
+                "kind": "bomber"
+            },
+            {
+                "at": 37,
+                "count": 5,
+                "kind": "scout"
+            },
+            {
+                "at": 41,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 45,
+                "count": 3,
+                "kind": "fighter"
+            },
+            {
+                "at": 48,
+                "count": 2,
+                "kind": "heavy"
+            },
+            {
+                "at": 50,
+                "count": 6,
+                "kind": "scout"
+            },
+            {
+                "at": 55,
+                "count": 4,
+                "kind": "fighter"
+            },
+            {
+                "at": 57,
+                "count": 1,
+                "kind": "bomber"
+            }
+        ]
     },
-    "duration": 90,
-    "bossHealth": 2200,
-    "gates": [
-      { "at": 10, "left": 65, "right": 425, "mode": "constant" },
-      { "at": 35, "left": 32, "right": 688, "mode": "periodic" },
-      { "at": 60, "left": 295, "right": 655, "mode": "constant" }
-    ],
-    "waves": [
-      { "at": 1, "count": 4, "kind": "scout" },
-      { "at": 8, "count": 5, "kind": "scout" },
-      { "at": 15, "count": 3, "kind": "fighter" },
-      { "at": 22, "count": 6, "kind": "scout" },
-      { "at": 28, "count": 2, "kind": "turret" },
-      { "at": 34, "count": 4, "kind": "fighter" },
-      { "at": 41, "count": 6, "kind": "scout" },
-      { "at": 48, "count": 5, "kind": "fighter" },
-      { "at": 55, "count": 5, "kind": "scout" },
-      { "at": 62, "count": 2, "kind": "turret" },
-      { "at": 68, "count": 4, "kind": "fighter" },
-      { "at": 75, "count": 6, "kind": "scout" },
-      { "at": 82, "count": 5, "kind": "fighter" }
-    ]
-  },
-  {
-    "id": 2,
-    "name": { "hu": "Ibolya-vonal", "en": "Violet Line", "de": "Violette Linie" },
-    "biome": { "hu": "MÉLYŰRI ERŐD", "en": "DEEP SPACE FORTRESS", "de": "FESTUNG IM TIEFEN WELTRAUM" },
-    "accent": 11760895,
-    "backgroundColor": "#160f24",
-    "fleet": "fortress",
-    "terrain": {
-      "floor": "ice",
-      "decorations": "clouds",
-      "props": [],
-      "structures": []
+    {
+        "id": 2,
+        "name": {
+            "hu": "Kristályhasadék",
+            "en": "Crystal Rift",
+            "de": "Kristallkluft"
+        },
+        "biome": {
+            "hu": "KRISTÁLYOS HEGYVILÁG",
+            "en": "CRYSTALLINE MOUNTAIN WORLD",
+            "de": "KRISTALLINE GEBIRGSWELT"
+        },
+        "accent": 11760895,
+        "backgroundColor": "#160f24",
+        "fleet": "fortress",
+        "terrain": {
+            "floor": "crystalline",
+            "decorations": "clouds",
+            "props": [],
+            "structures": []
+        },
+        "duration": 90,
+        "bossHealth": 3600,
+        "gates": [
+            {
+                "at": 11,
+                "left": 295,
+                "right": 655,
+                "mode": "constant"
+            },
+            {
+                "at": 30,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            },
+            {
+                "at": 52,
+                "left": 65,
+                "right": 425,
+                "mode": "constant"
+            },
+            {
+                "at": 71,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            }
+        ],
+        "waves": [
+            {
+                "at": 1,
+                "count": 5,
+                "kind": "fighter"
+            },
+            {
+                "at": 6,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 11,
+                "count": 5,
+                "kind": "fighter"
+            },
+            {
+                "at": 16,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 20,
+                "count": 1,
+                "kind": "bomber"
+            },
+            {
+                "at": 22,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 27,
+                "count": 6,
+                "kind": "fighter"
+            },
+            {
+                "at": 33,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 36,
+                "count": 2,
+                "kind": "heavy"
+            },
+            {
+                "at": 39,
+                "count": 6,
+                "kind": "fighter"
+            },
+            {
+                "at": 45,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 51,
+                "count": 6,
+                "kind": "fighter"
+            },
+            {
+                "at": 57,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 60,
+                "count": 1,
+                "kind": "bomber"
+            },
+            {
+                "at": 63,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 68,
+                "count": 6,
+                "kind": "fighter"
+            },
+            {
+                "at": 74,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 80,
+                "count": 6,
+                "kind": "fighter"
+            },
+            {
+                "at": 82,
+                "count": 2,
+                "kind": "heavy"
+            },
+            {
+                "at": 86,
+                "count": 7,
+                "kind": "scout"
+            }
+        ]
     },
-    "duration": 120,
-    "bossHealth": 3600,
-    "gates": [
-      { "at": 15, "left": 295, "right": 655, "mode": "constant" },
-      { "at": 40, "left": 32, "right": 688, "mode": "periodic" },
-      { "at": 70, "left": 65, "right": 425, "mode": "constant" },
-      { "at": 95, "left": 32, "right": 688, "mode": "periodic" }
-    ],
-    "waves": [
-      { "at": 1, "count": 5, "kind": "fighter" },
-      { "at": 8, "count": 7, "kind": "scout" },
-      { "at": 15, "count": 5, "kind": "fighter" },
-      { "at": 22, "count": 7, "kind": "scout" },
-      { "at": 30, "count": 2, "kind": "turret" },
-      { "at": 36, "count": 6, "kind": "fighter" },
-      { "at": 44, "count": 7, "kind": "scout" },
-      { "at": 52, "count": 6, "kind": "fighter" },
-      { "at": 60, "count": 7, "kind": "scout" },
-      { "at": 68, "count": 6, "kind": "fighter" },
-      { "at": 76, "count": 7, "kind": "scout" },
-      { "at": 84, "count": 2, "kind": "turret" },
-      { "at": 90, "count": 6, "kind": "fighter" },
-      { "at": 98, "count": 7, "kind": "scout" },
-      { "at": 106, "count": 6, "kind": "fighter" },
-      { "at": 114, "count": 7, "kind": "scout" }
-    ]
-  },
-  {
-    "id": 3,
-    "name": { "hu": "Smaragd-mag", "en": "Emerald Core", "de": "Smaragdkern" },
-    "biome": { "hu": "REAKTORKOMPLEXUM", "en": "REACTOR COMPLEX", "de": "REAKTORKOMPLEX" },
-    "accent": 5559981,
-    "backgroundColor": "#0b1c19",
-    "fleet": "reactor",
-    "terrain": {
-      "floor": "lava",
-      "decorations": "props",
-      "props": ["generator", "cooling_tower", "tank_cluster", "pipe_platform", "cargo_crate"],
-      "structures": ["arrows", "ventSquare", "ventRound", "arrows", "ventSquare", "ventRound"]
+    {
+        "id": 3,
+        "name": {
+            "hu": "Magmamag",
+            "en": "Magma Core",
+            "de": "Magmakern"
+        },
+        "biome": {
+            "hu": "VULKANIKUS REAKTORKOMPLEXUM",
+            "en": "VOLCANIC REACTOR COMPLEX",
+            "de": "VULKANISCHER REAKTORKOMPLEX"
+        },
+        "accent": 5559981,
+        "backgroundColor": "#0b1c19",
+        "fleet": "reactor",
+        "terrain": {
+            "floor": "volcanic",
+            "decorations": "props",
+            "props": [
+                "generator",
+                "cooling_tower",
+                "tank_cluster",
+                "pipe_platform",
+                "cargo_crate"
+            ],
+            "structures": [
+                "arrows",
+                "ventSquare",
+                "ventRound",
+                "arrows",
+                "ventSquare",
+                "ventRound"
+            ]
+        },
+        "duration": 120,
+        "bossHealth": 5000,
+        "gates": [
+            {
+                "at": 10,
+                "left": 65,
+                "right": 425,
+                "mode": "constant"
+            },
+            {
+                "at": 30,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            },
+            {
+                "at": 52,
+                "left": 295,
+                "right": 655,
+                "mode": "constant"
+            },
+            {
+                "at": 72,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            },
+            {
+                "at": 96,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            }
+        ],
+        "waves": [
+            {
+                "at": 1,
+                "count": 6,
+                "kind": "scout"
+            },
+            {
+                "at": 6,
+                "count": 6,
+                "kind": "fighter"
+            },
+            {
+                "at": 13,
+                "count": 8,
+                "kind": "scout"
+            },
+            {
+                "at": 19,
+                "count": 7,
+                "kind": "fighter"
+            },
+            {
+                "at": 26,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 31,
+                "count": 7,
+                "kind": "fighter"
+            },
+            {
+                "at": 37,
+                "count": 8,
+                "kind": "scout"
+            },
+            {
+                "at": 43,
+                "count": 7,
+                "kind": "fighter"
+            },
+            {
+                "at": 50,
+                "count": 9,
+                "kind": "scout"
+            },
+            {
+                "at": 56,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 62,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 69,
+                "count": 9,
+                "kind": "scout"
+            },
+            {
+                "at": 75,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 82,
+                "count": 9,
+                "kind": "scout"
+            },
+            {
+                "at": 88,
+                "count": 2,
+                "kind": "turret"
+            },
+            {
+                "at": 94,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 101,
+                "count": 9,
+                "kind": "scout"
+            },
+            {
+                "at": 107,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 114,
+                "count": 8,
+                "kind": "fighter"
+            }
+        ]
     },
-    "duration": 150,
-    "bossHealth": 5000,
-    "gates": [
-      { "at": 12, "left": 65, "right": 425, "mode": "constant" },
-      { "at": 37, "left": 32, "right": 688, "mode": "periodic" },
-      { "at": 65, "left": 295, "right": 655, "mode": "constant" },
-      { "at": 90, "left": 32, "right": 688, "mode": "periodic" },
-      { "at": 120, "left": 32, "right": 688, "mode": "periodic" }
-    ],
-    "waves": [
-      { "at": 1, "count": 6, "kind": "scout", "variant": "dart" },
-      { "at": 8, "count": 6, "kind": "fighter", "variant": "winged" },
-      { "at": 16, "count": 8, "kind": "scout" },
-      { "at": 24, "count": 7, "kind": "fighter", "variant": "gunship" },
-      { "at": 32, "count": 2, "kind": "turret" },
-      { "at": 39, "count": 7, "kind": "fighter", "variant": "winged" },
-      { "at": 46, "count": 8, "kind": "scout", "variant": "dart" },
-      { "at": 54, "count": 7, "kind": "fighter", "variant": "gunship" },
-      { "at": 62, "count": 9, "kind": "scout" },
-      { "at": 70, "count": 2, "kind": "turret" },
-      { "at": 78, "count": 8, "kind": "fighter", "variant": "winged" },
-      { "at": 86, "count": 9, "kind": "scout", "variant": "dart" },
-      { "at": 94, "count": 8, "kind": "fighter", "variant": "gunship" },
-      { "at": 102, "count": 9, "kind": "scout" },
-      { "at": 110, "count": 2, "kind": "turret" },
-      { "at": 118, "count": 8, "kind": "fighter", "variant": "winged" },
-      { "at": 126, "count": 9, "kind": "scout", "variant": "dart" },
-      { "at": 134, "count": 8, "kind": "fighter", "variant": "gunship" },
-      { "at": 142, "count": 8, "kind": "fighter", "variant": "winged" }
-    ]
-  }
+    {
+        "id": 4,
+        "name": {
+            "hu": "Sarkvidéki Front",
+            "en": "Polar Front",
+            "de": "Polarfront"
+        },
+        "biome": {
+            "hu": "ANTARKTISZI KUTATÓBÁZIS",
+            "en": "ANTARCTIC RESEARCH BASE",
+            "de": "ANTARKTISCHE FORSCHUNGSBASIS"
+        },
+        "accent": 12189799,
+        "backgroundColor": "#10232c",
+        "fleet": "antarctic",
+        "terrain": {
+            "floor": "antarctic",
+            "decorations": "props",
+            "props": [
+                "ice_rock",
+                "ice_cluster",
+                "ice_spire",
+                "snow_bank",
+                "research_station",
+                "camp_tent",
+                "communications",
+                "solar_station",
+                "cargo_containers",
+                "ice_barrier"
+            ],
+            "structures": [
+                "arrows",
+                "platform",
+                "ventRound",
+                "arrows",
+                "ventSquare",
+                "panel"
+            ]
+        },
+        "duration": 150,
+        "bossHealth": 6500,
+        "gates": [
+            {
+                "at": 12,
+                "left": 295,
+                "right": 655,
+                "mode": "constant"
+            },
+            {
+                "at": 36,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            },
+            {
+                "at": 65,
+                "left": 65,
+                "right": 425,
+                "mode": "constant"
+            },
+            {
+                "at": 92,
+                "left": 32,
+                "right": 688,
+                "mode": "periodic"
+            },
+            {
+                "at": 123,
+                "left": 295,
+                "right": 655,
+                "mode": "constant"
+            }
+        ],
+        "waves": [
+            {
+                "at": 1,
+                "count": 7,
+                "kind": "scout"
+            },
+            {
+                "at": 8,
+                "count": 7,
+                "kind": "fighter"
+            },
+            {
+                "at": 15,
+                "count": 9,
+                "kind": "scout"
+            },
+            {
+                "at": 22,
+                "count": 2,
+                "kind": "bomber"
+            },
+            {
+                "at": 29,
+                "count": 3,
+                "kind": "turret"
+            },
+            {
+                "at": 37,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 44,
+                "count": 3,
+                "kind": "heavy"
+            },
+            {
+                "at": 52,
+                "count": 10,
+                "kind": "scout"
+            },
+            {
+                "at": 59,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 67,
+                "count": 2,
+                "kind": "bomber"
+            },
+            {
+                "at": 74,
+                "count": 3,
+                "kind": "turret"
+            },
+            {
+                "at": 82,
+                "count": 10,
+                "kind": "scout"
+            },
+            {
+                "at": 89,
+                "count": 9,
+                "kind": "fighter"
+            },
+            {
+                "at": 97,
+                "count": 4,
+                "kind": "heavy"
+            },
+            {
+                "at": 104,
+                "count": 10,
+                "kind": "scout"
+            },
+            {
+                "at": 112,
+                "count": 8,
+                "kind": "fighter"
+            },
+            {
+                "at": 119,
+                "count": 2,
+                "kind": "bomber"
+            },
+            {
+                "at": 127,
+                "count": 3,
+                "kind": "turret"
+            },
+            {
+                "at": 134,
+                "count": 10,
+                "kind": "scout"
+            },
+            {
+                "at": 142,
+                "count": 9,
+                "kind": "fighter"
+            },
+            {
+                "at": 147,
+                "count": 3,
+                "kind": "heavy"
+            }
+        ]
+    }
 ]

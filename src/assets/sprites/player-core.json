@@ -1,0 +1,254 @@
+{
+  "frames": {
+    "player": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 325,
+        "h": 420
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 325,
+        "h": 420
+      }
+    },
+    "player_light": {
+      "frame": {
+        "x": 333,
+        "y": 4,
+        "w": 325,
+        "h": 420
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 325,
+        "h": 420
+      }
+    },
+    "wing_plasma_left": {
+      "frame": {
+        "x": 59,
+        "y": 428,
+        "w": 54,
+        "h": 109
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 22,
+        "y": 186,
+        "w": 54,
+        "h": 109
+      }
+    },
+    "wing_plasma_right": {
+      "frame": {
+        "x": 117,
+        "y": 428,
+        "w": 54,
+        "h": 109
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 224,
+        "y": 186,
+        "w": 54,
+        "h": 109
+      }
+    },
+    "wing_kinetic_left": {
+      "frame": {
+        "x": 922,
+        "y": 4,
+        "w": 51,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 24,
+        "y": 184,
+        "w": 51,
+        "h": 112
+      }
+    },
+    "wing_kinetic_right": {
+      "frame": {
+        "x": 4,
+        "y": 428,
+        "w": 51,
+        "h": 112
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 226,
+        "y": 184,
+        "w": 51,
+        "h": 112
+      }
+    },
+    "wing_laser_left": {
+      "frame": {
+        "x": 824,
+        "y": 4,
+        "w": 45,
+        "h": 130
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 27,
+        "y": 175,
+        "w": 45,
+        "h": 130
+      }
+    },
+    "wing_laser_right": {
+      "frame": {
+        "x": 873,
+        "y": 4,
+        "w": 45,
+        "h": 130
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 229,
+        "y": 175,
+        "w": 45,
+        "h": 130
+      }
+    },
+    "nose_cannon": {
+      "frame": {
+        "x": 716,
+        "y": 4,
+        "w": 50,
+        "h": 219
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 0,
+        "w": 50,
+        "h": 219
+      }
+    },
+    "nose_kinetic": {
+      "frame": {
+        "x": 175,
+        "y": 428,
+        "w": 50,
+        "h": 92
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 58,
+        "w": 50,
+        "h": 92
+      }
+    },
+    "nose_plasma": {
+      "frame": {
+        "x": 770,
+        "y": 4,
+        "w": 50,
+        "h": 167
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 0,
+        "w": 50,
+        "h": 167
+      }
+    },
+    "nose_laser": {
+      "frame": {
+        "x": 662,
+        "y": 4,
+        "w": 50,
+        "h": 263
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 325,
+        "h": 420
+      },
+      "spriteSourceSize": {
+        "x": 138,
+        "y": 0,
+        "w": 50,
+        "h": 263
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "player-core.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 544
+    },
+    "scale": "1"
+  }
+}

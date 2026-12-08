@@ -1,21 +1,30 @@
 import { Application, type Ticker } from 'pixi.js';
-import type { Skin } from '../types/game-state';
-import { loadSpriteAssets, type SpriteAssets } from './SpriteAssets';
-import { Ship } from './visuals';
+import type { Skin } from '@/types/game-state';
+import type { PrimaryWeaponKind } from '@/types/weapon';
+import { loadHangarSpriteAssets, type HangarSpriteAssets } from '@/game/SpriteAssets';
+import { Ship } from '@/game/visuals';
+import { CORE_CONFIG } from '@/game/config/config';
+
+export interface HangarLoadout {
+  primaryWeapon: PrimaryWeaponKind;
+  weaponTier: number;
+}
 
 export class HangarPreview {
   private app = new Application();
   private host: HTMLElement;
   private skin: Skin;
   private ship: Ship | null = null;
-  private assets: SpriteAssets | null = null;
+  private assets: HangarSpriteAssets | null = null;
   private initialized = false;
   private disposed = false;
   private animationTime = 0;
+  private loadout: HangarLoadout;
 
-  constructor(host: HTMLElement, skin: Skin) {
+  constructor(host: HTMLElement, skin: Skin, loadout: HangarLoadout) {
     this.host = host;
     this.skin = skin;
+    this.loadout = loadout;
   }
 
   async init(): Promise<void> {
@@ -25,14 +34,19 @@ export class HangarPreview {
     });
     this.initialized = true;
     if (this.disposed) { this.app.destroy(true, { children: true }); return; }
-    const assets = await loadSpriteAssets();
+    const assets = await loadHangarSpriteAssets();
     if (this.disposed) { assets.destroy(); return; }
     this.assets = assets;
-    this.ship = new Ship(assets.player, assets.paint, assets.shield, this.skin);
+    const wing = assets.wingCannons[this.loadout.primaryWeapon];
+    this.ship = new Ship(
+      assets.player, assets.paint, wing.left, wing.right,
+      assets.noseCannons[this.loadout.primaryWeapon], this.skin,
+      this.loadout.primaryWeapon, this.loadout.weaponTier,
+    );
+    this.ship.noseCannon.visible = this.loadout.weaponTier >= 2;
     this.ship.position.set(160, 160);
     this.ship.scale.set(2.4);
     this.ship.flame.scale.y = 0.36;
-    this.ship.shield.visible = false;
     this.app.stage.addChild(this.ship);
     this.app.canvas.style.width = '100%';
     this.app.canvas.style.height = '100%';
@@ -44,7 +58,8 @@ export class HangarPreview {
 
   private animate = (ticker: Ticker): void => {
     if (!this.ship || this.disposed) return;
-    this.animationTime = (this.animationTime + Math.min(ticker.deltaTime, 3) / 60) % (Math.PI * 2);
+    this.animationTime = (this.animationTime + Math.min(ticker.deltaTime, CORE_CONFIG.timing.maximumDeltaTime)
+      / CORE_CONFIG.timing.framesPerSecond) % (Math.PI * 2);
     this.ship.position.set(160 + Math.sin(this.animationTime) * 8, 160 + Math.sin(this.animationTime * 2) * 6);
     this.ship.flame.scale.y = 0.36 + Math.sin(this.animationTime * 24) * 0.04;
   };
@@ -53,6 +68,18 @@ export class HangarPreview {
     this.skin = skin;
     this.ship?.setSkin(skin);
     if (this.ship && !this.disposed) this.app.renderer.render(this.app.stage);
+  }
+
+  setLoadout(loadout: HangarLoadout): void {
+    this.loadout = loadout;
+    if (!this.ship || !this.assets) return;
+    const wing = this.assets.wingCannons[loadout.primaryWeapon];
+    this.ship.setWeapon(
+      wing.left, wing.right, this.assets.noseCannons[loadout.primaryWeapon],
+      loadout.primaryWeapon, loadout.weaponTier,
+    );
+    this.ship.noseCannon.visible = loadout.weaponTier >= 2;
+    if (!this.disposed) this.app.renderer.render(this.app.stage);
   }
 
   destroy(): void {

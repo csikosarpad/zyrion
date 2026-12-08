@@ -1,14 +1,14 @@
 import { Howl, Howler } from 'howler';
-import type { ShotSound } from '../types/weapon';
-import ambientUrl from '../assets/audio/energysound-dark-cyberpunk-synthwave-505274.mp3?url';
-import bossUrl from '../assets/audio/kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3?url';
-import shot1 from '../assets/audio/se_lax6qotnt7krqdib.mp3?url';
-import shot2 from '../assets/audio/se_yhm4w5qilhw6bsus.mp3?url';
-import shot4 from '../assets/audio/se_po3gaodp6st6vja2.mp3?url';
-import scoutLaser from '../assets/audio/se_clk3xsdraix4lnbc.mp3?url';
-import bossLaser from '../assets/audio/se_dleihc4yp4c5gylp.mp3?url';
-import turretShot from '../assets/audio/se_jhnsyquhtpwmeoo2.mp3?url';
-import gateUrl from '../assets/audio/rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.mp3?url';
+import type { ShotSound } from '@/types/weapon';
+import ambientUrl from '@/assets/audio/energysound-dark-cyberpunk-synthwave-505274.mp3?url';
+import bossUrl from '@/assets/audio/kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3?url';
+import shot1 from '@/assets/audio/se_lax6qotnt7krqdib.mp3?url';
+import shot2 from '@/assets/audio/se_yhm4w5qilhw6bsus.mp3?url';
+import shot4 from '@/assets/audio/se_po3gaodp6st6vja2.mp3?url';
+import scoutLaser from '@/assets/audio/se_clk3xsdraix4lnbc.mp3?url';
+import bossLaser from '@/assets/audio/se_dleihc4yp4c5gylp.mp3?url';
+import turretShot from '@/assets/audio/se_jhnsyquhtpwmeoo2.mp3?url';
+import gateUrl from '@/assets/audio/rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.mp3?url';
 
 export type AudioScene = 'hangar' | 'gameplay' | 'boss' | 'outro' | 'silent';
 const shotIndices: Record<ShotSound, number> = {

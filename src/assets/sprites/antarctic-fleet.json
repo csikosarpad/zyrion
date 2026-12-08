@@ -1,0 +1,154 @@
+{
+  "frames": {
+    "scout": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 80,
+        "h": 208
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 80,
+        "h": 208
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 80,
+        "h": 208
+      }
+    },
+    "fighter": {
+      "frame": {
+        "x": 101,
+        "y": 18,
+        "w": 152,
+        "h": 197
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 152,
+        "h": 197
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 152,
+        "h": 197
+      }
+    },
+    "heavy": {
+      "frame": {
+        "x": 287,
+        "y": 13,
+        "w": 260,
+        "h": 278
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 260,
+        "h": 278
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 260,
+        "h": 278
+      }
+    },
+    "bomber": {
+      "frame": {
+        "x": 766,
+        "y": 325,
+        "w": 247,
+        "h": 198
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 247,
+        "h": 198
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 247,
+        "h": 198
+      }
+    },
+    "turret_ring": {
+      "frame": {
+        "x": 830,
+        "y": 40,
+        "w": 180,
+        "h": 245
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 245
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 245
+      }
+    },
+    "turret_head": {
+      "frame": {
+        "x": 830,
+        "y": 40,
+        "w": 180,
+        "h": 245
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 245
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 245
+      }
+    },
+    "antarctic_boss": {
+      "frame": {
+        "x": 17,
+        "y": 344,
+        "w": 390,
+        "h": 659
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 390,
+        "h": 659
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 659
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "antarctic-fleet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 1024
+    },
+    "scale": "1"
+  }
+}

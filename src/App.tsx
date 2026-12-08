@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Game } from './game/Game';
-import { AudioManager, type AudioScene } from './game/AudioManager';
-import { SpriteAssetError } from './game/SpriteAssets';
-import { HangarPreview } from './game/HangarPreview';
-import { levels } from './game/levels';
-import sourceNotesHu from './assets/licenses.hu.txt?raw';
-import sourceNotesEn from './assets/licenses.en.txt?raw';
-import sourceNotesDe from './assets/licenses.de.txt?raw';
-import type { Level, Progress, RunPhase, Skin, Upgrade } from './types/game-state';
-import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from './types/weapon';
-import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from './game/rules';
-import { useGameStore } from './store';
-import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from './i18n';
+import { Game } from '@/game/Game';
+import { AudioManager, type AudioScene } from '@/game/AudioManager';
+import { SpriteAssetError } from '@/game/SpriteAssets';
+import { HangarPreview } from '@/game/HangarPreview';
+import { levels } from '@/game/levels';
+import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
+import sourceNotesEn from '@/assets/licenses.en.txt?raw';
+import sourceNotesDe from '@/assets/licenses.de.txt?raw';
+import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
+import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
+import { loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
+import { useGameStore } from '@/store';
+import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
@@ -49,12 +49,15 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
   return <div ref={host} className="game-host" />;
 }
 
-function ShipPreview({ skin, label, onError }: { skin: Skin; label: string; onError: (key: TextKey) => void }) {
+function ShipPreview({ skin, primaryWeapon, weaponTier, label, onError }: {
+  skin: Skin; primaryWeapon: Progress['primaryWeapon']; weaponTier: number;
+  label: string; onError: (key: TextKey) => void;
+}) {
   const host = useRef<HTMLDivElement>(null);
   const preview = useRef<HangarPreview | null>(null);
   useEffect(() => {
     if (!host.current) return;
-    const view = new HangarPreview(host.current, skin);
+    const view = new HangarPreview(host.current, skin, { primaryWeapon, weaponTier });
     preview.current = view;
     let active = true;
     void view.init().catch(error => {
@@ -64,6 +67,9 @@ function ShipPreview({ skin, label, onError }: { skin: Skin; label: string; onEr
     return () => { active = false; preview.current = null; view.destroy(); };
   }, [onError]);
   useEffect(() => { preview.current?.setSkin(skin); }, [skin]);
+  useEffect(() => {
+    preview.current?.setLoadout({ primaryWeapon, weaponTier });
+  }, [primaryWeapon, weaponTier]);
   return <div ref={host} className="ship-preview" role="img" aria-label={label} />;
 }
 
@@ -231,6 +237,7 @@ export function App() {
         <div className="controls"><span>{t('controls')}</span><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
           <kbd>CTRL</kbd> · {t('shooting')} / {t('energyWave')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
           <kbd>SPACE</kbd> · {t('bombControls')}<br />
+          <kbd>T</kbd> / <kbd>V</kbd> · {t('waveDirection')}<br />
           <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></div>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>
@@ -241,6 +248,8 @@ export function App() {
             onPhase={setPhase} onPause={setPaused} onShot={playShot} onGate={playGate} />}
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
+              primaryWeapon={progress.primaryWeapon}
+              weaponTier={progress.weaponTiers[progress.primaryWeapon]}
               onError={setPreviewError} /></div>
             <div className="standby-panel">
               <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>

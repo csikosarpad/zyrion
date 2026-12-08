@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyScalingFor, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, turnTowards, weaponFor } from './rules.ts';
-import { Pool } from './Pool.ts';
-import type { Progress } from '../types/game-state.ts';
-import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '../i18n.ts';
-import hu from '../locales/hu.ts';
-import en from '../locales/en.ts';
-import de from '../locales/de.ts';
+import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { Pool } from '@/game/Pool';
+import type { Progress } from '@/types/game-state';
+import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
+import hu from '@/locales/hu';
+import en from '@/locales/en';
+import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from './levels.ts';
+import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 
 levels.push(...validateLevelCatalog(levelData));
 
@@ -30,28 +30,61 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, at: level.duration }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 0 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
+  assert.equal(isValidLevel({ ...level, waves: [
+    { at: 1, count: 1, kind: 'heavy' }, { at: 2, count: 1, kind: 'bomber' },
+  ] }), true);
+  assert.equal(isValidLevel({ ...level, waves: [{ ...wave, kind: 'unknown' }] }), false);
   assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
+});
+
+test('heavy and bomber use independent profiles and small-enemy stage scaling', () => {
+  assert.deepEqual(enemyProfileFor('heavy'), {
+    health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25,
+  });
+  assert.deepEqual(enemyProfileFor('bomber'), {
+    health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30,
+  });
+  assert.equal(enemyBaseHealth('heavy', 3), 48);
+  assert.equal(enemyBaseHealth('bomber', 3), 36);
+  const approach = enemyScalingFor(progress, 75, 150, 'bomber', 3);
+  assert.equal(approach.healthMultiplier, 1.6);
+  assert.equal(approach.cooldownMultiplier, 1 / 1.125);
+  assert.equal(enemyScalingFor(progress, 150, 150, 'turret', 3).healthMultiplier, 1);
+  const scout = enemyProfileFor('scout');
+  const scale = enemySpriteScale(scout, 72, 132);
+  assert.equal(72 * scale.x, scout.width);
+  assert.equal(132 * scale.y, scout.height);
+  assert.equal(enemySpriteRotation('scout', 'harbor'), 0);
+  for (const kind of ['scout', 'fighter', 'heavy', 'bomber'] as const) {
+    assert.equal(enemySpriteRotation(kind, 'fortress'), 0);
+    assert.equal(enemySpriteRotation(kind, 'reactor'), Math.PI);
+    assert.equal(enemySpriteRotation(kind, 'antarctic'), 0);
+  }
+  const down = steerBomberBomb(0, 2.4, 100, 100, 300, 100, 1);
+  assert.ok(down.x > 0);
+  assert.ok(down.y < 2.4);
+  assert.ok(Math.hypot(down.x, down.y) < 2.5);
 });
 
 test('external campaigns validate atomically before replacing the shared level list', async t => {
   const previous = [...levels];
-  const fourth = { ...structuredClone(previous[2]), id: 4 };
-  const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([...previous, fourth])));
+  const fifth = { ...structuredClone(previous[3]), id: 5 };
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([...previous, fifth])));
   try {
     await loadLevelCatalog('./levels.json');
-    assert.equal(levels.length, 4);
-    assert.equal(levels[3]?.id, 4);
+    assert.equal(levels.length, 5);
+    assert.equal(levels[4]?.id, 5);
     assert.deepEqual(request.mock.calls[0]?.arguments, ['./levels.json', { cache: 'no-store' }]);
-    request.mock.mockImplementation(async () => new Response(JSON.stringify([previous[0], { ...fourth, id: 3 }])));
+    request.mock.mockImplementation(async () => new Response(JSON.stringify([previous[0], { ...fifth, id: 3 }])));
     await assert.rejects(loadLevelCatalog('./levels.json'), /id 2/);
-    assert.equal(levels.length, 4);
+    assert.equal(levels.length, 5);
     request.mock.mockImplementation(async () => new Response('unavailable', { status: 503 }));
     await assert.rejects(loadLevelCatalog('./levels.json'), /503/);
     request.mock.mockImplementation(async () => new Response('<html>'));
     await assert.rejects(loadLevelCatalog('./levels.json'), SyntaxError);
-    assert.equal(levels.length, 4);
+    assert.equal(levels.length, 5);
     assert.throws(() => validateLevelCatalog([]), /non-empty/);
-    assert.throws(() => validateLevelCatalog([previous[0], { ...fourth, fleet: 'unknown' }]), /index 1/);
+    assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
     levels.splice(0, levels.length, ...previous);
   }
@@ -114,8 +147,20 @@ test('reactor double blasts have four then eight stationary escape gaps', () => 
   assert.equal(spectralWaveHits(diagonal, diagonal, diagonal, diagonal, 450, 550, second), false);
 });
 
+test('antarctic double blasts rotate oppositely with delayed second wave', () => {
+  const [first, second] = spectralPatternsFor('antarctic');
+  assert.ok(first);
+  assert.ok(second);
+  assert.equal(first.gapCount, 8);
+  assert.equal(second.gapCount, 8);
+  assert.equal(first.rotationSpeed, Math.PI / 360);
+  assert.equal(second.rotationSpeed, -Math.PI / 360);
+  assert.equal(first.delay, 0);
+  assert.equal(second.delay, 36);
+});
+
 test('player waves sweep both sides up to 320px and bombs use a 220px blast radius', () => {
-  const wave = { kind: 'energyWave', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  const wave = { kind: 'energyWave', orientation: 'side', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
   assert.equal(playerSpecialHits(wave, 250, 400, 250, 400, 27), true);
   assert.equal(playerSpecialHits(wave, -220, 400, -220, 400, 27), true);
   assert.equal(playerSpecialHits(wave, 447, 400, 447, 400, 27), true);
@@ -126,6 +171,15 @@ test('player waves sweep both sides up to 320px and bombs use a 220px blast radi
   const bomb = { ...wave, kind: 'bomb' } as const;
   assert.equal(playerSpecialHits(bomb, 347, 400, 347, 400, 27), true);
   assert.equal(playerSpecialHits(bomb, 347.01, 400, 347.01, 400, 27), false);
+});
+
+test('forward-tilted waves sweep the 45-degree diagonals instead of the sides', () => {
+  const wave = { kind: 'energyWave', orientation: 'forward', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  assert.equal(playerSpecialHits(wave, 250, 250, 250, 250, 27), true);
+  assert.equal(playerSpecialHits(wave, -50, 250, -50, 250, 27), true);
+  assert.equal(playerSpecialHits(wave, 400, 400, 400, 400, 27), false);
+  assert.equal(playerSpecialHits(wave, 100, 250, 100, 250, 27), false);
+  assert.equal(playerSpecialHits({ ...wave, orientation: 'side' }, 250, 250, 250, 250, 27), false);
 });
 
 test('fast bullets hit crossed targets but not nearby misses', () => {
@@ -274,7 +328,7 @@ test('small enemies keep one weapon while the boss has two distinct firing patte
   assert.ok(cannon.damage > fan.damage);
 });
 
-test('the three fleets keep one small-enemy weapon and two distinct boss weapons', () => {
+test('the four fleets keep one small-enemy weapon and two distinct boss weapons', () => {
   const bosses = new Set<string>();
   for (const level of levels) {
     for (const kind of ['scout', 'fighter', 'turret'] as const) {
@@ -282,11 +336,11 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
     }
     const boss = enemyLoadoutFor('boss', level.fleet);
     assert.ok(boss.secondary);
-    bosses.add(boss.primary);
+    bosses.add(`${boss.primary}:${boss.secondary}`);
     assert.notEqual(hostileWeaponFor(boss.primary).projectile, hostileWeaponFor(boss.secondary).projectile);
     assert.notEqual(hostileWeaponFor(boss.primary).cooldown, hostileWeaponFor(boss.secondary).cooldown);
   }
-  assert.equal(bosses.size, 3);
+  assert.equal(bosses.size, 4);
   assert.equal(hostileWeaponFor(enemyLoadoutFor('fighter', 'fortress').primary).shots, 3);
   assert.equal(hostileWeaponFor(enemyLoadoutFor('turret', 'fortress').primary).shots, 2);
   const green = hostileWeaponFor(enemyLoadoutFor('scout', 'reactor').primary);
@@ -294,7 +348,9 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
   assert.ok(green.speed > hostileWeaponFor('laser').speed);
   const reactorTurret = hostileWeaponFor(enemyLoadoutFor('turret', 'reactor').primary);
   assert.equal(reactorTurret.shots, 3);
-  for (const [fleet, oldSpeed] of [['harbor', 3.8], ['fortress', 3.8], ['reactor', 2.8]] as const) {
+  for (const [fleet, oldSpeed] of [
+    ['harbor', 3.8], ['fortress', 3.8], ['reactor', 2.8], ['antarctic', 3.8],
+  ] as const) {
     const turret = hostileWeaponFor(enemyLoadoutFor('turret', fleet).primary);
     assert.equal(turret.projectile, 'turretBolt');
     assert.ok(turret.speed >= oldSpeed * 2);
@@ -303,17 +359,10 @@ test('the three fleets keep one small-enemy weapon and two distinct boss weapons
   assert.equal(hostileWeaponFor('bossAssault').speed, 3.8);
 });
 
-test('reactor reinforcements are assigned to compatible waves without changing other fleets', () => {
-  const variants = new Set<string>();
-  for (const level of levels) {
-    for (const wave of level.waves) {
-      if (!wave.variant) continue;
-      assert.equal(level.fleet, 'reactor');
-      assert.equal(wave.kind, wave.variant === 'dart' ? 'scout' : 'fighter');
-      variants.add(wave.variant);
-    }
-  }
-  assert.deepEqual([...variants].sort(), ['dart', 'gunship', 'winged']);
+test('all reactor waves use the active Magma Core fleet atlas', () => {
+  const reactor = levels.find(level => level.fleet === 'reactor');
+  assert.ok(reactor);
+  assert.ok(reactor.waves.every(wave => !wave.variant));
 });
 
 test('boss combat phases switch exactly at half and thirty percent of remaining armor', () => {
@@ -500,13 +549,13 @@ test('English localization covers level names, formatted text, and errors', () =
   assert.ok(harbor);
   assert.ok(fortress);
   assert.ok(reactor);
-  assert.equal(levelName('en-US', harbor.name), 'Neon Gate');
-  assert.equal(levelName('hu-HU', harbor.name), 'Neonkapu');
-  assert.equal(levelName('en-US', fortress.name), 'Violet Line');
-  assert.equal(levelName('hu-HU', fortress.name), 'Ibolya-vonal');
-  assert.equal(levelName('en-US', reactor.name), 'Emerald Core');
-  assert.equal(levelName('hu-HU', reactor.name), 'Smaragd-mag');
-  assert.equal(biomeName('en-US', reactor.biome), 'REACTOR COMPLEX');
+  assert.equal(levelName('en-US', harbor.name), 'Neon Forge');
+  assert.equal(levelName('hu-HU', harbor.name), 'Neonkohó');
+  assert.equal(levelName('en-US', fortress.name), 'Crystal Rift');
+  assert.equal(levelName('hu-HU', fortress.name), 'Kristályhasadék');
+  assert.equal(levelName('en-US', reactor.name), 'Magma Core');
+  assert.equal(levelName('hu-HU', reactor.name), 'Magmamag');
+  assert.equal(biomeName('en-US', reactor.biome), 'VOLCANIC REACTOR COMPLEX');
   assert.equal(format('en-US', 'sectors', { count: '03' }), '03 SECTORS');
   assert.equal(format('en-US', 'skinLabel', { color: text('en-US', 'violet') }), 'Violet paint');
   assert.equal(text('en-US', 'insufficientCredits'), 'Not enough credits.');
@@ -519,9 +568,9 @@ test('German localization covers the HUD, formatted text and errors with matchin
   assert.ok(harbor);
   assert.ok(fortress);
   assert.ok(reactor);
-  assert.equal(levelName('de-DE', harbor.name), 'Neontor');
-  assert.equal(levelName('de-DE', fortress.name), 'Violette Linie');
-  assert.equal(levelName('de-DE', reactor.name), 'Smaragdkern');
+  assert.equal(levelName('de-DE', harbor.name), 'Neonwerk');
+  assert.equal(levelName('de-DE', fortress.name), 'Kristallkluft');
+  assert.equal(levelName('de-DE', reactor.name), 'Magmakern');
   assert.equal(text('de-DE', 'hull'), 'PANZERUNG');
   assert.equal(format('de-DE', 'skinLabel', { color: text('de-DE', 'violet') }), 'Lackierung: Violett');
   assert.equal(format('de-DE', 'result', { score: '1.234' }), 'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
@@ -584,12 +633,19 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3 };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
     oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length) };
     oldStore.getState().finish({ won: true, level: 1, score: 1000 });
-    assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
+    assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
-    assert.deepEqual(newModule.useGameStore.getState().progress, thirdLevelProgress);
+    assert.deepEqual(newModule.useGameStore.getState().progress, fourthLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, unlockedLevel: 5 }));
+    const shorterCampaignModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
+    assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);
+    assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
       ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,

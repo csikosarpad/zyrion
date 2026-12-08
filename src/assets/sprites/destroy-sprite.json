@@ -1,0 +1,54 @@
+{
+  "frames": {
+    "crystal_rift_turret_wreck": {
+      "frame": {
+        "x": 12,
+        "y": 12,
+        "w": 160,
+        "h": 152
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 184,
+        "h": 256
+      },
+      "spriteSourceSize": {
+        "x": 12,
+        "y": 52,
+        "w": 160,
+        "h": 152
+      }
+    },
+    "reactor_turret_wreck": {
+      "frame": {
+        "x": 196,
+        "y": 12,
+        "w": 160,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 184,
+        "h": 256
+      },
+      "spriteSourceSize": {
+        "x": 12,
+        "y": 46,
+        "w": 160,
+        "h": 164
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "destroy-sprite.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 188
+    },
+    "scale": "1"
+  }
+}

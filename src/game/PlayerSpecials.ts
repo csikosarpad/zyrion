@@ -1,7 +1,8 @@
 import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from 'pixi.js';
-import type { PlayerSpecial, SecondaryWeaponKind } from '../types/weapon';
-import { Pool } from './Pool';
-import { MAX_ENEMY_POOL_SIZE, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from './rules';
+import type { PlayerSpecial, SecondaryWeaponKind, WaveOrientation } from '@/types/weapon';
+import { Pool } from '@/game/Pool';
+import { MAX_ENEMY_POOL_SIZE, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 
 interface SpecialVisual extends PlayerSpecial {
   body: Container;
@@ -14,10 +15,18 @@ export class PlayerSpecials extends Container {
   private pool: Pool<SpecialVisual>;
   private textures: [Texture, Texture, Texture];
 
-  constructor(renderer: Renderer, targetCapacity = MAX_ENEMY_POOL_SIZE) {
+  constructor(renderer: Renderer, targetCapacity: number = MAX_ENEMY_POOL_SIZE, waveTier = 0) {
     super();
+    // Higher energy-wave tiers render a stronger, deeper blue arc.
+    const intensity = Math.min(1, waveTier / CORE_CONFIG.upgrades.weaponLimit);
+    const mix = (from: number, to: number): number => Math.round(from + (to - from) * intensity);
+    const waveColor = (mix(0x83, 0x46) << 16) | (mix(0xdd, 0xb4) << 8) | 0xff;
     const wave = new Graphics();
-    for (const [width, alpha, color] of [[24, 0.15, 0x83ddff], [9, 0.8, 0x83ddff], [2, 1, 0xffffff]] as const) {
+    for (const [width, alpha, color] of [
+      [24 + 8 * intensity, 0.15 + 0.12 * intensity, waveColor],
+      [9 + 3 * intensity, 0.8, waveColor],
+      [2 + intensity, 1, 0xffffff],
+    ] as const) {
       wave.moveTo(0, -55).arc(0, 0, 55, -Math.PI / 2, Math.PI / 2)
         .stroke({ width, alpha, color });
     }
@@ -31,7 +40,7 @@ export class PlayerSpecials extends Container {
     const blastTexture = renderer.generateTexture({ target: blast, frame: new Rectangle(-110, -110, 220, 220) });
     wave.destroy(); bomb.destroy(); blast.destroy();
     this.textures = [waveTexture, bombTexture, blastTexture];
-    this.pool = new Pool(4, () => {
+    this.pool = new Pool(CORE_CONFIG.pools.playerSpecials, () => {
       const body = new Container();
       const left = new Sprite(waveTexture);
       const right = new Sprite(waveTexture);
@@ -43,20 +52,22 @@ export class PlayerSpecials extends Container {
       body.addChild(left, right, explosion);
       body.visible = false;
       this.addChild(body);
-      return { active: false, kind: 'energyWave', age: 0, x: 0, y: 0,
-        previousDistance: 55, distance: 55, hits: new Array<number>(targetCapacity).fill(0),
+      const startRadius = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
+      return { active: false, kind: 'energyWave', orientation: 'side', age: 0, x: 0, y: 0,
+        previousDistance: startRadius, distance: startRadius, hits: new Array<number>(targetCapacity).fill(0),
         body, left, right, blast: explosion };
     });
   }
 
-  launch(kind: SecondaryWeaponKind, x: number, y: number): void {
+  launch(kind: SecondaryWeaponKind, x: number, y: number, orientation: WaveOrientation = 'side'): void {
     const effect = this.pool.acquire();
     if (!effect) throw new Error('Player special pool exhausted');
     effect.kind = kind;
+    effect.orientation = orientation;
     effect.age = 0;
     effect.x = x;
     effect.y = y;
-    effect.previousDistance = effect.distance = 55;
+    effect.previousDistance = effect.distance = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
     effect.hits.fill(0);
     effect.body.position.set(x, y);
     effect.body.visible = true;
@@ -65,6 +76,9 @@ export class PlayerSpecials extends Container {
     effect.right.position.set(0, 0);
     effect.left.scale.set(kind === 'bomb' ? 1 : -1, 1);
     effect.right.scale.set(1);
+    const tilt = kind === 'energyWave' && orientation === 'forward' ? Math.PI / 4 : 0;
+    effect.left.rotation = tilt;
+    effect.right.rotation = -tilt;
     effect.left.alpha = effect.right.alpha = 0.8;
     effect.left.visible = true;
     effect.right.visible = kind === 'energyWave';
@@ -78,10 +92,19 @@ export class PlayerSpecials extends Container {
       effect.age += dt;
       const config = secondaryWeaponFor(effect.kind);
       if (effect.kind === 'energyWave') {
+        const startRadius = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
         effect.previousDistance = effect.distance;
-        effect.distance = Math.min(config.range, 55 + effect.age * 8);
-        effect.left.x = -(effect.distance - 55);
-        effect.right.x = effect.distance - 55;
+        effect.distance = Math.min(config.range,
+          startRadius + effect.age * CORE_CONFIG.weapons.playerSpecial.waveExpansionSpeed);
+        const offset = effect.distance - startRadius;
+        if (effect.orientation === 'forward') {
+          const diagonal = offset * Math.SQRT1_2;
+          effect.left.position.set(-diagonal, -diagonal);
+          effect.right.position.set(diagonal, -diagonal);
+        } else {
+          effect.left.position.set(-offset, 0);
+          effect.right.position.set(offset, 0);
+        }
         attack(effect);
         if (!effect.active) continue;
         if (effect.distance >= config.range) effect.active = false;
@@ -97,8 +120,9 @@ export class PlayerSpecials extends Container {
           effect.blast.visible = true;
           effect.blast.scale.set(config.range / 100);
         }
-        effect.blast.alpha = Math.max(0, 0.8 * (1 - (effect.age - config.delay) / 30));
-        if (effect.age >= config.delay + 30) effect.active = false;
+        effect.blast.alpha = Math.max(0, 0.8
+          * (1 - (effect.age - config.delay) / CORE_CONFIG.weapons.playerSpecial.blastVisualDuration));
+        if (effect.age >= config.delay + CORE_CONFIG.weapons.playerSpecial.blastVisualDuration) effect.active = false;
       }
       effect.body.visible = effect.active;
     }

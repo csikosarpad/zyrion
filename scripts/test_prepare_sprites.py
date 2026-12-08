@@ -1,11 +1,80 @@
+import json
 import unittest
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from prepare_sprites import ROOT, SHEETS, center_pivot, isolate_sprite, pack, prepare_frame, remove_background, remove_black_background
+from prepare_sprites import (
+    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, adaptive_light_mask,
+    blend_wrap_seam, center_pivot, floor_light_mask, isolate_sprite, light_mask,
+    pack, prepare_frame, remove_background, remove_black_background,
+)
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_composite_atlases_have_unique_frames_and_stay_within_texture_limits(self):
+        for composite, members in COMPOSITES.items():
+            with self.subTest(composite=composite):
+                frame_areas = {}
+                images = {}
+                for member in members:
+                    config = SHEETS[member]
+                    member_frame_names = set(config["frames"])
+                    member_frame_names.update(f"{frame}_light" for frame in config.get("masks", []))
+                    self.assertFalse(images.keys() & member_frame_names)
+                    for frame in config["frames"]:
+                        default_source = config.get("source", member)
+                        source_name = config.get("sources", {}).get(frame, default_source)
+                        with Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
+                            image = prepare_frame(source, config, frame)
+                        images[frame] = image
+                        frame_areas[frame] = image.width * image.height
+                    for frame in config.get("masks", []):
+                        images[f"{frame}_light"] = light_mask(images[frame])
+                atlas, _ = pack(images)
+                self.assertLessEqual(atlas.width, 2048)
+                self.assertLessEqual(atlas.height, 2048)
+
+    def test_default_sprite_generation_contains_only_runtime_atlases(self):
+        configured = set(SHEETS) | set(COMPOSITES) | {
+            "combat-weapon", "neon-forge-fleet-light",
+            "antarctic-fleet", "antarctic-fleet-light",
+        }
+        self.assertTrue(set(RUNTIME_SHEETS) <= configured)
+        self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
+        self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
+
+    def test_level_structures_resolve_to_runtime_atlas_frame_names(self):
+        structure_frames = {
+            "platform": "platform",
+            "ventRound": "vent_round",
+            "ventSquare": "vent_square",
+            "panel": "dock_panel",
+            "arrows": "arrow_cyan",
+        }
+        atlas = json.loads(
+            (ROOT / "src" / "assets" / "sprites" / "terrain-combat.json").read_text(encoding="utf-8")
+        )
+        for level_kind, frame in structure_frames.items():
+            with self.subTest(level_kind=level_kind):
+                self.assertIn(frame, atlas["frames"])
+                self.assertIn(f"{frame}_light", atlas["frames"])
+
+    def test_player_core_contains_only_hangar_frames_from_shared_sources(self):
+        config = SHEETS["player-core"]
+        prepared = {}
+        for frame in config["frames"]:
+            source_name = config.get("sources", {}).get(frame, config["source"])
+            source_filename = source_name if Path(source_name).suffix else f"{source_name}.jpg"
+            with Image.open(SOURCE_IMAGES / source_filename) as source:
+                prepared[frame] = prepare_frame(source, config, frame)
+        prepared["player_light"] = light_mask(prepared["player"])
+        atlas, frames = pack(prepared)
+        self.assertEqual(set(frames), {"player", "player_light"})
+        self.assertEqual(prepared["player"].size, (325, 420))
+        self.assertLessEqual(atlas.width, 1024)
+        self.assertLessEqual(atlas.height, 1024)
+
     def test_wreck_frames_preserve_art_and_clear_white_matte(self):
         examples = (
             ("terrain-features-sprites", "destroyed_gate_01", "gate_wreck_left", (164, 203)),
@@ -14,7 +83,7 @@ class SpritePreparationTests(unittest.TestCase):
             ("destroyed_cannon_01", "destroyed_cannon_01", "cannon_wreck_red", (184, 256)),
         )
         for sheet, source_name, frame, size in examples:
-            with self.subTest(frame=frame), Image.open(ROOT / "plan" / f"{source_name}.jpg") as source:
+            with self.subTest(frame=frame), Image.open(SOURCE_IMAGES / f"{source_name}.jpg") as source:
                 image = prepare_frame(source, SHEETS[sheet], frame)
                 self.assertEqual(image.size, size)
                 self.assertEqual(image.getpixel((0, 0))[3], 0)
@@ -39,7 +108,7 @@ class SpritePreparationTests(unittest.TestCase):
     def test_explosion_frames_keep_a_shared_center_and_transparent_edges(self):
         for name in ("ship_explosion_sprite_01", "ship_explosion_sprite_02",
                      "ship_explosion_sprite_03", "terrain_explosion_sprite_01"):
-            with self.subTest(name=name), Image.open(ROOT / "plan" / f"{name}.jpg") as source:
+            with self.subTest(name=name), Image.open(SOURCE_IMAGES / f"{name}.jpg") as source:
                 config = SHEETS[name]
                 self.assertEqual(len(config["frames"]), 16)
                 for frame in config["frames"]:
@@ -54,7 +123,7 @@ class SpritePreparationTests(unittest.TestCase):
 
     def test_cloud_frames_have_transparent_matte_and_open_gaps_between_wisps(self):
         config = SHEETS["terrain-clouds-sprites-01"]
-        with Image.open(ROOT / "plan" / "terrain-clouds-sprites-01.jpg") as source:
+        with Image.open(SOURCE_IMAGES / "terrain-clouds-sprites-01.jpg") as source:
             for name in config["frames"]:
                 result = prepare_frame(source, config, name)
                 self.assertEqual(result.getpixel((0, 0))[3], 0)
@@ -64,18 +133,48 @@ class SpritePreparationTests(unittest.TestCase):
                         self.assertLess(result.getpixel(point)[3], 160)
 
     def test_terrain_backgrounds_are_opaque_dark_and_match_at_the_vertical_wrap(self):
-        for name in ("terrain-bg-05", "terrain-bg-04", "terrain-bg-03"):
+        for name in ("neon-forge-floor", "crystal-rift-floor", "magma-core-floor"):
             with self.subTest(name=name):
-                with Image.open(ROOT / "plan" / f"{name}.jpg") as source:
-                    result = prepare_frame(source, SHEETS[name], "floor")
+                config = SHEETS[name]
+                with Image.open(SOURCE_IMAGES / f"{config['source']}.jpg") as source:
+                    result = prepare_frame(source, config, "floor")
                 self.assertEqual(result.size, (720, 1152))
                 self.assertEqual(result.getchannel("A").getextrema(), (255, 255))
                 self.assertEqual(result.crop((0, 0, 720, 1)).tobytes(),
                                  result.crop((0, 1151, 720, 1152)).tobytes())
                 self.assertLessEqual(max(high for _, high in result.getextrema()[:3]), 120)
 
+    def test_floor_light_mask_preserves_size_and_colored_neon(self):
+        source = Image.new("RGB", (20, 20), (20, 20, 20))
+        ImageDraw.Draw(source).rectangle((4, 4, 15, 15), fill=(40, 220, 230))
+        result = floor_light_mask(source)
+        self.assertEqual(result.size, source.size)
+        self.assertEqual(result.getpixel((0, 0))[3], 0)
+        self.assertGreater(result.getpixel((10, 10))[3], 0)
+
+    def test_wrap_blending_keeps_an_exact_matching_first_and_last_row(self):
+        source = Image.new("RGB", (32, 80))
+        drawing = ImageDraw.Draw(source)
+        for row in range(source.height):
+            drawing.line((0, row, source.width, row), fill=(row * 3, 10, 255 - row * 2))
+        result = blend_wrap_seam(source)
+        self.assertEqual(
+            result.crop((0, 0, result.width, 1)).tobytes(),
+            result.crop((0, result.height - 1, result.width, result.height)).tobytes(),
+        )
+
+    def test_adaptive_light_mask_keeps_red_and_green_neon(self):
+        for color in ((240, 35, 30), (35, 240, 90)):
+            with self.subTest(color=color):
+                source = Image.new("RGBA", (12, 12), (20, 20, 20, 255))
+                drawing = ImageDraw.Draw(source)
+                drawing.rectangle((4, 4, 7, 7), fill=(*color, 255))
+                result = adaptive_light_mask(source)
+                self.assertEqual(result.size, source.size)
+                self.assertGreater(result.getpixel((5, 5))[3], 0)
+
     def test_ring_sentinel_side_windows_have_no_white_matte_and_the_core_stays_bright(self):
-        with Image.open(ROOT / "plan" / "ship_04.jpg") as source:
+        with Image.open(SOURCE_IMAGES / "ship_04.jpg") as source:
             result = prepare_frame(source, SHEETS["ship_04"], "sentinel")
         for point in [(151, 281), (467, 258), (472, 373), (394, 453), (214, 443)]:
             self.assertEqual(result.getpixel(point)[3], 0)

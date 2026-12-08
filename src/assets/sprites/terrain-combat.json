@@ -1,0 +1,414 @@
+{
+  "frames": {
+    "energy_cell": {
+      "frame": {
+        "x": 285,
+        "y": 690,
+        "w": 258,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 258,
+        "h": 164
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 258,
+        "h": 164
+      }
+    },
+    "arrow_cyan": {
+      "frame": {
+        "x": 253,
+        "y": 891,
+        "w": 590,
+        "h": 89
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 590,
+        "h": 89
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 590,
+        "h": 89
+      }
+    },
+    "arrow_amber": {
+      "frame": {
+        "x": 4,
+        "y": 1051,
+        "w": 590,
+        "h": 89
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 590,
+        "h": 89
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 590,
+        "h": 89
+      }
+    },
+    "vent_square": {
+      "frame": {
+        "x": 178,
+        "y": 4,
+        "w": 257,
+        "h": 272
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 257,
+        "h": 272
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 257,
+        "h": 272
+      }
+    },
+    "gate_left": {
+      "frame": {
+        "x": 700,
+        "y": 4,
+        "w": 128,
+        "h": 210
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 128,
+        "h": 210
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 210
+      }
+    },
+    "gate_right": {
+      "frame": {
+        "x": 832,
+        "y": 4,
+        "w": 133,
+        "h": 210
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 133,
+        "h": 210
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 133,
+        "h": 210
+      }
+    },
+    "gate_beam": {
+      "frame": {
+        "x": 598,
+        "y": 1144,
+        "w": 328,
+        "h": 58
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 328,
+        "h": 58
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 328,
+        "h": 58
+      }
+    },
+    "gate_wreck_left": {
+      "frame": {
+        "x": 4,
+        "y": 282,
+        "w": 164,
+        "h": 203
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 164,
+        "h": 203
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 203
+      }
+    },
+    "gate_wreck_right": {
+      "frame": {
+        "x": 172,
+        "y": 282,
+        "w": 164,
+        "h": 203
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 164,
+        "h": 203
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 164,
+        "h": 203
+      }
+    },
+    "arrow_cyan_light": {
+      "frame": {
+        "x": 4,
+        "y": 1144,
+        "w": 590,
+        "h": 89
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 590,
+        "h": 89
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 590,
+        "h": 89
+      }
+    },
+    "vent_square_light": {
+      "frame": {
+        "x": 439,
+        "y": 4,
+        "w": 257,
+        "h": 272
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 257,
+        "h": 272
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 257,
+        "h": 272
+      }
+    },
+    "platform": {
+      "frame": {
+        "x": 4,
+        "y": 489,
+        "w": 320,
+        "h": 197
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 320,
+        "h": 197
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 197
+      }
+    },
+    "vent_round": {
+      "frame": {
+        "x": 328,
+        "y": 489,
+        "w": 277,
+        "h": 197
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 277,
+        "h": 197
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 277,
+        "h": 197
+      }
+    },
+    "bunker": {
+      "frame": {
+        "x": 340,
+        "y": 282,
+        "w": 248,
+        "h": 200
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 248,
+        "h": 200
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 248,
+        "h": 200
+      }
+    },
+    "dock_panel": {
+      "frame": {
+        "x": 547,
+        "y": 690,
+        "w": 245,
+        "h": 156
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 245,
+        "h": 156
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 156
+      }
+    },
+    "turret_head": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 170,
+        "h": 274
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 170,
+        "h": 274
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 170,
+        "h": 274
+      }
+    },
+    "platform_light": {
+      "frame": {
+        "x": 609,
+        "y": 489,
+        "w": 320,
+        "h": 197
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 320,
+        "h": 197
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 320,
+        "h": 197
+      }
+    },
+    "vent_round_light": {
+      "frame": {
+        "x": 4,
+        "y": 690,
+        "w": 277,
+        "h": 197
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 277,
+        "h": 197
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 277,
+        "h": 197
+      }
+    },
+    "bunker_light": {
+      "frame": {
+        "x": 592,
+        "y": 282,
+        "w": 248,
+        "h": 200
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 248,
+        "h": 200
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 248,
+        "h": 200
+      }
+    },
+    "dock_panel_light": {
+      "frame": {
+        "x": 4,
+        "y": 891,
+        "w": 245,
+        "h": 156
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 245,
+        "h": 156
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 245,
+        "h": 156
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "terrain-combat.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 1237
+    },
+    "scale": "1"
+  }
+}

@@ -37,7 +37,7 @@ Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
 A jelenlegi képlet egyszerre növeli a sebzést és gyorsítja a tüzelést.
 Változatlan képlettel a lézer a következőképpen erősödne:
 
-| Maximum | Lézer sebzés/mp | Smaragd-mag bossának elméleti leküzdése | Fejlesztési költség egy fegyvernél |
+| Maximum | Lézer sebzés/mp | A Magmamag bossának elméleti leküzdése | Fejlesztési költség egy fegyvernél |
 |---|---:|---:|---:|
 | MK.5 | 405 | 34,7 mp | 1500 CR |
 | MK.6 | 514,3 | 27,3 mp | 2250 CR |

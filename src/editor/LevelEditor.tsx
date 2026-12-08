@@ -1,0 +1,528 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Level, LocalizedText, TerrainPropKind, TerrainStructureKind, Wave } from '@/types/game-state';
+import { enemyFleetKinds } from '@/types/enemy';
+import type { EnemyVariant } from '@/types/enemy';
+import { isValidLevel, validateLevelCatalog } from '@/game/levels';
+import { format, languageLabels, languages, text, type Language } from '@/i18n';
+import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
+import './level-editor.css';
+
+interface SaveFileHandle {
+  createWritable(): Promise<{
+    write(data: Blob | string): Promise<void>;
+    close(): Promise<void>;
+  }>;
+}
+
+interface SavePickerWindow extends Window {
+  showSaveFilePicker?: (options: {
+    suggestedName: string;
+    types: { description: string; accept: Record<string, string[]> }[];
+  }) => Promise<SaveFileHandle>;
+}
+
+function NumberField({ label, value, min, max, step = 1, onChange }: {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
+  return <label className="level-editor-field">
+    <span>{label}</span>
+    <input type="number" value={Number.isFinite(value) ? value : ''} min={min} max={max} step={step}
+      onChange={event => onChange(event.currentTarget.value === '' ? Number.NaN : Number(event.currentTarget.value))} />
+  </label>;
+}
+
+function TextField({ label, value, onChange }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return <label className="level-editor-field">
+    <span>{label}</span>
+    <input value={value} onChange={event => onChange(event.currentTarget.value)} />
+  </label>;
+}
+
+function colorValue(value: number): string {
+  return `#${Math.max(0, Math.min(0xffffff, value)).toString(16).padStart(6, '0')}`;
+}
+
+function newLevelName(id: number): LocalizedText {
+  return { hu: `Új pálya ${id}`, en: `New level ${id}`, de: `Neuer Level ${id}` };
+}
+
+function newBiomeName(id: number): LocalizedText {
+  return { hu: `ÚJ BIÓMA ${id}`, en: `NEW BIOME ${id}`, de: `NEUES BIOM ${id}` };
+}
+
+const antarcticProps = new Set<TerrainPropKind>([
+  'ice_rock', 'ice_cluster', 'ice_spire', 'snow_bank', 'ice_arch', 'research_station',
+  'camp_tent', 'communications', 'solar_station', 'cargo_containers', 'ice_barrier',
+]);
+
+function propsForFloor(floor: Level['terrain']['floor']): TerrainPropKind[] {
+  return terrainPropKinds.filter(kind => floor === 'antarctic' ? antarcticProps.has(kind) : !antarcticProps.has(kind));
+}
+
+function variantsFor(fleet: Level['fleet'], kind: Wave['kind']): readonly EnemyVariant[] {
+  if (fleet !== 'reactor') return [];
+  if (kind === 'scout') return ['dart'];
+  if (kind === 'fighter') return ['winged', 'gunship'];
+  return [];
+}
+
+export function LevelEditor() {
+  const [language, setLanguage] = useState<Language>('hu-HU');
+  const [levels, setLevels] = useState<Level[] | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [saved, setSaved] = useState(true);
+  const [operationError, setOperationError] = useState<string | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const t = (key: Parameters<typeof text>[1]) => text(language, key);
+
+  useEffect(() => {
+    let active = true;
+    void fetch(`${import.meta.env.BASE_URL}levels.json`, { cache: 'no-store' })
+      .then(async response => {
+        if (!response.ok) throw new Error(`Campaign request failed: HTTP ${response.status}.`);
+        const data: unknown = await response.json();
+        return validateLevelCatalog(data);
+      })
+      .then(campaign => {
+        if (!active) return;
+        setLevels(campaign);
+      })
+      .catch(error => {
+        console.error('Level editor campaign loading failed', error);
+        if (active) setOperationError(error instanceof Error ? error.message : String(error));
+      });
+    return () => { active = false; };
+  }, []);
+
+  const campaignError = useMemo(() => {
+    if (!levels) return null;
+    try {
+      validateLevelCatalog(levels);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }, [levels]);
+
+  const level = levels?.[selectedIndex];
+  const updateLevel = (update: (current: Level) => Level): void => {
+    setLevels(current => current?.map((item, index) => index === selectedIndex ? update(item) : item) ?? null);
+    setSaved(false);
+    setOperationError(null);
+  };
+
+  const updateWave = (index: number, update: (wave: Wave) => Wave): void => {
+    updateLevel(current => ({
+      ...current,
+      waves: current.waves.map((wave, waveIndex) => waveIndex === index ? update(wave) : wave),
+    }));
+  };
+
+  const updateTerrainProp = (kind: TerrainPropKind, checked: boolean): void => {
+    updateLevel(current => ({
+      ...current,
+      terrain: {
+        ...current.terrain,
+        props: checked
+          ? [...new Set([...current.terrain.props, kind])]
+          : current.terrain.props.filter(prop => prop !== kind),
+      },
+    }));
+  };
+
+  function addLevel(): void {
+    if (!levels || !level) return;
+    const id = levels.length + 1;
+    const copy = structuredClone(level);
+    copy.id = id;
+    copy.name = newLevelName(id);
+    copy.biome = newBiomeName(id);
+    setLevels([...levels, copy]);
+    setSelectedIndex(levels.length);
+    setSaved(false);
+    setOperationError(null);
+  }
+
+  function removeLastLevel(): void {
+    if (!levels || levels.length <= 1) return;
+    const next = levels.slice(0, -1);
+    setLevels(next);
+    setSelectedIndex(Math.min(selectedIndex, next.length - 1));
+    setSaved(false);
+    setOperationError(null);
+  }
+
+  async function importCampaign(file: File | undefined): Promise<void> {
+    if (!file) return;
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      const campaign = validateLevelCatalog(parsed);
+      setLevels(campaign);
+      setSelectedIndex(0);
+      setSaved(false);
+      setOperationError(null);
+    } catch (error) {
+      console.error('Level editor campaign import failed', error);
+      setOperationError(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (fileInput.current) fileInput.current.value = '';
+    }
+  }
+
+  async function saveCampaign(): Promise<void> {
+    if (!levels || campaignError) return;
+    const output = `${JSON.stringify(levels, null, 2)}\n`;
+    const pickerWindow = window as SavePickerWindow;
+    try {
+      if (pickerWindow.showSaveFilePicker) {
+        const handle = await pickerWindow.showSaveFilePicker({
+          suggestedName: 'levels.json',
+          types: [{ description: 'JSON campaign', accept: { 'application/json': ['.json'] } }],
+        });
+        const writable = await handle.createWritable();
+        await writable.write(output);
+        await writable.close();
+      } else {
+        const url = URL.createObjectURL(new Blob([output], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'levels.json';
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      }
+      setSaved(true);
+      setOperationError(null);
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      console.error('Level editor campaign save failed', error);
+      setOperationError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  if (!levels || !level) {
+    return <main className="level-editor-shell">
+      <header className="level-editor-header">
+        <div><p className="level-editor-kicker">ZYRION / EDITOR</p><h1>{t('editorTitle')}</h1></div>
+        <LanguagePicker language={language} setLanguage={setLanguage} />
+      </header>
+      <p className={operationError ? 'level-editor-error' : 'level-editor-message'}>
+        {operationError ? `${t('editorLoadFailed')} ${operationError}` : t('editorLoading')}
+      </p>
+    </main>;
+  }
+
+  const validLevel = isValidLevel(level);
+  const tLabel = (key: Parameters<typeof text>[1]) => t(key);
+
+  return <main className="level-editor-shell">
+    <header className="level-editor-header">
+      <div>
+        <p className="level-editor-kicker">ZYRION / EDITOR</p>
+        <h1>{t('editorTitle')}</h1>
+        <p>{t('editorDescription')}</p>
+      </div>
+      <div className="level-editor-header-actions">
+        <LanguagePicker language={language} setLanguage={setLanguage} />
+        <a className="level-editor-button secondary" href={import.meta.env.BASE_URL}>{t('editorGameLink')}</a>
+      </div>
+    </header>
+
+    <section className={`level-editor-status ${campaignError ? 'invalid' : 'valid'}`} aria-live="polite">
+      <strong>{campaignError ? t('editorCampaignInvalid') : t('editorCampaignValid')}</strong>
+      <span>{campaignError ?? (saved ? t('editorSaved') : t('editorUnsaved'))}</span>
+      {operationError && <span className="level-editor-error">{operationError}</span>}
+    </section>
+
+    <div className="level-editor-toolbar">
+      <label className="level-editor-select">
+        <span>{t('editorSelect')}</span>
+        <select value={selectedIndex} onChange={event => setSelectedIndex(Number(event.currentTarget.value))}>
+          {levels.map((item, index) => <option key={item.id} value={index}>
+            {format(language, 'editorLevel', { id: String(item.id).padStart(3, '0') })} · {item.name[language === 'hu-HU' ? 'hu' : language === 'en-US' ? 'en' : 'de']}
+          </option>)}
+        </select>
+      </label>
+      <button className="level-editor-button secondary" onClick={addLevel}>{t('editorAddLevel')}</button>
+      <button className="level-editor-button secondary" disabled={levels.length <= 1}
+        onClick={removeLastLevel}>{t('editorRemoveLast')}</button>
+      <input ref={fileInput} className="level-editor-file-input" type="file" accept=".json,application/json"
+        onChange={event => { void importCampaign(event.currentTarget.files?.[0]); }} />
+      <button className="level-editor-button secondary" onClick={() => fileInput.current?.click()}>{t('editorImport')}</button>
+      <button className="level-editor-button primary" disabled={Boolean(campaignError)} onClick={() => { void saveCampaign(); }}>
+        {t('editorSave')}
+      </button>
+    </div>
+
+    <div className="level-editor-layout">
+      <div className="level-editor-form">
+        <section className="level-editor-panel">
+          <h2>{t('editorBasic')}</h2>
+          <div className="level-editor-grid">
+            <NumberField label={t('editorId')} value={level.id} min={1} onChange={() => {}} />
+            <NumberField label={t('editorDuration')} value={level.duration} min={1}
+              onChange={duration => updateLevel(current => ({ ...current, duration }))} />
+            <NumberField label={t('editorBossHealth')} value={level.bossHealth} min={1}
+              onChange={bossHealth => updateLevel(current => ({ ...current, bossHealth }))} />
+            <label className="level-editor-field">
+              <span>{t('editorAccent')}</span>
+              <input type="color" value={colorValue(level.accent)}
+                onChange={event => {
+                  const accent = Number.parseInt(event.currentTarget.value.slice(1), 16);
+                  updateLevel(current => ({ ...current, accent }));
+                }} />
+            </label>
+            <label className="level-editor-field">
+              <span>{t('editorBackground')}</span>
+              <input type="color" value={level.backgroundColor}
+                onChange={event => {
+                  const backgroundColor = event.currentTarget.value;
+                  updateLevel(current => ({ ...current, backgroundColor }));
+                }} />
+            </label>
+            <label className="level-editor-field">
+              <span>{t('editorFleet')}</span>
+              <select value={level.fleet} onChange={event => {
+                const fleet = event.currentTarget.value as Level['fleet'];
+                updateLevel(current => ({
+                  ...current, fleet,
+                  waves: fleet === 'reactor' ? current.waves
+                    : current.waves.map(wave => {
+                      const next = { ...wave };
+                      delete next.variant;
+                      return next;
+                    }),
+                }));
+              }}>
+                {enemyFleetKinds.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="level-editor-grid">
+            {(['hu', 'en', 'de'] as const).map(locale => <TextField key={`name-${locale}`}
+              label={tLabel(locale === 'hu' ? 'editorNameHu' : locale === 'en' ? 'editorNameEn' : 'editorNameDe')}
+              value={level.name[locale]}
+              onChange={value => updateLevel(current => ({ ...current, name: { ...current.name, [locale]: value } }))} />)}
+            {(['hu', 'en', 'de'] as const).map(locale => <TextField key={`biome-${locale}`}
+              label={tLabel(locale === 'hu' ? 'editorBiomeHu' : locale === 'en' ? 'editorBiomeEn' : 'editorBiomeDe')}
+              value={level.biome[locale]}
+              onChange={value => updateLevel(current => ({ ...current, biome: { ...current.biome, [locale]: value } }))} />)}
+          </div>
+        </section>
+
+        <section className="level-editor-panel">
+          <h2>{t('editorTerrain')}</h2>
+          <div className="level-editor-grid">
+            <label className="level-editor-field">
+              <span>{t('editorFloor')}</span>
+              <select value={level.terrain.floor} onChange={event => {
+                const floor = event.currentTarget.value as Level['terrain']['floor'];
+                const availableProps = propsForFloor(floor);
+                updateLevel(current => ({
+                  ...current,
+                  terrain: {
+                    ...current.terrain,
+                    floor,
+                    props: current.terrain.decorations === 'clouds' ? []
+                      : current.terrain.props.filter(kind => availableProps.includes(kind)).length
+                        ? current.terrain.props.filter(kind => availableProps.includes(kind))
+                        : [floor === 'antarctic' ? 'ice_rock' : 'crate_small'],
+                  },
+                }));
+              }}>
+                {terrainFloorKinds.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+              </select>
+            </label>
+            <label className="level-editor-field">
+              <span>{t('editorDecorationMode')}</span>
+              <select value={level.terrain.decorations} onChange={event => {
+                const decorations = event.currentTarget.value as Level['terrain']['decorations'];
+                updateLevel(current => ({
+                  ...current,
+                  terrain: {
+                    ...current.terrain,
+                    decorations,
+                    props: decorations === 'clouds' ? [] : current.terrain.props.length ? current.terrain.props : ['crate_small'],
+                    structures: decorations === 'clouds' ? [] : current.terrain.structures.length === 6
+                      ? current.terrain.structures : ['arrows', 'panel', 'ventSquare', 'arrows', 'panel', 'ventSquare'],
+                  },
+                }));
+              }}>
+                <option value="props">{t('editorPropsMode')}</option>
+                <option value="clouds">{t('editorClouds')}</option>
+              </select>
+            </label>
+          </div>
+          {level.terrain.decorations === 'props' && <>
+            <h3>{t('editorProps')}</h3>
+            <div className="level-editor-checks">
+              {propsForFloor(level.terrain.floor).map(kind => <label key={kind}>
+                <input type="checkbox" checked={level.terrain.props.includes(kind)}
+                  onChange={event => updateTerrainProp(kind, event.currentTarget.checked)} />
+                <span>{kind}</span>
+              </label>)}
+            </div>
+            <h3>{t('editorStructures')}</h3>
+            <div className="level-editor-structures">
+              {level.terrain.structures.map((structure, index) => <label key={index}>
+                <span>{index + 1}</span>
+                <select value={structure} onChange={event => {
+                  const nextStructure = event.currentTarget.value as TerrainStructureKind;
+                  updateLevel(current => ({
+                    ...current,
+                    terrain: {
+                      ...current.terrain,
+                      structures: current.terrain.structures.map((item, slot) => slot === index
+                        ? nextStructure : item),
+                    },
+                  }));
+                }}>
+                  {terrainStructureKinds.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+                </select>
+              </label>)}
+            </div>
+          </>}
+        </section>
+
+        <section className="level-editor-panel">
+          <div className="level-editor-panel-heading">
+            <h2>{t('editorWaves')}</h2>
+            <button className="level-editor-button small" onClick={() => updateLevel(current => ({
+              ...current,
+              waves: [...current.waves, {
+                at: current.waves.at(-1)?.at ?? Math.min(1, current.duration / 2),
+                count: 1, kind: 'scout',
+              }],
+            }))}>{t('editorAddWave')}</button>
+          </div>
+          {level.waves.map((wave, index) => <div className="level-editor-row" key={`wave-${index}`}>
+            <NumberField label={t('editorTime')} value={wave.at} min={0} step={1}
+              onChange={at => updateWave(index, current => ({ ...current, at }))} />
+            <NumberField label={t('editorCount')} value={wave.count} min={1} max={40}
+              onChange={count => updateWave(index, current => ({ ...current, count }))} />
+            <label className="level-editor-field">
+              <span>{t('editorKind')}</span>
+              <select value={wave.kind} onChange={event => {
+                const kind = event.currentTarget.value as Wave['kind'];
+                updateWave(index, current => {
+                  const next = { ...current, kind };
+                  delete next.variant;
+                  return next;
+                });
+              }}>
+                {(['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const).map(kind =>
+                  <option key={kind} value={kind}>{kind}</option>)}
+              </select>
+            </label>
+            <label className="level-editor-field">
+              <span>{t('editorVariant')}</span>
+              <select value={wave.variant ?? ''} onChange={event => {
+                const variant = event.currentTarget.value as EnemyVariant | '';
+                updateWave(index, current => {
+                  const next = { ...current };
+                  if (variant) next.variant = variant;
+                  else delete next.variant;
+                  return next;
+                });
+              }}>
+                <option value="">{t('editorNoVariant')}</option>
+                {variantsFor(level.fleet, wave.kind).map(kind =>
+                  <option key={kind} value={kind}>{kind}</option>)}
+              </select>
+            </label>
+            <button className="level-editor-remove" aria-label={t('editorRemove')}
+              onClick={() => updateLevel(current => ({ ...current, waves: current.waves.filter((_, i) => i !== index) }))}>×</button>
+          </div>)}
+        </section>
+
+        <section className="level-editor-panel">
+          <div className="level-editor-panel-heading">
+            <h2>{t('editorGates')}</h2>
+            <button className="level-editor-button small" onClick={() => updateLevel(current => ({
+              ...current,
+              gates: [...current.gates, {
+                at: current.gates.at(-1)?.at ?? Math.min(1, current.duration / 2),
+                left: 32, right: 688, mode: 'periodic',
+              }],
+            }))}>{t('editorAddGate')}</button>
+          </div>
+          {level.gates.map((gate, index) => <div className="level-editor-row" key={`gate-${index}`}>
+            <NumberField label={t('editorTime')} value={gate.at} min={0}
+              onChange={at => updateLevel(current => ({
+                ...current, gates: current.gates.map((item, i) => i === index ? { ...item, at } : item),
+              }))} />
+            <NumberField label={t('editorLeft')} value={gate.left} min={32} max={688}
+              onChange={left => updateLevel(current => ({
+                ...current, gates: current.gates.map((item, i) => i === index ? { ...item, left } : item),
+              }))} />
+            <NumberField label={t('editorRight')} value={gate.right} min={32} max={688}
+              onChange={right => updateLevel(current => ({
+                ...current, gates: current.gates.map((item, i) => i === index ? { ...item, right } : item),
+              }))} />
+            <label className="level-editor-field">
+              <span>{t('editorMode')}</span>
+              <select value={gate.mode} onChange={event => {
+                const mode = event.currentTarget.value as typeof gate.mode;
+                updateLevel(current => ({
+                  ...current,
+                  gates: current.gates.map((item, i) => i === index ? { ...item, mode } : item),
+                }));
+              }}>
+                <option value="periodic">periodic</option>
+                <option value="constant">constant</option>
+              </select>
+            </label>
+            <button className="level-editor-remove" aria-label={t('editorRemove')}
+              onClick={() => updateLevel(current => ({ ...current, gates: current.gates.filter((_, i) => i !== index) }))}>×</button>
+          </div>)}
+        </section>
+      </div>
+
+      <aside className="level-editor-preview-column">
+        <section className="level-editor-panel">
+          <h2>{t('editorPreview')}</h2>
+          <p className="level-editor-hint">{t('editorPreviewHint')}</p>
+          <div className="level-editor-preview" style={{ backgroundColor: level.backgroundColor }}>
+            <div className="level-editor-preview-header" style={{ color: colorValue(level.accent) }}>
+              {format(language, 'editorLevel', { id: String(level.id).padStart(3, '0') })}
+            </div>
+            {level.gates.map((gate, index) => <div key={`preview-gate-${index}`}
+              className={`level-editor-preview-gate ${gate.mode}`}
+              style={{
+                top: `${Math.min(99, gate.at / level.duration * 100)}%`,
+                left: `${gate.left / 720 * 100}%`,
+                width: `${(gate.right - gate.left) / 720 * 100}%`,
+              }} />)}
+            {level.waves.map((wave, index) => <div key={`preview-wave-${index}`}
+              className={`level-editor-preview-wave ${wave.kind}`}
+              style={{ top: `${Math.min(99, wave.at / level.duration * 100)}%` }}>
+              {wave.count}× {wave.kind}
+            </div>)}
+            <div className="level-editor-preview-footer">{level.fleet} · {level.terrain.floor}</div>
+          </div>
+          <div className={`level-editor-level-status ${validLevel ? 'valid' : 'invalid'}`}>
+            {validLevel ? t('editorLevelValid') : t('editorLevelInvalid')}
+          </div>
+        </section>
+      </aside>
+    </div>
+  </main>;
+}
+
+function LanguagePicker({ language, setLanguage }: {
+  language: Language;
+  setLanguage: (language: Language) => void;
+}) {
+  return <div className="level-editor-languages" role="group" aria-label={text(language, 'languageLabel')}>
+    {languages.map(value => <button key={value} aria-pressed={language === value}
+      onClick={() => setLanguage(value)}>{languageLabels[value]}</button>)}
+  </div>;
+}

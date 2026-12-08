@@ -106,6 +106,7 @@ export function LevelEditor() {
   const [levels, setLevels] = useState<Level[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [saved, setSaved] = useState(true);
+  const [savedOnce, setSavedOnce] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [editorToken, setEditorToken] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -132,6 +133,7 @@ export function LevelEditor() {
 
   const campaignIssues = useMemo(() => levels ? getLevelCatalogIssues(levels) : [], [levels]);
   const campaignError = campaignIssues.length > 0;
+  const missingToken = import.meta.env.PROD && editorToken.trim().length === 0;
 
   const level = levels?.[selectedIndex];
   const updateLevel = (update: (current: Level) => Level): void => {
@@ -216,6 +218,7 @@ export function LevelEditor() {
       const message = await response.text();
       if (!response.ok) throw new Error(message || `Save failed: HTTP ${response.status}.`);
       setSaved(true);
+      setSavedOnce(true);
       setOperationError(null);
     } catch (error) {
       console.error('Level editor campaign save failed', error);
@@ -260,7 +263,10 @@ export function LevelEditor() {
             <span>{format(language, validationMessageKeys[issue.code], issue.params ?? {})}</span>
           </li>)}
         </ul>
-        : <span>{saved ? t('editorSaved') : t('editorUnsaved')}</span>}
+        : <span>{saved ? t(savedOnce ? 'editorSaved' : 'editorLoaded') : t('editorUnsaved')}</span>}
+      {missingToken && <span id="level-editor-token-required" className="level-editor-token-hint">
+        {t('editorTokenRequired')}
+      </span>}
       {operationError && <span className="level-editor-error">{operationError}</span>}
     </section>
 
@@ -282,13 +288,14 @@ export function LevelEditor() {
       {import.meta.env.PROD && <label className="level-editor-token">
         <span>{t('editorTokenLabel')}</span>
         <input type="password" autoComplete="off" spellCheck={false} value={editorToken}
+          aria-describedby={missingToken ? 'level-editor-token-required' : undefined}
           onChange={event => {
             setEditorToken(event.currentTarget.value);
             setOperationError(null);
           }} />
       </label>}
       <button className="level-editor-button primary"
-        disabled={Boolean(campaignError) || (import.meta.env.PROD && editorToken.trim().length === 0)}
+        disabled={campaignError || missingToken}
         onClick={() => { void saveCampaign(); }}>
         {t('editorSave')}
       </button>

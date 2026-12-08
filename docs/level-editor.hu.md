@@ -54,6 +54,15 @@ címen. A játékosfelületet és annak mentésfolyamatát nem módosítja.
    frissítéskor törlődik, és nem kerül a frontend buildbe, URL-be vagy
    böngészőtárba.
 
+Az online mentés gombja csak érvényes kampány és nem üres token esetén aktív.
+A token helyességét a szerver a mentés indításakor ellenőrzi. A fájlmódok nem
+befolyásolják a gomb állapotát: mentéshez a PHP-folyamatnak a `levels.json`
+fájlt és az azt tartalmazó könyvtárat is írnia kell, mert a backupot és az
+ideiglenes fájlokat ott hozza létre, majd átnevezi. Ne adj mindenkinek írási
+jogot (`666` vagy `766`); használj a tárhelyednek megfelelő tulajdonost és
+minimális jogosultságokat. A PHP-fájlnak írási vagy végrehajtási jog általában
+nem szükséges, a webszervernek/PHP-nak olvasnia kell tudni.
+
 Visszaállításhoz helyben a `levels.json.bak` fájlt másold a
 `public/levels.json` helyére. Szerveren töltsd le a `levels.json.bak` fájlt,
 majd töltsd fel `levels.json` néven. Az FTP telepítő a PHP `api/` fájlokat

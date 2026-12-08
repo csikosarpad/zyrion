@@ -49,6 +49,15 @@ The editor is available in development and production builds at
    editor before saving. It stays only in page memory, is cleared on reload,
    and is never included in the frontend build, URL or browser storage.
 
+The online save button is enabled only for a valid campaign and a non-empty
+token; the server checks the token when saving. File permissions do not affect
+the button. For the actual save, the PHP process needs write access to both
+`levels.json` and its containing directory: the backup and temporary files are
+created there and renamed. Avoid granting everyone write access (`666` or
+`766`); use the appropriate owner and least-privilege permissions for your
+host. The PHP file normally needs read access for the web server/PHP, not write
+or execute permission.
+
 To restore locally, copy the root `levels.json.bak` over `public/levels.json`.
 On the server, download `levels.json.bak` and upload it again as `levels.json`.
 The FTP deploy preserves PHP files in `api/`; to update the PHP API, manually

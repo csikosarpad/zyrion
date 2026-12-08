@@ -102,6 +102,11 @@
   grid-column: 1 / -1;
 }
 
+.level-editor-status > .level-editor-token-hint {
+  grid-column: 1 / -1;
+  color: #ffcd80;
+}
+
 .level-editor-validation-issues {
   display: grid;
   grid-column: 1 / -1;

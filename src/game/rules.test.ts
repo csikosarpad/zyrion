@@ -8,7 +8,7 @@ import hu from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
+import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 
 levels.push(...validateLevelCatalog(levelData));
 
@@ -35,6 +35,26 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   ] }), true);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, kind: 'unknown' }] }), false);
   assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
+});
+
+test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {
+  const invalid = structuredClone(levels[0]);
+  assert.ok(invalid);
+  const wave = invalid.waves[0];
+  const gate = invalid.gates[0];
+  assert.ok(wave);
+  assert.ok(gate);
+  invalid.duration = 0;
+  invalid.name.hu = '';
+  wave.count = 41;
+  gate.right = 720;
+
+  const issues = getLevelCatalogIssues([invalid, ...levels.slice(1)]);
+  assert.ok(issues.some(issue => issue.path === 'levels[0].duration' && issue.code === 'positive-number'));
+  assert.ok(issues.some(issue => issue.path === 'levels[0].name.hu' && issue.code === 'text-required'));
+  assert.ok(issues.some(issue => issue.path === 'levels[0].waves[0].count' && issue.code === 'wave-count'));
+  assert.ok(issues.some(issue => issue.path === 'levels[0].gates[0].right' && issue.code === 'gate-right'));
+  assert.throws(() => validateLevelCatalog([invalid, ...levels.slice(1)]), /levels\[0\]\.name\.hu/);
 });
 
 test('heavy and bomber use independent profiles and small-enemy stage scaling', () => {

@@ -3,13 +3,16 @@
 //
 //   pnpm run deploy:ftp              build + feltöltés
 //   pnpm run deploy:ftp:only         feltöltés a meglévő dist/-ből
+//   pnpm run deploy:ftp:levels       csak a levels.json feltöltése, távoli biztonsági másolattal
 //   ... -- --dry-run                 csak kiírja, mit töltene fel / törölne
 //   ... -- --prune-assets            a feltöltés után törli a régi assets/ fájlokat
 //   ... -- --update-levels           a meglévő szerveres pályalistát is felülírja
 //
 // Beállítások: .env.deploy.local (minta: .env.deploy.example) vagy környezeti változók.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { join, posix, relative, sep } from "node:path";
+import { tmpdir } from "node:os";
 import { argv, env, exit, loadEnvFile, stdin, stdout } from "node:process";
 import { fileURLToPath } from "node:url";
 import { Client } from "basic-ftp";
@@ -26,9 +29,12 @@ const args = new Set(argv.slice(2).filter((arg) => arg !== "--"));
 const dryRun = args.has("--dry-run");
 const pruneAssets = args.has("--prune-assets");
 const updateLevels = args.has("--update-levels");
+const levelsOnly = args.has("--levels-only");
 for (const arg of args) {
-  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels") fail(`Ismeretlen kapcsoló: ${arg}`);
+  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels" && arg !== "--levels-only")
+    fail(`Ismeretlen kapcsoló: ${arg}`);
 }
+if (levelsOnly && !updateLevels) fail("--levels-only csak --update-levels kapcsolóval használható.");
 
 function fail(message) {
   console.error(`\n✖ ${message}`);
@@ -103,6 +109,11 @@ function readConfig() {
 }
 
 function localPlan() {
+  if (levelsOnly) {
+    const path = join(ROOT, "public", "levels.json");
+    if (!existsSync(path)) fail("Nem található a public/levels.json kampányfájl.");
+    return [{ path, rel: "levels.json", dir: "", name: "levels.json", size: statSync(path).size }];
+  }
   if (!existsSync(join(DIST, "index.html"))) fail("Nincs dist/index.html. Futtasd előbb: pnpm run build");
   for (const entry of readdirSync(DIST)) {
     if (BACKEND_ENTRIES.has(entry)) fail(`A dist/${entry} felülírná a szerver backendjét; feltöltés megszakítva.`);
@@ -142,6 +153,17 @@ async function remoteSizes(client, dir, listings) {
   return new Map((await entries(dir)).filter((entry) => entry.isFile).map((entry) => [entry.name, entry.size]));
 }
 
+async function backupRemoteLevels(client, remotePath) {
+  const tempDir = await mkdtemp(join(tmpdir(), "zyrion-levels-"));
+  const localBackup = join(tempDir, "levels.json");
+  try {
+    await client.downloadTo(localBackup, remotePath);
+    await client.uploadFrom(localBackup, `${remotePath}.bak`);
+  } finally {
+    await rm(tempDir, { recursive: true, force: true });
+  }
+}
+
 const formatSize = (bytes) =>
   bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} kB`;
 
@@ -167,16 +189,28 @@ async function main() {
     const existing = new Map();
     const listings = new Map();
     for (const dir of dirs) existing.set(dir, await remoteSizes(client, dir ? `${target}/${dir}` : target, listings));
+    if (levelsOnly && !existing.get("")?.has("levels.json")) {
+      throw new Error(`Nem található távoli levels.json a megadott FTP_REMOTE_DIR-ben (${target}); feltöltés leállt.`);
+    }
 
     let uploaded = 0;
     let skipped = 0;
     let bytes = 0;
     for (const file of files) {
       const remoteSize = existing.get(file.dir)?.get(file.name);
-      if (file.rel === "levels.json" && listings.get(target)?.some(entry => entry.name === "levels.json") && !updateLevels) {
+      const remoteHasLevels = file.rel === "levels.json"
+        && listings.get(target)?.some(entry => entry.name === "levels.json");
+      if (remoteHasLevels && !updateLevels) {
         console.log("Meglévő szerveres levels.json megtartva (felülírás: --update-levels).");
         skipped += 1;
         continue;
+      }
+      if (remoteHasLevels && updateLevels) {
+        const remotePath = `${target}/levels.json`;
+        console.log(`${dryRun ? "[próba] " : ""}↑ levels.json.bak (${formatSize(remoteSize ?? 0)}, előző verzió)`);
+        if (!dryRun) await backupRemoteLevels(client, remotePath);
+        uploaded += 1;
+        bytes += remoteSize ?? 0;
       }
       if (HASHED_NAME.test(file.name) && remoteSize === file.size) {
         skipped += 1;

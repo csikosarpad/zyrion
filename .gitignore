@@ -149,6 +149,11 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
+# Local campaign backup created by the level editor
+/levels.json.bak
+# Server-only editor token; never commit.
+/api/config.php
+
 # Astro generated types
 .astro/
 

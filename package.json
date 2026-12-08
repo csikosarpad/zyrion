@@ -11,7 +11,8 @@
     "test": "tsx --tsconfig tsconfig.app.json --test src/game/rules.test.ts",
     "validate:levels": "tsx --tsconfig tsconfig.app.json scripts/validate-levels.mjs",
     "deploy:ftp": "pnpm run build && node scripts/deploy-ftp.mjs",
-    "deploy:ftp:only": "node scripts/deploy-ftp.mjs"
+    "deploy:ftp:only": "node scripts/deploy-ftp.mjs",
+    "deploy:ftp:levels": "pnpm run validate:levels && node scripts/deploy-ftp.mjs --levels-only --update-levels"
   },
   "dependencies": {
     "howler": "^2.2.4",

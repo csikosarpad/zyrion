@@ -2,24 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, LocalizedText, TerrainPropKind, TerrainStructureKind, Wave } from '@/types/game-state';
 import { enemyFleetKinds } from '@/types/enemy';
 import type { EnemyVariant } from '@/types/enemy';
-import { isValidLevel, validateLevelCatalog } from '@/game/levels';
-import { format, languageLabels, languages, text, type Language } from '@/i18n';
+import {
+  getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
+} from '@/game/levels';
+import { format, languageLabels, languages, text, type Language, type TextKey } from '@/i18n';
 import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
 import './level-editor.css';
-
-interface SaveFileHandle {
-  createWritable(): Promise<{
-    write(data: Blob | string): Promise<void>;
-    close(): Promise<void>;
-  }>;
-}
-
-interface SavePickerWindow extends Window {
-  showSaveFilePicker?: (options: {
-    suggestedName: string;
-    types: { description: string; accept: Record<string, string[]> }[];
-  }) => Promise<SaveFileHandle>;
-}
 
 function NumberField({ label, value, min, max, step = 1, onChange }: {
   label: string;
@@ -59,6 +47,11 @@ function newBiomeName(id: number): LocalizedText {
   return { hu: `ÚJ BIÓMA ${id}`, en: `NEW BIOME ${id}`, de: `NEUES BIOM ${id}` };
 }
 
+function previewPosition(at: number, duration: number): string {
+  const progress = Math.max(0, Math.min(1, at / Math.max(1, duration)));
+  return `${90 - progress * 82}%`;
+}
+
 const antarcticProps = new Set<TerrainPropKind>([
   'ice_rock', 'ice_cluster', 'ice_spire', 'snow_bank', 'ice_arch', 'research_station',
   'camp_tent', 'communications', 'solar_station', 'cargo_containers', 'ice_barrier',
@@ -75,12 +68,46 @@ function variantsFor(fleet: Level['fleet'], kind: Wave['kind']): readonly EnemyV
   return [];
 }
 
+const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
+  'catalog-array': 'editorIssueCatalogArray',
+  'catalog-empty': 'editorIssueCatalogEmpty',
+  'object-required': 'editorIssueObjectRequired',
+  'id-positive': 'editorIssueIdPositive',
+  'id-sequence': 'editorIssueIdSequence',
+  'localized-object': 'editorIssueLocalizedObject',
+  'text-required': 'editorIssueTextRequired',
+  'fleet-invalid': 'editorIssueFleetInvalid',
+  'accent-range': 'editorIssueAccentRange',
+  'color-format': 'editorIssueColorFormat',
+  'positive-number': 'editorIssuePositiveNumber',
+  'floor-invalid': 'editorIssueFloorInvalid',
+  'decoration-invalid': 'editorIssueDecorationInvalid',
+  'array-required': 'editorIssueArrayRequired',
+  'terrain-kind-invalid': 'editorIssueTerrainKindInvalid',
+  'clouds-empty': 'editorIssueCloudsEmpty',
+  'props-required': 'editorIssuePropsRequired',
+  'structure-count': 'editorIssueStructureCount',
+  'event-object': 'editorIssueEventObject',
+  'event-time-number': 'editorIssueEventTimeNumber',
+  'event-time-negative': 'editorIssueEventTimeNegative',
+  'event-time-range': 'editorIssueEventTimeRange',
+  'event-order': 'editorIssueEventOrder',
+  'wave-count': 'editorIssueWaveCount',
+  'wave-kind': 'editorIssueWaveKind',
+  'wave-variant': 'editorIssueWaveVariant',
+  'gate-mode': 'editorIssueGateMode',
+  'gate-left': 'editorIssueGateLeft',
+  'gate-right': 'editorIssueGateRight',
+  'constant-gate-width': 'editorIssueConstantGateWidth',
+};
+
 export function LevelEditor() {
   const [language, setLanguage] = useState<Language>('hu-HU');
   const [levels, setLevels] = useState<Level[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [saved, setSaved] = useState(true);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const [editorToken, setEditorToken] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
   const t = (key: Parameters<typeof text>[1]) => text(language, key);
 
@@ -103,15 +130,8 @@ export function LevelEditor() {
     return () => { active = false; };
   }, []);
 
-  const campaignError = useMemo(() => {
-    if (!levels) return null;
-    try {
-      validateLevelCatalog(levels);
-      return null;
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
-  }, [levels]);
+  const campaignIssues = useMemo(() => levels ? getLevelCatalogIssues(levels) : [], [levels]);
+  const campaignError = campaignIssues.length > 0;
 
   const level = levels?.[selectedIndex];
   const updateLevel = (update: (current: Level) => Level): void => {
@@ -181,28 +201,23 @@ export function LevelEditor() {
   async function saveCampaign(): Promise<void> {
     if (!levels || campaignError) return;
     const output = `${JSON.stringify(levels, null, 2)}\n`;
-    const pickerWindow = window as SavePickerWindow;
     try {
-      if (pickerWindow.showSaveFilePicker) {
-        const handle = await pickerWindow.showSaveFilePicker({
-          suggestedName: 'levels.json',
-          types: [{ description: 'JSON campaign', accept: { 'application/json': ['.json'] } }],
-        });
-        const writable = await handle.createWritable();
-        await writable.write(output);
-        await writable.close();
-      } else {
-        const url = URL.createObjectURL(new Blob([output], { type: 'application/json' }));
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = 'levels.json';
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 0);
-      }
+      const localSave = import.meta.env.DEV;
+      const url = localSave
+        ? '/__level-editor/save'
+        : new URL(`${import.meta.env.BASE_URL}api/save-levels.php`, window.location.href).toString();
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (!localSave) headers.Authorization = `Bearer ${editorToken.trim()}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: output,
+      });
+      const message = await response.text();
+      if (!response.ok) throw new Error(message || `Save failed: HTTP ${response.status}.`);
       setSaved(true);
       setOperationError(null);
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
       console.error('Level editor campaign save failed', error);
       setOperationError(error instanceof Error ? error.message : String(error));
     }
@@ -238,7 +253,14 @@ export function LevelEditor() {
 
     <section className={`level-editor-status ${campaignError ? 'invalid' : 'valid'}`} aria-live="polite">
       <strong>{campaignError ? t('editorCampaignInvalid') : t('editorCampaignValid')}</strong>
-      <span>{campaignError ?? (saved ? t('editorSaved') : t('editorUnsaved'))}</span>
+      {campaignError
+        ? <ul className="level-editor-validation-issues" aria-label={t('editorValidationIssues')}>
+          {campaignIssues.map(issue => <li key={`${issue.path}:${issue.code}`}>
+            <code>{issue.path}</code>
+            <span>{format(language, validationMessageKeys[issue.code], issue.params ?? {})}</span>
+          </li>)}
+        </ul>
+        : <span>{saved ? t('editorSaved') : t('editorUnsaved')}</span>}
       {operationError && <span className="level-editor-error">{operationError}</span>}
     </section>
 
@@ -257,7 +279,17 @@ export function LevelEditor() {
       <input ref={fileInput} className="level-editor-file-input" type="file" accept=".json,application/json"
         onChange={event => { void importCampaign(event.currentTarget.files?.[0]); }} />
       <button className="level-editor-button secondary" onClick={() => fileInput.current?.click()}>{t('editorImport')}</button>
-      <button className="level-editor-button primary" disabled={Boolean(campaignError)} onClick={() => { void saveCampaign(); }}>
+      {import.meta.env.PROD && <label className="level-editor-token">
+        <span>{t('editorTokenLabel')}</span>
+        <input type="password" autoComplete="off" spellCheck={false} value={editorToken}
+          onChange={event => {
+            setEditorToken(event.currentTarget.value);
+            setOperationError(null);
+          }} />
+      </label>}
+      <button className="level-editor-button primary"
+        disabled={Boolean(campaignError) || (import.meta.env.PROD && editorToken.trim().length === 0)}
+        onClick={() => { void saveCampaign(); }}>
         {t('editorSave')}
       </button>
     </div>
@@ -494,19 +526,23 @@ export function LevelEditor() {
             <div className="level-editor-preview-header" style={{ color: colorValue(level.accent) }}>
               {format(language, 'editorLevel', { id: String(level.id).padStart(3, '0') })}
             </div>
+            <div className="level-editor-preview-footer">{level.fleet} · {level.terrain.floor}</div>
             {level.gates.map((gate, index) => <div key={`preview-gate-${index}`}
               className={`level-editor-preview-gate ${gate.mode}`}
               style={{
-                top: `${Math.min(99, gate.at / level.duration * 100)}%`,
+                top: previewPosition(gate.at, level.duration),
                 left: `${gate.left / 720 * 100}%`,
                 width: `${(gate.right - gate.left) / 720 * 100}%`,
               }} />)}
             {level.waves.map((wave, index) => <div key={`preview-wave-${index}`}
               className={`level-editor-preview-wave ${wave.kind}`}
-              style={{ top: `${Math.min(99, wave.at / level.duration * 100)}%` }}>
+              style={{ top: previewPosition(wave.at, level.duration) }}>
               {wave.count}× {wave.kind}
             </div>)}
-            <div className="level-editor-preview-footer">{level.fleet} · {level.terrain.floor}</div>
+            <div className="level-editor-preview-player">
+              <span className="level-editor-preview-player-ship" aria-hidden="true" />
+              <span>{t('editorPlayerStart')}</span>
+            </div>
           </div>
           <div className={`level-editor-level-status ${validLevel ? 'valid' : 'invalid'}`}>
             {validLevel ? t('editorLevelValid') : t('editorLevelInvalid')}

@@ -6,21 +6,53 @@
 
 ## Current status
 
-The first JSON level editor is available in development mode. It is not part
-of the production player interface and does not change the game's startup or
-save flow.
+The editor is available in development and production builds at
+`?editor=levels`. It does not change the player interface or its save flow.
 
 ## Start and use
 
-1. Start the development server: `pnpm dev`.
-2. Open `http://127.0.0.1:5173/?editor=levels`.
+1. For local editing, start `pnpm dev` and open
+   `http://127.0.0.1:5173/?editor=levels`.
+2. Online, open `https://delawer.hu/zyrion/?editor=levels`.
 3. Select a level and edit its fields, waves and gates.
 4. Campaign validation updates after every change. Saving is disabled while
    the campaign is invalid.
 5. **Import JSON** loads another campaign file that already passes validation.
-6. **Save valid JSON** opens a file-save dialog when the browser supports the
-   File System Access API; otherwise it downloads `levels.json`. For a download,
-   replace the project's `public/levels.json` with that file.
+6. **Save campaign** writes the complete valid campaign
+   - locally to the project's `public/levels.json`, first copying the previous
+     file to the repository root as `levels.json.bak`; or
+   - online through the PHP API to the server's `levels.json`, first backing
+     up the previous file as `levels.json.bak`.
+7. To update only the server campaign over FTP, run
+   `pnpm run deploy:ftp:levels`.
+   It validates the local campaign, backs up the existing remote file as
+   `levels.json.bak`, and uploads only `levels.json`. To deploy the whole game
+   and update its campaign, run `pnpm run deploy:ftp -- --update-levels`.
+   The live game reads `https://delawer.hu/zyrion/levels.json`.
+
+### Online PHP API setup
+
+1. For the one-time setup, upload `api/save-levels.php` and `api/.htaccess` to
+   the website's `api/` directory. The regular FTP deploy deliberately
+   preserves that directory, so upload these files separately and intentionally.
+2. Locally copy `api/config.example.php` to `api/config.php`, replace `token`
+   with a random secret of at least 32 characters (for example one generated
+   on the server with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`),
+   then upload `config.php` to the server's `api/` directory. It is ignored by
+   version control and direct HTTP requests to it are denied.
+3. Ensure PHP is enabled and the API is served over HTTPS. The API must be
+   able to write the root `levels.json` and create `levels.json.bak` beside it.
+   It only writes that fixed file, authenticates requests and validates the
+   full campaign before saving. If the campaign schema or allowed types change,
+   update the PHP validator as well.
+4. Deploy the new frontend build. Enter the configured token in the online
+   editor before saving. It stays only in page memory, is cleared on reload,
+   and is never included in the frontend build, URL or browser storage.
+
+To restore locally, copy the root `levels.json.bak` over `public/levels.json`.
+On the server, download `levels.json.bak` and upload it again as `levels.json`.
+The FTP deploy preserves PHP files in `api/`; to update the PHP API, manually
+replace only `save-levels.php` and keep the secret in `config.php`.
 
 The level ID is read-only. A new level is copied from the selection and appended
 to the list; only the last level can be removed. Existing IDs are not renumbered.
@@ -43,15 +75,15 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
   [SpriteAssets loader](../src/game/SpriteAssets.ts), types and atlases.
 - Import accepts only syntactically valid JSON that also passes campaign
   validation.
-- Validation uses the existing campaign rules. Errors identify the invalid
-  level index, but do not always point to the exact field yet.
+- Validation reports all campaign issues with exact JSON paths and localized
+  explanations. Automatic repair suggestions are not available yet.
 - No sprite replacement, atlas validation, automatic wave sorting or full game
   simulation preview is available yet.
 
 ## Continuation plan
 
-1. **Detailed validation:** report field paths and repair suggestions; validate
-   sprite and atlas registrations separately.
+1. **Extend validation:** add repair suggestions and validate sprite/atlas
+   registrations separately.
 2. **Gameplay-like preview:** display the selected fleet, terrain and gates
    using their actual sprites; allow selecting events from the timeline.
 3. **Asset templates:** add a level JSON template and a `level_00X` sprite-folder
@@ -72,4 +104,5 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 - Wave and gate times are measured in seconds and must be in ascending order.
 - Replace a campaign only after validating the entire list. During FTP deploys,
   preserve a server-edited campaign unless updating `levels.json` is explicitly
-  intended.
+  intended. The `--update-levels` option automatically creates a remote `.bak`
+  copy before replacing it.

@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 from prepare_sprites import (
-    COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, adaptive_light_mask,
+    BOSS_ATLASES, COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, adaptive_light_mask,
     blend_wrap_seam, center_pivot, floor_light_mask, isolate_sprite, light_mask,
     pack, prepare_frame, prepare_main_scout, remove_background, remove_black_background,
 )
@@ -36,13 +36,39 @@ class SpritePreparationTests(unittest.TestCase):
                 self.assertLessEqual(atlas.height, 2048)
 
     def test_default_sprite_generation_contains_only_runtime_atlases(self):
-        configured = set(SHEETS) | set(COMPOSITES) | {
+        configured = set(SHEETS) | set(COMPOSITES) | set(BOSS_ATLASES) | {
             "combat-weapon", "neon-forge-fleet-light",
             "antarctic-fleet", "antarctic-fleet-light", "main-fleet", "main-ground",
         }
         self.assertTrue(set(RUNTIME_SHEETS) <= configured)
         self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
         self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
+
+    def test_boss_atlases_preserve_original_frames_and_light_layers(self):
+        directory = ROOT / "src" / "assets" / "sprites"
+        for atlas_name, bosses in BOSS_ATLASES.items():
+            with self.subTest(atlas=atlas_name):
+                data = json.loads((directory / f"{atlas_name}.json").read_text(encoding="utf-8"))
+                self.assertLessEqual(len(bosses), 3)
+                self.assertEqual(len(data["frames"]), 2 * len(bosses))
+                self.assertLessEqual(data["meta"]["size"]["w"], 2048)
+                self.assertLessEqual(data["meta"]["size"]["h"], 2048)
+                with Image.open(directory / f"{atlas_name}.png") as atlas:
+                    for boss, source_name in bosses.items():
+                        for suffix in ("", "_light"):
+                            key = boss + suffix
+                            sheet = source_name + ("-light" if suffix else "")
+                            source_data = json.loads((directory / f"{sheet}.json").read_text(encoding="utf-8"))
+                            old = source_data["frames"][key]
+                            new = data["frames"][key]
+                            self.assertEqual(old["sourceSize"], new["sourceSize"])
+                            self.assertEqual(old["spriteSourceSize"], new["spriteSourceSize"])
+                            self.assertEqual(old["trimmed"], new["trimmed"])
+                            def crop(image, frame):
+                                x, y, w, h = (frame["frame"][key] for key in ("x", "y", "w", "h"))
+                                return image.convert("RGBA").crop((x, y, x + w, y + h)).tobytes()
+                            with Image.open(directory / f"{sheet}.png") as source:
+                                self.assertEqual(crop(source, old), crop(atlas, new), key)
 
     def test_main_scout_mask_is_neutral_and_confined_to_the_source(self):
         source = Image.new("RGBA", (72, 132), (80, 160, 100, 255))

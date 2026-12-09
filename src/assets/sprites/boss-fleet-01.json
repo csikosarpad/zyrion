@@ -1,0 +1,94 @@
+{
+  "frames": {
+    "neon_forge_boss": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 350,
+        "h": 484
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 81,
+        "y": 14,
+        "w": 350,
+        "h": 484
+      }
+    },
+    "neon_forge_boss_light": {
+      "frame": {
+        "x": 358,
+        "y": 4,
+        "w": 350,
+        "h": 484
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 81,
+        "y": 14,
+        "w": 350,
+        "h": 484
+      }
+    },
+    "crystal_rift_boss": {
+      "frame": {
+        "x": 4,
+        "y": 492,
+        "w": 393,
+        "h": 484
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 14,
+        "w": 393,
+        "h": 484
+      }
+    },
+    "crystal_rift_boss_light": {
+      "frame": {
+        "x": 401,
+        "y": 492,
+        "w": 393,
+        "h": 484
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 59,
+        "y": 14,
+        "w": 393,
+        "h": 484
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "boss-fleet-01.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 980
+    },
+    "scale": "1"
+  }
+}

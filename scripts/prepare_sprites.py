@@ -259,10 +259,23 @@ COMPOSITES = {
     "reactor-fleet": ("ship_06", "ship_07", "ship_08"),
 }
 
+BOSS_ATLASES = {
+    "boss-fleet-01": {
+        "neon_forge_boss": "neon-forge-fleet",
+        "crystal_rift_boss": "crystal-rift-fleet",
+    },
+    "boss-fleet-02": {
+        "magma_core_boss": "magma-core-fleet",
+        "antarctic_boss": "antarctic-fleet",
+    },
+}
+
 RUNTIME_SHEETS = (
     "player-core",
     "main-fleet",
     "main-ground",
+    "boss-fleet-01",
+    "boss-fleet-02",
     "terrain-combat",
     "terrain-props",
     "neon-forge-floor",
@@ -743,6 +756,40 @@ def write_main_atlas(name, sources):
     print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
 
 
+def write_boss_atlas(name, sources):
+    images = {}
+    source_frames = {}
+    for frame_name, source_name in sources.items():
+        for suffix in ("", "_light"):
+            sheet_name = source_name + ("-light" if suffix else "")
+            data = json.loads((OUTPUT / f"{sheet_name}.json").read_text(encoding="utf-8"))
+            key = frame_name + suffix
+            frame_data = data["frames"][key]
+            region = frame_data["frame"]
+            box = (region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"])
+            with Image.open(OUTPUT / f"{sheet_name}.png") as source:
+                images[key] = source.convert("RGBA").crop(box)
+            source_frames[key] = frame_data
+    atlas, positions = pack(images, width=1024)
+    frames = {
+        key: {**source_frames[key], "frame": positions[key]["frame"]}
+        for key in images
+    }
+    atlas.save(OUTPUT / f"{name}.png", optimize=True)
+    metadata = {
+        "frames": frames,
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": f"{name}.png",
+            "format": "RGBA8888",
+            "size": {"w": atlas.width, "h": atlas.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / f"{name}.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+
 def prepare_frame(source, config, frame):
     left, top, right, bottom = config["frames"][frame]
     if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
@@ -823,6 +870,7 @@ def main():
     parser.add_argument("sheets", nargs="*", metavar="SHEET")
     args = parser.parse_args()
     unknown = [name for name in args.sheets if name not in ("combat-weapon", "antarctic-fleet", "main-fleet", "main-ground")
+               and name not in BOSS_ATLASES
                and name not in SHEETS and name not in COMPOSITES
                and name.removesuffix("-light") not in LIGHT_ATLASES]
     if unknown:
@@ -830,7 +878,8 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     selected = args.sheets or RUNTIME_SHEETS
     main_atlases = tuple(item for item in selected if item in ("main-fleet", "main-ground"))
-    selected = tuple(item for item in selected if item not in main_atlases)
+    boss_atlases = tuple(item for item in selected if item in BOSS_ATLASES)
+    selected = tuple(item for item in selected if item not in main_atlases and item not in boss_atlases)
     if "combat-weapon" in selected:
         write_combat_weapon_atlas()
         selected = tuple(item for item in selected if item != "combat-weapon")
@@ -925,6 +974,8 @@ def main():
             )},
             "cannon_wreck": "destroyed_cannon_01",
         })
+    for name in boss_atlases:
+        write_boss_atlas(name, BOSS_ATLASES[name])
 
 
 if __name__ == "__main__":

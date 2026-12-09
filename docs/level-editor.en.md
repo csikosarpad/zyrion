@@ -69,6 +69,9 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 
 ## Current features
 
+- Basics, terrain, waves, gates and level-map panels can be independently
+  expanded or collapsed using their headings, including with the keyboard.
+  All panels start expanded; collapsing them does not change edited data.
 - A combat-budget bar above the preview shows spent and remaining points;
   campaigns outside the allowed range cannot be saved.
 - Edit localized level and biome names, duration, boss base armor, fleet, floor,

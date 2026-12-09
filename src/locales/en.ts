@@ -45,6 +45,7 @@ const en: Translations = {
   maxUpgrade: 'This module is already at maximum level.', insufficientCredits: 'Not enough credits.',
   purchaseError: 'Purchase failed.', skinCreditsError: 'Not enough credits for this skin.',
   invalidLevel: 'Locked or unknown level.', settingsError: 'The language preference could not be saved or loaded.',
+  audioSettings: 'AUDIO SETTINGS',
   soundOn: 'ENABLE SOUND (M)', soundOff: 'DISABLE SOUND (M)', musicVolume: 'Music', effectsVolume: 'Effects',
   mute: 'mute / unmute', audioBlocked: 'Your browser requires a click or key press to start audio.',
   audioError: 'Audio could not be loaded or played. Try enabling sound again.',

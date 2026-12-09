@@ -219,6 +219,35 @@
   margin: 18px 0 9px;
 }
 
+.level-editor-panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.level-editor-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.level-editor-panel > summary::before {
+  content: '+';
+  color: #64e4ef;
+}
+
+.level-editor-panel[open] > summary::before {
+  content: '-';
+}
+
+.level-editor-panel > summary h2 {
+  margin: 0;
+}
+
+.level-editor-panel[open] > summary {
+  margin-bottom: 13px;
+}
+
 .level-editor-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -78,6 +78,9 @@ node --test scripts/deploy-ftp.test.mjs
 
 ## Játékmenet
 
+- A küldetések, a hangármodulok, a hangbeállítások és az irányítás blokkjai
+  a fejlécükre kattintva vagy Enter/Space billentyűvel nyithatók és zárhatók.
+  Alapértelmezésben nyitva vannak; összecsukásuk nem módosítja a beállításokat.
 - WASD / nyilak: mozgás. Bal vagy jobb CTRL: főfegyver és energiahullám.
   Szóköz: bomba, külön lenyomásonként, nem folyamatosan. P / Esc: szünet.
   M: némítás / feloldás. CTRL mellett a nyilakkal elkerülhetők a böngésző

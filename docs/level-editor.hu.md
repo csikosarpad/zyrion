@@ -76,6 +76,9 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ## Mit tud most?
 
+- Az alapadatok, terep, hullámok, kapuk és pályatérkép blokkjai a fejlécükkel
+  külön nyithatók és zárhatók, billentyűzettel is. Kezdetben minden blokk nyitott;
+  az összecsukás a szerkesztett adatokat nem módosítja.
 - Az előnézet fölötti harcipont-sáv mutatja a pálya felhasznált és még elkölthető
   harci keretét; a tartományon kívüli kampány mentése tiltott.
 - Szerkeszthető a három nyelvű pályanév és bióma, az időtartam, a boss alap-páncélja,

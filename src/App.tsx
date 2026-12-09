@@ -171,8 +171,8 @@ export function App() {
         <h1>{t('headline1')}<br />{t('headline2')}<br /><em>{t('headline3')}</em></h1>
         <p className="intro">{t('intro1')}<br />{t('intro2')}</p>
         <div className="wallet"><span>{t('credits')}</span><strong>        {progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
-        <section aria-label={t('missions')}>
-          <div className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></div>
+        <details className="sidebar-block" open>
+          <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
           {levels.map(level => {
             const locked = level.id > progress.unlockedLevel;
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
@@ -182,9 +182,9 @@ export function App() {
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
             </button>;
           })}
-        </section>
-        <section aria-label={t('hangar')}>
-          <div className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></div>
+        </details>
+        <details className="sidebar-block" open>
+          <summary className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></summary>
           {(['primaryWeapon', 'secondaryWeapon'] as const).map(slot =>
             <div className="weapon-slot" key={slot} role="group" aria-label={t(slot)}>
               <strong>{t(slot)}<span className="weapon-slot-power" title={t('firepowerHint')}>
@@ -230,8 +230,9 @@ export function App() {
               title={progress.skins.includes(skin) ? t('select') : '100 CR'}
               disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
               onClick={() => selectSkin(skin)} />)}</div>
-        </section>
-        <section className="audio-controls" aria-label={t('soundOn')}>
+        </details>
+        <details className="sidebar-block audio-controls" open>
+          <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
           <button className="sound-toggle" aria-pressed={audioEnabled} onClick={toggleSound}>{t(audioEnabled ? 'soundOff' : 'soundOn')}</button>
           <label>{t('musicVolume')}<input type="range" min="0" max="1" step="0.05" value={musicVolume}
             onChange={event => setMusicVolume(Number(event.target.value))} /></label>
@@ -239,12 +240,12 @@ export function App() {
             onChange={event => setEffectsVolume(Number(event.target.value))} /></label>
           {audioBlocked && <p className="audio-hint" role="status">{t('audioBlocked')}</p>}
           <button className="credits-button" disabled={run !== null} onClick={() => creditsDialog.current?.showModal()}>{t('creditsButton')}</button>
-        </section>
-        <div className="controls"><span>{t('controls')}</span><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
+        </details>
+        <details className="sidebar-block controls" open><summary>{t('controls')}</summary><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
           <kbd>CTRL</kbd> · {t('shooting')} / {t('energyWave')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
           <kbd>SPACE</kbd> · {t('bombControls')}<br />
           <kbd>T</kbd> / <kbd>V</kbd> · {t('waveDirection')}<br />
-          <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></div>
+          <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></details>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>
       <section className="arena" aria-label={t('canvasLabel')}>

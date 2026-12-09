@@ -43,6 +43,7 @@ const hu = {
   maxUpgrade: 'A modul már maximális szintű.', insufficientCredits: 'Nincs elegendő kredit.',
   purchaseError: 'A vásárlás sikertelen.', skinCreditsError: 'Nincs elegendő kredit a skinhez.',
   invalidLevel: 'Zárolt vagy ismeretlen pálya.', settingsError: 'A nyelvi beállítás nem menthető vagy nem tölthető be.',
+  audioSettings: 'HANGBEÁLLÍTÁSOK',
   soundOn: 'HANG BEKAPCSOLÁSA (M)', soundOff: 'HANG KIKAPCSOLÁSA (M)', musicVolume: 'Zene', effectsVolume: 'Effektek',
   mute: 'némítás / feloldás', audioBlocked: 'A böngésző a hangindításhoz kattintást vagy billentyűnyomást kér.',
   audioError: 'A hang betöltése vagy lejátszása sikertelen. Próbáld újra a hang bekapcsolását.',

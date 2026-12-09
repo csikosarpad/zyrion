@@ -45,6 +45,7 @@ const de: Translations = {
   maxUpgrade: 'Dieses Modul hat bereits die höchste Stufe.', insufficientCredits: 'Nicht genügend Credits.',
   purchaseError: 'Kauf fehlgeschlagen.', skinCreditsError: 'Nicht genügend Credits für diese Lackierung.',
   invalidLevel: 'Gesperrter oder unbekannter Level.', settingsError: 'Die Spracheinstellung konnte nicht gespeichert oder geladen werden.',
+  audioSettings: 'AUDIOEINSTELLUNGEN',
   soundOn: 'TON EINSCHALTEN (M)', soundOff: 'TON AUSSCHALTEN (M)', musicVolume: 'Musik', effectsVolume: 'Effekte',
   mute: 'Ton aus / an', audioBlocked: 'Dein Browser benötigt einen Klick oder Tastendruck, um Audio zu starten.',
   audioError: 'Audio konnte nicht geladen oder abgespielt werden. Versuche, den Ton erneut einzuschalten.',

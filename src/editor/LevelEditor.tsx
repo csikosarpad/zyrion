@@ -308,8 +308,8 @@ export function LevelEditor() {
 
     <div className="level-editor-layout">
       <div className="level-editor-form">
-        <section className="level-editor-panel">
-          <h2>{t('editorBasic')}</h2>
+        <details className="level-editor-panel" open>
+          <summary><h2>{t('editorBasic')}</h2></summary>
           <div className="level-editor-grid">
             <NumberField label={t('editorId')} value={level.id} min={1} onChange={() => {}} />
             <NumberField label={t('editorDuration')} value={level.duration} min={1}
@@ -360,10 +360,10 @@ export function LevelEditor() {
               value={level.biome[locale]}
               onChange={value => updateLevel(current => ({ ...current, biome: { ...current.biome, [locale]: value } }))} />)}
           </div>
-        </section>
+        </details>
 
-        <section className="level-editor-panel">
-          <h2>{t('editorTerrain')}</h2>
+        <details className="level-editor-panel" open>
+          <summary><h2>{t('editorTerrain')}</h2></summary>
           <div className="level-editor-grid">
             <label className="level-editor-field">
               <span>{t('editorFloor')}</span>
@@ -434,11 +434,11 @@ export function LevelEditor() {
               </label>)}
             </div>
           </>}
-        </section>
+        </details>
 
-        <section className="level-editor-panel">
+        <details className="level-editor-panel" open>
+          <summary><h2>{t('editorWaves')}</h2></summary>
           <div className="level-editor-panel-heading">
-            <h2>{t('editorWaves')}</h2>
             <button className="level-editor-button small" onClick={() => updateLevel(current => ({
               ...current,
               waves: [...current.waves, {
@@ -485,11 +485,11 @@ export function LevelEditor() {
             <button className="level-editor-remove" aria-label={t('editorRemove')}
               onClick={() => updateLevel(current => ({ ...current, waves: current.waves.filter((_, i) => i !== index) }))}>×</button>
           </div>)}
-        </section>
+        </details>
 
-        <section className="level-editor-panel">
+        <details className="level-editor-panel" open>
+          <summary><h2>{t('editorGates')}</h2></summary>
           <div className="level-editor-panel-heading">
-            <h2>{t('editorGates')}</h2>
             <button className="level-editor-button small" onClick={() => updateLevel(current => ({
               ...current,
               gates: [...current.gates, {
@@ -527,12 +527,12 @@ export function LevelEditor() {
             <button className="level-editor-remove" aria-label={t('editorRemove')}
               onClick={() => updateLevel(current => ({ ...current, gates: current.gates.filter((_, i) => i !== index) }))}>×</button>
           </div>)}
-        </section>
+        </details>
       </div>
 
       <aside className="level-editor-preview-column">
-        <section className="level-editor-panel">
-          <h2>{t('editorPreview')}</h2>
+        <details className="level-editor-panel" open>
+          <summary><h2>{t('editorPreview')}</h2></summary>
           <p className="level-editor-hint">{t('editorPreviewHint')}</p>
           <div className={`level-editor-budget ${combatPoints === null || combatRange === null
             ? 'unavailable'
@@ -587,7 +587,7 @@ export function LevelEditor() {
           <div className={`level-editor-level-status ${validLevel ? 'valid' : 'invalid'}`}>
             {validLevel ? t('editorLevelValid') : t('editorLevelInvalid')}
           </div>
-        </section>
+        </details>
       </aside>
     </div>
   </main>;

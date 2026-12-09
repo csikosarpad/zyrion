@@ -51,7 +51,7 @@
     "waves": [
       {
         "at": 1,
-        "count": 4,
+        "count": 5,
         "kind": "scout"
       },
       {
@@ -96,12 +96,12 @@
       },
       {
         "at": 32,
-        "count": 4,
+        "count": 5,
         "kind": "fighter"
       },
       {
         "at": 34,
-        "count": 1,
+        "count": 2,
         "kind": "bomber"
       },
       {
@@ -111,7 +111,7 @@
       },
       {
         "at": 41,
-        "count": 2,
+        "count": 3,
         "kind": "turret"
       },
       {
@@ -131,12 +131,12 @@
       },
       {
         "at": 55,
-        "count": 4,
+        "count": 6,
         "kind": "fighter"
       },
       {
         "at": 57,
-        "count": 1,
+        "count": 2,
         "kind": "bomber"
       },
       {

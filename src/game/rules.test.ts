@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
+import { Input } from '@/game/Input';
 import type { Progress } from '@/types/game-state';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
@@ -14,6 +15,40 @@ import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validate
 levels.push(...validateLevelCatalog(levelData));
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+
+test('touch input keeps movement when a different finger lifts and reset clears queued actions', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
+  const canvas = Object.assign(new EventTarget(), {
+    focus: () => {},
+    setPointerCapture: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 720, height: 1280 }),
+  }) as HTMLCanvasElement;
+  const input = new Input(canvas);
+  const pointer = (name: string, pointerId: number) => {
+    canvas.dispatchEvent(Object.assign(new Event(name), { pointerId, clientX: 120, clientY: 400 }));
+  };
+  try {
+    pointer('pointerdown', 1);
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      pointer(name, 2);
+      assert.deepEqual(input.pointer, { x: 120, y: 400 });
+    }
+    pointer('pointerup', 1);
+    assert.equal(input.pointer, null);
+    pointer('pointerdown', 3);
+    input.bombPressed = true;
+    input.pausePressed = true;
+    input.reset();
+    assert.equal(input.pointer, null);
+    assert.equal(input.bombPressed, false);
+    assert.equal(input.pausePressed, false);
+  } finally {
+    input.destroy();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
 
 test('level validation rejects malformed or unordered wave schedules', () => {
   const level = levels[0];

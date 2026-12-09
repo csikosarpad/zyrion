@@ -32,9 +32,11 @@ export class Input {
     canvas.addEventListener('pointermove', event => {
       if (event.pointerId === this.pointerId) this.updatePointer(event);
     }, options);
-    canvas.addEventListener('lostpointercapture', () => this.releasePointer(), options);
-    canvas.addEventListener('pointerup', () => this.releasePointer(), options);
-    canvas.addEventListener('pointercancel', () => this.releasePointer(), options);
+    for (const name of ['lostpointercapture', 'pointerup', 'pointercancel'] as const) {
+      canvas.addEventListener(name, event => {
+        if (event.pointerId === this.pointerId) this.releasePointer();
+      }, options);
+    }
   }
 
   private updatePointer(event: PointerEvent): void {
@@ -53,6 +55,7 @@ export class Input {
 
   reset(): void {
     this.releasePointer();
+    this.pausePressed = false;
     this.bombPressed = false;
   }
 

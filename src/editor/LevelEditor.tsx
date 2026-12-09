@@ -466,7 +466,7 @@ export function LevelEditor() {
                   <option key={kind} value={kind}>{kind}</option>)}
               </select>
             </label>
-            <label className="level-editor-field">
+            {variantsFor(level.fleet, wave.kind).length > 0 && <label className="level-editor-field">
               <span>{t('editorVariant')}</span>
               <select value={wave.variant ?? ''} onChange={event => {
                 const variant = event.currentTarget.value as EnemyVariant | '';
@@ -481,7 +481,7 @@ export function LevelEditor() {
                 {variantsFor(level.fleet, wave.kind).map(kind =>
                   <option key={kind} value={kind}>{kind}</option>)}
               </select>
-            </label>
+            </label>}
             <button className="level-editor-remove" aria-label={t('editorRemove')}
               onClick={() => updateLevel(current => ({ ...current, waves: current.waves.filter((_, i) => i !== index) }))}>×</button>
           </div>)}

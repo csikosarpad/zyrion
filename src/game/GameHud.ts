@@ -52,13 +52,19 @@ export class GameHud {
   private power = document.createElement('span');
   private phase = document.createElement('span');
   private secondary = document.createElement('div');
+  private pauseButton = document.createElement('button');
   private bombButton = document.createElement('button');
+  private waveButton = document.createElement('button');
   private message = document.createElement('div');
   private playerBars = new DefenseBars('hud-player-defense');
   private bossBars = new DefenseBars('hud-boss-defense');
   private bossTitle = document.createElement('div');
 
-  constructor(host: HTMLElement, paint: number, onBomb: () => void) {
+  constructor(host: HTMLElement, paint: number, actions: {
+    bomb: () => void;
+    pause: () => void;
+    waveDirection: () => void;
+  }) {
     this.element.className = 'game-hud';
     this.element.style.setProperty('--armor-color', `#${paint.toString(16).padStart(6, '0')}`);
     this.content.className = 'hud-content';
@@ -83,10 +89,26 @@ export class GameHud {
     this.message.className = 'hud-message';
     this.secondary.className = 'hud-secondary';
     this.power.className = 'hud-firepower';
-    this.bombButton.className = 'hud-bomb-button';
-    this.bombButton.type = 'button';
-    this.bombButton.addEventListener('click', onBomb);
-    this.content.append(header, this.bossBars.element, this.playerBars.element, this.secondary, this.bombButton);
+    const controls = document.createElement('div');
+    controls.className = 'hud-controls';
+    for (const [button, action] of [
+      [this.pauseButton, actions.pause],
+      [this.bombButton, actions.bomb],
+      [this.waveButton, actions.waveDirection],
+    ] as const) {
+      button.className = 'hud-control-button';
+      button.type = 'button';
+      button.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || button.disabled) return;
+        event.preventDefault();
+        action();
+      });
+      button.addEventListener('click', event => {
+        if (event.detail === 0) action();
+      });
+      controls.append(button);
+    }
+    this.content.append(header, this.bossBars.element, this.playerBars.element, this.secondary, controls);
     this.element.append(this.content, this.message);
     this.bossBars.element.hidden = true;
     host.append(this.element);
@@ -107,10 +129,20 @@ export class GameHud {
     const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready')
       : `${(state.secondaryCooldown / CORE_CONFIG.timing.framesPerSecond).toFixed(1)}s`;
     this.secondary.textContent = state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');
+    const active = state.phase === 'waves' || state.phase === 'boss';
+    this.pauseButton.disabled = state.phase === 'won' || state.phase === 'lost';
+    this.pauseButton.textContent = text(language, state.paused ? 'resume' : 'pause');
+    this.pauseButton.setAttribute('aria-pressed', String(state.paused));
     this.bombButton.hidden = state.secondaryWeapon !== 'bomb';
-    this.bombButton.disabled = state.paused || state.secondaryCooldown > 0 || (state.phase !== 'waves' && state.phase !== 'boss');
-    this.bombButton.textContent = `${text(language, 'bomb')}\nSPACE`;
-    this.bombButton.setAttribute('aria-label', `${text(language, 'bomb')} — SPACE`);
+    this.bombButton.disabled = state.paused || state.secondaryCooldown > 0 || !active;
+    this.bombButton.textContent = `${text(language, 'bomb')}\n${cooldown}`;
+    this.waveButton.hidden = state.secondaryWeapon !== 'energyWave';
+    this.waveButton.disabled = state.paused || !active;
+    this.waveButton.textContent = `${text(language, 'energyWave')}\n${text(language,
+      state.waveOrientation === 'side' ? 'waveSide' : 'waveForward')}`;
+    this.waveButton.setAttribute('aria-pressed', String(state.waveOrientation === 'forward'));
+    this.waveButton.setAttribute('aria-label', `${text(language, 'waveDirection')}: ${text(language,
+      state.waveOrientation === 'side' ? 'waveSide' : 'waveForward')}`);
     this.phase.textContent = state.phase === 'waves'
       ? `${text(language, 'bossCountdown')}: ${Math.max(0, Math.ceil(state.countdown))}s`
       : text(language, state.phase === 'outro' ? state.won ? 'sectorCleared' : 'disconnected' : 'boss');

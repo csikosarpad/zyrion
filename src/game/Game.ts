@@ -146,9 +146,20 @@ export class Game {
     this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet);
     this.playerSpecials = new PlayerSpecials(this.app.renderer,
       MAX_ENEMY_POOL_SIZE + this.level.gates.length * 2, this.progress.weaponTiers.energyWave);
-    this.hud = new GameHud(this.host, skinColors[this.progress.skin], () => {
-      if (this.input) this.input.bombPressed = true;
-      this.app.canvas.focus({ preventScroll: true });
+    this.hud = new GameHud(this.host, skinColors[this.progress.skin], {
+      bomb: () => {
+        if (this.input) this.input.bombPressed = true;
+        this.app.canvas.focus({ preventScroll: true });
+      },
+      pause: () => {
+        if (this.input) this.input.pausePressed = true;
+        this.app.canvas.focus({ preventScroll: true });
+      },
+      waveDirection: () => {
+        this.waveOrientation = this.waveOrientation === 'side' ? 'forward' : 'side';
+        this.updateHud();
+        this.app.canvas.focus({ preventScroll: true });
+      },
     });
     const fleet = sprites.fleet;
     const enemyTexture = fleet.scout;
@@ -283,6 +294,7 @@ export class Game {
     if (this.input.pausePressed) {
       this.input.pausePressed = false;
       this.paused = !this.paused;
+      this.input.reset();
       this.showPause();
     }
     const bombPressed = this.input.bombPressed;
@@ -512,7 +524,7 @@ export class Game {
       score: this.score, levelName: this.level.name, weaponTier: this.progress.weaponTiers[this.progress.primaryWeapon],
       weaponPower: this.weaponPower,
       primaryWeapon: this.progress.primaryWeapon, secondaryWeapon: this.progress.secondaryWeapon,
-      secondaryCooldown: this.secondaryCooldown, paused: this.paused,
+      secondaryCooldown: this.secondaryCooldown, paused: this.paused, waveOrientation: this.waveOrientation,
       countdown: this.level.duration - this.elapsed, phase: this.phase, won: this.outroWon,
       player: this.defense, boss: boss ?? null,
     }, this.language);

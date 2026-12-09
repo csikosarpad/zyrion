@@ -86,7 +86,10 @@ node --test scripts/deploy-ftp.test.mjs
   M: némítás / feloldás. CTRL mellett a nyilakkal elkerülhetők a böngésző
   saját CTRL+betű gyorsbillentyűi.
 - Érintés vagy egérgomb lenyomása és húzás: mozgás és főfegyver/energiahullám;
-  bombához külön, érinthető HUD-gomb tartozik.
+  a játéktéren külön szünet/folytatás gomb található. A felszerelt másodlagos
+  fegyvertől függően bomba- vagy hullámiránygomb is megjelenik. A bomba a gomb
+  megérintésekor indul, mozgás közben másik ujjal is; újratöltés alatt letiltott.
+  A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
 - Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
 - A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - Az első két pályán két, a harmadikon három légvédelmi üteg érkezik,

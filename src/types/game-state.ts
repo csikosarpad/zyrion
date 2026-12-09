@@ -85,6 +85,7 @@ export interface GameHudState {
   primaryWeapon: PrimaryWeaponKind;
   secondaryWeapon: SecondaryWeaponKind | null;
   secondaryCooldown: number;
+  waveOrientation: WaveOrientation;
   paused: boolean;
   countdown: number;
   phase: RunPhase;
@@ -118,5 +119,5 @@ export interface Level {
   gates: EnergyGateWave[];
 }
 import type { EnemyFleet, EnemyVariant } from '@/types/enemy';
-import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WeaponTiers } from '@/types/weapon';
+import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WaveOrientation, WeaponTiers } from '@/types/weapon';
 

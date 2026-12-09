@@ -69,6 +69,8 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 
 ## Current features
 
+- A wave's Variant selector is shown only when its fleet and enemy kind have
+  available variants.
 - Basics, terrain, waves, gates and level-map panels can be independently
   expanded or collapsed using their headings, including with the keyboard.
   All panels start expanded; collapsing them does not change edited data.

@@ -308,6 +308,7 @@
 }
 
 .level-editor-remove {
+  grid-column: -2;
   width: 30px;
   height: 34px;
   border: 1px solid #563241;

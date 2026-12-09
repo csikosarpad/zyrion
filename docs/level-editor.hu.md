@@ -76,6 +76,8 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ## Mit tud most?
 
+- A hullámok Változat mezője csak akkor látszik, ha az adott flottához és
+  ellenségtípushoz van választható változat.
 - Az alapadatok, terep, hullámok, kapuk és pályatérkép blokkjai a fejlécükkel
   külön nyithatók és zárhatók, billentyűzettel is. Kezdetben minden blokk nyitott;
   az összecsukás a szerkesztett adatokat nem módosítja.

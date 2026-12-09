@@ -52,6 +52,26 @@ test('touch input keeps movement when a different finger lifts and reset clears 
   }
 });
 
+test('demo input does not control the ship', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const target = new EventTarget();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: target });
+  const canvas = new EventTarget() as HTMLCanvasElement;
+  const input = new Input(canvas, false);
+  try {
+    target.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Space', repeat: false }));
+    canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 1, clientX: 120, clientY: 400 }));
+    assert.equal(input.keys.size, 0);
+    assert.equal(input.pointer, null);
+    assert.equal(input.bombPressed, false);
+    assert.equal(input.pausePressed, false);
+  } finally {
+    input.destroy();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
 test('level validation rejects malformed or unordered wave schedules', () => {
   const level = levels[0];
   assert.ok(level);

@@ -46,6 +46,7 @@ export class Game {
   private progress: Progress;
   private callbacks: GameCallbacks;
   private language: Language;
+  private demo: boolean;
   private initialized = false;
   private disposed = false;
   private input: Input | null = null;
@@ -99,12 +100,13 @@ export class Game {
   private resizeObserver: ResizeObserver | null = null;
   private abort = new AbortController();
 
-  constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu-HU') {
+  constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu-HU', demo = false) {
     this.host = host;
     this.level = level;
     this.progress = { ...progress, weaponTiers: { ...progress.weaponTiers } };
     this.callbacks = callbacks;
     this.language = language;
+    this.demo = demo;
     this.defense = playerDefenseFor(progress);
     this.weapon = primaryWeaponForProgress(progress);
     this.secondary = secondaryWeaponForProgress(progress);
@@ -123,9 +125,9 @@ export class Game {
     this.sprites = sprites;
     this.host.appendChild(this.app.canvas);
     this.app.canvas.tabIndex = 0;
-    this.app.canvas.focus({ preventScroll: true });
+    if (!this.demo) this.app.canvas.focus({ preventScroll: true });
     this.app.canvas.setAttribute('aria-label', text(this.language, 'canvasLabel'));
-    this.input = new Input(this.app.canvas);
+    this.input = new Input(this.app.canvas, !this.demo);
     this.background = new Background(this.app.renderer, this.level, sprites);
     this.background.ground.addChild(this.groundLayer);
     this.groundLayer.addChild(this.wreckLayer);
@@ -274,6 +276,7 @@ export class Game {
     }, { signal: this.abort.signal });
     this.app.ticker.add(this.tick);
     this.callbacks.phase?.('waves');
+    if (this.paused) this.showPause();
   }
 
   private resize(): void {
@@ -284,7 +287,7 @@ export class Game {
   }
 
   private showPause(): void {
-    this.hud?.showMessage(this.paused ? text(this.language, 'paused') : this.phase === 'outro' ? text(this.language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
+    this.hud?.showMessage(this.paused ? text(this.language, this.demo ? 'demoPaused' : 'paused') : this.phase === 'outro' ? text(this.language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
     this.callbacks.pause?.(this.paused);
     this.updateHud();
   }
@@ -292,9 +295,15 @@ export class Game {
   setLanguage(language: Language): void {
     this.language = language;
     if (this.initialized && !this.disposed) this.app.canvas.setAttribute('aria-label', text(language, 'canvasLabel'));
-    this.hud?.showMessage(this.paused ? text(language, 'paused') : this.phase === 'outro' ? text(language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
+    this.hud?.showMessage(this.paused ? text(language, this.demo ? 'demoPaused' : 'paused') : this.phase === 'outro' ? text(language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
     this.hudCooldown = 0;
     this.updateHud();
+  }
+
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+    this.input?.reset();
+    this.showPause();
   }
 
   private tick = (ticker: Ticker): void => {
@@ -305,7 +314,7 @@ export class Game {
       this.input.reset();
       this.showPause();
     }
-    const bombPressed = this.input.bombPressed;
+    const bombPressed = this.input.bombPressed || (this.demo && this.secondaryCooldown === 0);
     this.input.bombPressed = false;
     if (this.paused || this.isEnded()) return;
     const dt = Math.min(ticker.deltaTime, CORE_CONFIG.timing.maximumDeltaTime);
@@ -331,7 +340,7 @@ export class Game {
     this.ship.flame.scale.y = 0.8 + Math.sin(this.elapsed * 25) * 0.2;
     this.shotCooldown -= dt;
     this.secondaryCooldown = Math.max(0, this.secondaryCooldown - dt);
-    const firing = this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer !== null;
+    const firing = this.demo || this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer !== null;
     if (this.input.keys.has('KeyT')) this.waveOrientation = 'side';
     if (this.input.keys.has('KeyV')) this.waveOrientation = 'forward';
     if (firing && this.shotCooldown <= 0) {
@@ -548,9 +557,11 @@ export class Game {
 
   private movePlayer(dt: number): void {
     if (!this.ship || !this.input) return;
-    if (this.input.pointer) {
-      const dx = this.input.pointer.x - this.ship.x;
-      const dy = this.input.pointer.y - this.ship.y;
+    if (this.demo || this.input.pointer) {
+      const dx = (this.demo ? WIDTH / 2 + Math.sin(this.elapsed * 0.8) * (WIDTH * 0.32)
+        : this.input.pointer!.x) - this.ship.x;
+      const dy = (this.demo ? HEIGHT - 220 + Math.sin(this.elapsed * 0.45) * 90
+        : this.input.pointer!.y) - this.ship.y;
       const length = Math.hypot(dx, dy);
       const distance = Math.min(length, PLAYER_POINTER_SPEED * dt);
       if (length > 0) { this.ship.x += dx / length * distance; this.ship.y += dy / length * distance; }

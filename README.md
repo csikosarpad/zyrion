@@ -124,6 +124,10 @@ node --test scripts/deploy-ftp.test.mjs
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
 - A teljesített pályák újrajátszhatók; a kreditek és hajófejlesztések megmaradnak.
+- A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
+  elindul az első pályán. A hajót automata vezérli; a demó nem ad kreditet és
+  nem módosítja a mentést. Egérmozgás, érintés vagy billentyűnyomás szünetelteti,
+  és a kérdésnél a hangárba lehet visszatérni vagy folytatni a demót.
 - Sikeres pályateljesítés után a hangár „KÜLDETÉS INDÍTÁSA” gombja a következő
   pályát indítja, az utolsó pálya után pedig az utolsót ismétli. Ez korábbi pálya
   újrajátszásakor is a ténylegesen teljesített pályát követi. Vereség vagy

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
 import { AudioManager, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
@@ -26,17 +26,22 @@ interface GameViewProps {
   onPause: (paused: boolean) => void;
   onShot: (sound: ShotSound) => void;
   onGate: (active: boolean) => void;
+  demo: boolean;
+  demoPaused: boolean;
+  onDemoFinish: () => void;
+  engine: RefObject<Game | null>;
 }
 
-function GameView({ level, loadout, language, onError, onPhase, onPause, onShot, onGate }: GameViewProps) {
+function GameView({ level, loadout, language, onError, onPhase, onPause, onShot, onGate,
+  demo, demoPaused, onDemoFinish, engine }: GameViewProps) {
   const host = useRef<HTMLDivElement>(null);
-  const engine = useRef<Game | null>(null);
   useEffect(() => {
     if (!host.current) return;
     const game = new Game(host.current, level, loadout, {
-      reward: useGameStore.getState().reward, finish: useGameStore.getState().finish,
+      reward: demo ? () => {} : useGameStore.getState().reward,
+      finish: demo ? onDemoFinish : useGameStore.getState().finish,
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
-    });
+    }, language, demo);
     engine.current = game;
     let active = true;
     void game.init().catch(error => {
@@ -44,8 +49,9 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
       if (active) onError(error instanceof SpriteAssetError ? 'spriteLoadError' : 'engineError');
     });
     return () => { active = false; engine.current = null; game.destroy(); };
-  }, [level, loadout, onError, onPhase, onPause, onShot, onGate]);
+  }, [level, loadout, onError, onPhase, onPause, onShot, onGate, demo, onDemoFinish, engine]);
   useEffect(() => { engine.current?.setLanguage(language); }, [language]);
+  useEffect(() => { if (demo) engine.current?.setPaused(demoPaused); }, [demo, demoPaused, engine]);
   return <div ref={host} className="game-host" />;
 }
 
@@ -81,7 +87,7 @@ function TierIndicator({ tier, maximum }: { tier: number; maximum: number }) {
 
 export function App() {
   const { progress, error, result, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
-  const [run, setRun] = useState<{ level: Level; loadout: Progress } | null>(null);
+  const [run, setRun] = useState<{ level: Level; loadout: Progress; demo: boolean; id: number } | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
@@ -94,6 +100,11 @@ export function App() {
   const [effectsVolume, setEffectsVolume] = useState(0.25);
   const audio = useRef<AudioManager | null>(null);
   const creditsDialog = useRef<HTMLDialogElement>(null);
+  const demoDialog = useRef<HTMLDialogElement>(null);
+  const game = useRef<Game | null>(null);
+  const [demoPrompt, setDemoPrompt] = useState(false);
+  const demoPromptPending = useRef(false);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const t = (key: TextKey) => text(language, key);
   const power = loadoutDps(progress);
   const damageMultiplier = playerDamageMultiplier(progress);
@@ -143,18 +154,106 @@ export function App() {
     return () => window.removeEventListener('keydown', keydown);
   }, [toggleSound]);
 
+  const startDemo = useCallback(() => {
+    const level = levels[0];
+    if (!level) return;
+    useGameStore.setState({ result: null });
+    setEngineError(null);
+    setPhase('waves');
+    setPaused(false);
+    demoPromptPending.current = false;
+    setDemoPrompt(false);
+    setRun({ level, loadout: { ...progress }, demo: true, id: 0 });
+  }, [progress]);
+
+  const restartDemo = useCallback(() => {
+    setPhase('waves');
+    setPaused(false);
+    setRun(current => current?.demo ? { ...current, id: current.id + 1 } : current);
+  }, []);
+
+  useEffect(() => {
+    if (run) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = (): void => {
+      clearTimeout(timer);
+      if (document.hidden || !document.hasFocus()) return;
+      timer = setTimeout(() => {
+        if (document.hidden || !document.hasFocus() || document.querySelector('dialog[open]')) {
+          schedule();
+          return;
+        }
+        startDemo();
+      }, 20_000);
+    };
+    const activity = (event: Event): void => {
+      if (event instanceof PointerEvent) lastPointer.current = { x: event.clientX, y: event.clientY };
+      schedule();
+    };
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+    for (const event of events) window.addEventListener(event, activity);
+    window.addEventListener('focus', schedule);
+    window.addEventListener('blur', schedule);
+    document.addEventListener('visibilitychange', schedule);
+    schedule();
+    return () => {
+      clearTimeout(timer);
+      for (const event of events) window.removeEventListener(event, activity);
+      window.removeEventListener('focus', schedule);
+      window.removeEventListener('blur', schedule);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [run, startDemo]);
+
+  useEffect(() => {
+    if (!run?.demo || engineError) return;
+    const interrupt = (event: Event): void => {
+      if (event instanceof PointerEvent) {
+        const previous = lastPointer.current;
+        lastPointer.current = { x: event.clientX, y: event.clientY };
+        if (event.type === 'pointermove' && previous
+          && previous.x === event.clientX && previous.y === event.clientY) return;
+      }
+      if (demoPromptPending.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      demoPromptPending.current = true;
+      game.current?.setPaused(true);
+      setDemoPrompt(true);
+    };
+    const events = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+    for (const event of events) window.addEventListener(event, interrupt, true);
+    return () => {
+      for (const event of events) window.removeEventListener(event, interrupt, true);
+    };
+  }, [run?.demo, engineError]);
+
+  useEffect(() => {
+    const dialog = demoDialog.current;
+    if (!dialog) return;
+    if (demoPrompt && !dialog.open) dialog.showModal();
+    else if (!demoPrompt && dialog.open) dialog.close();
+  }, [demoPrompt]);
+
   function start(level: Level): void {
     if (level.id > progress.unlockedLevel) return;
     useGameStore.setState({ result: null });
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
-    setRun({ level, loadout: { ...progress } });
+    setRun({ level, loadout: { ...progress }, demo: false, id: 0 });
   }
 
   function backToHangar(): void {
-    if (result?.won) setStartLevelId(Math.min(result.level + 1, levels.length));
+    if (!run?.demo && result?.won) setStartLevelId(Math.min(result.level + 1, levels.length));
+    demoPromptPending.current = false;
+    setDemoPrompt(false);
     setRun(null);
+  }
+
+  function continueDemo(): void {
+    demoPromptPending.current = false;
+    setDemoPrompt(false);
   }
 
   return (
@@ -249,10 +348,11 @@ export function App() {
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>
       <section className="arena" aria-label={t('canvasLabel')}>
-        <div className="arena-top"><span>{t('combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span></div>
+        <div className="arena-top"><span>{t(run?.demo ? 'demoLabel' : 'combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span></div>
         <div className="viewport">
-          {run && <GameView level={run.level} loadout={run.loadout} language={language} onError={setEngineError}
-            onPhase={setPhase} onPause={setPaused} onShot={playShot} onGate={playGate} />}
+          {run && <GameView key={run.id} level={run.level} loadout={run.loadout} language={language} onError={setEngineError}
+            onPhase={setPhase} onPause={setPaused} onShot={playShot} onGate={playGate}
+            demo={run.demo} demoPaused={demoPrompt} onDemoFinish={restartDemo} engine={game} />}
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
               primaryWeapon={progress.primaryWeapon}
@@ -262,6 +362,7 @@ export function App() {
               <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
               <p>{t('chooseMission')}</p>
               <button className="primary" onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
+              <button className="demo-button" onClick={startDemo}>{t('startDemo')}</button>
               <small>{t('endlessNote')}</small>
             </div>
           </div>}
@@ -274,6 +375,21 @@ export function App() {
         </div>
         <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={backToHangar}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
       </section>
+      <dialog className="demo-dialog" ref={demoDialog} aria-labelledby="demo-heading"
+        onCancel={event => { event.preventDefault(); continueDemo(); }}
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            continueDemo();
+          }
+        }}>
+        <h2 id="demo-heading">{t('demoExitQuestion')}</h2>
+        <p>{t('demoExitHint')}</p>
+        <div>
+          <button className="primary" onClick={backToHangar}>{t('demoExit')}</button>
+          <button className="demo-button" autoFocus onClick={continueDemo}>{t('demoContinue')}</button>
+        </div>
+      </dialog>
       <dialog className="credits-dialog" ref={creditsDialog} aria-labelledby="credits-heading"
         onKeyDown={event => {
           if (event.key === 'Escape') {

@@ -1,5 +1,6 @@
 import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '@/types/game-state';
 import { MAX_ENEMY_POOL_SIZE, WIDTH } from '@/game/rules';
+import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { enemyFleetKinds, enemyVariantKinds } from '@/types/enemy';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -15,7 +16,7 @@ export type LevelValidationIssueCode =
   | 'terrain-kind-invalid' | 'clouds-empty' | 'props-required' | 'structure-count'
   | 'event-object' | 'event-time-number' | 'event-time-negative' | 'event-time-range' | 'event-order'
   | 'wave-count' | 'wave-kind' | 'wave-variant' | 'gate-mode' | 'gate-left'
-  | 'gate-right' | 'constant-gate-width';
+  | 'gate-right' | 'constant-gate-width' | 'combat-budget-low' | 'combat-budget-high';
 
 export interface LevelValidationIssue {
   path: string;
@@ -227,6 +228,26 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
         });
       }
     });
+  }
+
+  if (isFiniteNumber(value.id) && Number.isInteger(value.id) && value.id > 0) {
+    const combatPoints = calculateLevelCombatPoints(value);
+    if (combatPoints !== null) {
+      const { minimum, maximum } = combatBudgetRange(value.id);
+      if (combatPoints < minimum) {
+        issues.push({
+          path: `${path}.combatBudget`,
+          code: 'combat-budget-low',
+          params: { actual: combatPoints, minimum },
+        });
+      } else if (combatPoints > maximum) {
+        issues.push({
+          path: `${path}.combatBudget`,
+          code: 'combat-budget-high',
+          params: { actual: combatPoints, maximum },
+        });
+      }
+    }
   }
 
   return issues;

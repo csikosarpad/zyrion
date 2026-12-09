@@ -4,6 +4,7 @@ import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loado
 import { Pool } from '@/game/Pool';
 import type { Progress } from '@/types/game-state';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
+import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import hu from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
@@ -31,10 +32,47 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 0 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [
-    { at: 1, count: 1, kind: 'heavy' }, { at: 2, count: 1, kind: 'bomber' },
+    { at: 1, count: 20, kind: 'heavy' }, { at: 2, count: 20, kind: 'bomber' },
   ] }), true);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, kind: 'unknown' }] }), false);
   assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
+});
+
+test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [169, 233, 307, 367]);
+  assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
+  assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
+  assert.equal(calculateLevelCombatPoints(null), null);
+
+  const atMinimum = structuredClone(levels[0]!);
+  atMinimum.bossHealth = 100;
+  atMinimum.gates = [];
+  atMinimum.waves = Array.from({ length: 4 }, (_, index) => ({
+    at: index, count: index === 3 ? 23 : 40, kind: 'scout' as const,
+  }));
+  assert.equal(calculateLevelCombatPoints(atMinimum), 144);
+  assert.equal(isValidLevel(atMinimum), true);
+
+  const atMaximum = structuredClone(atMinimum);
+  atMaximum.waves = Array.from({ length: 5 }, (_, index) => ({
+    at: index, count: index === 4 ? 33 : 40, kind: 'scout' as const,
+  }));
+  assert.equal(calculateLevelCombatPoints(atMaximum), 194);
+  assert.equal(isValidLevel(atMaximum), true);
+
+  const tooEasy = structuredClone(levels[0]!);
+  tooEasy.waves = [];
+  tooEasy.gates = [];
+  tooEasy.bossHealth = 1;
+  assert.ok(getLevelCatalogIssues([tooEasy]).some(issue =>
+    issue.path === 'levels[0].combatBudget' && issue.code === 'combat-budget-low'));
+
+  const tooHard = structuredClone(levels[0]!);
+  tooHard.waves = Array.from({ length: 10 }, (_, index) => ({
+    at: index, count: 40, kind: 'turret' as const,
+  }));
+  assert.ok(getLevelCatalogIssues([tooHard]).some(issue =>
+    issue.path === 'levels[0].combatBudget' && issue.code === 'combat-budget-high'));
 });
 
 test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {

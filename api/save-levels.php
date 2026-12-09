@@ -84,6 +84,33 @@ function validate_event_time($value, string $path, float $duration, bool $durati
     $previous = (float)$value;
 }
 
+function level_combat_points(array $level): int
+{
+    $enemy_points = ['scout' => 1, 'fighter' => 2, 'heavy' => 4, 'bomber' => 3, 'turret' => 8];
+    $gate_points = ['constant' => 4, 'periodic' => 3];
+    $points = (int)ceil((float)$level['bossHealth'] / 100);
+    foreach ($level['waves'] as $wave) {
+        $points += $enemy_points[$wave['kind']] * $wave['count'];
+    }
+    foreach ($level['gates'] as $gate) {
+        $points += $gate_points[$gate['mode']];
+    }
+    return $points;
+}
+
+function combat_budget_range(int $level_id): array
+{
+    $reference_budgets = [169, 233, 307, 367];
+    $reference_count = count($reference_budgets);
+    $baseline = $level_id <= $reference_count
+        ? $reference_budgets[$level_id - 1]
+        : (int)ceil($reference_budgets[$reference_count - 1] * (1.16 ** ($level_id - $reference_count)));
+    return [
+        (int)ceil($baseline * 0.85),
+        (int)floor($baseline * 1.15),
+    ];
+}
+
 function validate_campaign($campaign): void
 {
     if (!is_array($campaign) || !is_list_value($campaign)) {
@@ -219,6 +246,21 @@ function validate_campaign($campaign): void
                 && $gate['right'] - $gate['left'] + 68 > PLAYFIELD_WIDTH * 0.6) {
                 throw new RuntimeException("$gate_path.right: constant gate leaves no safe route.");
             }
+        }
+
+        $combat_points = level_combat_points($level);
+        $combat_range = combat_budget_range($expected_id);
+        $minimum_combat_points = $combat_range[0];
+        $maximum_combat_points = $combat_range[1];
+        if ($combat_points < $minimum_combat_points) {
+            throw new RuntimeException(
+                "$path.combatBudget: $combat_points points is below the minimum of $minimum_combat_points."
+            );
+        }
+        if ($combat_points > $maximum_combat_points) {
+            throw new RuntimeException(
+                "$path.combatBudget: $combat_points points exceeds the maximum of $maximum_combat_points."
+            );
         }
     }
 }

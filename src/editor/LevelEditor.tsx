@@ -5,6 +5,7 @@ import type { EnemyVariant } from '@/types/enemy';
 import {
   getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
 } from '@/game/levels';
+import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { format, languageLabels, languages, text, type Language, type TextKey } from '@/i18n';
 import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
 import './level-editor.css';
@@ -99,6 +100,8 @@ const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
   'gate-left': 'editorIssueGateLeft',
   'gate-right': 'editorIssueGateRight',
   'constant-gate-width': 'editorIssueConstantGateWidth',
+  'combat-budget-low': 'editorIssueCombatBudgetLow',
+  'combat-budget-high': 'editorIssueCombatBudgetHigh',
 };
 
 export function LevelEditor() {
@@ -136,6 +139,8 @@ export function LevelEditor() {
   const missingToken = import.meta.env.PROD && editorToken.trim().length === 0;
 
   const level = levels?.[selectedIndex];
+  const combatPoints = level ? calculateLevelCombatPoints(level) : null;
+  const combatRange = level ? combatBudgetRange(level.id) : null;
   const updateLevel = (update: (current: Level) => Level): void => {
     setLevels(current => current?.map((item, index) => index === selectedIndex ? update(item) : item) ?? null);
     setSaved(false);
@@ -529,6 +534,34 @@ export function LevelEditor() {
         <section className="level-editor-panel">
           <h2>{t('editorPreview')}</h2>
           <p className="level-editor-hint">{t('editorPreviewHint')}</p>
+          <div className={`level-editor-budget ${combatPoints === null || combatRange === null
+            ? 'unavailable'
+            : combatPoints < combatRange.minimum ? 'under' : combatPoints > combatRange.maximum ? 'over' : 'valid'}`}>
+            <div className="level-editor-budget-heading">
+              <h3>{t('editorCombatBudget')}</h3>
+              {combatPoints !== null && combatRange !== null && <strong>
+                {format(language, 'editorBudgetRemaining', {
+                  points: String(Math.max(0, combatRange.maximum - combatPoints)),
+                })}
+              </strong>}
+            </div>
+            {combatPoints === null || combatRange === null
+              ? <p>{t('editorBudgetUnavailable')}</p>
+              : <>
+                <progress aria-label={t('editorCombatBudget')}
+                  aria-valuetext={format(language, 'editorBudgetProgress', {
+                    spent: String(combatPoints), maximum: String(combatRange.maximum),
+                  })}
+                  value={Math.max(0, Math.min(combatPoints, combatRange.maximum))}
+                  max={combatRange.maximum} />
+                <div className="level-editor-budget-details">
+                  <span>{format(language, 'editorBudgetSpent', { points: String(combatPoints) })}</span>
+                  <span>{format(language, 'editorBudgetRange', {
+                    minimum: String(combatRange.minimum), maximum: String(combatRange.maximum),
+                  })}</span>
+                </div>
+              </>}
+          </div>
           <div className="level-editor-preview" style={{ backgroundColor: level.backgroundColor }}>
             <div className="level-editor-preview-header" style={{ color: colorValue(level.accent) }}>
               {format(language, 'editorLevel', { id: String(level.id).padStart(3, '0') })}

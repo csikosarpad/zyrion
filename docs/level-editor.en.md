@@ -69,6 +69,8 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 
 ## Current features
 
+- A combat-budget bar above the preview shows spent and remaining points;
+  campaigns outside the allowed range cannot be saved.
 - Edit localized level and biome names, duration, boss base armor, fleet, floor,
   decoration mode, and both colors.
 - Select terrain props with checkboxes and the six structures with dropdowns.
@@ -76,6 +78,16 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 - A schematic 720×1280 preview shows the relative time and playfield position of
   waves and gates. It is not yet a sprite-based gameplay preview.
 - The editor UI can switch between Hungarian, English and German.
+
+### Combat budget calculation
+
+These weighted points are an editor metric, not a gameplay simulation: scout 1,
+fighter 2, heavy 4, bomber 3, turret 8; one point per 100 boss health; constant
+gates 4 and periodic gates 3. The current campaign's first four levels provide
+reference budgets of 169, 233, 307 and 367 points. The permitted range is
+reference +/-15%; from level five onward the reference grows by 16% per level.
+These are initial balancing values to refine through playtesting. Keep the
+frontend and `api/save-levels.php` validator values in sync.
 
 ## Current limitations
 

@@ -76,6 +76,8 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ## Mit tud most?
 
+- Az előnézet fölötti harcipont-sáv mutatja a pálya felhasznált és még elkölthető
+  harci keretét; a tartományon kívüli kampány mentése tiltott.
 - Szerkeszthető a három nyelvű pályanév és bióma, az időtartam, a boss alap-páncélja,
   a flotta, a padló, a díszítési mód és a két szín.
 - A tereptárgyak jelölőnégyzetekkel, a hat struktúra külön legördülő listával
@@ -85,6 +87,17 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 - A jobb oldali sematikus 720×1280 előnézet a hullámok és kapuk időbeli /
   képernyőbeli helyét mutatja. Ez még nem sprite-alapú játékmenet-előnézet.
 - A felület magyar, angol és német nyelvre váltható.
+
+### A harci keret számítása
+
+A pontértékek súlyozott szerkesztői mérőszámok, nem közvetlen játékmeneti
+szimuláció: felderítő 1, vadász 2, nehéz 4, bombázó 3, löveg 8 pont;
+boss-életerőnként 100 pont jár, minden állandó kapu 4, időszakos kapu 3 pont.
+Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169, 233,
+307 és 367 pont. Az engedélyezett sáv a referencia +/-15%-a; az ötödik pályától
+a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
+játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
+validátorában ugyanazokat az értékeket kell tartani.
 
 ## Jelenlegi korlátok
 

@@ -8,6 +8,12 @@ if (!root) throw new Error('Missing application root.');
 const appRoot = createRoot(root);
 
 async function start(): Promise<void> {
+  if (new URLSearchParams(window.location.search).get('editor') === 'levels') {
+    const { LevelEditor } = await import('@/editor/LevelEditor');
+    appRoot.render(<LevelEditor />);
+    return;
+  }
+
   let loadingLevels = true;
   try {
     await loadLevelCatalog(`${import.meta.env.BASE_URL}levels.json`);

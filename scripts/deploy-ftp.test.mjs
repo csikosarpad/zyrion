@@ -33,6 +33,12 @@ function run(args = [], overrides = {}) {
         throw new Error('Unexpected remote path: ' + path);
       }
       async ensureDir(path) { emit('mkdir', path); }
+      async downloadTo(local, path) {
+        emit('download', path);
+        if (process.env.TEST_BACKUP_ERROR === 'true') throw new Error('Backup download denied');
+        const { writeFile } = await import('node:fs/promises');
+        await writeFile(local, 'previous remote campaign');
+      }
       async uploadFrom(local, path) { emit('upload', path); }
       async remove(path) { emit('remove', path); }
       close() { emit('close'); }
@@ -54,7 +60,8 @@ function run(args = [], overrides = {}) {
       ...process.env,
       FTP_HOST: 'localhost', FTP_USER: 'test', FTP_PASSWORD: 'test',
       FTP_REMOTE_DIR: '/public_html/zyrion', FTP_SECURE: 'true', FTP_PORT: '21',
-      DEPLOY_PUBLIC_URL: '', TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', ...overrides,
+      DEPLOY_PUBLIC_URL: '', TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', TEST_BACKUP_ERROR: 'false',
+      ...overrides,
     },
   });
   assert.ifError(result.error);
@@ -73,8 +80,10 @@ test('dry-run plans uploads and pruning without changing the remote server', () 
   assert.equal(result.operations.at(-1).action, 'close');
   const update = run(['--dry-run', '--update-levels']);
   assert.equal(update.status, 0, update.stderr);
+  assert.ok(update.stdout.includes('[próba] ↑ levels.json.bak'));
   assert.ok(update.stdout.includes('[próba] ↑ levels.json'));
   assert.ok(!update.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
+  assert.ok(!update.operations.some(op => op.action === 'download'));
 });
 
 test('uploads assets before HTML, skips unchanged hashes and prunes only stale assets', () => {
@@ -97,10 +106,46 @@ test('preserves a server-edited campaign unless explicitly requested', () => {
   assert.ok(!normal.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
   const update = run(['--update-levels']);
   assert.equal(update.status, 0, update.stderr);
-  assert.ok(update.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
+  const downloadIndex = update.operations.findIndex(op => op.action === 'download'
+    && op.path.endsWith('/levels.json'));
+  const backupIndex = update.operations.findIndex(op => op.action === 'upload'
+    && op.path.endsWith('/levels.json.bak'));
+  const campaignIndex = update.operations.findIndex(op => op.action === 'upload'
+    && op.path.endsWith('/levels.json'));
+  assert.ok(downloadIndex >= 0);
+  assert.ok(backupIndex > downloadIndex);
+  assert.ok(campaignIndex > backupIndex);
   const fresh = run([], { TEST_NEW_TARGET: 'true' });
   assert.equal(fresh.status, 0, fresh.stderr);
   assert.ok(fresh.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
+});
+
+test('uploads only the campaign and backs up the remote version first', () => {
+  const result = run(['--levels-only', '--update-levels']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.operations.filter(op => op.action === 'download'),
+    [{ action: 'download', path: '/public_html/zyrion/levels.json' }]);
+  assert.deepEqual(result.operations.filter(op => op.action === 'upload'),
+    [
+      { action: 'upload', path: '/public_html/zyrion/levels.json.bak' },
+      { action: 'upload', path: '/public_html/zyrion/levels.json' },
+    ]);
+
+  const missingConfirmation = run(['--levels-only']);
+  assert.equal(missingConfirmation.status, 1);
+  assert.equal(missingConfirmation.operations.length, 0);
+
+  const missingRemoteCampaign = run(['--levels-only', '--update-levels'], { TEST_NEW_TARGET: 'true' });
+  assert.equal(missingRemoteCampaign.status, 1);
+  assert.match(missingRemoteCampaign.stderr, /Nem található távoli levels\.json/);
+  assert.ok(!missingRemoteCampaign.operations.some(op => op.action === 'upload'));
+});
+
+test('aborts a campaign replacement if the remote backup cannot be read', () => {
+  const result = run(['--levels-only', '--update-levels'], { TEST_BACKUP_ERROR: 'true' });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Backup download denied/);
+  assert.ok(!result.operations.some(op => op.action === 'upload'));
 });
 
 test('rejects other projects, traversal paths and invalid ports before connecting', () => {

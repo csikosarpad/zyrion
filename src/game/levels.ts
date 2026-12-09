@@ -1,6 +1,7 @@
 import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '@/types/game-state';
 import { MAX_ENEMY_POOL_SIZE, WIDTH } from '@/game/rules';
-import { enemyFleetKinds, enemyVariantKinds, type EnemyFleet } from '@/types/enemy';
+import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
+import { enemyFleetKinds, enemyVariantKinds } from '@/types/enemy';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -8,79 +9,283 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isFiniteNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
-function isWave(value: unknown, fleet: EnemyFleet, duration: number): value is Level['waves'][number] {
-  if (!isRecord(value) || !isFiniteNumber(value.at) || value.at < 0 || value.at >= duration
-    || !isFiniteNumber(value.count) || !Number.isInteger(value.count)
-    || value.count < 1 || value.count > MAX_ENEMY_POOL_SIZE
-    || (value.kind !== 'scout' && value.kind !== 'fighter' && value.kind !== 'heavy'
-      && value.kind !== 'bomber' && value.kind !== 'turret')) return false;
+export type LevelValidationIssueCode =
+  | 'catalog-array' | 'catalog-empty' | 'object-required' | 'id-positive' | 'id-sequence'
+  | 'localized-object' | 'text-required' | 'fleet-invalid' | 'accent-range' | 'color-format'
+  | 'positive-number' | 'floor-invalid' | 'decoration-invalid' | 'array-required'
+  | 'terrain-kind-invalid' | 'clouds-empty' | 'props-required' | 'structure-count'
+  | 'event-object' | 'event-time-number' | 'event-time-negative' | 'event-time-range' | 'event-order'
+  | 'wave-count' | 'wave-kind' | 'wave-variant' | 'gate-mode' | 'gate-left'
+  | 'gate-right' | 'constant-gate-width' | 'combat-budget-low' | 'combat-budget-high';
 
-  const variant = value.variant;
-  return variant === undefined || (fleet === 'reactor'
-    && enemyVariantKinds.some(kind => kind === variant)
-    && value.kind === (variant === 'dart' ? 'scout' : 'fighter'));
+export interface LevelValidationIssue {
+  path: string;
+  code: LevelValidationIssueCode;
+  params?: Record<string, number>;
 }
 
-function isLocalizedText(value: unknown): value is Level['name'] {
-  return isRecord(value)
-    && ['hu', 'en', 'de'].every(language =>
-      typeof value[language] === 'string' && value[language].trim().length > 0);
+function collectLocalizedTextIssues(
+  value: unknown,
+  path: string,
+  issues: LevelValidationIssue[],
+): void {
+  if (!isRecord(value)) {
+    issues.push({ path, code: 'localized-object' });
+    return;
+  }
+  for (const language of ['hu', 'en', 'de'] as const) {
+    const text = value[language];
+    if (typeof text !== 'string' || text.trim().length === 0) {
+      issues.push({ path: `${path}.${language}`, code: 'text-required' });
+    }
+  }
 }
 
-function isGate(value: unknown, duration: number): value is Level['gates'][number] {
-  if (!isRecord(value) || (value.mode !== 'constant' && value.mode !== 'periodic')
-    || !isFiniteNumber(value.at) || value.at < 0 || value.at >= duration
-    || !isFiniteNumber(value.left) || !isFiniteNumber(value.right)
-    || value.left < 32 || value.right > WIDTH - 32 || value.left >= value.right) return false;
+function collectLevelIssues(value: unknown, path: string, expectedId?: number): LevelValidationIssue[] {
+  const issues: LevelValidationIssue[] = [];
+  if (!isRecord(value)) return [{ path, code: 'object-required' }];
 
-  return value.mode !== 'constant' || value.right - value.left + 68 <= WIDTH * 0.6;
+  if (!isFiniteNumber(value.id) || !Number.isInteger(value.id) || value.id < 1) {
+    issues.push({ path: `${path}.id`, code: 'id-positive' });
+  } else if (expectedId !== undefined && value.id !== expectedId) {
+    issues.push({ path: `${path}.id`, code: 'id-sequence', params: { expected: expectedId } });
+  }
+
+  collectLocalizedTextIssues(value.name, `${path}.name`, issues);
+  collectLocalizedTextIssues(value.biome, `${path}.biome`, issues);
+
+  const fleet = enemyFleetKinds.find(kind => kind === value.fleet);
+  if (!fleet) issues.push({ path: `${path}.fleet`, code: 'fleet-invalid' });
+  if (!isFiniteNumber(value.accent) || !Number.isInteger(value.accent)
+    || value.accent < 0 || value.accent > 0xffffff) {
+    issues.push({ path: `${path}.accent`, code: 'accent-range' });
+  }
+  if (typeof value.backgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(value.backgroundColor)) {
+    issues.push({ path: `${path}.backgroundColor`, code: 'color-format' });
+  }
+
+  const duration = value.duration;
+  const durationValid = isFiniteNumber(duration) && duration > 0;
+  if (!durationValid) issues.push({ path: `${path}.duration`, code: 'positive-number' });
+  if (!isFiniteNumber(value.bossHealth) || value.bossHealth <= 0) {
+    issues.push({ path: `${path}.bossHealth`, code: 'positive-number' });
+  }
+
+  if (!isRecord(value.terrain)) {
+    issues.push({ path: `${path}.terrain`, code: 'object-required' });
+  } else {
+    const terrain = value.terrain;
+    if (!terrainFloorKinds.some(floor => floor === terrain.floor)) {
+      issues.push({ path: `${path}.terrain.floor`, code: 'floor-invalid' });
+    }
+
+    if (terrain.decorations !== 'clouds' && terrain.decorations !== 'props') {
+      issues.push({ path: `${path}.terrain.decorations`, code: 'decoration-invalid' });
+    }
+
+    const props = terrain.props;
+    if (!Array.isArray(props)) {
+      issues.push({ path: `${path}.terrain.props`, code: 'array-required' });
+    } else {
+      props.forEach((prop, index) => {
+        if (!terrainPropKinds.some(kind => kind === prop)) {
+          issues.push({ path: `${path}.terrain.props[${index}]`, code: 'terrain-kind-invalid' });
+        }
+      });
+      if (terrain.decorations === 'clouds' && props.length > 0) {
+        issues.push({ path: `${path}.terrain.props`, code: 'clouds-empty' });
+      }
+      if (terrain.decorations === 'props' && props.length === 0) {
+        issues.push({ path: `${path}.terrain.props`, code: 'props-required' });
+      }
+    }
+
+    const structures = terrain.structures;
+    if (!Array.isArray(structures)) {
+      issues.push({ path: `${path}.terrain.structures`, code: 'array-required' });
+    } else {
+      structures.forEach((structure, index) => {
+        if (!terrainStructureKinds.some(kind => kind === structure)) {
+          issues.push({ path: `${path}.terrain.structures[${index}]`, code: 'terrain-kind-invalid' });
+        }
+      });
+      if (terrain.decorations === 'clouds' && structures.length > 0) {
+        issues.push({ path: `${path}.terrain.structures`, code: 'clouds-empty' });
+      } else if (terrain.decorations === 'props' && structures.length !== 6) {
+        issues.push({
+          path: `${path}.terrain.structures`,
+          code: 'structure-count',
+          params: { count: 6 },
+        });
+      }
+    }
+  }
+
+  if (!Array.isArray(value.waves)) {
+    issues.push({ path: `${path}.waves`, code: 'array-required' });
+  } else {
+    let previousWaveAt = -Infinity;
+    value.waves.forEach((wave, index) => {
+      const wavePath = `${path}.waves[${index}]`;
+      if (!isRecord(wave)) {
+        issues.push({ path: wavePath, code: 'event-object' });
+        return;
+      }
+
+      if (!isFiniteNumber(wave.at)) {
+        issues.push({ path: `${wavePath}.at`, code: 'event-time-number' });
+      } else if (wave.at < 0) {
+        issues.push({ path: `${wavePath}.at`, code: 'event-time-negative' });
+      } else if (durationValid && wave.at >= duration) {
+        issues.push({
+          path: `${wavePath}.at`,
+          code: 'event-time-range',
+          ...(durationValid ? { params: { duration } } : {}),
+        });
+      }
+      if (isFiniteNumber(wave.at) && wave.at >= 0) {
+        if (wave.at < previousWaveAt) {
+          issues.push({ path: `${wavePath}.at`, code: 'event-order' });
+        } else {
+          previousWaveAt = wave.at;
+        }
+      }
+
+      if (!isFiniteNumber(wave.count) || !Number.isInteger(wave.count)
+        || wave.count < 1 || wave.count > MAX_ENEMY_POOL_SIZE) {
+        issues.push({
+          path: `${wavePath}.count`,
+          code: 'wave-count',
+          params: { min: 1, max: MAX_ENEMY_POOL_SIZE },
+        });
+      }
+      if (wave.kind !== 'scout' && wave.kind !== 'fighter' && wave.kind !== 'heavy'
+        && wave.kind !== 'bomber' && wave.kind !== 'turret') {
+        issues.push({ path: `${wavePath}.kind`, code: 'wave-kind' });
+      }
+
+      if (wave.variant !== undefined) {
+        const validVariant = fleet === 'reactor'
+          && enemyVariantKinds.some(kind => kind === wave.variant)
+          && wave.kind === (wave.variant === 'dart' ? 'scout' : 'fighter');
+        if (!validVariant) issues.push({ path: `${wavePath}.variant`, code: 'wave-variant' });
+      }
+
+    });
+  }
+
+  if (!Array.isArray(value.gates)) {
+    issues.push({ path: `${path}.gates`, code: 'array-required' });
+  } else {
+    let previousGateAt = -Infinity;
+    value.gates.forEach((gate, index) => {
+      const gatePath = `${path}.gates[${index}]`;
+      if (!isRecord(gate)) {
+        issues.push({ path: gatePath, code: 'event-object' });
+        return;
+      }
+
+      if (gate.mode !== 'constant' && gate.mode !== 'periodic') {
+        issues.push({ path: `${gatePath}.mode`, code: 'gate-mode' });
+      }
+      if (!isFiniteNumber(gate.at)) {
+        issues.push({ path: `${gatePath}.at`, code: 'event-time-number' });
+      } else if (gate.at < 0) {
+        issues.push({ path: `${gatePath}.at`, code: 'event-time-negative' });
+      } else if (durationValid && gate.at >= duration) {
+        issues.push({
+          path: `${gatePath}.at`,
+          code: 'event-time-range',
+          ...(durationValid ? { params: { duration } } : {}),
+        });
+      }
+      if (isFiniteNumber(gate.at) && gate.at >= 0) {
+        if (gate.at < previousGateAt) {
+          issues.push({ path: `${gatePath}.at`, code: 'event-order' });
+        } else {
+          previousGateAt = gate.at;
+        }
+      }
+
+      if (!isFiniteNumber(gate.left) || gate.left < 32) {
+        issues.push({ path: `${gatePath}.left`, code: 'gate-left', params: { min: 32 } });
+      }
+      if (!isFiniteNumber(gate.right) || gate.right > WIDTH - 32
+        || (isFiniteNumber(gate.left) && gate.right <= gate.left)) {
+        issues.push({
+          path: `${gatePath}.right`,
+          code: 'gate-right',
+          params: { max: WIDTH - 32 },
+        });
+      }
+      if (gate.mode === 'constant' && isFiniteNumber(gate.left) && isFiniteNumber(gate.right)
+        && gate.left < gate.right
+        && gate.right - gate.left + 68 > WIDTH * 0.6) {
+        issues.push({
+          path: `${gatePath}.right`,
+          code: 'constant-gate-width',
+          params: { max: WIDTH * 0.6 - 68 },
+        });
+      }
+    });
+  }
+
+  if (isFiniteNumber(value.id) && Number.isInteger(value.id) && value.id > 0) {
+    const combatPoints = calculateLevelCombatPoints(value);
+    if (combatPoints !== null) {
+      const { minimum, maximum } = combatBudgetRange(value.id);
+      if (combatPoints < minimum) {
+        issues.push({
+          path: `${path}.combatBudget`,
+          code: 'combat-budget-low',
+          params: { actual: combatPoints, minimum },
+        });
+      } else if (combatPoints > maximum) {
+        issues.push({
+          path: `${path}.combatBudget`,
+          code: 'combat-budget-high',
+          params: { actual: combatPoints, maximum },
+        });
+      }
+    }
+  }
+
+  return issues;
+}
+
+export function getLevelCatalogIssues(data: unknown): LevelValidationIssue[] {
+  if (!Array.isArray(data)) return [{ path: 'levels', code: 'catalog-array' }];
+  if (data.length === 0) return [{ path: 'levels', code: 'catalog-empty' }];
+  return data.flatMap((level, index) => collectLevelIssues(level, `levels[${index}]`, index + 1));
 }
 
 export function isValidLevel(value: unknown): value is Level {
-  if (!isRecord(value) || !isRecord(value.terrain)) return false;
-  const terrain = value.terrain;
-  const fleet = enemyFleetKinds.find(kind => kind === value.fleet);
-  const duration = value.duration;
-
-  if (!fleet || !isFiniteNumber(value.id) || !Number.isInteger(value.id) || value.id < 1
-    || !isLocalizedText(value.name) || !isLocalizedText(value.biome)
-    || !isFiniteNumber(value.accent) || !Number.isInteger(value.accent) || value.accent < 0 || value.accent > 0xffffff
-    || typeof value.backgroundColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(value.backgroundColor)
-    || !isFiniteNumber(duration) || duration <= 0
-    || !isFiniteNumber(value.bossHealth) || value.bossHealth <= 0
-    || !Array.isArray(terrain.props) || !Array.isArray(terrain.structures)
-    || !Array.isArray(value.waves) || !Array.isArray(value.gates)
-    || !terrainFloorKinds.some(floor => floor === terrain.floor)
-    || !terrain.props.every(name => terrainPropKinds.some(kind => kind === name))
-    || !terrain.structures.every(name => terrainStructureKinds.some(kind => kind === name))) return false;
-
-  if (terrain.decorations === 'clouds') {
-    if (terrain.props.length !== 0 || terrain.structures.length !== 0) return false;
-  } else if (terrain.decorations !== 'props' || terrain.props.length === 0 || terrain.structures.length !== 6) {
-    return false;
-  }
-
-  let previousWaveAt = -Infinity;
-  for (const wave of value.waves) {
-    if (!isWave(wave, fleet, duration) || wave.at < previousWaveAt) return false;
-    previousWaveAt = wave.at;
-  }
-
-  let previousGateAt = -Infinity;
-  for (const gate of value.gates) {
-    if (!isGate(gate, duration) || gate.at < previousGateAt) return false;
-    previousGateAt = gate.at;
-  }
-  return true;
+  return collectLevelIssues(value, 'level').length === 0;
 }
 
 export function validateLevelCatalog(data: unknown): Level[] {
-  if (!Array.isArray(data) || data.length === 0) throw new Error('Level catalog must be a non-empty array.');
+  const issues = getLevelCatalogIssues(data);
+  if (issues.length > 0) {
+    const issue = issues[0]!;
+    if (issue.code === 'catalog-array') throw new Error('Level catalog must be an array.');
+    if (issue.code === 'catalog-empty') throw new Error('Level catalog must be a non-empty array.');
+    if (issue.code === 'id-sequence') {
+      const index = Number(issue.path.match(/^levels\[(\d+)\]/)?.[1]);
+      throw new Error(`Level at index ${index} must have id ${issue.params?.expected}.`);
+    }
+    const index = issue.path.match(/^levels\[(\d+)\]/)?.[1];
+    if (index !== undefined) {
+      throw new Error(`Invalid level at index ${index}: ${issue.path} (${issue.code}).`);
+    }
+    throw new Error(`${issue.path}: ${issue.code}.`);
+  }
+
   const result: Level[] = [];
-  for (const [index, value] of data.entries()) {
-    if (!isValidLevel(value)) throw new Error(`Invalid level at index ${index} (expected id ${index + 1}).`);
-    if (value.id !== index + 1) throw new Error(`Level at index ${index} must have id ${index + 1}.`);
-    result.push(value);
+  if (Array.isArray(data)) {
+    for (const value of data) {
+      if (!isValidLevel(value)) throw new Error('Campaign validation unexpectedly failed.');
+      result.push(value);
+    }
   }
   return result;
 }

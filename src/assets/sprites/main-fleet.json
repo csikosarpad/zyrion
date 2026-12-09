@@ -1,0 +1,214 @@
+{
+  "frames": {
+    "scout": {
+      "frame": {
+        "x": 196,
+        "y": 204,
+        "w": 72,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 144,
+        "h": 160
+      },
+      "spriteSourceSize": {
+        "x": 36,
+        "y": 14,
+        "w": 72,
+        "h": 132
+      }
+    },
+    "scout_mask": {
+      "frame": {
+        "x": 272,
+        "y": 204,
+        "w": 72,
+        "h": 132
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 144,
+        "h": 160
+      },
+      "spriteSourceSize": {
+        "x": 36,
+        "y": 14,
+        "w": 72,
+        "h": 132
+      }
+    },
+    "fighter": {
+      "frame": {
+        "x": 288,
+        "y": 4,
+        "w": 85,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 176,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 14,
+        "w": 85,
+        "h": 164
+      }
+    },
+    "fighter_mask": {
+      "frame": {
+        "x": 377,
+        "y": 4,
+        "w": 85,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 176,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 45,
+        "y": 14,
+        "w": 85,
+        "h": 164
+      }
+    },
+    "heavy": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 138,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 224,
+        "h": 224
+      },
+      "spriteSourceSize": {
+        "x": 43,
+        "y": 14,
+        "w": 138,
+        "h": 196
+      }
+    },
+    "heavy_mask": {
+      "frame": {
+        "x": 146,
+        "y": 4,
+        "w": 138,
+        "h": 196
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 224,
+        "h": 224
+      },
+      "spriteSourceSize": {
+        "x": 43,
+        "y": 14,
+        "w": 138,
+        "h": 196
+      }
+    },
+    "bomber": {
+      "frame": {
+        "x": 710,
+        "y": 4,
+        "w": 188,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 216,
+        "h": 176
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 21,
+        "w": 188,
+        "h": 134
+      }
+    },
+    "bomber_mask": {
+      "frame": {
+        "x": 4,
+        "y": 204,
+        "w": 188,
+        "h": 134
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 216,
+        "h": 176
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 21,
+        "w": 188,
+        "h": 134
+      }
+    },
+    "turret_head": {
+      "frame": {
+        "x": 466,
+        "y": 4,
+        "w": 118,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 192,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 37,
+        "y": 14,
+        "w": 118,
+        "h": 164
+      }
+    },
+    "turret_head_mask": {
+      "frame": {
+        "x": 588,
+        "y": 4,
+        "w": 118,
+        "h": 164
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 192,
+        "h": 192
+      },
+      "spriteSourceSize": {
+        "x": 37,
+        "y": 14,
+        "w": 118,
+        "h": 164
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "main-fleet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 342
+    },
+    "scale": "1"
+  }
+}

@@ -1,18 +1,56 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { damageGatePole, segmentCircleEntry, loadoutDps, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, secondaryWeaponFor, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { Container, Sprite, Texture } from 'pixi.js';
+import { EnergyGates } from '@/game/EnergyGates';
+import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
+import { Input } from '@/game/Input';
 import type { Progress } from '@/types/game-state';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
+import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import hu from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
+import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 
 levels.push(...validateLevelCatalog(levelData));
 
 const progress: Progress = { credits: 400, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+
+test('touch input keeps movement when a different finger lifts and reset clears queued actions', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: new EventTarget() });
+  const canvas = Object.assign(new EventTarget(), {
+    focus: () => {},
+    setPointerCapture: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 720, height: 1280 }),
+  }) as HTMLCanvasElement;
+  const input = new Input(canvas);
+  const pointer = (name: string, pointerId: number) => {
+    canvas.dispatchEvent(Object.assign(new Event(name), { pointerId, clientX: 120, clientY: 400 }));
+  };
+  try {
+    pointer('pointerdown', 1);
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      pointer(name, 2);
+      assert.deepEqual(input.pointer, { x: 120, y: 400 });
+    }
+    pointer('pointerup', 1);
+    assert.equal(input.pointer, null);
+    pointer('pointerdown', 3);
+    input.bombPressed = true;
+    input.pausePressed = true;
+    input.reset();
+    assert.equal(input.pointer, null);
+    assert.equal(input.bombPressed, false);
+    assert.equal(input.pausePressed, false);
+  } finally {
+    input.destroy();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
 
 test('level validation rejects malformed or unordered wave schedules', () => {
   const level = levels[0];
@@ -31,10 +69,67 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 0 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, count: 41 }] }), false);
   assert.equal(isValidLevel({ ...level, waves: [
-    { at: 1, count: 1, kind: 'heavy' }, { at: 2, count: 1, kind: 'bomber' },
+    { at: 1, count: 20, kind: 'heavy' }, { at: 2, count: 20, kind: 'bomber' },
   ] }), true);
   assert.equal(isValidLevel({ ...level, waves: [{ ...wave, kind: 'unknown' }] }), false);
   assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
+});
+
+test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [169, 233, 307, 367]);
+  assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
+  assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
+  assert.equal(calculateLevelCombatPoints(null), null);
+
+  const atMinimum = structuredClone(levels[0]!);
+  atMinimum.bossHealth = 100;
+  atMinimum.gates = [];
+  atMinimum.waves = Array.from({ length: 4 }, (_, index) => ({
+    at: index, count: index === 3 ? 23 : 40, kind: 'scout' as const,
+  }));
+  assert.equal(calculateLevelCombatPoints(atMinimum), 144);
+  assert.equal(isValidLevel(atMinimum), true);
+
+  const atMaximum = structuredClone(atMinimum);
+  atMaximum.waves = Array.from({ length: 5 }, (_, index) => ({
+    at: index, count: index === 4 ? 33 : 40, kind: 'scout' as const,
+  }));
+  assert.equal(calculateLevelCombatPoints(atMaximum), 194);
+  assert.equal(isValidLevel(atMaximum), true);
+
+  const tooEasy = structuredClone(levels[0]!);
+  tooEasy.waves = [];
+  tooEasy.gates = [];
+  tooEasy.bossHealth = 1;
+  assert.ok(getLevelCatalogIssues([tooEasy]).some(issue =>
+    issue.path === 'levels[0].combatBudget' && issue.code === 'combat-budget-low'));
+
+  const tooHard = structuredClone(levels[0]!);
+  tooHard.waves = Array.from({ length: 10 }, (_, index) => ({
+    at: index, count: 40, kind: 'turret' as const,
+  }));
+  assert.ok(getLevelCatalogIssues([tooHard]).some(issue =>
+    issue.path === 'levels[0].combatBudget' && issue.code === 'combat-budget-high'));
+});
+
+test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {
+  const invalid = structuredClone(levels[0]);
+  assert.ok(invalid);
+  const wave = invalid.waves[0];
+  const gate = invalid.gates[0];
+  assert.ok(wave);
+  assert.ok(gate);
+  invalid.duration = 0;
+  invalid.name.hu = '';
+  wave.count = 41;
+  gate.right = 720;
+
+  const issues = getLevelCatalogIssues([invalid, ...levels.slice(1)]);
+  assert.ok(issues.some(issue => issue.path === 'levels[0].duration' && issue.code === 'positive-number'));
+  assert.ok(issues.some(issue => issue.path === 'levels[0].name.hu' && issue.code === 'text-required'));
+  assert.ok(issues.some(issue => issue.path === 'levels[0].waves[0].count' && issue.code === 'wave-count'));
+  assert.ok(issues.some(issue => issue.path === 'levels[0].gates[0].right' && issue.code === 'gate-right'));
+  assert.throws(() => validateLevelCatalog([invalid, ...levels.slice(1)]), /levels\[0\]\.name\.hu/);
 });
 
 test('heavy and bomber use independent profiles and small-enemy stage scaling', () => {
@@ -54,12 +149,6 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
   const scale = enemySpriteScale(scout, 72, 132);
   assert.equal(72 * scale.x, scout.width);
   assert.equal(132 * scale.y, scout.height);
-  assert.equal(enemySpriteRotation('scout', 'harbor'), 0);
-  for (const kind of ['scout', 'fighter', 'heavy', 'bomber'] as const) {
-    assert.equal(enemySpriteRotation(kind, 'fortress'), 0);
-    assert.equal(enemySpriteRotation(kind, 'reactor'), Math.PI);
-    assert.equal(enemySpriteRotation(kind, 'antarctic'), 0);
-  }
   const down = steerBomberBomb(0, 2.4, 100, 100, 300, 100, 1);
   assert.ok(down.x > 0);
   assert.ok(down.y < 2.4);
@@ -198,6 +287,40 @@ test('swept projectile entry identifies the nearer target and catches tangency a
   assert.equal(segmentCircleEntry(0, 100, 0, 80, 0, 0, 37), null);
 });
 
+test('gate paint follows damage, disabling and pooled reuse', () => {
+  const textures = Array.from({ length: 5 }, () => new Texture({ source: Texture.EMPTY.source }));
+  const [leftBody, leftMask, rightBody, rightMask, beam] = textures;
+  assert.ok(leftBody && leftMask && rightBody && rightMask && beam);
+  const gates = new EnergyGates({
+    gate: { left: { body: leftBody, mask: leftMask }, right: { body: rightBody, mask: rightMask }, beam },
+  }, [
+    { at: 0, left: 100, right: 400, mode: 'constant' },
+    { at: 2, left: 120, right: 420, mode: 'constant' },
+  ], 1, 0x36d9ea, () => {});
+  gates.update(1, 0);
+  const body = gates.children[0];
+  assert.ok(body instanceof Container);
+  const leftPaint = body.children.find(child => child instanceof Sprite && child.texture === leftMask);
+  const rightPaint = body.children.find(child => child instanceof Sprite && child.texture === rightMask);
+  assert.ok(leftPaint instanceof Sprite && rightPaint instanceof Sprite);
+  assert.equal(leftPaint.tint, 0x36d9ea);
+  assert.equal(leftPaint.x, 100);
+  assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 50), true);
+  assert.ok(leftPaint.alpha < 1 && leftPaint.visible);
+  assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 100), true);
+  assert.equal(leftPaint.visible, false);
+  assert.equal(rightPaint.tint, 0x667789);
+  gates.clear();
+  gates.update(1, 2);
+  assert.equal(leftPaint.visible, true);
+  assert.equal(leftPaint.alpha, 1);
+  assert.equal(leftPaint.tint, 0x36d9ea);
+  assert.equal(leftPaint.x, 120);
+  assert.equal(rightPaint.tint, 0x36d9ea);
+  gates.destroy({ children: true });
+  for (const texture of textures) texture.destroy(false);
+});
+
 test('either gate pole disables the gate once, while the other pole remains separately destructible', () => {
   for (const side of ['left', 'right'] as const) {
     const gate = { leftHealth: 150, rightHealth: 150, disabled: false };
@@ -225,6 +348,30 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   assert.equal(completed.credits, 250);
   assert.deepEqual(completedProgress(completed, 1, 2), completed);
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
+});
+
+test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
+  const thirdLevelProgress = { ...progress, unlockedLevel: 3 };
+  const unlocked = completedProgress(thirdLevelProgress, 3, 4);
+  assert.equal(unlocked.unlockedLevel, 4);
+  assert.equal(unlocked.credits, thirdLevelProgress.credits);
+  assert.deepEqual(completedProgress(unlocked, 3, 4), unlocked);
+  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3), thirdLevelProgress);
+  assert.equal(frontlineCalibrationUnlocked(thirdLevelProgress), false);
+  assert.equal(playerDamageMultiplier(thirdLevelProgress), 1);
+  assert.equal(frontlineCalibrationUnlocked(unlocked), true);
+  assert.equal(playerDamageMultiplier(unlocked), 1.25);
+  assert.deepEqual(loadoutDps(unlocked), { primary: 75, secondary: 0, total: 75 });
+  assert.equal(primaryWeaponForProgress({ ...unlocked, weaponTiers: { ...unlocked.weaponTiers, plasma: 2 } }).damage, 12.5);
+
+  const bombLoadout = {
+    ...unlocked, secondaryWeapon: 'bomb' as const,
+    ownedWeapons: [...unlocked.ownedWeapons, 'bomb' as const],
+    weaponTiers: { ...unlocked.weaponTiers, bomb: 2 },
+  };
+  assert.equal(secondaryWeaponForProgress(bombLoadout)?.damage, 150);
+  assert.deepEqual(playerDefenseFor({ ...unlocked, armor: 4, generator: 4 }),
+    { health: 264, maxHealth: 264, shield: 192, maxShield: 192 });
 });
 
 test('purchases cannot overspend or exceed the upgrade cap', () => {

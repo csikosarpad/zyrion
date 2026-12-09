@@ -1,0 +1,145 @@
+# Pályaszerkesztő – állapot és folytatási terv
+
+2026-12-08
+
+[English](./level-editor.en.md)
+
+## Jelenlegi állapot
+
+Az editor fejlesztői módban és éles buildben is elérhető a `?editor=levels`
+címen. A játékosfelületet és annak mentésfolyamatát nem módosítja.
+
+## Indítás és használat
+
+1. Helyben indítsd el a fejlesztői szervert: `pnpm dev`, majd nyisd meg:
+   `http://127.0.0.1:5173/?editor=levels`.
+2. Online nyisd meg: `https://delawer.hu/zyrion/?editor=levels`.
+3. Válassz pályát, szerkeszd a mezőket, hullámokat és kapukat.
+4. A kampány érvényessége minden módosítás után frissül. Hibás kampánynál a
+   mentés le van tiltva.
+5. A **JSON betöltése** egy másik, már érvényes kampányfájlt importál.
+6. A **Pálya mentése** a teljes, érvényes kampányt
+   - helyben a projekt `public/levels.json` fájljába írja. Felülírás előtt a
+     korábbi fájl a projekt gyökerébe, `levels.json.bak` néven kerül;
+   - online a PHP API-n keresztül a szerver `levels.json` fájljába írja, és
+     mentés előtt az előző fájlt `levels.json.bak` néven elmenti.
+7. Ha FTP-vel szeretnéd frissíteni a szerveres pályát, futtasd:
+   `pnpm run deploy:ftp:levels`. A parancs validálja a helyi kampányt,
+   lementi a meglévő szerveres fájlt `levels.json.bak` néven, majd csak a
+   `levels.json`-t tölti fel. A teljes játék telepítésekor használd a
+   `pnpm run deploy:ftp -- --update-levels` parancsot.
+   A futó játék kampányfájlja: `https://delawer.hu/zyrion/levels.json`.
+
+### Online PHP API beállítása
+
+1. Egyszeri telepítéskor töltsd fel az `api/save-levels.php` és
+   `api/.htaccess` fájlokat a webhely `api/` könyvtárába. A szokásos
+   FTP-feltöltés szándékosan nem írja felül ezt a könyvtárat, ezért ezeket
+   külön töltsd fel.
+2. Helyben másold az `api/config.example.php` fájlt `api/config.php` néven,
+   majd a beállított titkot tartalmazó `config.php` fájlt töltsd fel a szerver
+   `api/` könyvtárába. A
+   `token` értékét cseréld egy legalább 32 karakteres, véletlenszerű titokra,
+   például a szerveren a
+   `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` paranccsal előállítottra.
+   A `config.php` nincs verziókezelésben, és közvetlen HTTP-kéréssel tiltott.
+3. Győződj meg róla, hogy a PHP a webhelyen aktív és HTTPS-en keresztül
+   szolgálja ki az API-t, az API írhatja a gyökérben
+   lévő `levels.json`-t, és ugyanoda létrehozhatja a `levels.json.bak` fájlt.
+   Az API rögzített célfájlra ír, hitelesítést és teljes kampányvalidálást
+   végez, és csak érvényes kampányt ment. Ha a kampányséma vagy a megengedett
+   típusok változnak, a PHP-validátort is frissíteni kell.
+4. Telepítsd az új frontend buildet. Az online editor mentési mezőjébe a
+   beállított tokent kell beírni. A token csak az oldal memóriájában marad,
+   frissítéskor törlődik, és nem kerül a frontend buildbe, URL-be vagy
+   böngészőtárba.
+
+Az online mentés gombja csak érvényes kampány és nem üres token esetén aktív.
+A token helyességét a szerver a mentés indításakor ellenőrzi. A fájlmódok nem
+befolyásolják a gomb állapotát: mentéshez a PHP-folyamatnak a `levels.json`
+fájlt és az azt tartalmazó könyvtárat is írnia kell, mert a backupot és az
+ideiglenes fájlokat ott hozza létre, majd átnevezi. Ne adj mindenkinek írási
+jogot (`666` vagy `766`); használj a tárhelyednek megfelelő tulajdonost és
+minimális jogosultságokat. A PHP-fájlnak írási vagy végrehajtási jog általában
+nem szükséges, a webszervernek/PHP-nak olvasnia kell tudni.
+
+Visszaállításhoz helyben a `levels.json.bak` fájlt másold a
+`public/levels.json` helyére. Szerveren töltsd le a `levels.json.bak` fájlt,
+majd töltsd fel `levels.json` néven. Az FTP telepítő a PHP `api/` fájlokat
+megőrzi; PHP API-frissítéskor csak a `save-levels.php` fájlt kell kézzel
+frissíteni, a `config.php` titkot nem.
+
+A pályaazonosító csak olvasható. Új pálya a kiválasztott másolatából, a lista
+végén jön létre; törölni csak az utolsó pályát lehet. Így a meglévő azonosítók
+nem számozódnak át. A pályalistát továbbra is a játékban használt
+[validátor](../src/game/levels.ts) ellenőrzi.
+
+## Mit tud most?
+
+- A hullámok Változat mezője csak akkor látszik, ha az adott flottához és
+  ellenségtípushoz van választható változat.
+- Az alapadatok, terep, hullámok, kapuk és pályatérkép blokkjai a fejlécükkel
+  külön nyithatók és zárhatók, billentyűzettel is. Kezdetben minden blokk nyitott;
+  az összecsukás a szerkesztett adatokat nem módosítja.
+- Az előnézet fölötti harcipont-sáv mutatja a pálya felhasznált és még elkölthető
+  harci keretét; a tartományon kívüli kampány mentése tiltott.
+- Szerkeszthető a három nyelvű pályanév és bióma, az időtartam, a boss alap-páncélja,
+  a flotta, a padló, a díszítési mód és a két szín.
+- A tereptárgyak jelölőnégyzetekkel, a hat struktúra külön legördülő listával
+  választható ki.
+- Az ellenséghullámok ideje, darabszáma, szerepe és változata, valamint a kapuk
+  ideje, szélei és működési módja szerkeszthető.
+- A jobb oldali sematikus 720×1280 előnézet a hullámok és kapuk időbeli /
+  képernyőbeli helyét mutatja. Ez még nem sprite-alapú játékmenet-előnézet.
+- A felület magyar, angol és német nyelvre váltható.
+
+### A harci keret számítása
+
+A pontértékek súlyozott szerkesztői mérőszámok, nem közvetlen játékmeneti
+szimuláció: felderítő 1, vadász 2, nehéz 4, bombázó 3, löveg 8 pont;
+boss-életerőnként 100 pont jár, minden állandó kapu 4, időszakos kapu 3 pont.
+Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169, 233,
+307 és 367 pont. Az engedélyezett sáv a referencia +/-15%-a; az ötödik pályától
+a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
+játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
+validátorában ugyanazokat az értékeket kell tartani.
+
+## Jelenlegi korlátok
+
+- Csak a már regisztrált flotta-, padló-, tereptárgy- és struktúratípusok
+  választhatók. Új grafika vagy típus hozzáadásához a
+  [SpriteAssets betöltőjét](../src/game/SpriteAssets.ts), a típusokat és az
+  atlaszokat is regisztrálni kell.
+- Importálás csak JSON-szintaktikailag és kampánysémában érvényes fájlt fogad el.
+- A kampányellenőrzés minden hibát felsorol pontos JSON-útvonallal és
+  magyar/angol/német magyarázattal. Automatikus javítási javaslatot még nem ad.
+- Nincs sprite-csere, atlasz-ellenőrzés, automatikus hullámrendezés vagy a játék
+  teljes futtatását utánzó előnézet.
+
+## Folytatási terv
+
+1. **Validáció bővítése:** javítási javaslatok és külön sprite-/atlaszellenőrzés.
+2. **Játékközeli előnézet:** az aktuális flotta, terep és kapuk megjelenítése
+   a megfelelő sprite-okkal; hullám-idővonalból kiválasztva az adott esemény.
+3. **Eszközsablonok:** pályasablon-JSON és `level_00X` sprite-könyvtár sablonja.
+   A közös grafikák `core` / `shared`, a pályaspecifikusak saját
+   `levels/level_00X` könyvtárba kerüljenek.
+4. **Asset-manifeszt:** a `SpriteAssets.ts` pályánkénti, kézzel bővítendő
+   elágazásait közös, ellenőrizhető regiszter váltsa fel. Ezt csak az atlaszok
+   betöltésének és Vite URL-importjainak tesztelésével együtt érdemes átépíteni.
+5. **Próbajáték és telepítés:** külön gombbal indítható tesztmenet a kiválasztott
+   kampánnyal; publikálás előtt fusson a `pnpm validate:levels`, a `pnpm test`
+   és a `pnpm build`.
+
+## Fontos szabályok
+
+- A kampány gyökérfájlja továbbra is a `public/levels.json`; a játék betöltéskor
+  ezt szerverről olvassa és validálja.
+- A meglévő pályaazonosítókat nem szabad átszámozni. Új ID csak a kampány végére
+  fűzhető, folytonos sorszámmal.
+- A hullám- és kapuesemények időpontja másodpercben értendő, és növekvő sorrendben
+  kell állnia.
+- Éles kampányt csak a teljes lista validálása után szabad lecserélni; FTP-s
+  telepítéskor a szerveren szerkesztett kampányt meg kell őrizni, hacsak a
+  `levels.json` frissítése nem kifejezett cél. A `--update-levels` kapcsoló
+  felülírás előtt automatikusan távoli `.bak` másolatot készít.

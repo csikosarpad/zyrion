@@ -78,12 +78,18 @@ node --test scripts/deploy-ftp.test.mjs
 
 ## Játékmenet
 
+- A küldetések, a hangármodulok, a hangbeállítások és az irányítás blokkjai
+  a fejlécükre kattintva vagy Enter/Space billentyűvel nyithatók és zárhatók.
+  Alapértelmezésben nyitva vannak; összecsukásuk nem módosítja a beállításokat.
 - WASD / nyilak: mozgás. Bal vagy jobb CTRL: főfegyver és energiahullám.
   Szóköz: bomba, külön lenyomásonként, nem folyamatosan. P / Esc: szünet.
   M: némítás / feloldás. CTRL mellett a nyilakkal elkerülhetők a böngésző
   saját CTRL+betű gyorsbillentyűi.
 - Érintés vagy egérgomb lenyomása és húzás: mozgás és főfegyver/energiahullám;
-  bombához külön, érinthető HUD-gomb tartozik.
+  a játéktéren külön szünet/folytatás gomb található. A felszerelt másodlagos
+  fegyvertől függően bomba- vagy hullámiránygomb is megjelenik. A bomba a gomb
+  megérintésekor indul, mozgás közben másik ujjal is; újratöltés alatt letiltott.
+  A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
 - Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
 - A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - Az első két pályán két, a harmadikon három légvédelmi üteg érkezik,
@@ -367,25 +373,37 @@ A három háttér saját, átlátszatlan 720×1152-es `floor` textúrát haszná
 `floor-light` csak előkészített opcionális textúra, jelenleg nincs betöltve
 runtime-ba a memóriaigény miatt.
 
-A Magma Core alapháttér is 720×1152-es, közvetlen floor textúra; a hatframe-es
-új `magma-core-fleet` atlasz hat szerepköre felülírja a régi `reactor-fleet`
-alapegységeit. A régi reactor-atlasz csak akkor töltődik be, ha a kampány
-`dart`/`winged`/`gunship` grafikai variánsait valóban használja.
-Betöltésük és saját frame-jeik felszabadítása a többi atlaszhoz hasonlóan történik,
-a megosztott PNG-források cache-ben maradnak.
+A közös `main-fleet` atlasz a Neon Forge négy kishajóját és lövegfejét használja
+minden pályán. A `main-ground` a közös platformot, kapuoszlopokat és roncsokat
+tartalmazza. A semleges testek külön maszkját a pálya `accent` értéke színezi;
+a boss továbbra is pályánként egyedi. Újragenerálásuk a meglévő forrásatlaszokból:
+`python scripts\prepare_sprites.py main-fleet main-ground`.
+
+A `boss-fleet-01` a Neon Forge és Crystal Rift, a `boss-fleet-02` a Magma Core
+és Antarctic bosst tartalmazza, a hozzájuk tartozó fény-frame-ekkel ugyanabban
+az atlaszban. Futás közben csak az aktuális pálya atlasza töltődik be.
+4 GB alatti memóriajelzésnél a fény-frame nem jelenik meg, de a közös atlasz
+részeként betöltődik. A két atlasz a régi flotta- és fényatlaszokból
+újragenerálható: `python scripts\prepare_sprites.py boss-fleet-01 boss-fleet-02`.
+A régi flotta- és fényatlaszok, valamint a lövegrom forrásatlasza a
+[plan/atlaszok](./plan/atlaszok) mappában maradnak az újrageneráláshoz;
+nem részei a játék buildjének. A már nem használt `destroy-sprite` is itt
+van archiválva. A szkript az ilyen köztes atlaszokat itt frissíti, nem a
+runtime sprite-mappában.
+
 Az új ipari dekorációk forrása a
 [tereptargyak_sprite_01.jpg](./plan/images/tereptargyak_sprite_01.jpg); az öt kiválasztott
 elem és illeszkedő fénymaszkja külön atlaszt alkot, számozott képfeliratok nélkül.
 A második `terrain-features-sprites` kép teljes toronynézeteiből nem készül feltételezett irányanimáció:
 az északi fej külön, talp nélküli kivágást kapott, a forgáspontját áttetsző
 kitöltéssel a frame közepére igazítottuk. A talp külön platform-sprite.
-A kapu két oszlopa és sugara külön frame az első terepatlaszban.
+A kapu két oszlopa a közös földi atlaszban, sugara a terepatlaszban található.
 A [destroyed_gate_01.jpg](./plan/images/destroyed_gate_01.jpg) bal és jobb romja
 ugyanebbe az atlaszba kerül; a [destroyed_cannon_01.jpg](./plan/images/destroyed_cannon_01.jpg)
-cián és vörös lövegromja külön atlaszt kap. A lövegrom a fej utolsó irányát követi,
-az erőd vörös, a többi flotta cián változatot használ.
+cián és vörös lövegromja külön forrásatlaszt kap. A közös lövegrom a fej utolsó
+irányát követi, és a pálya színét használja.
 A sugár szélekig érő világos magját explicit maszk őrzi meg a fehér matte eltávolításakor.
-A Neon Forge flottát a hat frame-es `neon-forge-fleet` atlasz adja:
+A Neon Forge forrásflottát a hat frame-es `neon-forge-fleet` atlasz adja:
 `scout`, `fighter`, `heavy`, `bomber`, `neon_forge_boss`, `turret_head`.
 A második és harmadik pálya a [ship_04.jpg](./plan/images/ship_04.jpg),
 [ship_05.jpg](./plan/images/ship_05.jpg), [ship_06.jpg](./plan/images/ship_06.jpg)
@@ -394,16 +412,7 @@ A körgyűrűs Sentinel hét belső ablaka explicit átlátszó
 kivágást kapott, a világos reaktormag megmarad. A vörös és zöld löveg fejét
 a talptól leválasztjuk, a forgáspont köré kitöltjük és északi irányba forgatjuk;
 a zöld hajók szintén a játékbeli irányhoz igazított frame-eket használnak.
-A többi új Sentinel és színváltozat egyelőre nem szerepel a runtime atlaszokban.
-A [ship_08.jpg](./plan/images/ship_08.jpg) felső jobb (`dart`), felső bal (`winged`)
-és alsó bal (`gunship`) hajója külön atlaszban bővíti a harmadik pályát.
-A JSON-hullámok opcionális `variant` mezője csak a reaktorpályán használható:
-`dart` felderítőhöz, `winged` és `gunship` vadászhoz. A mező kizárólag a grafikát
-választja; a harci értékek, méretek, mozgás és jutalmak a meglévő típust követik.
-
-A Neon Forge fényatlasza mind a hat szerep saját light frame-jét tartalmazza,
-512×660-as kompakt csomagolással és körülbelül 1,29 MiB RGBA8 memóriával.
-Kizárólag megfelelő memóriajelzésű eszközön töltődik be.
+A régi flottaatlaszokban szereplő kishajókat a játék már nem tölti be.
 A bomber bombája külön `combat-weapon` atlaszból érkezik, és csak akkor töltődik,
 ha a validált kampány ténylegesen tartalmaz bomber hullámot.
 

@@ -6,9 +6,20 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOp
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_IMAGES = ROOT / "plan" / "images"
+SOURCE_ATLASES = ROOT / "plan" / "atlaszok"
 OUTPUT = ROOT / "src" / "assets" / "sprites"
 ATLAS_WIDTH = 1024
 PADDING = 4
+
+SOURCE_ATLAS_NAMES = {
+    "neon-forge-fleet", "crystal-rift-fleet", "magma-core-fleet",
+    "antarctic-fleet", "destroyed_cannon_01",
+}
+
+
+def atlas_directory(name):
+    return SOURCE_ATLASES if name.removesuffix("-light") in SOURCE_ATLAS_NAMES else OUTPUT
+
 
 SHEETS = {
     "player-core": {
@@ -191,13 +202,13 @@ SHEETS = {
     },
     "antarctic-floor": {
         "source": "antarktis-floor.jpg",
-        "source_dir": "runtime",
+        "source_dir": "plan",
         "frames": {"floor": (0, 0, 1024, 1024)},
         "background": True,
     },
     "antarctic-terrain": {
         "source": "antarktis-terrain-props.jpeg",
-        "source_dir": "runtime",
+        "source_dir": "plan",
         "frames": {
             "ice_rock": (0, 0, 120, 80),
             "ice_cluster": (120, 0, 260, 100),
@@ -259,8 +270,23 @@ COMPOSITES = {
     "reactor-fleet": ("ship_06", "ship_07", "ship_08"),
 }
 
+BOSS_ATLASES = {
+    "boss-fleet-01": {
+        "neon_forge_boss": "neon-forge-fleet",
+        "crystal_rift_boss": "crystal-rift-fleet",
+    },
+    "boss-fleet-02": {
+        "magma_core_boss": "magma-core-fleet",
+        "antarctic_boss": "antarctic-fleet",
+    },
+}
+
 RUNTIME_SHEETS = (
     "player-core",
+    "main-fleet",
+    "main-ground",
+    "boss-fleet-01",
+    "boss-fleet-02",
     "terrain-combat",
     "terrain-props",
     "neon-forge-floor",
@@ -268,13 +294,13 @@ RUNTIME_SHEETS = (
     "magma-core-floor",
     "antarctic-floor",
     "antarctic-terrain",
-    "antarctic-fleet",
-    "antarctic-fleet-light",
     "terrain-clouds-sprites-01",
     "ship_explosion_sprite_01",
     "ship_explosion_sprite_02",
     "terrain_explosion_sprite_01",
-    "destroyed_cannon_01",
+)
+SOURCE_SHEETS = (
+    "antarctic-fleet", "antarctic-fleet-light", "destroyed_cannon_01",
     "neon-forge-fleet-light",
 )
 LIGHT_ATLASES = ("neon-forge-fleet", "antarctic-fleet")
@@ -554,8 +580,9 @@ def adaptive_light_mask(image, gain=1):
 
 
 def write_light_atlas(name):
-    atlas_path = OUTPUT / f"{name}.png"
-    data_path = OUTPUT / f"{name}.json"
+    directory = atlas_directory(name)
+    atlas_path = directory / f"{name}.png"
+    data_path = directory / f"{name}.json"
     if not atlas_path.exists() or not data_path.exists():
         raise FileNotFoundError(f"Missing base fleet atlas for {name}")
     data = json.loads(data_path.read_text(encoding="utf-8"))
@@ -581,7 +608,7 @@ def write_light_atlas(name):
             "frame": {"x": x, "y": y, "w": image.width, "h": image.height},
         }
     light_name = f"{name}-light"
-    light_path = OUTPUT / f"{light_name}.png"
+    light_path = directory / f"{light_name}.png"
     light.save(light_path, optimize=True)
     light_data = {
         "frames": frames,
@@ -593,7 +620,7 @@ def write_light_atlas(name):
             "scale": "1",
         },
     }
-    (OUTPUT / f"{light_name}.json").write_text(
+    (directory / f"{light_name}.json").write_text(
         json.dumps(light_data, indent=2) + "\n", encoding="utf-8")
     print(f"{light_name}: {len(frames)} frames, {light.width}x{light.height}")
 
@@ -656,6 +683,127 @@ def pack(images, width=ATLAS_WIDTH, trims=None):
     return atlas, frames
 
 
+def prepare_main_sprite(image, selection):
+    source = image.convert("RGBA")
+    gray = ImageEnhance.Brightness(ImageOps.grayscale(source)).enhance(1.35)
+    alpha = source.getchannel("A")
+    body = Image.merge("RGBA", (gray, gray, gray, alpha))
+    mask_alpha = ImageChops.multiply(selection, alpha)
+    mask_gray = ImageEnhance.Brightness(gray).enhance(1.3)
+    mask = Image.merge("RGBA", (mask_gray, mask_gray, mask_gray, mask_alpha))
+    return body, mask
+
+
+def prepare_main_aircraft(image, polygons):
+    selection = Image.new("L", image.size)
+    draw = ImageDraw.Draw(selection)
+    width, height = image.size
+    for polygon in polygons:
+        draw.polygon([(round(x * width), round(y * height)) for x, y in polygon], fill=205)
+    return prepare_main_sprite(image, selection)
+
+
+def prepare_main_scout(image):
+    return prepare_main_aircraft(image, (
+        ((0.04, 0.29), (0.32, 0.29), (0.32, 0.46), (0.04, 0.39)),
+        ((0.68, 0.29), (0.96, 0.29), (0.96, 0.39), (0.68, 0.46)),
+        ((0.42, 0.01), (0.58, 0.01), (0.58, 0.25), (0.42, 0.25)),
+        ((0.43, 0.56), (0.57, 0.56), (0.57, 0.73), (0.43, 0.73)),
+    ))
+
+
+def prepare_main_colored(image):
+    selection = Image.new("L", image.size)
+    selection.putdata([
+        round(min(1, max(0, (max(r, g, b) - min(r, g, b) - 25) / 55)) * 205)
+        if max(r, g, b) > 85 else 0
+        for r, g, b, _ in image.convert("RGBA").get_flattened_data()
+    ])
+    return prepare_main_sprite(image, selection)
+
+
+def write_main_atlas(name, sources):
+    images = {}
+    trims = {}
+    for frame_name, source_name in sources.items():
+        directory = atlas_directory(source_name)
+        data = json.loads((directory / f"{source_name}.json").read_text(encoding="utf-8"))
+        frame = data["frames"][frame_name]
+        region = frame["frame"]
+        box = (region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"])
+        with Image.open(directory / f"{source_name}.png") as source:
+            crop = source.crop(box)
+        if frame_name == "scout":
+            body, mask = prepare_main_scout(crop)
+        elif frame_name in ("fighter", "heavy", "bomber"):
+            body, mask = prepare_main_aircraft(crop, (
+                ((0.04, 0.24), (0.34, 0.24), (0.34, 0.57), (0.04, 0.46)),
+                ((0.66, 0.24), (0.96, 0.24), (0.96, 0.46), (0.66, 0.57)),
+                ((0.40, 0.02), (0.60, 0.02), (0.60, 0.27), (0.40, 0.27)),
+                ((0.43, 0.58), (0.57, 0.58), (0.57, 0.82), (0.43, 0.82)),
+            ))
+        else:
+            body, mask = prepare_main_colored(crop)
+        images[frame_name] = body
+        images[f"{frame_name}_mask"] = mask
+        if frame["trimmed"]:
+            original = frame["sourceSize"]
+            trim = frame["spriteSourceSize"]
+            trim_data = (original["w"], original["h"], trim["x"], trim["y"])
+            trims[frame_name] = trims[f"{frame_name}_mask"] = trim_data
+    atlas, frames = pack(
+        images, width=1024, trims=trims,
+    )
+    atlas.save(OUTPUT / f"{name}.png", optimize=True)
+    metadata = {
+        "frames": frames,
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": f"{name}.png",
+            "format": "RGBA8888",
+            "size": {"w": atlas.width, "h": atlas.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / f"{name}.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+
+def write_boss_atlas(name, sources):
+    images = {}
+    source_frames = {}
+    for frame_name, source_name in sources.items():
+        for suffix in ("", "_light"):
+            sheet_name = source_name + ("-light" if suffix else "")
+            directory = atlas_directory(sheet_name)
+            data = json.loads((directory / f"{sheet_name}.json").read_text(encoding="utf-8"))
+            key = frame_name + suffix
+            frame_data = data["frames"][key]
+            region = frame_data["frame"]
+            box = (region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"])
+            with Image.open(directory / f"{sheet_name}.png") as source:
+                images[key] = source.convert("RGBA").crop(box)
+            source_frames[key] = frame_data
+    atlas, positions = pack(images, width=1024)
+    frames = {
+        key: {**source_frames[key], "frame": positions[key]["frame"]}
+        for key in images
+    }
+    atlas.save(OUTPUT / f"{name}.png", optimize=True)
+    metadata = {
+        "frames": frames,
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": f"{name}.png",
+            "format": "RGBA8888",
+            "size": {"w": atlas.width, "h": atlas.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / f"{name}.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+
 def prepare_frame(source, config, frame):
     left, top, right, bottom = config["frames"][frame]
     if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
@@ -693,7 +841,7 @@ def prepare_frame(source, config, frame):
 
 
 def write_antarctic_fleet():
-    atlas_path = OUTPUT / "antarctic-fleet.png"
+    atlas_path = SOURCE_ATLASES / "antarctic-fleet.png"
     with Image.open(atlas_path) as atlas_image:
         atlas = atlas_image.convert("RGBA")
     definitions = {
@@ -728,20 +876,24 @@ def write_antarctic_fleet():
             "scale": "1",
         },
     }
-    (OUTPUT / "antarctic-fleet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (SOURCE_ATLASES / "antarctic-fleet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description="Prepare selected sprite sheets, or all sheets when none are specified.")
     parser.add_argument("sheets", nargs="*", metavar="SHEET")
     args = parser.parse_args()
-    unknown = [name for name in args.sheets if name not in ("combat-weapon", "antarctic-fleet")
+    unknown = [name for name in args.sheets if name not in ("combat-weapon", "antarctic-fleet", "main-fleet", "main-ground")
+               and name not in BOSS_ATLASES
                and name not in SHEETS and name not in COMPOSITES
                and name.removesuffix("-light") not in LIGHT_ATLASES]
     if unknown:
         parser.error(f"Unknown sprite sheets: {', '.join(unknown)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    selected = args.sheets or RUNTIME_SHEETS
+    selected = args.sheets or RUNTIME_SHEETS + SOURCE_SHEETS
+    main_atlases = tuple(item for item in selected if item in ("main-fleet", "main-ground"))
+    boss_atlases = tuple(item for item in selected if item in BOSS_ATLASES)
+    selected = tuple(item for item in selected if item not in main_atlases and item not in boss_atlases)
     if "combat-weapon" in selected:
         write_combat_weapon_atlas()
         selected = tuple(item for item in selected if item != "combat-weapon")
@@ -763,7 +915,7 @@ def main():
             for frame in config["frames"]:
                 source_name = config.get("sources", {}).get(frame, default_source)
                 source_filename = source_name if Path(source_name).suffix else f"{source_name}.jpg"
-                source_dir = OUTPUT if config.get("source_dir") == "runtime" else SOURCE_IMAGES
+                source_dir = ROOT / "plan" if config.get("source_dir") == "plan" else SOURCE_IMAGES
                 with Image.open(source_dir / source_filename) as source:
                     member_images[frame] = prepare_frame(source, config, frame)
             for frame in config.get("masks", []):
@@ -809,7 +961,8 @@ def main():
             }
         else:
             atlas, frames = pack(images, trims=trims)
-        atlas.save(OUTPUT / f"{name}.png", optimize=True)
+        directory = atlas_directory(name)
+        atlas.save(directory / f"{name}.png", optimize=True)
         data = {
             "frames": frames,
             "meta": {
@@ -822,8 +975,22 @@ def main():
         }
         if name in SHEETS and SHEETS[name].get("black_matte"):
             data["animations"] = {"explosion": list(frames)}
-        (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        (directory / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+    if "main-fleet" in main_atlases:
+        write_main_atlas("main-fleet", {
+            name: "neon-forge-fleet" for name in ("scout", "fighter", "heavy", "bomber", "turret_head")
+        })
+    if "main-ground" in main_atlases:
+        write_main_atlas("main-ground", {
+            **{name: "terrain-combat" for name in (
+                "platform", "gate_left", "gate_right", "gate_wreck_left", "gate_wreck_right",
+            )},
+            "cannon_wreck": "destroyed_cannon_01",
+        })
+    for name in boss_atlases:
+        write_boss_atlas(name, BOSS_ATLASES[name])
 
 
 if __name__ == "__main__":

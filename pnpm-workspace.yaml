@@ -1,2 +1,8 @@
 allowBuilds:
   esbuild: true
+permissions:
+  pixi.js:
+    skills: true
+skills:
+  dirs:
+    - .github/skills

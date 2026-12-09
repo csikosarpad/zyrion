@@ -1,0 +1,94 @@
+{
+  "frames": {
+    "magma_core_boss": {
+      "frame": {
+        "x": 4,
+        "y": 667,
+        "w": 484,
+        "h": 354
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 79,
+        "w": 484,
+        "h": 354
+      }
+    },
+    "magma_core_boss_light": {
+      "frame": {
+        "x": 492,
+        "y": 667,
+        "w": 484,
+        "h": 354
+      },
+      "rotated": false,
+      "trimmed": true,
+      "sourceSize": {
+        "w": 512,
+        "h": 512
+      },
+      "spriteSourceSize": {
+        "x": 14,
+        "y": 79,
+        "w": 484,
+        "h": 354
+      }
+    },
+    "antarctic_boss": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 390,
+        "h": 659
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 390,
+        "h": 659
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 659
+      }
+    },
+    "antarctic_boss_light": {
+      "frame": {
+        "x": 398,
+        "y": 4,
+        "w": 390,
+        "h": 659
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 390,
+        "h": 659
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 659
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "boss-fleet-02.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 1025
+    },
+    "scale": "1"
+  }
+}

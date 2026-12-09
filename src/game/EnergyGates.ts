@@ -15,6 +15,8 @@ interface Gate extends EnergyGateDefense {
   body: Container;
   left: Sprite;
   right: Sprite;
+  leftPaint: Sprite;
+  rightPaint: Sprite;
   leftShadow: Sprite;
   rightShadow: Sprite;
   beam: Sprite;
@@ -35,7 +37,7 @@ export class EnergyGates extends Container {
   private health: number;
   private onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide) => void;
 
-  constructor(sprites: SpriteAssets, waves: EnergyGateWave[], healthMultiplier: number,
+  constructor(sprites: Pick<SpriteAssets, 'gate'>, waves: EnergyGateWave[], healthMultiplier: number, private readonly accent: number,
     onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide) => void,
     onSoundChange: (active: boolean) => void = () => {}) {
     super();
@@ -46,16 +48,19 @@ export class EnergyGates extends Container {
     let index = 0;
     this.pool = new Pool(waves.length, () => {
       const body = new Container();
-      const left = new Sprite(sprites.gate.left);
-      const right = new Sprite(sprites.gate.right);
+      const left = new Sprite(sprites.gate.left.body);
+      const right = new Sprite(sprites.gate.right.body);
+      const leftPaint = new Sprite(sprites.gate.left.mask);
+      const rightPaint = new Sprite(sprites.gate.right.mask);
       const beam = new Sprite(sprites.gate.beam);
       const glow = new Sprite(sprites.gate.beam);
-      const leftShadow = new Sprite(sprites.gate.left);
-      const rightShadow = new Sprite(sprites.gate.right);
-      for (const pole of [left, right, leftShadow, rightShadow]) {
+      const leftShadow = new Sprite(sprites.gate.left.body);
+      const rightShadow = new Sprite(sprites.gate.right.body);
+      for (const pole of [left, right, leftPaint, rightPaint, leftShadow, rightShadow]) {
         pole.anchor.set(0.5);
         pole.scale.set(0.5);
       }
+      leftPaint.tint = rightPaint.tint = this.accent;
       for (const shadow of [leftShadow, rightShadow]) {
         shadow.tint = 0;
         shadow.alpha = 0.5;
@@ -67,10 +72,10 @@ export class EnergyGates extends Container {
         light.height = 24;
       }
       glow.blendMode = 'add';
-      body.addChild(leftShadow, rightShadow, left, right, glow, beam);
+      body.addChild(leftShadow, rightShadow, left, leftPaint, right, rightPaint, glow, beam);
       body.visible = false;
       this.addChild(body);
-      return { active: false, mode: 'constant', age: 0, body, left, right, leftShadow, rightShadow, beam, glow,
+      return { active: false, mode: 'constant', age: 0, body, left, right, leftPaint, rightPaint, leftShadow, rightShadow, beam, glow,
         index: index++, spawnId: 0, leftHealth: 0, rightHealth: 0, disabled: false,
         previousY: 0, previousAge: 0, stepSeconds: 0 };
     });
@@ -90,12 +95,18 @@ export class EnergyGates extends Container {
       gate.body.y = -110;
       gate.left.x = wave.left;
       gate.right.x = wave.right;
+      gate.leftPaint.x = wave.left;
+      gate.rightPaint.x = wave.right;
       gate.leftShadow.x = wave.left + 15;
       gate.rightShadow.x = wave.right + 15;
       for (const side of gateSides) {
         gate[side].visible = true;
         gate[side].tint = 0xffffff;
         gate[side].alpha = 1;
+        const paint = gate[side === 'left' ? 'leftPaint' : 'rightPaint'];
+        paint.visible = true;
+        paint.tint = this.accent;
+        paint.alpha = 1;
       }
       gate.leftShadow.visible = gate.rightShadow.visible = true;
       for (const beam of [gate.beam, gate.glow]) {
@@ -181,11 +192,15 @@ export class EnergyGates extends Container {
     if (!result) return;
     const pole = gate[side];
     pole.alpha = 0.55 + 0.45 * gate[side === 'left' ? 'leftHealth' : 'rightHealth'] / this.health;
+    const paint = gate[side === 'left' ? 'leftPaint' : 'rightPaint'];
+    paint.alpha = pole.alpha;
     if (result === 'hit') return;
     pole.visible = false;
+    paint.visible = false;
     gate[side === 'left' ? 'leftShadow' : 'rightShadow'].visible = false;
     gate.beam.visible = gate.glow.visible = false;
     gate[side === 'left' ? 'right' : 'left'].tint = 0x667789;
+    gate[side === 'left' ? 'rightPaint' : 'leftPaint'].tint = 0x667789;
     this.setSoundActive(this.pool.items.some(item => item.active && !item.disabled
       && gateSoundActive(item.mode, item.age, item.body.y + item.beam.y, item.beam.height)));
     this.onPoleDestroyed(pole.x, gate.body.y, result === 'disabled', side);

@@ -385,7 +385,11 @@ az atlaszban. Futás közben csak az aktuális pálya atlasza töltődik be.
 4 GB alatti memóriajelzésnél a fény-frame nem jelenik meg, de a közös atlasz
 részeként betöltődik. A két atlasz a régi flotta- és fényatlaszokból
 újragenerálható: `python scripts\prepare_sprites.py boss-fleet-01 boss-fleet-02`.
-Az eredeti atlaszokat forrásként meg kell tartani.
+A régi flotta- és fényatlaszok, valamint a lövegrom forrásatlasza a
+[plan/atlaszok](./plan/atlaszok) mappában maradnak az újrageneráláshoz;
+nem részei a játék buildjének. A már nem használt `destroy-sprite` is itt
+van archiválva. A szkript az ilyen köztes atlaszokat itt frissíti, nem a
+runtime sprite-mappában.
 
 Az új ipari dekorációk forrása a
 [tereptargyak_sprite_01.jpg](./plan/images/tereptargyak_sprite_01.jpg); az öt kiválasztott
@@ -393,7 +397,7 @@ elem és illeszkedő fénymaszkja külön atlaszt alkot, számozott képfelirato
 A második `terrain-features-sprites` kép teljes toronynézeteiből nem készül feltételezett irányanimáció:
 az északi fej külön, talp nélküli kivágást kapott, a forgáspontját áttetsző
 kitöltéssel a frame közepére igazítottuk. A talp külön platform-sprite.
-A kapu két oszlopa és sugara külön frame az első terepatlaszban.
+A kapu két oszlopa a közös földi atlaszban, sugara a terepatlaszban található.
 A [destroyed_gate_01.jpg](./plan/images/destroyed_gate_01.jpg) bal és jobb romja
 ugyanebbe az atlaszba kerül; a [destroyed_cannon_01.jpg](./plan/images/destroyed_cannon_01.jpg)
 cián és vörös lövegromja külön forrásatlaszt kap. A közös lövegrom a fej utolsó

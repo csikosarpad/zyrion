@@ -6,9 +6,20 @@ from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOp
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_IMAGES = ROOT / "plan" / "images"
+SOURCE_ATLASES = ROOT / "plan" / "atlaszok"
 OUTPUT = ROOT / "src" / "assets" / "sprites"
 ATLAS_WIDTH = 1024
 PADDING = 4
+
+SOURCE_ATLAS_NAMES = {
+    "neon-forge-fleet", "crystal-rift-fleet", "magma-core-fleet",
+    "antarctic-fleet", "destroyed_cannon_01",
+}
+
+
+def atlas_directory(name):
+    return SOURCE_ATLASES if name.removesuffix("-light") in SOURCE_ATLAS_NAMES else OUTPUT
+
 
 SHEETS = {
     "player-core": {
@@ -191,13 +202,13 @@ SHEETS = {
     },
     "antarctic-floor": {
         "source": "antarktis-floor.jpg",
-        "source_dir": "runtime",
+        "source_dir": "plan",
         "frames": {"floor": (0, 0, 1024, 1024)},
         "background": True,
     },
     "antarctic-terrain": {
         "source": "antarktis-terrain-props.jpeg",
-        "source_dir": "runtime",
+        "source_dir": "plan",
         "frames": {
             "ice_rock": (0, 0, 120, 80),
             "ice_cluster": (120, 0, 260, 100),
@@ -283,13 +294,13 @@ RUNTIME_SHEETS = (
     "magma-core-floor",
     "antarctic-floor",
     "antarctic-terrain",
-    "antarctic-fleet",
-    "antarctic-fleet-light",
     "terrain-clouds-sprites-01",
     "ship_explosion_sprite_01",
     "ship_explosion_sprite_02",
     "terrain_explosion_sprite_01",
-    "destroyed_cannon_01",
+)
+SOURCE_SHEETS = (
+    "antarctic-fleet", "antarctic-fleet-light", "destroyed_cannon_01",
     "neon-forge-fleet-light",
 )
 LIGHT_ATLASES = ("neon-forge-fleet", "antarctic-fleet")
@@ -569,8 +580,9 @@ def adaptive_light_mask(image, gain=1):
 
 
 def write_light_atlas(name):
-    atlas_path = OUTPUT / f"{name}.png"
-    data_path = OUTPUT / f"{name}.json"
+    directory = atlas_directory(name)
+    atlas_path = directory / f"{name}.png"
+    data_path = directory / f"{name}.json"
     if not atlas_path.exists() or not data_path.exists():
         raise FileNotFoundError(f"Missing base fleet atlas for {name}")
     data = json.loads(data_path.read_text(encoding="utf-8"))
@@ -596,7 +608,7 @@ def write_light_atlas(name):
             "frame": {"x": x, "y": y, "w": image.width, "h": image.height},
         }
     light_name = f"{name}-light"
-    light_path = OUTPUT / f"{light_name}.png"
+    light_path = directory / f"{light_name}.png"
     light.save(light_path, optimize=True)
     light_data = {
         "frames": frames,
@@ -608,7 +620,7 @@ def write_light_atlas(name):
             "scale": "1",
         },
     }
-    (OUTPUT / f"{light_name}.json").write_text(
+    (directory / f"{light_name}.json").write_text(
         json.dumps(light_data, indent=2) + "\n", encoding="utf-8")
     print(f"{light_name}: {len(frames)} frames, {light.width}x{light.height}")
 
@@ -714,11 +726,12 @@ def write_main_atlas(name, sources):
     images = {}
     trims = {}
     for frame_name, source_name in sources.items():
-        data = json.loads((OUTPUT / f"{source_name}.json").read_text(encoding="utf-8"))
+        directory = atlas_directory(source_name)
+        data = json.loads((directory / f"{source_name}.json").read_text(encoding="utf-8"))
         frame = data["frames"][frame_name]
         region = frame["frame"]
         box = (region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"])
-        with Image.open(OUTPUT / f"{source_name}.png") as source:
+        with Image.open(directory / f"{source_name}.png") as source:
             crop = source.crop(box)
         if frame_name == "scout":
             body, mask = prepare_main_scout(crop)
@@ -762,12 +775,13 @@ def write_boss_atlas(name, sources):
     for frame_name, source_name in sources.items():
         for suffix in ("", "_light"):
             sheet_name = source_name + ("-light" if suffix else "")
-            data = json.loads((OUTPUT / f"{sheet_name}.json").read_text(encoding="utf-8"))
+            directory = atlas_directory(sheet_name)
+            data = json.loads((directory / f"{sheet_name}.json").read_text(encoding="utf-8"))
             key = frame_name + suffix
             frame_data = data["frames"][key]
             region = frame_data["frame"]
             box = (region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"])
-            with Image.open(OUTPUT / f"{sheet_name}.png") as source:
+            with Image.open(directory / f"{sheet_name}.png") as source:
                 images[key] = source.convert("RGBA").crop(box)
             source_frames[key] = frame_data
     atlas, positions = pack(images, width=1024)
@@ -827,7 +841,7 @@ def prepare_frame(source, config, frame):
 
 
 def write_antarctic_fleet():
-    atlas_path = OUTPUT / "antarctic-fleet.png"
+    atlas_path = SOURCE_ATLASES / "antarctic-fleet.png"
     with Image.open(atlas_path) as atlas_image:
         atlas = atlas_image.convert("RGBA")
     definitions = {
@@ -862,7 +876,7 @@ def write_antarctic_fleet():
             "scale": "1",
         },
     }
-    (OUTPUT / "antarctic-fleet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    (SOURCE_ATLASES / "antarctic-fleet.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
@@ -876,7 +890,7 @@ def main():
     if unknown:
         parser.error(f"Unknown sprite sheets: {', '.join(unknown)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    selected = args.sheets or RUNTIME_SHEETS
+    selected = args.sheets or RUNTIME_SHEETS + SOURCE_SHEETS
     main_atlases = tuple(item for item in selected if item in ("main-fleet", "main-ground"))
     boss_atlases = tuple(item for item in selected if item in BOSS_ATLASES)
     selected = tuple(item for item in selected if item not in main_atlases and item not in boss_atlases)
@@ -901,7 +915,7 @@ def main():
             for frame in config["frames"]:
                 source_name = config.get("sources", {}).get(frame, default_source)
                 source_filename = source_name if Path(source_name).suffix else f"{source_name}.jpg"
-                source_dir = OUTPUT if config.get("source_dir") == "runtime" else SOURCE_IMAGES
+                source_dir = ROOT / "plan" if config.get("source_dir") == "plan" else SOURCE_IMAGES
                 with Image.open(source_dir / source_filename) as source:
                     member_images[frame] = prepare_frame(source, config, frame)
             for frame in config.get("masks", []):
@@ -947,7 +961,8 @@ def main():
             }
         else:
             atlas, frames = pack(images, trims=trims)
-        atlas.save(OUTPUT / f"{name}.png", optimize=True)
+        directory = atlas_directory(name)
+        atlas.save(directory / f"{name}.png", optimize=True)
         data = {
             "frames": frames,
             "meta": {
@@ -960,7 +975,7 @@ def main():
         }
         if name in SHEETS and SHEETS[name].get("black_matte"):
             data["animations"] = {"explosion": list(frames)}
-        (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        (directory / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
 
     if "main-fleet" in main_atlases:

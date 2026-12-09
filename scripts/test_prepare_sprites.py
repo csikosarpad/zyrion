@@ -1,11 +1,15 @@
 import json
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
+import prepare_sprites
 from prepare_sprites import (
-    BOSS_ATLASES, COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, adaptive_light_mask,
+    BOSS_ATLASES, COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_ATLASES, SOURCE_IMAGES, adaptive_light_mask,
     blend_wrap_seam, center_pivot, floor_light_mask, isolate_sprite, light_mask,
     pack, prepare_frame, prepare_main_scout, remove_background, remove_black_background,
 )
@@ -58,7 +62,7 @@ class SpritePreparationTests(unittest.TestCase):
                         for suffix in ("", "_light"):
                             key = boss + suffix
                             sheet = source_name + ("-light" if suffix else "")
-                            source_data = json.loads((directory / f"{sheet}.json").read_text(encoding="utf-8"))
+                            source_data = json.loads((SOURCE_ATLASES / f"{sheet}.json").read_text(encoding="utf-8"))
                             old = source_data["frames"][key]
                             new = data["frames"][key]
                             self.assertEqual(old["sourceSize"], new["sourceSize"])
@@ -67,8 +71,36 @@ class SpritePreparationTests(unittest.TestCase):
                             def crop(image, frame):
                                 x, y, w, h = (frame["frame"][key] for key in ("x", "y", "w", "h"))
                                 return image.convert("RGBA").crop((x, y, x + w, y + h)).tobytes()
-                            with Image.open(directory / f"{sheet}.png") as source:
+                            with Image.open(SOURCE_ATLASES / f"{sheet}.png") as source:
                                 self.assertEqual(crop(source, old), crop(atlas, new), key)
+
+    def test_shared_atlases_regenerate_from_archived_sources(self):
+        runtime = ROOT / "src" / "assets" / "sprites"
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp)
+            for suffix in ("png", "json"):
+                shutil.copyfile(runtime / f"terrain-combat.{suffix}", output / f"terrain-combat.{suffix}")
+            with patch.object(prepare_sprites, "OUTPUT", output):
+                prepare_sprites.write_main_atlas("main-fleet", {
+                    name: "neon-forge-fleet"
+                    for name in ("scout", "fighter", "heavy", "bomber", "turret_head")
+                })
+                prepare_sprites.write_main_atlas("main-ground", {
+                    **{name: "terrain-combat" for name in (
+                        "platform", "gate_left", "gate_right", "gate_wreck_left", "gate_wreck_right",
+                    )},
+                    "cannon_wreck": "destroyed_cannon_01",
+                })
+                for name, sources in BOSS_ATLASES.items():
+                    prepare_sprites.write_boss_atlas(name, sources)
+            for name in ("main-fleet", "main-ground", *BOSS_ATLASES):
+                with self.subTest(atlas=name):
+                    self.assertEqual(
+                        json.loads((runtime / f"{name}.json").read_text(encoding="utf-8")),
+                        json.loads((output / f"{name}.json").read_text(encoding="utf-8")),
+                    )
+                    with Image.open(runtime / f"{name}.png") as expected, Image.open(output / f"{name}.png") as actual:
+                        self.assertEqual(expected.convert("RGBA").tobytes(), actual.convert("RGBA").tobytes())
 
     def test_main_scout_mask_is_neutral_and_confined_to_the_source(self):
         source = Image.new("RGBA", (72, 132), (80, 160, 100, 255))

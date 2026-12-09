@@ -11,8 +11,8 @@
       "en": "ORBITAL INDUSTRIAL ZONE",
       "de": "ORBITALE INDUSTRIEZONE"
     },
-    "accent": 3594730,
-    "backgroundColor": "#091422",
+    "accent": 9366517,
+    "backgroundColor": "#132d4e",
     "fleet": "harbor",
     "terrain": {
       "floor": "industrial",
@@ -20,7 +20,7 @@
       "props": [],
       "structures": []
     },
-    "duration": 65,
+    "duration": 60,
     "bossHealth": 2200,
     "gates": [
       {
@@ -164,7 +164,7 @@
       "en": "CRYSTALLINE MOUNTAIN WORLD",
       "de": "KRISTALLINE GEBIRGSWELT"
     },
-    "accent": 11760895,
+    "accent": 9130960,
     "backgroundColor": "#160f24",
     "fleet": "fortress",
     "terrain": {
@@ -316,7 +316,7 @@
       "en": "VOLCANIC REACTOR COMPLEX",
       "de": "VULKANISCHER REAKTORKOMPLEX"
     },
-    "accent": 5559981,
+    "accent": 15659104,
     "backgroundColor": "#0b1c19",
     "fleet": "reactor",
     "terrain": {

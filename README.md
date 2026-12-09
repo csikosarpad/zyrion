@@ -373,6 +373,12 @@ A három háttér saját, átlátszatlan 720×1152-es `floor` textúrát haszná
 `floor-light` csak előkészített opcionális textúra, jelenleg nincs betöltve
 runtime-ba a memóriaigény miatt.
 
+A közös `main-fleet` atlasz a Neon Forge négy kishajóját és lövegfejét használja
+minden pályán. A `main-ground` a közös platformot, kapuoszlopokat és roncsokat
+tartalmazza. A semleges testek külön maszkját a pálya `accent` értéke színezi;
+a boss továbbra is pályánként egyedi. Újragenerálásuk a meglévő forrásatlaszokból:
+`python scripts\prepare_sprites.py main-fleet main-ground`.
+
 A Magma Core alapháttér is 720×1152-es, közvetlen floor textúra; a hatframe-es
 új `magma-core-fleet` atlasz hat szerepköre felülírja a régi `reactor-fleet`
 alapegységeit. A régi reactor-atlasz csak akkor töltődik be, ha a kampány

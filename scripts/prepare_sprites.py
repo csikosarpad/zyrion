@@ -261,6 +261,8 @@ COMPOSITES = {
 
 RUNTIME_SHEETS = (
     "player-core",
+    "main-fleet",
+    "main-ground",
     "terrain-combat",
     "terrain-props",
     "neon-forge-floor",
@@ -656,6 +658,91 @@ def pack(images, width=ATLAS_WIDTH, trims=None):
     return atlas, frames
 
 
+def prepare_main_sprite(image, selection):
+    source = image.convert("RGBA")
+    gray = ImageEnhance.Brightness(ImageOps.grayscale(source)).enhance(1.35)
+    alpha = source.getchannel("A")
+    body = Image.merge("RGBA", (gray, gray, gray, alpha))
+    mask_alpha = ImageChops.multiply(selection, alpha)
+    mask_gray = ImageEnhance.Brightness(gray).enhance(1.3)
+    mask = Image.merge("RGBA", (mask_gray, mask_gray, mask_gray, mask_alpha))
+    return body, mask
+
+
+def prepare_main_aircraft(image, polygons):
+    selection = Image.new("L", image.size)
+    draw = ImageDraw.Draw(selection)
+    width, height = image.size
+    for polygon in polygons:
+        draw.polygon([(round(x * width), round(y * height)) for x, y in polygon], fill=205)
+    return prepare_main_sprite(image, selection)
+
+
+def prepare_main_scout(image):
+    return prepare_main_aircraft(image, (
+        ((0.04, 0.29), (0.32, 0.29), (0.32, 0.46), (0.04, 0.39)),
+        ((0.68, 0.29), (0.96, 0.29), (0.96, 0.39), (0.68, 0.46)),
+        ((0.42, 0.01), (0.58, 0.01), (0.58, 0.25), (0.42, 0.25)),
+        ((0.43, 0.56), (0.57, 0.56), (0.57, 0.73), (0.43, 0.73)),
+    ))
+
+
+def prepare_main_colored(image):
+    selection = Image.new("L", image.size)
+    selection.putdata([
+        round(min(1, max(0, (max(r, g, b) - min(r, g, b) - 25) / 55)) * 205)
+        if max(r, g, b) > 85 else 0
+        for r, g, b, _ in image.convert("RGBA").get_flattened_data()
+    ])
+    return prepare_main_sprite(image, selection)
+
+
+def write_main_atlas(name, sources):
+    images = {}
+    trims = {}
+    for frame_name, source_name in sources.items():
+        data = json.loads((OUTPUT / f"{source_name}.json").read_text(encoding="utf-8"))
+        frame = data["frames"][frame_name]
+        region = frame["frame"]
+        box = (region["x"], region["y"], region["x"] + region["w"], region["y"] + region["h"])
+        with Image.open(OUTPUT / f"{source_name}.png") as source:
+            crop = source.crop(box)
+        if frame_name == "scout":
+            body, mask = prepare_main_scout(crop)
+        elif frame_name in ("fighter", "heavy", "bomber"):
+            body, mask = prepare_main_aircraft(crop, (
+                ((0.04, 0.24), (0.34, 0.24), (0.34, 0.57), (0.04, 0.46)),
+                ((0.66, 0.24), (0.96, 0.24), (0.96, 0.46), (0.66, 0.57)),
+                ((0.40, 0.02), (0.60, 0.02), (0.60, 0.27), (0.40, 0.27)),
+                ((0.43, 0.58), (0.57, 0.58), (0.57, 0.82), (0.43, 0.82)),
+            ))
+        else:
+            body, mask = prepare_main_colored(crop)
+        images[frame_name] = body
+        images[f"{frame_name}_mask"] = mask
+        if frame["trimmed"]:
+            original = frame["sourceSize"]
+            trim = frame["spriteSourceSize"]
+            trim_data = (original["w"], original["h"], trim["x"], trim["y"])
+            trims[frame_name] = trims[f"{frame_name}_mask"] = trim_data
+    atlas, frames = pack(
+        images, width=1024, trims=trims,
+    )
+    atlas.save(OUTPUT / f"{name}.png", optimize=True)
+    metadata = {
+        "frames": frames,
+        "meta": {
+            "app": "Zyrion local sprite preparation",
+            "image": f"{name}.png",
+            "format": "RGBA8888",
+            "size": {"w": atlas.width, "h": atlas.height},
+            "scale": "1",
+        },
+    }
+    (OUTPUT / f"{name}.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
+    print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+
 def prepare_frame(source, config, frame):
     left, top, right, bottom = config["frames"][frame]
     if not (0 <= left < right <= source.width and 0 <= top < bottom <= source.height):
@@ -735,13 +822,15 @@ def main():
     parser = argparse.ArgumentParser(description="Prepare selected sprite sheets, or all sheets when none are specified.")
     parser.add_argument("sheets", nargs="*", metavar="SHEET")
     args = parser.parse_args()
-    unknown = [name for name in args.sheets if name not in ("combat-weapon", "antarctic-fleet")
+    unknown = [name for name in args.sheets if name not in ("combat-weapon", "antarctic-fleet", "main-fleet", "main-ground")
                and name not in SHEETS and name not in COMPOSITES
                and name.removesuffix("-light") not in LIGHT_ATLASES]
     if unknown:
         parser.error(f"Unknown sprite sheets: {', '.join(unknown)}")
     OUTPUT.mkdir(parents=True, exist_ok=True)
     selected = args.sheets or RUNTIME_SHEETS
+    main_atlases = tuple(item for item in selected if item in ("main-fleet", "main-ground"))
+    selected = tuple(item for item in selected if item not in main_atlases)
     if "combat-weapon" in selected:
         write_combat_weapon_atlas()
         selected = tuple(item for item in selected if item != "combat-weapon")
@@ -824,6 +913,18 @@ def main():
             data["animations"] = {"explosion": list(frames)}
         (OUTPUT / f"{name}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         print(f"{name}: {len(frames)} frames, {atlas.width}x{atlas.height}")
+
+    if "main-fleet" in main_atlases:
+        write_main_atlas("main-fleet", {
+            name: "neon-forge-fleet" for name in ("scout", "fighter", "heavy", "bomber", "turret_head")
+        })
+    if "main-ground" in main_atlases:
+        write_main_atlas("main-ground", {
+            **{name: "terrain-combat" for name in (
+                "platform", "gate_left", "gate_right", "gate_wreck_left", "gate_wreck_right",
+            )},
+            "cannon_wreck": "destroyed_cannon_01",
+        })
 
 
 if __name__ == "__main__":

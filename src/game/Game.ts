@@ -10,15 +10,15 @@ import { EnergyGates } from '@/game/EnergyGates';
 import { SpectralWaves } from '@/game/SpectralWaves';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { GameHud } from '@/game/GameHud';
-import { loadSpriteAssets, type SpriteAssets } from '@/game/SpriteAssets';
-import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerDefenseFor, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, WIDTH } from '@/game/rules';
+import { loadSpriteAssets, type PaintedSprite, type SpriteAssets } from '@/game/SpriteAssets';
+import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerDefenseFor, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 
 interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
-interface Foe extends Enemy { sprite: Sprite; head: Sprite; shadow: Sprite; baseLight: Sprite; hitGlow: HitGlow }
+interface Foe extends Enemy { sprite: Sprite; paint: Sprite; head: Sprite; headPaint: Sprite; shadow: Sprite; baseLight: Sprite; hitGlow: HitGlow }
 interface Explosion extends ExplosionState { sprite: Sprite }
-interface Wreck { active: boolean; sprite: Sprite }
+interface Wreck { active: boolean; sprite: Sprite; paint: Sprite }
 interface HostileBomb {
   active: boolean;
   warning: number;
@@ -132,13 +132,17 @@ export class Game {
     const wreckCapacity = this.level.gates.length * 2
       + this.level.waves.reduce((total, wave) => total + (wave.kind === 'turret' ? wave.count : 0), 0);
     this.wrecks = new Pool(wreckCapacity, () => {
-      const sprite = new Sprite(sprites.wrecks.cannon);
-      sprite.anchor.set(0.5);
-      sprite.visible = false;
-      this.wreckLayer.addChild(sprite);
-      return { active: false, sprite };
+      const sprite = new Sprite(sprites.wrecks.cannon.body);
+      const paint = new Sprite(sprites.wrecks.cannon.mask);
+      for (const visual of [sprite, paint]) {
+        visual.anchor.set(0.5);
+        visual.visible = false;
+      }
+      paint.tint = this.level.accent;
+      this.wreckLayer.addChild(sprite, paint);
+      return { active: false, sprite, paint };
     });
-    this.gates = new EnergyGates(sprites, this.level.gates, loadoutHealthMultiplier(this.progress), (x, y, disabled, side) => {
+    this.gates = new EnergyGates(sprites, this.level.gates, loadoutHealthMultiplier(this.progress), this.level.accent, (x, y, disabled, side) => {
       this.leaveWreck(x, y, side === 'left' ? sprites.wrecks.gateLeft : sprites.wrecks.gateRight, 64, 105);
       this.explode(x, y, 1, 'electric', true);
       if (disabled) this.awardCredits(GATE_REWARD);
@@ -214,11 +218,15 @@ export class Game {
       sprite.anchor.set(0.5);
       sprite.rotation = Math.PI;
       sprite.visible = false;
-      this.shipsLayer.addChild(sprite);
+      const paint = new Sprite(fleet.masks.scout);
+      paint.anchor.set(0.5);
+      paint.visible = false;
+      this.shipsLayer.addChild(sprite, paint);
       const head = new Sprite(fleet.turretHead);
+      const headPaint = new Sprite(fleet.turretHeadMask);
       const shadow = new Sprite(fleet.turret);
-      const baseLight = new Sprite(fleet.turretLight);
-      for (const visual of [head, shadow, baseLight]) {
+      const baseLight = new Sprite(fleet.turretHeadMask);
+      for (const visual of [head, headPaint, shadow, baseLight]) {
         visual.anchor.set(0.5);
         visual.visible = false;
       }
@@ -226,11 +234,11 @@ export class Game {
       shadow.alpha = 0.5;
       baseLight.alpha = 0.28;
       baseLight.blendMode = 'add';
-      this.groundLayer.addChild(shadow, baseLight, head);
+      this.groundLayer.addChild(shadow, baseLight, head, headPaint);
       const hitGlow = new HitGlow(enemyTexture, 0xffab75);
       this.effectLayer.addChild(hitGlow);
       return {
-        active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, head, shadow, baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
+        active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, paint, head, headPaint, shadow, baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
         health: 0, maxHealth: 0, shield: 0, maxShield: 0, radius: 28, age: 0, originX: 0, cooldown: 0, secondaryCooldown: 0, assaultCooldown: 0, spectrumCooldown: 0,
         damageMultiplier: 1, cooldownMultiplier: 1,
       };
@@ -416,21 +424,28 @@ export class Game {
     for (const wreck of this.wrecks?.items ?? []) {
       if (!wreck.active) continue;
       wreck.sprite.y += TERRAIN_SCROLL_SPEED * dt;
+      wreck.paint.y = wreck.sprite.y;
       if (wreck.sprite.y > HEIGHT + Math.max(wreck.sprite.width, wreck.sprite.height) / 2) {
         wreck.active = false;
         wreck.sprite.visible = false;
+        wreck.paint.visible = false;
       }
     }
   }
 
-  private leaveWreck(x: number, y: number, texture: Texture, width: number, height: number, rotation = 0): void {
+  private leaveWreck(x: number, y: number, appearance: PaintedSprite, width: number, height: number, rotation = 0): void {
     const wreck = this.wrecks?.acquire();
     if (!wreck) return;
-    wreck.sprite.texture = texture;
+    wreck.sprite.texture = appearance.body;
+    wreck.paint.texture = appearance.mask;
     wreck.sprite.position.set(x, y);
-    wreck.sprite.scale.set(Math.min(width / texture.orig.width, height / texture.orig.height));
+    wreck.sprite.scale.set(Math.min(width / appearance.body.orig.width, height / appearance.body.orig.height));
     wreck.sprite.rotation = rotation;
     wreck.sprite.visible = true;
+    wreck.paint.position.copyFrom(wreck.sprite.position);
+    wreck.paint.scale.copyFrom(wreck.sprite.scale);
+    wreck.paint.rotation = rotation;
+    wreck.paint.visible = true;
   }
 
   private explode(x: number, y: number, size = 1, kind: ExplosionKind = 'ship', ground = false): void {
@@ -469,7 +484,8 @@ export class Game {
     for (const foe of this.enemies?.items ?? []) {
       foe.active = false;
       foe.sprite.visible = false;
-      foe.head.visible = foe.shadow.visible = foe.baseLight.visible = false;
+      foe.paint.visible = false;
+      foe.head.visible = foe.headPaint.visible = foe.shadow.visible = foe.baseLight.visible = false;
       foe.hitGlow.reset();
     }
     for (const bullet of this.bullets?.items ?? []) {
@@ -583,32 +599,39 @@ export class Game {
     const texture = fleet[kind];
     if (!texture) throw new Error(`Missing enemy sprite: ${kind}`);
     foe.sprite.texture = texture;
-    foe.sprite.rotation = enemySpriteRotation(kind, this.level.fleet);
+    foe.sprite.rotation = 0;
     foe.sprite.position.set(x, y);
     const scale = enemySpriteScale(profile, texture.frame.width, texture.frame.height);
     foe.sprite.scale.set(scale.x, scale.y);
     foe.sprite.tint = 0xffffff;
+    foe.paint.visible = kind !== 'boss';
+    if (kind !== 'boss') foe.paint.texture = fleet.masks[kind];
+    foe.paint.tint = this.level.accent;
+    foe.paint.position.copyFrom(foe.sprite.position);
+    foe.paint.scale.copyFrom(foe.sprite.scale);
+    foe.paint.rotation = foe.sprite.rotation;
     foe.sprite.visible = true;
-    const light = fleet.lights[kind === 'turret' || kind === 'boss' ? kind : kind];
-    foe.head.visible = foe.shadow.visible = turret;
+    const light = turret ? fleet.turretHeadMask : kind === 'boss' ? fleet.bossLight : undefined;
+    foe.head.visible = foe.headPaint.visible = foe.shadow.visible = turret;
     foe.baseLight.visible = light !== undefined;
     if (light) foe.baseLight.texture = light;
     if (turret) {
       foe.head.texture = fleet.turretHead;
+      foe.headPaint.texture = fleet.turretHeadMask;
+      foe.headPaint.tint = this.level.accent;
       foe.shadow.texture = fleet.turret;
-      this.groundLayer.addChild(foe.sprite, foe.baseLight, foe.head);
+      this.groundLayer.addChild(foe.sprite, foe.paint, foe.baseLight, foe.head, foe.headPaint);
       foe.shadow.scale.copyFrom(foe.sprite.scale);
       const headScale = enemySpriteScale(profile, foe.head.texture.frame.width, foe.head.texture.frame.height);
-      const headOrientation = this.level.fleet === 'fortress'
-        || this.level.fleet === 'antarctic' ? -1 : 1;
-      foe.head.scale.set(headScale.x * headOrientation, headScale.y * headOrientation);
+      foe.head.scale.set(headScale.x, headScale.y);
       foe.baseLight.scale.copyFrom(foe.head.scale);
-      foe.baseLight.tint = 0xffffff;
+      foe.baseLight.tint = this.level.accent;
       foe.head.rotation = this.ship ? Math.atan2(this.ship.x - x, y - this.ship.y) : Math.PI;
       this.updateTurret(foe, 0);
     } else {
-      this.shipsLayer.addChild(foe.sprite);
+      this.shipsLayer.addChild(foe.sprite, foe.paint);
       if (light) this.shipLightLayer.addChild(foe.baseLight);
+      foe.baseLight.tint = 0xffffff;
       foe.baseLight.scale.copyFrom(foe.sprite.scale);
       foe.baseLight.position.copyFrom(foe.sprite.position);
       foe.baseLight.rotation = foe.sprite.rotation;
@@ -627,6 +650,9 @@ export class Game {
     const target = Math.atan2(this.ship.x - enemy.sprite.x, enemy.sprite.y - this.ship.y);
     enemy.head.rotation = turnTowards(enemy.head.rotation, target, 0.04 * dt);
     enemy.head.position.copyFrom(enemy.sprite.position);
+    enemy.headPaint.position.copyFrom(enemy.head.position);
+    enemy.headPaint.rotation = enemy.head.rotation;
+    enemy.headPaint.scale.copyFrom(enemy.head.scale);
     enemy.baseLight.position.copyFrom(enemy.head.position);
     enemy.baseLight.rotation = enemy.head.rotation;
     enemy.baseLight.scale.copyFrom(enemy.head.scale);
@@ -721,7 +747,8 @@ export class Game {
     const weapon = hostileWeaponFor(kind);
     const turret = enemy.kind === 'turret';
     const angle = turret ? Math.PI - enemy.head.rotation : Math.atan2(this.ship.x - enemy.sprite.x, this.ship.y - enemy.sprite.y);
-    const muzzle = this.sprites.fleet.turretMuzzle;
+    const muzzle = (enemy.head.texture.orig.height / 2 - (enemy.head.texture.trim?.y ?? 0))
+      * enemy.head.scale.y;
     const x = enemy.sprite.x + (turret ? Math.sin(enemy.head.rotation) * muzzle : 0);
     const y = enemy.sprite.y + (turret ? -Math.cos(enemy.head.rotation) * muzzle : weapon.pattern === 'radial' ? 0 : 35);
     for (let i = 0; i < weapon.shots; i++) {
@@ -771,6 +798,10 @@ export class Game {
         enemy.baseLight.position.copyFrom(enemy.sprite.position);
         enemy.baseLight.rotation = enemy.sprite.rotation;
         enemy.baseLight.alpha = 0.2 + 0.08 * (1 + Math.sin(this.elapsed * 0.12 + enemy.spawnId));
+      }
+      if (enemy.paint.visible) {
+        enemy.paint.position.copyFrom(enemy.sprite.position);
+        enemy.paint.rotation = enemy.sprite.rotation;
       }
       enemy.hitGlow.position.copyFrom(enemy.sprite.position);
       enemy.hitGlow.rotation = enemy.sprite.rotation;
@@ -911,14 +942,12 @@ export class Game {
   private removeEnemy(enemy: Foe, killed: boolean): void {
     enemy.active = false;
     enemy.sprite.visible = false;
-    enemy.head.visible = enemy.shadow.visible = enemy.baseLight.visible = false;
+    enemy.paint.visible = false;
+    enemy.head.visible = enemy.headPaint.visible = enemy.shadow.visible = enemy.baseLight.visible = false;
     enemy.hitGlow.reset();
     if (!killed) return;
     if (enemy.kind === 'turret' && this.sprites) {
-      const texture = this.level.fleet === 'fortress'
-        ? this.sprites.wrecks.crystal
-        : this.level.fleet === 'reactor' ? this.sprites.wrecks.reactor : this.sprites.wrecks.cannon;
-      this.leaveWreck(enemy.sprite.x, enemy.sprite.y, texture, 76, 85, enemy.head.rotation);
+      this.leaveWreck(enemy.sprite.x, enemy.sprite.y, this.sprites.wrecks.cannon, 76, 85, enemy.head.rotation);
     }
     if (enemy.kind !== 'boss') this.explode(enemy.sprite.x, enemy.sprite.y, 1,
       enemy.kind === 'turret' ? 'terrain' : 'ship', enemy.kind === 'turret');

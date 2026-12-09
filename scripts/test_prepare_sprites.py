@@ -7,7 +7,7 @@ from PIL import Image, ImageDraw
 from prepare_sprites import (
     COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_IMAGES, adaptive_light_mask,
     blend_wrap_seam, center_pivot, floor_light_mask, isolate_sprite, light_mask,
-    pack, prepare_frame, remove_background, remove_black_background,
+    pack, prepare_frame, prepare_main_scout, remove_background, remove_black_background,
 )
 
 
@@ -38,11 +38,49 @@ class SpritePreparationTests(unittest.TestCase):
     def test_default_sprite_generation_contains_only_runtime_atlases(self):
         configured = set(SHEETS) | set(COMPOSITES) | {
             "combat-weapon", "neon-forge-fleet-light",
-            "antarctic-fleet", "antarctic-fleet-light",
+            "antarctic-fleet", "antarctic-fleet-light", "main-fleet", "main-ground",
         }
         self.assertTrue(set(RUNTIME_SHEETS) <= configured)
         self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
         self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
+
+    def test_main_scout_mask_is_neutral_and_confined_to_the_source(self):
+        source = Image.new("RGBA", (72, 132), (80, 160, 100, 255))
+        source.putpixel((36, 10), (0, 0, 0, 0))
+        body, mask = prepare_main_scout(source)
+        red, green, blue, _ = body.getpixel((20, 40))
+        self.assertEqual((red, green), (green, blue))
+        self.assertEqual(body.getchannel("A").tobytes(), source.getchannel("A").tobytes())
+        self.assertGreater(mask.getpixel((20, 40))[3], 0)
+        self.assertEqual(mask.getpixel((36, 10))[3], 0)
+        self.assertEqual(mask.getpixel((0, 70))[3], 0)
+
+    def test_main_atlases_pair_aligned_nonempty_masks_with_each_body(self):
+        atlas_names = {
+            "main-fleet": ("scout", "fighter", "heavy", "bomber", "turret_head"),
+            "main-ground": ("platform", "gate_left", "gate_right",
+                            "gate_wreck_left", "gate_wreck_right", "cannon_wreck"),
+        }
+        directory = ROOT / "src" / "assets" / "sprites"
+        for atlas_name, names in atlas_names.items():
+            data = json.loads((directory / f"{atlas_name}.json").read_text(encoding="utf-8"))
+            with Image.open(directory / f"{atlas_name}.png") as atlas:
+                for name in names:
+                    with self.subTest(atlas=atlas_name, frame=name):
+                        body = data["frames"][name]
+                        mask = data["frames"][f"{name}_mask"]
+                        self.assertEqual(body["sourceSize"], mask["sourceSize"])
+                        self.assertEqual(body["spriteSourceSize"], mask["spriteSourceSize"])
+                        self.assertEqual(body["frame"]["w"], mask["frame"]["w"])
+                        self.assertEqual(body["frame"]["h"], mask["frame"]["h"])
+                        regions = []
+                        for item in (body, mask):
+                            frame = item["frame"]
+                            x, y, width, height = (frame[key] for key in ("x", "y", "w", "h"))
+                            regions.append(atlas.crop((x, y, x + width, y + height)).getchannel("A"))
+                        self.assertIsNotNone(regions[1].getbbox())
+                        self.assertTrue(all(mask_alpha <= body_alpha for body_alpha, mask_alpha
+                                            in zip(*[region.get_flattened_data() for region in regions])))
 
     def test_level_structures_resolve_to_runtime_atlas_frame_names(self):
         structure_frames = {

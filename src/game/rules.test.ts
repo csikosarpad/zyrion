@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteRotation, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { Container, Sprite, Texture } from 'pixi.js';
+import { EnergyGates } from '@/game/EnergyGates';
+import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { Input } from '@/game/Input';
 import type { Progress } from '@/types/game-state';
@@ -147,12 +149,6 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
   const scale = enemySpriteScale(scout, 72, 132);
   assert.equal(72 * scale.x, scout.width);
   assert.equal(132 * scale.y, scout.height);
-  assert.equal(enemySpriteRotation('scout', 'harbor'), 0);
-  for (const kind of ['scout', 'fighter', 'heavy', 'bomber'] as const) {
-    assert.equal(enemySpriteRotation(kind, 'fortress'), 0);
-    assert.equal(enemySpriteRotation(kind, 'reactor'), Math.PI);
-    assert.equal(enemySpriteRotation(kind, 'antarctic'), 0);
-  }
   const down = steerBomberBomb(0, 2.4, 100, 100, 300, 100, 1);
   assert.ok(down.x > 0);
   assert.ok(down.y < 2.4);
@@ -289,6 +285,40 @@ test('swept projectile entry identifies the nearer target and catches tangency a
   assert.equal(segmentCircleEntry(0, 0, 0, 0, 0, 0, 37), 0);
   assert.equal(segmentCircleEntry(100, 0, 100, 0, 0, 0, 37), null);
   assert.equal(segmentCircleEntry(0, 100, 0, 80, 0, 0, 37), null);
+});
+
+test('gate paint follows damage, disabling and pooled reuse', () => {
+  const textures = Array.from({ length: 5 }, () => new Texture({ source: Texture.EMPTY.source }));
+  const [leftBody, leftMask, rightBody, rightMask, beam] = textures;
+  assert.ok(leftBody && leftMask && rightBody && rightMask && beam);
+  const gates = new EnergyGates({
+    gate: { left: { body: leftBody, mask: leftMask }, right: { body: rightBody, mask: rightMask }, beam },
+  }, [
+    { at: 0, left: 100, right: 400, mode: 'constant' },
+    { at: 2, left: 120, right: 420, mode: 'constant' },
+  ], 1, 0x36d9ea, () => {});
+  gates.update(1, 0);
+  const body = gates.children[0];
+  assert.ok(body instanceof Container);
+  const leftPaint = body.children.find(child => child instanceof Sprite && child.texture === leftMask);
+  const rightPaint = body.children.find(child => child instanceof Sprite && child.texture === rightMask);
+  assert.ok(leftPaint instanceof Sprite && rightPaint instanceof Sprite);
+  assert.equal(leftPaint.tint, 0x36d9ea);
+  assert.equal(leftPaint.x, 100);
+  assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 50), true);
+  assert.ok(leftPaint.alpha < 1 && leftPaint.visible);
+  assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 100), true);
+  assert.equal(leftPaint.visible, false);
+  assert.equal(rightPaint.tint, 0x667789);
+  gates.clear();
+  gates.update(1, 2);
+  assert.equal(leftPaint.visible, true);
+  assert.equal(leftPaint.alpha, 1);
+  assert.equal(leftPaint.tint, 0x36d9ea);
+  assert.equal(leftPaint.x, 120);
+  assert.equal(rightPaint.tint, 0x36d9ea);
+  gates.destroy({ children: true });
+  for (const texture of textures) texture.destroy(false);
 });
 
 test('either gate pole disables the gate once, while the other pole remains separately destructible', () => {

@@ -247,11 +247,6 @@ export function enemySpriteScale(profile: Pick<EnemyProfile, 'width' | 'height'>
   return { x: profile.width / frameWidth, y: profile.height / frameHeight };
 }
 
-export function enemySpriteRotation(kind: EnemyKind, fleet: EnemyFleet): number {
-  return kind === 'boss' || kind === 'turret'
-    || fleet !== 'reactor' ? 0 : Math.PI;
-}
-
 export function steerBomberBomb(
   velocityX: number, velocityY: number, x: number, y: number,
   targetX: number, targetY: number, dt: number,

@@ -1,0 +1,74 @@
+{
+  "frames": {
+    "energy": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 399,
+        "h": 525
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 399,
+        "h": 525
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 399,
+        "h": 525
+      }
+    },
+    "shield": {
+      "frame": {
+        "x": 407,
+        "y": 4,
+        "w": 440,
+        "h": 513
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 440,
+        "h": 513
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 440,
+        "h": 513
+      }
+    },
+    "xp": {
+      "frame": {
+        "x": 4,
+        "y": 533,
+        "w": 381,
+        "h": 499
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 381,
+        "h": 499
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 381,
+        "h": 499
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "packages.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 1036
+    },
+    "scale": "1"
+  }
+}

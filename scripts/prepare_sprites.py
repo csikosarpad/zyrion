@@ -45,6 +45,17 @@ SHEETS = {
         "masks": ["player"],
         "isolated": ["player", "scout", "boss"],
     },
+    "packages": {
+        "source": "packages.png",
+        "source_dir": "plan",
+        "frames": {
+            "energy": (0, 0, 460, 756),
+            "shield": (460, 0, 900, 756),
+            "xp": (900, 0, 1344, 756),
+        },
+        "matte": "gray",
+        "trim": True,
+    },
     "ships_sprite_01": {
         "frames": {
             "fighter": (760, 288, 936, 467),
@@ -298,6 +309,7 @@ RUNTIME_SHEETS = (
     "ship_explosion_sprite_01",
     "ship_explosion_sprite_02",
     "terrain_explosion_sprite_01",
+    "packages",
 )
 SOURCE_SHEETS = (
     "antarctic-fleet", "antarctic-fleet-light", "destroyed_cannon_01",
@@ -333,6 +345,29 @@ def remove_black_background(source):
     image.putdata(pixels)
     result = Image.new("RGBA", source.size)
     result.paste(image, (3, 3))
+    return result
+
+
+def remove_gray_background(source):
+    source = source.convert("RGB")
+    width, height = source.size
+    pixels = source.get_flattened_data()
+    mask = Image.new("L", source.size)
+    mask.putdata([
+        0 if min(pixel) >= 90 and max(pixel) - min(pixel) <= 60 else 255
+        for pixel in pixels
+    ])
+    seeds = [(x, 0) for x in range(width)] + [(x, height - 1) for x in range(width)]
+    seeds += [(0, y) for y in range(height)] + [(width - 1, y) for y in range(height)]
+    for point in seeds:
+        if mask.getpixel(point) == 0:
+            ImageDraw.floodfill(mask, point, 128)
+
+    result = Image.new("RGBA", source.size)
+    result.putdata([
+        (0, 0, 0, 0) if background == 128 else (*pixel, 255)
+        for pixel, background in zip(pixels, mask.get_flattened_data())
+    ])
     return result
 
 
@@ -813,6 +848,14 @@ def prepare_frame(source, config, frame):
         return prepare_reference_player(crop)
     if config.get("black_matte"):
         return remove_black_background(crop)
+    if config.get("matte") == "gray":
+        image = remove_gray_background(crop)
+        if config.get("trim"):
+            bounds = image.getchannel("A").getbbox()
+            if bounds is None:
+                raise ValueError(f"Prepared frame is empty: {frame}")
+            image = image.crop(bounds)
+        return image
     if config.get("background"):
         return prepare_background(crop)
     holes = list(config.get("hole_points", {}).get(frame, ()))

@@ -1,6 +1,6 @@
 import { Application, Container, Graphics, Sprite, type Texture, type Ticker } from 'pixi.js';
 import type { Enemy } from '@/types/enemy';
-import type { DefenseState, ExplosionKind, ExplosionState, Level, Progress, RunPhase, RunResult } from '@/types/game-state';
+import type { DefenseState, ExplosionKind, ExplosionState, Level, PickupKind, Progress, RunPhase, RunResult } from '@/types/game-state';
 import type { HostileWeaponKind, PlayerSpecial, Projectile, ProjectileKind, SecondaryWeapon, ShotSound, WaveOrientation, Weapon } from '@/types/weapon';
 import { Background } from '@/game/Background';
 import { Input } from '@/game/Input';
@@ -11,7 +11,7 @@ import { SpectralWaves } from '@/game/SpectralWaves';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { GameHud } from '@/game/GameHud';
 import { loadSpriteAssets, type PaintedSprite, type SpriteAssets } from '@/game/SpriteAssets';
-import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerDefenseFor, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, applyDefenseDamage, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, WIDTH } from '@/game/rules';
+import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerDefenseFor, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, applyDefenseDamage, applyPickup, isPickupUseful, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 
@@ -19,6 +19,11 @@ interface Bullet extends Projectile { sprite: Sprite; glow: Sprite }
 interface Foe extends Enemy { sprite: Sprite; paint: Sprite; head: Sprite; headPaint: Sprite; shadow: Sprite; baseLight: Sprite; hitGlow: HitGlow }
 interface Explosion extends ExplosionState { sprite: Sprite }
 interface Wreck { active: boolean; sprite: Sprite; paint: Sprite }
+interface Pickup {
+  active: boolean;
+  kind: PickupKind;
+  sprite: Sprite;
+}
 interface HostileBomb {
   active: boolean;
   warning: number;
@@ -32,6 +37,7 @@ interface HostileBomb {
 }
 interface GameCallbacks {
   reward: (credits: number) => void;
+  gainExperience: (amount: number) => void;
   finish: (result: RunResult) => void;
   phase?: (phase: RunPhase) => void;
   pause?: (paused: boolean) => void;
@@ -60,8 +66,10 @@ export class Game {
   private enemies: Pool<Foe> | null = null;
   private explosions: Pool<Explosion> | null = null;
   private wrecks: Pool<Wreck> | null = null;
+  private pickups: Pool<Pickup> | null = null;
   private hostileBombs: Pool<HostileBomb> | null = null;
   private wreckLayer = new Container();
+  private pickupsLayer = new Container();
   private textures: Texture[] = [];
   private projectileVisuals: Record<ProjectileKind, ProjectileVisual> | null = null;
   private sprites: SpriteAssets | null = null;
@@ -84,14 +92,19 @@ export class Game {
   private phase: RunPhase = 'waves';
   private elapsed = 0;
   private wave = 0;
+  private pickupNotice: PickupKind | null = null;
+  private pickupNoticeTimer = 0;
   private shotCooldown = 0;
   private secondaryCooldown = 0;
   private waveOrientation: WaveOrientation = 'side';
   private spawnSequence = 0;
+  private pickupSequence = 0;
+  private nextPickupAt = CORE_CONFIG.pickups.firstAt;
   private shieldCooldown = 0;
   private defense: DefenseState;
   private invulnerability = 0;
   private score = 0;
+  private experienceEarned = 0;
   private weapon: Weapon;
   private secondary: SecondaryWeapon | null;
   private weaponPower: number;
@@ -215,6 +228,14 @@ export class Game {
         };
       });
     }
+    this.pickups = new Pool(CORE_CONFIG.pickups.poolSize, () => {
+      const sprite = new Sprite(sprites.pickups.energy);
+      sprite.anchor.set(0.5);
+      sprite.scale.set(0.13);
+      sprite.visible = false;
+      this.pickupsLayer.addChild(sprite);
+      return { active: false, kind: 'energy', sprite };
+    });
     this.enemies = new Pool(MAX_ENEMY_POOL_SIZE, () => {
       const sprite = new Sprite(enemyTexture);
       sprite.anchor.set(0.5);
@@ -256,7 +277,7 @@ export class Game {
     });
     this.danger.alpha = 0;
     this.danger.visible = false;
-    this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.shipLightLayer,
+    this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.shipLightLayer, this.pickupsLayer,
       this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
     this.shockwave.visible = false;
     this.effectLayer.addChild(this.playerSpecials);
@@ -296,6 +317,7 @@ export class Game {
     this.language = language;
     if (this.initialized && !this.disposed) this.app.canvas.setAttribute('aria-label', text(language, 'canvasLabel'));
     this.hud?.showMessage(this.paused ? text(language, this.demo ? 'demoPaused' : 'paused') : this.phase === 'outro' ? text(language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
+    if (this.pickupNotice) this.hud?.showPickupNotice(this.pickupNotice, language);
     this.hudCooldown = 0;
     this.updateHud();
   }
@@ -318,6 +340,7 @@ export class Game {
     this.input.bombPressed = false;
     if (this.paused || this.isEnded()) return;
     const dt = Math.min(ticker.deltaTime, CORE_CONFIG.timing.maximumDeltaTime);
+    this.updatePickupNotice(dt);
     this.elapsed += dt / CORE_CONFIG.timing.framesPerSecond;
     this.background.update(dt);
     this.updateWrecks(dt);
@@ -328,6 +351,8 @@ export class Game {
     const previousX = this.ship.x;
     const previousY = this.ship.y;
     this.movePlayer(dt);
+    this.spawnScheduledPickups();
+    this.updatePickups(dt, previousX, previousY);
     this.playerHitGlow?.position.copyFrom(this.ship.position);
     this.playerHitGlow?.update(dt);
     this.invulnerability = Math.max(0, this.invulnerability - dt);
@@ -396,6 +421,83 @@ export class Game {
       this.hudCooldown = CORE_CONFIG.visuals.hudRefresh;
     }
   };
+
+  private spawnScheduledPickups(): void {
+    if (!this.pickups || !this.sprites) return;
+    const kinds: readonly PickupKind[] = ['energy', 'shield', 'xp'];
+    while ((this.phase === 'waves' || this.phase === 'boss') && this.elapsed >= this.nextPickupAt) {
+      let kind: PickupKind | null = null;
+      for (let offset = 0; offset < kinds.length; offset++) {
+        const candidate = kinds[(this.pickupSequence + offset) % kinds.length]!;
+        if (!isPickupUseful(candidate, this.defense)) continue;
+        kind = candidate;
+        this.pickupSequence += offset + 1;
+        break;
+      }
+      this.nextPickupAt += CORE_CONFIG.pickups.interval;
+      if (!kind) {
+        this.pickupSequence++;
+        continue;
+      }
+      const pickup = this.pickups.acquire();
+      if (!pickup) continue;
+      pickup.kind = kind;
+      const x = CORE_CONFIG.pickups.edgeInset
+        + ((this.pickupSequence - 1) * 173) % (WIDTH - CORE_CONFIG.pickups.edgeInset * 2);
+      pickup.sprite.texture = this.sprites.pickups[pickup.kind];
+      pickup.sprite.position.set(x, -48);
+      pickup.sprite.visible = true;
+    }
+  }
+
+  private updatePickups(dt: number, previousPlayerX: number, previousPlayerY: number): void {
+    if (!this.pickups || !this.ship) return;
+    for (const pickup of this.pickups.items) {
+      if (!pickup.active) continue;
+      if (!isPickupUseful(pickup.kind, this.defense)) {
+        pickup.active = false;
+        pickup.sprite.visible = false;
+        continue;
+      }
+      const oldX = pickup.sprite.x;
+      const oldY = pickup.sprite.y;
+      pickup.sprite.y += CORE_CONFIG.pickups.speed * dt;
+      const contact = segmentCircleEntry(
+        oldX - previousPlayerX, oldY - previousPlayerY,
+        pickup.sprite.x - this.ship.x, pickup.sprite.y - this.ship.y,
+        0, 0, CORE_CONFIG.pickups.radius,
+      );
+      if (contact !== null) {
+        const experience = applyPickup(pickup.kind, this.defense);
+        if (experience !== null) {
+          if (experience > 0) {
+            this.experienceEarned += experience;
+            this.callbacks.gainExperience(experience);
+          }
+          pickup.active = false;
+          pickup.sprite.visible = false;
+          this.hudCooldown = 0;
+          this.pickupNotice = pickup.kind;
+          this.pickupNoticeTimer = CORE_CONFIG.pickups.noticeDuration;
+          this.hud?.showPickupNotice(pickup.kind, this.language);
+          this.updateHud();
+          continue;
+        }
+      }
+      if (pickup.sprite.y > HEIGHT + 60) {
+        pickup.active = false;
+        pickup.sprite.visible = false;
+      }
+    }
+  }
+
+  private updatePickupNotice(dt: number): void {
+    if (!this.pickupNotice) return;
+    this.pickupNoticeTimer = Math.max(0, this.pickupNoticeTimer - dt);
+    if (this.pickupNoticeTimer > 0) return;
+    this.pickupNotice = null;
+    this.hud?.clearPickupNotice();
+  }
 
   private updateDanger(dt: number): void {
     const healthRatio = this.defense.health / this.defense.maxHealth;
@@ -489,6 +591,13 @@ export class Game {
     this.gates?.clear();
     this.spectralWaves?.clear();
     this.playerSpecials?.clear();
+    this.pickupNotice = null;
+    this.pickupNoticeTimer = 0;
+    this.hud?.clearPickupNotice();
+    for (const pickup of this.pickups?.items ?? []) {
+      pickup.active = false;
+      pickup.sprite.visible = false;
+    }
     this.input?.reset();
     for (const foe of this.enemies?.items ?? []) {
       foe.active = false;
@@ -971,7 +1080,7 @@ export class Game {
     this.phase = won ? 'won' : 'lost';
     this.callbacks.phase?.(this.phase);
     this.input?.reset();
-    this.callbacks.finish({ won, level: this.level.id, score: this.score });
+    this.callbacks.finish({ won, level: this.level.id, score: this.score, experienceEarned: this.experienceEarned });
   }
 
   private isEnded(): boolean {

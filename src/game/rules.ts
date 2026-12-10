@@ -1,4 +1,4 @@
-import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, Progress, SpectralPattern, Upgrade } from '@/types/game-state';
+import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, PickupKind, Progress, SpectralPattern, Upgrade } from '@/types/game-state';
 import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '@/types/weapon';
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '@/types/enemy';
 import { GameRuleError } from '@/i18n';
@@ -170,6 +170,25 @@ export function applyDefenseDamage(target: DefenseState, damage: number): void {
   const absorbed = Math.min(target.shield, damage);
   target.shield -= absorbed;
   target.health = Math.max(0, target.health - (damage - absorbed));
+}
+
+export function isPickupUseful(kind: PickupKind, target: DefenseState): boolean {
+  if (kind === 'energy') return target.health < target.maxHealth;
+  if (kind === 'shield') return target.shield < target.maxShield;
+  return true;
+}
+
+export function applyPickup(kind: PickupKind, target: DefenseState): number | null {
+  if (!isPickupUseful(kind, target)) return null;
+  if (kind === 'energy') {
+    target.health = Math.min(target.maxHealth, target.health + CORE_CONFIG.pickups.health);
+    return 0;
+  }
+  if (kind === 'shield') {
+    target.shield = Math.min(target.maxShield, target.shield + CORE_CONFIG.pickups.shield);
+    return 0;
+  }
+  return CORE_CONFIG.pickups.experience;
 }
 
 export function gatePhase(mode: EnergyGateWave['mode'], age: number): 'off' | 'warning' | 'active' {

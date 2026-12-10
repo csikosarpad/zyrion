@@ -1,4 +1,4 @@
-import type { DefenseState, GameHudState } from '@/types/game-state';
+import type { DefenseState, GameHudState, PickupKind } from '@/types/game-state';
 import { format, levelName, text, type Language } from '@/i18n';
 import { clamp } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
@@ -56,6 +56,7 @@ export class GameHud {
   private bombButton = document.createElement('button');
   private waveButton = document.createElement('button');
   private message = document.createElement('div');
+  private pickupNotice = document.createElement('div');
   private playerBars = new DefenseBars('hud-player-defense');
   private bossBars = new DefenseBars('hud-boss-defense');
   private bossTitle = document.createElement('div');
@@ -87,6 +88,9 @@ export class GameHud {
     this.bossTitle.textContent = 'SENTINEL';
     this.bossBars.element.prepend(this.bossTitle);
     this.message.className = 'hud-message';
+    this.pickupNotice.className = 'hud-pickup-notice';
+    this.pickupNotice.setAttribute('role', 'status');
+    this.pickupNotice.setAttribute('aria-live', 'polite');
     this.secondary.className = 'hud-secondary';
     this.power.className = 'hud-firepower';
     const controls = document.createElement('div');
@@ -109,7 +113,7 @@ export class GameHud {
       controls.append(button);
     }
     this.content.append(header, this.bossBars.element, this.playerBars.element, this.secondary, controls);
-    this.element.append(this.content, this.message);
+    this.element.append(this.content, this.message, this.pickupNotice);
     this.bossBars.element.hidden = true;
     host.append(this.element);
   }
@@ -153,6 +157,20 @@ export class GameHud {
 
   showMessage(message: string): void {
     this.message.textContent = message;
+  }
+
+  showPickupNotice(kind: PickupKind, language: Language): void {
+    const key = kind === 'energy' ? 'pickupHealth'
+      : kind === 'shield' ? 'pickupShield' : 'pickupXp';
+    this.pickupNotice.textContent = kind === 'xp'
+      ? format(language, key, { amount: CORE_CONFIG.pickups.experience })
+      : text(language, key);
+    this.pickupNotice.classList.add('hud-pickup-notice--visible');
+  }
+
+  clearPickupNotice(): void {
+    this.pickupNotice.classList.remove('hud-pickup-notice--visible');
+    this.pickupNotice.textContent = '';
   }
 
   fade(alpha: number): void {

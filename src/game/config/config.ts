@@ -137,6 +137,18 @@ interface CoreConfig {
     maximumAge: number;
     detonationRadius: number;
   };
+  pickups: {
+    poolSize: number;
+    firstAt: number;
+    interval: number;
+    speed: number;
+    radius: number;
+    health: number;
+    shield: number;
+    experience: number;
+    edgeInset: number;
+    noticeDuration: number;
+  };
   visuals: {
     hitGlowDuration: number;
     hitGlowAlpha: number;
@@ -273,6 +285,10 @@ export const CORE_CONFIG = {
   bomber: {
     warning: 48, speed: 3.4, damage: 30, cooldown: 70, launchOffset: 35,
     steering: 0.09, maximumAge: 240, detonationRadius: 75,
+  },
+  pickups: {
+    poolSize: 8, firstAt: 12, interval: 18, speed: 2.4, radius: 40,
+    health: 25, shield: 25, experience: 500, edgeInset: 90, noticeDuration: 108,
   },
   visuals: {
     hitGlowDuration: 8, hitGlowAlpha: 0.72, hudRefresh: 6,

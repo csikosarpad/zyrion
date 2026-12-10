@@ -39,6 +39,7 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
     if (!host.current) return;
     const game = new Game(host.current, level, loadout, {
       reward: demo ? () => {} : useGameStore.getState().reward,
+      gainExperience: demo ? () => {} : useGameStore.getState().gainExperience,
       finish: demo ? onDemoFinish : useGameStore.getState().finish,
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     }, language, demo);
@@ -269,7 +270,12 @@ export function App() {
         <div className="eyebrow">{t('program')}</div>
         <h1>{t('headline1')}<br />{t('headline2')}<br /><em>{t('headline3')}</em></h1>
         <p className="intro">{t('intro1')}<br />{t('intro2')}</p>
-        <div className="wallet"><span>{t('credits')}</span><strong>        {progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
+        <div className="wallet">
+          <div className="wallet-row"><span>{t('credits')}</span>
+            <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
+          <div className="wallet-row wallet-experience"><span>{t('experience')}</span>
+            <strong>{progress.experience.toLocaleString(language)} <small>XP</small></strong></div>
+        </div>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
           {levels.map(level => {
@@ -369,7 +375,11 @@ export function App() {
           {run && (result || engineError) && <div className="result-overlay">
             <div className="eyebrow">{t(engineError ? 'systemError' : result?.won ? 'sectorCleared' : 'disconnected')}</div>
             <h2>{t(engineError ? 'launchFailed' : result?.won ? 'victory' : 'defeat')}</h2>
-            <p>{engineError ? t(engineError) : format(language, 'result', { score: result?.score.toLocaleString(language) ?? '0' })}</p>
+            <p>{engineError ? t(engineError) : format(language, 'result', {
+              score: result?.score.toLocaleString(language) ?? '0',
+              experience: result?.experienceEarned.toLocaleString(language) ?? '0',
+              totalExperience: progress.experience.toLocaleString(language),
+            })}</p>
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>

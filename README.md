@@ -92,6 +92,12 @@ node --test scripts/deploy-ftp.test.mjs
   A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
 - Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
 - A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
+- A csomagok a 12. másodperctől 18 másodpercenként jelennek meg, csak ha
+  felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
+  az XP 500 tapasztalati pontot ad, amely azonnal a játékos mentett összegéhez
+  kerül, a menet pontszámától külön. A hasznos csomagok a boss-harc alatt is
+  érkezhetnek. Felvételüket rövid, lokalizált HUD-jelzés erősíti meg; az XP
+  összesített értéke a hangárban és a menet végi összegzésben is látható.
 - Az első két pályán két, a harmadikon három légvédelmi üteg érkezik,
   ütegenként két megsemmisíthető ágyúval.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
@@ -419,6 +425,9 @@ a zöld hajók szintén a játékbeli irányhoz igazított frame-eket használna
 A régi flottaatlaszokban szereplő kishajókat a játék már nem tölti be.
 A bomber bombája külön `combat-weapon` atlaszból érkezik, és csak akkor töltődik,
 ha a validált kampány ténylegesen tartalmaz bomber hullámot.
+A három `energy`, `shield` és `xp` csomag forrása a
+[packages.png](./plan/packages.png); átlátszó, vágott runtime-atlasza
+`python scripts\prepare_sprites.py packages` paranccsal generálható újra.
 
 A [SpriteAssets](./src/game/SpriteAssets.ts) `Assets.load` után `Spritesheet.parse()`
 segítségével tölti be a frame-eket. A PNG-k Vite által hash-elt URL-jeit használja;

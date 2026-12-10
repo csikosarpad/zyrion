@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Container, Sprite, Texture } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
-import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { Input } from '@/game/Input';
 import type { Progress } from '@/types/game-state';
@@ -16,7 +16,7 @@ import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validate
 
 levels.push(...validateLevelCatalog(levelData));
 
-const progress: Progress = { credits: 400, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const progress: Progress = { credits: 400, experience: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 
 test('touch input keeps movement when a different finger lifts and reset clears queued actions', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -50,6 +50,26 @@ test('touch input keeps movement when a different finger lifts and reset clears 
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   }
+});
+
+test('pickups restore health or shield up to their caps, while XP returns its award separately', () => {
+  const defense = { health: 80, maxHealth: 100, shield: 20, maxShield: 60 };
+  assert.equal(isPickupUseful('energy', defense), true);
+  assert.equal(isPickupUseful('shield', defense), true);
+  assert.equal(isPickupUseful('xp', defense), true);
+  assert.equal(applyPickup('energy', defense), 0);
+  assert.equal(defense.health, 100);
+  assert.equal(defense.shield, 20);
+  assert.equal(isPickupUseful('energy', defense), false);
+  assert.equal(applyPickup('energy', defense), null);
+  assert.equal(applyPickup('shield', defense), 0);
+  assert.equal(defense.shield, 45);
+  assert.equal(applyPickup('xp', defense), 500);
+  assert.equal(defense.health, 100);
+  assert.equal(defense.shield, 45);
+  assert.equal(text('en-US', 'pickupShield'), 'SHIELD RECOVERED');
+  assert.equal(text('hu-HU', 'pickupHealth'), 'ÉLETERŐ VISSZATÖLTVE');
+  assert.equal(format('de-DE', 'pickupXp', { amount: 500 }), '+500 XP');
 });
 
 test('demo input does not control the ship', () => {
@@ -740,7 +760,8 @@ test('German localization covers the HUD, formatted text and errors with matchin
   assert.equal(levelName('de-DE', reactor.name), 'Magmakern');
   assert.equal(text('de-DE', 'hull'), 'PANZERUNG');
   assert.equal(format('de-DE', 'skinLabel', { color: text('de-DE', 'violet') }), 'Lackierung: Violett');
-  assert.equal(format('de-DE', 'result', { score: '1.234' }), 'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
+  assert.equal(format('de-DE', 'result', { score: '1.234', experience: '500', totalExperience: '1.500' }),
+    'Punktzahl: 1.234. +500 XP in diesem Einsatz, insgesamt 1.500 XP. Verdiente Credits bleiben erhalten.');
   const dictionaries = { hu, en, de };
   const source = new Map(Object.entries(hu));
   for (const [language, dictionary] of Object.entries(dictionaries)) {
@@ -777,15 +798,17 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
     useGameStore.getState().reward(500);
-    useGameStore.getState().finish({ won: false, level: 1, score: 1000 });
+    useGameStore.getState().gainExperience(500);
+    assert.equal(useGameStore.getState().progress.experience, 500);
+    useGameStore.getState().finish({ won: false, level: 1, score: 1000, experienceEarned: 500 });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000 });
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000, experienceEarned: 500 });
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
     assert.deepEqual(JSON.parse(saved), {
-      credits: 250, unlockedLevel: 2, armor: 0, generator: 0,
+      credits: 250, experience: 500, unlockedLevel: 2, armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
       weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 1 },
@@ -796,12 +819,12 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldStore = oldModule.useGameStore;
     assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
     assert.equal(oldStore.getState().saveBlocked, false);
-    oldStore.getState().finish({ won: true, level: 2, score: 2000 });
+    oldStore.getState().finish({ won: true, level: 2, score: 2000, experienceEarned: 0 });
     const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3 };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    oldStore.getState().finish({ won: true, level: 3, score: 3000, experienceEarned: 0 });
     const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length) };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000 });
+    oldStore.getState().finish({ won: true, level: 1, score: 1000, experienceEarned: 0 });
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
@@ -814,11 +837,12 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
     data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
+      ...thirdLevelProgress, experience: undefined, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,
     }));
     const legacyModule: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-loadout', import.meta.url).href);
-    assert.deepEqual(legacyModule.useGameStore.getState().progress, thirdLevelProgress);
+    const legacyProgress = { ...thirdLevelProgress, experience: 0 };
+    assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
     legacyModule.useGameStore.getState().reward(750);
     legacyModule.useGameStore.getState().buyWeapon('kinetic');

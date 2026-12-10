@@ -16,6 +16,7 @@ import shipExplosionData from '@/assets/sprites/ship_explosion_sprite_01.json';
 import electricExplosionData from '@/assets/sprites/ship_explosion_sprite_02.json';
 import terrainExplosionData from '@/assets/sprites/terrain_explosion_sprite_01.json';
 import combatWeaponData from '@/assets/sprites/combat-weapon.json';
+import packagesData from '@/assets/sprites/packages.json';
 import coreUrl from '@/assets/sprites/player-core.png?url';
 import mainFleetUrl from '@/assets/sprites/main-fleet.png?url';
 import mainGroundUrl from '@/assets/sprites/main-ground.png?url';
@@ -33,8 +34,9 @@ import shipExplosionUrl from '@/assets/sprites/ship_explosion_sprite_01.png?url'
 import electricExplosionUrl from '@/assets/sprites/ship_explosion_sprite_02.png?url';
 import terrainExplosionUrl from '@/assets/sprites/terrain_explosion_sprite_01.png?url';
 import combatWeaponUrl from '@/assets/sprites/combat-weapon.png?url';
+import packagesUrl from '@/assets/sprites/packages.png?url';
 import type {
-  ExplosionKind, Level, TerrainFloorKind, TerrainPropKind, TerrainStructureKind,
+  ExplosionKind, Level, PickupKind, TerrainFloorKind, TerrainPropKind, TerrainStructureKind,
 } from '@/types/game-state';
 import type { PrimaryWeaponKind } from '@/types/weapon';
 import type { EnemyFleet, EnemyKind } from '@/types/enemy';
@@ -157,6 +159,7 @@ export class SpriteAssets extends SheetOwner {
   readonly clouds: { low: readonly Texture[]; high: readonly Texture[] } | null;
   readonly explosions: Partial<Record<ExplosionKind, readonly Texture[]>>;
   readonly bomberBomb: Texture | null;
+  readonly pickups: Record<PickupKind, Texture>;
 
   constructor(
     level: Level,
@@ -175,6 +178,7 @@ export class SpriteAssets extends SheetOwner {
       electricExplosion: Spritesheet;
       terrainExplosion: Spritesheet;
       combatWeapon: Spritesheet | null;
+      packages: Spritesheet;
     },
   ) {
     super([
@@ -182,6 +186,7 @@ export class SpriteAssets extends SheetOwner {
       assets.terrainExplosion,
       ...([assets.terrainProps, assets.antarcticTerrain, assets.clouds, assets.combatWeapon]
         .filter((sheet): sheet is Spritesheet => sheet !== null)),
+      assets.packages,
     ]);
     this.player = frame(core, 'player');
     this.paint = frame(core, 'player_light');
@@ -191,6 +196,11 @@ export class SpriteAssets extends SheetOwner {
     this.bomberBomb = assets.combatWeapon
       ? frame(assets.combatWeapon, level.fleet === 'reactor' ? 'magma_bomb' : 'bomber_bomb')
       : null;
+    this.pickups = {
+      energy: frame(assets.packages, 'energy'),
+      shield: frame(assets.packages, 'shield'),
+      xp: frame(assets.packages, 'xp'),
+    };
     this.gate = {
       left: painted(assets.mainGround, 'gate_left'),
       right: painted(assets.mainGround, 'gate_right'),
@@ -323,11 +333,12 @@ export async function loadSpriteAssets(level: Level): Promise<SpriteAssets> {
     const shipExplosion = await loader.load(shipExplosionUrl, shipExplosionData);
     const electricExplosion = await loader.load(electricExplosionUrl, electricExplosionData);
     const terrainExplosion = await loader.load(terrainExplosionUrl, terrainExplosionData);
+    const packages = await loader.load(packagesUrl, packagesData);
     const combatWeapon = level.waves.some(wave => wave.kind === 'bomber')
       ? await loader.load(combatWeaponUrl, combatWeaponData) : null;
     return new SpriteAssets(level, core, {
       terrainProps, terrainCombat, mainFleet, mainGround, bossFleet, bossLightEnabled, antarcticTerrain,
-      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, combatWeapon,
+      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, combatWeapon, packages,
     });
   } catch (error) {
     return loader.fail(error);

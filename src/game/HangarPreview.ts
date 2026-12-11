@@ -2,6 +2,7 @@ import { Application, type Ticker } from 'pixi.js';
 import type { Skin } from '@/types/game-state';
 import type { PrimaryWeaponKind } from '@/types/weapon';
 import { loadHangarSpriteAssets, type HangarSpriteAssets } from '@/game/SpriteAssets';
+import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
 import { Ship } from '@/game/visuals';
 import { CORE_CONFIG } from '@/game/config/config';
 
@@ -34,8 +35,8 @@ export class HangarPreview {
     });
     this.initialized = true;
     if (this.disposed) { this.app.destroy(true, { children: true }); return; }
-    const assets = await loadHangarSpriteAssets();
-    if (this.disposed) { assets.destroy(); return; }
+    const assets = await retainAssetsUnlessDisposed(loadHangarSpriteAssets(), () => this.disposed);
+    if (!assets) return;
     this.assets = assets;
     const wing = assets.wingCannons[this.loadout.primaryWeapon];
     this.ship = new Ship(

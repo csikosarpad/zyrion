@@ -21,7 +21,9 @@
 - A projekt 9/10-es senior-readiness célja felé haladást a [fejlesztési terv](../docs/senior-readiness-roadmap.hu.md) alapján kövesd. A pontszám a projekt érettségét jelöli, nem egy fejlesztő személyes teljesítményét.
 - Viselkedésmódosítás előtt ellenőrizd a tényleges implementációt és adatokat. Oldd fel a kampányadatok, kód, projektirányelvek, README és státuszdokumentumok közötti ellentmondásokat; jóváhagyott játékmeneti értéket ne módosíts csendben.
 - A változó viselkedéshez adj célzott regressziós tesztet, a közvetlenül érintett magyar és angol dokumentációt pedig — ahol párhuzamos változat létezik — ugyanabban a változtatásban frissítsd. Sikertelen kötelező ellenőrzés mellett ne jelents teljes verifikációt.
-- Release-minőségű változtatásnál futtasd a buildet, a játékteszteket, a kampányvalidációt, a telepítési és a sprite-előkészítési teszteket; jelezd a ki nem futtatott ellenőrzéseket és az ismert korlátozásokat.
+- A `pnpm verify` egyetlen, fail-fast kapuként futtatja a buildet, a játékteszteket, a kampányvalidációt, a deploy- és sprite-előkészítési teszteket; ezt futtasd release-minőségű változtatásnál és a CI-ben is. A Python-függőségeket a `python -m pip install -r scripts/requirements.txt` paranccsal telepítsd.
+- A TypeScript build szigorú típusellenőrzést és nem használt változó/paraméter ellenőrzést tartalmaz. Jelenleg nincs külön lintelő vagy formázó eszköz; ne vezess be ilyet visszatérő, igazolt minőségi probléma nélkül.
+- Jelezd a ki nem futtatott ellenőrzéseket és az ismert korlátozásokat.
 - A nagy rendszereket viselkedést megőrző tesztekkel, fokozatosan refaktoráld. Kerüld a nagy átírásokat, a mérés nélküli teljesítményállításokat és a csendes fallbackeket.
 
 ## Pályák és előrehaladás

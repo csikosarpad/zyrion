@@ -22,10 +22,13 @@ Az eredeti [favicon.jpg](./plan/images/favicon.jpg) alapján készült többmér
 
 ## Indítás
 
-Node.js 22.18+ és pnpm 12.21.0 szükséges (a verziót a `packageManager` mező rögzíti).
+Node.js 22.18+, pnpm 12.21.0 és Python 3.12 szükséges (a pnpm-verziót a
+`packageManager` mező rögzíti). A sprite-előkészítő tesztekhez telepítsd a
+`scripts/requirements.txt` Python-függőségeit.
 
 ```sh
 pnpm install --frozen-lockfile
+python -m pip install -r scripts/requirements.txt
 pnpm run dev
 ```
 
@@ -35,9 +38,15 @@ A [pnpm-beállítások](./pnpm-workspace.yaml) kizárólag az esbuild szüksége
 telepítési scriptjének futtatását engedélyezik.
 
 ```sh
-pnpm run build
-pnpm test
+pnpm verify
 ```
+
+`pnpm verify` futtatja a buildet, játékteszteket, kampányvalidációt,
+deploy-teszteket és sprite-előkészítő teszteket; az első hibánál megáll.
+Ugyanezt a parancsot futtatja a pull request CI is. A szigorú TypeScript
+ellenőrzés és a célzott tesztek mellett jelenleg nincs külön lintelő vagy
+formázó eszköz: nem vezetünk be ilyen függőséget önmagáért, visszatérő
+stílusprobléma esetén újraértékeljük.
 
 A [vite.config.mjs](./vite.config.mjs) külön cache-elhető JavaScript-csomagba
 helyezi a React/React DOM/Zustand és a Howler függőségeket. A Pixi renderelők
@@ -75,7 +84,7 @@ A deploy-tesztek mockolt FTP-klienssel futnak, nem kapcsolódnak az éles szerve
 
 ```sh
 pnpm run build
-node --test scripts/deploy-ftp.test.mjs
+pnpm run test:deploy
 ```
 
 ## Játékmenet

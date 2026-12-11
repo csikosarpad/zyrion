@@ -11,6 +11,7 @@ import { SpectralWaves } from '@/game/SpectralWaves';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { GameHud } from '@/game/GameHud';
 import { loadSpriteAssets, type PaintedSprite, type SpriteAssets } from '@/game/SpriteAssets';
+import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
 import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerDefenseFor, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, applyDefenseDamage, applyPickup, isPickupUseful, BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, bossCombatPhase, bossHoverOffset, circleContactFraction, clamp, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, PLAYER_POINTER_SPEED, PLAYER_SPEED, segmentCircleEntry, segmentHitsCircle, SPECTRAL_COOLDOWN, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
@@ -133,8 +134,8 @@ export class Game {
     });
     this.initialized = true;
     if (this.disposed) { this.app.destroy(true, { children: true }); return; }
-    const sprites = await loadSpriteAssets(this.level);
-    if (this.disposed) { sprites.destroy(); return; }
+    const sprites = await retainAssetsUnlessDisposed(loadSpriteAssets(this.level), () => this.disposed);
+    if (!sprites) return;
     this.sprites = sprites;
     this.host.appendChild(this.app.canvas);
     this.app.canvas.tabIndex = 0;

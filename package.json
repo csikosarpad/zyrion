@@ -9,7 +9,10 @@
     "build": "tsc --noEmit -p tsconfig.app.json && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
     "test": "tsx --tsconfig tsconfig.app.json --test src/game/rules.test.ts",
+    "test:deploy": "node --test scripts/deploy-ftp.test.mjs",
+    "test:sprites": "python -m unittest discover -s scripts -p \"test_prepare_sprites.py\"",
     "validate:levels": "tsx --tsconfig tsconfig.app.json scripts/validate-levels.mjs",
+    "verify": "pnpm run build && pnpm test && pnpm run validate:levels && pnpm run test:deploy && pnpm run test:sprites",
     "deploy:ftp": "pnpm run build && node scripts/deploy-ftp.mjs",
     "deploy:ftp:only": "node scripts/deploy-ftp.mjs",
     "deploy:ftp:levels": "pnpm run validate:levels && node scripts/deploy-ftp.mjs --levels-only --update-levels"

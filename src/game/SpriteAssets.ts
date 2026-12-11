@@ -40,6 +40,7 @@ import type {
 } from '@/types/game-state';
 import type { PrimaryWeaponKind } from '@/types/weapon';
 import type { EnemyFleet, EnemyKind } from '@/types/enemy';
+import { SharedSheetOwner } from '@/game/AssetLifecycle';
 
 export interface TerrainProp { body: Texture; light: Texture }
 export interface PaintedSprite { body: Texture; mask: Texture }
@@ -114,19 +115,7 @@ function required<T>(value: T | null | undefined, name: string): T {
   return value;
 }
 
-class SheetOwner {
-  private disposed = false;
-
-  constructor(protected readonly sheets: Spritesheet[]) {}
-
-  destroy(): void {
-    if (this.disposed) return;
-    this.disposed = true;
-    for (const sheet of new Set(this.sheets)) sheet.destroy(false);
-  }
-}
-
-export class HangarSpriteAssets extends SheetOwner {
+export class HangarSpriteAssets extends SharedSheetOwner<Spritesheet> {
   readonly player: Texture;
   readonly paint: Texture;
   readonly noseCannons: Record<PrimaryWeaponKind, Texture>;
@@ -141,7 +130,7 @@ export class HangarSpriteAssets extends SheetOwner {
   }
 }
 
-export class SpriteAssets extends SheetOwner {
+export class SpriteAssets extends SharedSheetOwner<Spritesheet> {
   readonly player: Texture;
   readonly paint: Texture;
   readonly noseCannons: Record<PrimaryWeaponKind, Texture>;

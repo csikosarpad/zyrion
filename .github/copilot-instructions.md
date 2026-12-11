@@ -21,7 +21,9 @@
 - Track the project's progress toward a 9/10 senior-readiness target in [the roadmap](../docs/senior-readiness-roadmap.hu.md). Treat the score as project maturity, not an individual performance rating.
 - Before behavior changes, verify the current implementation and data. Resolve contradictions between campaign data, code, project instructions, README and status docs; do not silently change approved gameplay values.
 - Add focused regression tests for changed behavior and update directly related HU/EN documentation in the same change where parallel language versions exist. Never report a task as fully verified while a required check is failing.
-- For release-quality changes, run the build, game tests, campaign validation, deployment tests and sprite-preparation tests; report any checks not run and known limitations.
+- `pnpm verify` is the single fail-fast gate for the build, game tests, campaign validation, deployment tests and sprite-preparation tests; use it for release-quality changes and in CI. Install Python dependencies with `python -m pip install -r scripts/requirements.txt`.
+- The TypeScript build enables strict checking and unused-local/parameter checks. There is currently no separate linter or formatter; do not add one without a recurring, demonstrated quality issue.
+- Report checks not run and known limitations.
 - Refactor large systems incrementally behind behavior-preserving tests. Avoid broad rewrites, unmeasured performance claims and silent fallbacks.
 
 ## Level Progression

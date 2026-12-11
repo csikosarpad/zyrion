@@ -4,6 +4,7 @@ import { Container, Sprite, Texture } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
+import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
 import type { Progress } from '@/types/game-state';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
@@ -17,6 +18,34 @@ import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validate
 levels.push(...validateLevelCatalog(levelData));
 
 const progress: Progress = { credits: 400, experience: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+
+test('shared sprite-sheet ownership releases views once without destroying cached sources', () => {
+  const destructions: boolean[] = [];
+  const sheet = { destroy: (destroySource?: boolean) => { destructions.push(destroySource ?? true); } };
+  const owner = new SharedSheetOwner([sheet, sheet]);
+  owner.destroy();
+  owner.destroy();
+  assert.deepEqual(destructions, [false]);
+});
+
+test('late sprite loads are destroyed after their owning screen is disposed', async () => {
+  let resolve!: (assets: { destroy(): void }) => void;
+  let destructions = 0;
+  let disposed = false;
+  const pending = new Promise<{ destroy(): void }>(done => { resolve = done; });
+  const adoption = retainAssetsUnlessDisposed(pending, () => disposed);
+  disposed = true;
+  resolve({ destroy: () => { destructions++; } });
+  assert.equal(await adoption, null);
+  assert.equal(destructions, 1);
+});
+
+test('sprite loads remain available to their active screen', async () => {
+  let destructions = 0;
+  const assets = { destroy: () => { destructions++; } };
+  assert.equal(await retainAssetsUnlessDisposed(Promise.resolve(assets), () => false), assets);
+  assert.equal(destructions, 0);
+});
 
 test('touch input keeps movement when a different finger lifts and reset clears queued actions', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -47,6 +76,29 @@ test('touch input keeps movement when a different finger lifts and reset clears 
     assert.equal(input.pausePressed, false);
   } finally {
     input.destroy();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
+test('destroyed input does not accept events after a run is interrupted', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const target = new EventTarget();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: target });
+  const canvas = Object.assign(new EventTarget(), {
+    focus: () => {},
+    setPointerCapture: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 720, height: 1280 }),
+  }) as HTMLCanvasElement;
+  const input = new Input(canvas);
+  try {
+    input.destroy();
+    canvas.dispatchEvent(Object.assign(new Event('pointerdown'), {
+      pointerId: 1, clientX: 120, clientY: 400,
+    }));
+    assert.equal(input.pointer, null);
+    assert.equal(input.keys.size, 0);
+  } finally {
     if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
     else Reflect.deleteProperty(globalThis, 'window');
   }
@@ -661,8 +713,19 @@ test('pool reuses released objects instead of allocating replacements', () => {
   assert.ok(first);
   assert.ok(second);
   assert.notEqual(first, second);
-  first.active = false;
-  assert.equal(pool.acquire(), first);
+  const originalWarn = console.warn;
+  const warnings: unknown[][] = [];
+  console.warn = (...args: unknown[]) => { warnings.push(args); };
+  try {
+    assert.equal(pool.acquire(), undefined);
+    assert.equal(pool.exhausted, 1);
+    assert.equal(warnings.length, 1);
+    assert.deepEqual(warnings[0]?.[1], { capacity: 2, count: 1 });
+    first.active = false;
+    assert.equal(pool.acquire(), first);
+  } finally {
+    console.warn = originalWarn;
+  }
 });
 
 test('turret heads take the shortest turn across the angle boundary without overshooting', () => {
@@ -888,6 +951,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     console.error = (...args: unknown[]) => { errors.push(args); };
     try {
       const invalid = [
+        { credits: -1 }, { unlockedLevel: 0 }, { skins: [] },
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
         { ownedWeapons: ['kinetic', 'energyWave'] },

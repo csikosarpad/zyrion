@@ -80,24 +80,33 @@ a kampányvalidáció és a tesztek hibamentesek.
 
 ### P1 — Megbízható minőségi kapuk
 
-- [ ] Hozz létre pull requestenként futó CI-folyamatot. Legalább a buildet,
-  `pnpm test`-et, kampányvalidációt, deploy-teszteket és sprite-előkészítő
-  teszteket futtassa.
-- [ ] Készíts egy dokumentált, reprodukálható helyi ellenőrző parancsot
-  (például `pnpm verify`), amely a release-hez szükséges ellenőrzéseket egyben
-  futtatja, és az első hibánál nem jelezhet hamis sikert.
-- [ ] Válassz és rögzíts lintelési/formázási szabályt, ha az indokoltnak bizonyul.
-  Ne vezess be eszközt csak a pontszám kedvéért; a CI-ben ugyanaz a parancs
-  fusson, mint helyben.
-- [ ] Bővítsd a teszteket a magas kockázatú útvonalakon: mentésmigráció és
-  sérült mentés, kampány betöltési hiba, pályateljesítés/újrajátszás,
-  poolkapacitás, asset-életciklus, játék megszakítása és nyelvváltás.
-- [ ] A tesztek a megfigyelhető viselkedést és határértékeket ellenőrizzék,
-  ne csak belső implementációs részleteket.
+- [x] Pull requestenként futó CI-folyamat készült a
+  [quality-gates workflow-ban](../.github/workflows/quality-gates.yml).
+  Node.js 22.18.0 és pnpm 12.21.0 mellett a buildet, `pnpm test`-et,
+  kampányvalidációt, deploy-teszteket és sprite-előkészítő teszteket futtatja.
+- [x] Dokumentált, reprodukálható `pnpm verify` parancs futtatja ugyanezeket a
+  kapukat sorrendben, az első hibánál leállva. A CI ezt az egy parancsot hívja.
+- [x] Lintelő/formázó eszköz most nem indokolt: a build szigorú TypeScript-,
+  nem használt változó- és paraméterellenőrzést végez, a célzott tesztek pedig
+  lefedik a viselkedést. Külön függőséget visszatérő, igazolt stílusprobléma
+  nélkül nem vezetünk be; ezt a döntést a README és a Copilot-utasítások rögzítik.
+- [x] Magas kockázatú tesztek fedik a régi/hibás mentés migrációját és
+  megőrzését, a kampány betöltési hibáit, pályateljesítést/újrajátszást,
+  poolkimerülést és diagnosztikáját, az `Input.destroy()` utáni inputot, valamint a
+  nyelvváltást.
+- [x] Teszteld az aszinkron asset-betöltés megszakítását, a futam- és hangár
+  asset-életciklusát, valamint a megosztott PixiJS-források biztonságos
+  megőrzését. A `SharedSheetOwner` idempotens `destroy(false)` viselkedését és
+  a képernyő megszűnése után beérkező assetek felszabadítását célzott teszt fedi.
+- [x] A meglévő és új tesztek megfigyelhető eredményeket és határokat
+  ellenőriznek, például a kampány atomikus cseréjét és a pool kimerülésének
+  diagnosztikáját.
+- [ ] A GitHub repository szabályaiban tedd kötelezővé a `verify` státuszt.
+  Ezt a workflow-fájl nem tudja engedélyezni; repository-admin beállítás kell.
 
-**Elfogadás:** a CI tiszta checkouton zöld; egy sikertelen kötelező lépés
-megakadályozza a merge-et vagy release-t; a fejlesztői útmutató ugyanazt a
-parancssort írja le.
+**Elfogadás:** a helyi `pnpm verify` ellenőrzés sikeres. A PR workflow a
+repositoryban szerepel, de merge-blokkoló hatása csak a `verify` státusz
+branch protectionben történő kötelezővé tétele után igazolható.
 
 ### P2 — Moduláris, tesztelhető játékmotor
 

@@ -56,7 +56,7 @@ export class ProjectileSystem {
         active: false, kind: 'playerPlasma', sprite, glow, hostile: false, damage: 0,
         vx: 0, vy: 0, previousX: 0, previousY: 0,
       };
-    });
+    }, 'projectiles');
   }
 
   fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number): void {

@@ -45,7 +45,7 @@ export class HostileBombSystem extends Container {
         velocityX: 0, velocityY: CORE_CONFIG.bomber.speed, damage: CORE_CONFIG.bomber.damage,
         sprite, indicator,
       };
-    });
+    }, 'hostileBombs');
   }
 
   launch(x: number, y: number, damageMultiplier: number, player: PlayerTarget | null): void {
@@ -105,7 +105,7 @@ export class HostileBombSystem extends Container {
       bomb.active = false;
       bomb.sprite.visible = false;
       this.callbacks.explode(bomb.sprite.x, bomb.sprite.y);
-      if (distance <= CORE_CONFIG.bomber.detonationRadius) {
+      if (Math.hypot(player.x - bomb.sprite.x, player.y - bomb.sprite.y) <= CORE_CONFIG.bomber.detonationRadius) {
         this.callbacks.damagePlayer(bomb.damage);
         if (this.callbacks.shouldStop()) return;
       }

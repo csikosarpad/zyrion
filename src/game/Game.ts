@@ -1,9 +1,8 @@
-import { Application, Container, Graphics, Sprite, type Ticker } from 'pixi.js';
-import type { DefenseState, ExplosionKind, ExplosionState, Level, PickupKind, Progress, RunPhase, RunResult, Wave } from '@/types/game-state';
+import { Application, Container, Graphics, type Ticker } from 'pixi.js';
+import type { DefenseState, Level, PickupKind, Progress, RunPhase, RunResult, Wave } from '@/types/game-state';
 import type { HostileWeaponKind, PlayerSpecial, SecondaryWeapon, ShotSound, WaveOrientation, Weapon } from '@/types/weapon';
 import { Background } from '@/game/Background';
 import { Input } from '@/game/Input';
-import { Pool } from '@/game/Pool';
 import { HitGlow, Ship, projectileTextures, skinColors } from '@/game/visuals';
 import { EnergyGates } from '@/game/EnergyGates';
 import { SpectralWaves } from '@/game/SpectralWaves';
@@ -14,21 +13,22 @@ import { WaveScheduler } from '@/game/WaveScheduler';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
 import { EnemySpawner, type EnemyInstance } from '@/game/EnemySpawner';
 import { EnemyCombat } from '@/game/EnemyCombat';
+import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
 import { OutroPresentation } from '@/game/OutroPresentation';
-import { loadSpriteAssets, type PaintedSprite, type SpriteAssets } from '@/game/SpriteAssets';
+import { ExplosionSystem } from '@/game/ExplosionSystem';
+import { WreckSystem } from '@/game/WreckSystem';
+import { loadSpriteAssets, type SpriteAssets } from '@/game/SpriteAssets';
 import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
-import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryWeaponForProgress, secondaryWeaponForProgress, clamp, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, TERRAIN_SCROLL_SPEED, WIDTH } from '@/game/rules';
+import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 
 type Foe = EnemyInstance;
-interface Explosion extends ExplosionState { sprite: Sprite }
-interface Wreck { active: boolean; sprite: Sprite; paint: Sprite }
 interface GameCallbacks {
   reward: (credits: number) => void;
   finish: (result: RunResult) => void;
@@ -57,11 +57,12 @@ export class Game {
   private playerHitGlow: HitGlow | null = null;
   private projectileSystem: ProjectileSystem | null = null;
   private enemySpawner: EnemySpawner | null = null;
-  private get enemies(): Pool<Foe> | null { return this.enemySpawner?.pool ?? null; }
-  private explosions: Pool<Explosion> | null = null;
-  private wrecks: Pool<Wreck> | null = null;
+  private get enemies(): readonly Foe[] | null { return this.enemySpawner?.items ?? null; }
+  private explosions: ExplosionSystem | null = null;
+  private wrecks: WreckSystem | null = null;
   private pickups: PickupSystem | null = null;
   private enemyCombat: EnemyCombat;
+  private enemyFire: EnemyFire;
   private enemySimulation: EnemySimulation;
   private specialHitSystem: SpecialHitSystem;
   private playerSimulation: PlayerSimulation;
@@ -93,7 +94,7 @@ export class Game {
       : CORE_CONFIG.enemies.spawn.normalMargin;
     for (let i = 0; i < wave.count; i++) this.spawn(wave.kind,
       margin + i * (WIDTH - margin * 2) / Math.max(1, wave.count - 1),
-      CORE_CONFIG.enemies.spawn.y - (i % 2) * CORE_CONFIG.enemies.spawn.rowOffset);
+      enemySpawnY(i));
   };
   private pickupNotice: PickupKind | null = null;
   private pickupNoticeTimer = 0;
@@ -117,13 +118,17 @@ export class Game {
     this.weapon = primaryWeaponForProgress(progress);
     this.secondary = secondaryWeaponForProgress(progress);
     this.weaponPower = loadoutDps(this.progress).total;
+    this.enemyFire = new EnemyFire({
+      projectile: (x, y, vx, vy, kind, damage) => this.projectileSystem?.fire(x, y, vx, vy, kind, damage),
+      shot: sound => this.callbacks.shot?.(sound),
+    });
     this.enemyCombat = new EnemyCombat({
       turretDestroyed: enemy => {
         if (this.sprites) {
-          this.leaveWreck(enemy.sprite.x, enemy.sprite.y, this.sprites.wrecks.cannon, 76, 85, enemy.head.rotation);
+          this.wrecks?.spawn(enemy.sprite.x, enemy.sprite.y, this.sprites.wrecks.cannon, 76, 85, enemy.head.rotation);
         }
       },
-      explode: enemy => this.explode(enemy.sprite.x, enemy.sprite.y, 1,
+      explode: enemy => this.explosions?.spawn(enemy.sprite.x, enemy.sprite.y, 1,
         enemy.kind === 'turret' ? 'terrain' : 'ship', enemy.kind === 'turret'),
       reward: credits => this.awardCredits(credits),
       bossDestroyed: enemy => this.beginOutro(enemy.sprite.x, enemy.sprite.y, true),
@@ -167,25 +172,15 @@ export class Game {
     this.groundLayer.addChild(this.wreckLayer);
     const wreckCapacity = this.level.gates.length * 2
       + this.level.waves.reduce((total, wave) => total + (wave.kind === 'turret' ? wave.count : 0), 0);
-    this.wrecks = new Pool(wreckCapacity, () => {
-      const sprite = new Sprite(sprites.wrecks.cannon.body);
-      const paint = new Sprite(sprites.wrecks.cannon.mask);
-      for (const visual of [sprite, paint]) {
-        visual.anchor.set(0.5);
-        visual.visible = false;
-      }
-      paint.tint = this.level.accent;
-      this.wreckLayer.addChild(sprite, paint);
-      return { active: false, sprite, paint };
-    });
+    this.wrecks = new WreckSystem(wreckCapacity, sprites.wrecks.cannon, this.level.accent, this.wreckLayer);
     this.gates = new EnergyGates(sprites, this.level.gates, loadoutHealthMultiplier(this.progress), this.level.accent, (x, y, disabled, side) => {
-      this.leaveWreck(x, y, side === 'left' ? sprites.wrecks.gateLeft : sprites.wrecks.gateRight, 64, 105);
-      this.explode(x, y, 1, 'electric', true);
+      this.wrecks?.spawn(x, y, side === 'left' ? sprites.wrecks.gateLeft : sprites.wrecks.gateRight, 64, 105);
+      this.explosions?.spawn(x, y, 1, 'electric', true);
       if (disabled) this.awardCredits(GATE_REWARD);
     }, this.callbacks.gate);
     this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet);
     this.playerSpecials = new PlayerSpecials(this.app.renderer,
-      MAX_ENEMY_POOL_SIZE + this.level.gates.length * 2, this.progress.weaponTiers.energyWave);
+      ENEMY_TARGET_CAPACITY + this.level.gates.length * 2, this.progress.weaponTiers.energyWave);
     this.hud = new GameHud(this.host, skinColors[this.progress.skin], {
       bomb: () => {
         if (this.input) this.input.bombPressed = true;
@@ -226,7 +221,7 @@ export class Game {
     if (sprites.bomberBomb) {
       this.hostileBombs = new HostileBombSystem(sprites.bomberBomb, {
         damagePlayer: damage => this.damagePlayer(damage),
-        explode: (x, y) => this.explode(x, y, 0.65, 'terrain', true),
+        explode: (x, y) => this.explosions?.spawn(x, y, 0.65, 'terrain', true),
         shot: () => this.callbacks.shot?.('bossCannon'),
         shouldStop: () => this.isEnded() || this.isOutro(),
       });
@@ -253,15 +248,7 @@ export class Game {
       getPlayer: () => this.ship,
       orientTurret: (enemy, dt, player) => this.enemySimulation.updateTurret(enemy, dt, player),
     });
-    const firstExplosionFrame = sprites.explosions.ship?.[0];
-    if (!firstExplosionFrame) throw new Error('Missing ship explosion sprite.');
-    this.explosions = new Pool(CORE_CONFIG.pools.explosions, () => {
-      const sprite = new Sprite(firstExplosionFrame);
-      sprite.anchor.set(0.5);
-      sprite.visible = false;
-      this.effectLayer.addChild(sprite);
-      return { active: false, age: 0, size: 1, kind: 'ship', ground: false, sprite };
-    });
+    this.explosions = new ExplosionSystem(sprites.explosions, this.effectLayer);
     this.danger.alpha = 0;
     this.danger.visible = false;
     this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.shipLightLayer, pickupSystem,
@@ -285,7 +272,7 @@ export class Game {
     this.outroPresentation = new OutroPresentation({
       world: this.world, effectLayer: this.effectLayer, stage: this.app.stage, ship,
       playerHitGlow, input, hud, gates, spectralWaves, playerSpecials, pickups,
-      enemies: enemies.items, projectiles, hostileBombs: this.hostileBombs,
+      enemies, projectiles, hostileBombs: this.hostileBombs,
       callbacks: {
         hideDanger: () => {
           this.danger.visible = false;
@@ -296,8 +283,8 @@ export class Game {
           this.pickupNotice = null;
           this.pickupNoticeTimer = 0;
         },
-        explode: (x, y, size) => this.explode(x, y, size),
-        updateExplosions: dt => this.updateExplosions(dt),
+        explode: (x, y, size) => this.explosions?.spawn(x, y, size),
+        updateExplosions: dt => this.explosions?.update(dt),
         complete: won => this.end(won),
       },
     });
@@ -360,7 +347,7 @@ export class Game {
     this.updatePickupNotice(dt);
     this.lifecycle.advance(dt / CORE_CONFIG.timing.framesPerSecond);
     this.background.update(dt);
-    this.updateWrecks(dt);
+    this.wrecks?.update(dt);
     if (this.phase === 'outro') {
       this.updateOutro(dt);
       return;
@@ -411,7 +398,7 @@ export class Game {
       this.spawn('boss', WIDTH / 2, -100);
       this.callbacks.phase?.('boss');
     }
-    this.enemySimulation.update(this.enemies.items, dt, this.elapsed, this.ship, previousX, previousY);
+    this.enemySimulation.update(this.enemies, dt, this.elapsed, this.ship, previousX, previousY);
     this.hostileBombs?.update(dt, this.ship);
     if (this.isEnded() || this.isOutro()) return;
     this.playerSpecials?.update(dt, this.resolveSpecialHits);
@@ -419,13 +406,13 @@ export class Game {
     const waveDamage = this.spectralWaves?.update(dt, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (waveDamage > 0) this.damagePlayer(waveDamage, true);
     if (this.isEnded() || this.isOutro()) return;
-    this.projectileSystem.update(dt, this.enemies.items, this.ship);
+    this.projectileSystem.update(dt, this.enemies, this.ship);
     if (this.isEnded() || this.isOutro()) return;
     const gateDamage = this.gates?.contactDamage(previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (gateDamage > 0) this.damagePlayer(gateDamage, true);
     if (this.isEnded() || this.isOutro()) return;
     this.updateDanger(dt);
-    this.updateExplosions(dt);
+    this.explosions.update(dt);
     this.hudCooldown -= dt;
     if (this.hudCooldown <= 0) {
       this.updateHud();
@@ -456,67 +443,6 @@ export class Game {
     this.danger.alpha = CORE_CONFIG.visuals.dangerMaximumAlpha / 2 * (1 - Math.cos(this.dangerPhase));
   }
 
-  private updateExplosions(dt: number): void {
-    if (!this.explosions || !this.sprites) return;
-    for (const explosion of this.explosions.items) {
-      if (!explosion.active) continue;
-      explosion.age += dt;
-      const frames = this.sprites.explosions[explosion.kind];
-      if (!frames) throw new Error(`Explosion sprite was not loaded: ${explosion.kind}`);
-      const texture = frames[Math.floor(explosion.age / EXPLOSION_FRAME_TIME)];
-      if (!texture) { explosion.active = false; explosion.sprite.visible = false; continue; }
-      explosion.sprite.texture = texture;
-      const fade = clamp((frames.length * EXPLOSION_FRAME_TIME - explosion.age)
-        / ((frames.length - 4) * EXPLOSION_FRAME_TIME), 0, 1);
-      explosion.sprite.alpha = fade * fade;
-      if (explosion.ground) explosion.sprite.y += TERRAIN_SCROLL_SPEED * dt;
-    }
-  }
-
-  private updateWrecks(dt: number): void {
-    for (const wreck of this.wrecks?.items ?? []) {
-      if (!wreck.active) continue;
-      wreck.sprite.y += TERRAIN_SCROLL_SPEED * dt;
-      wreck.paint.y = wreck.sprite.y;
-      if (wreck.sprite.y > HEIGHT + Math.max(wreck.sprite.width, wreck.sprite.height) / 2) {
-        wreck.active = false;
-        wreck.sprite.visible = false;
-        wreck.paint.visible = false;
-      }
-    }
-  }
-
-  private leaveWreck(x: number, y: number, appearance: PaintedSprite, width: number, height: number, rotation = 0): void {
-    const wreck = this.wrecks?.acquire();
-    if (!wreck) return;
-    wreck.sprite.texture = appearance.body;
-    wreck.paint.texture = appearance.mask;
-    wreck.sprite.position.set(x, y);
-    wreck.sprite.scale.set(Math.min(width / appearance.body.orig.width, height / appearance.body.orig.height));
-    wreck.sprite.rotation = rotation;
-    wreck.sprite.visible = true;
-    wreck.paint.position.copyFrom(wreck.sprite.position);
-    wreck.paint.scale.copyFrom(wreck.sprite.scale);
-    wreck.paint.rotation = rotation;
-    wreck.paint.visible = true;
-  }
-
-  private explode(x: number, y: number, size = 1, kind: ExplosionKind = 'ship', ground = false): void {
-    const explosion = this.explosions?.acquire();
-    if (!explosion) return;
-    explosion.age = 0;
-    explosion.size = size;
-    explosion.kind = kind;
-    explosion.ground = ground;
-    const texture = this.sprites?.explosions[kind]?.[0];
-    if (!texture) throw new Error('Missing explosion sprite.');
-    explosion.sprite.texture = texture;
-    explosion.sprite.position.set(x, y);
-    explosion.sprite.scale.set(size * 0.5);
-    explosion.sprite.alpha = 1;
-    explosion.sprite.visible = true;
-  }
-
   private beginOutro(x: number, y: number, won: boolean): void {
     if (!this.lifecycle.beginOutro(won)) return;
     const presentation = this.outroPresentation;
@@ -535,7 +461,7 @@ export class Game {
   }
 
   private updateHud(): void {
-    const boss = this.enemies?.items.find(enemy => enemy.active && enemy.kind === 'boss');
+    const boss = this.enemies?.find(enemy => enemy.active && enemy.kind === 'boss');
     this.hud?.update({
       score: this.score, levelName: this.level.name, weaponTier: this.progress.weaponTiers[this.progress.primaryWeapon],
       weaponPower: this.weaponPower,
@@ -552,25 +478,11 @@ export class Game {
 
   private fireEnemyWeapon(enemy: EnemyActor, kind: HostileWeaponKind): void {
     if (!this.ship || !this.sprites) return;
-    const weapon = hostileWeaponFor(kind);
-    const turret = enemy.kind === 'turret';
-    const angle = turret ? Math.PI - enemy.head.rotation : Math.atan2(this.ship.x - enemy.sprite.x, this.ship.y - enemy.sprite.y);
-    const muzzle = (enemy.head.texture.orig.height / 2 - (enemy.head.texture.trim?.y ?? 0))
-      * enemy.head.scale.y;
-    const x = enemy.sprite.x + (turret ? Math.sin(enemy.head.rotation) * muzzle : 0);
-    const y = enemy.sprite.y + (turret ? -Math.cos(enemy.head.rotation) * muzzle : weapon.pattern === 'radial' ? 0 : 35);
-    for (let i = 0; i < weapon.shots; i++) {
-      const a = hostileShotAngle(weapon, angle, enemy.age, i);
-      const barrel = kind === 'doubleFlak' ? (i - 0.5) * 18 : 0;
-      this.projectileSystem?.fire(x + Math.cos(angle) * barrel, y - Math.sin(angle) * barrel,
-        Math.sin(a) * weapon.speed, Math.cos(a) * weapon.speed, weapon.projectile,
-        Math.round(weapon.damage * enemy.damageMultiplier));
-    }
-    this.callbacks.shot?.(weapon.sound);
+    this.enemyFire.fire(enemy, kind, this.ship);
   }
 
   private resolveSpecialHits = (effect: PlayerSpecial): void =>
-    this.specialHitSystem.resolve(effect, this.enemies?.items ?? null);
+    this.specialHitSystem.resolve(effect, this.enemies);
 
   private awardCredits(credits: number): void {
     this.score += credits * 10;

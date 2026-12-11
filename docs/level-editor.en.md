@@ -111,6 +111,13 @@ the permitted 144–194 range.
   [SpriteAssets loader](../src/game/SpriteAssets.ts), types and atlases.
 - Import accepts only syntactically valid JSON that also passes campaign
   validation.
+- Overlapping waves must fit the normal enemy pool. Validation conservatively
+  assumes enemies are never destroyed, using role speeds, staggered spawn rows
+  and a timing margin. This can reject otherwise playable levels that rely on
+  quick kills; previously accepted custom campaigns must be revalidated. The
+  boss has a reserved slot. Keep the frontend and PHP save API rules in sync.
+  Run the PHP–TypeScript parity test with `pnpm run test:php` separately with PHP CLI on `PATH`; it is not part of
+  `pnpm verify`.
 - The editor does not offer the `variant` field. Its type and validation remain
   for compatibility, but gameplay does not use it to select artwork; variant
   art and runtime support may be added later.

@@ -91,6 +91,7 @@ const hu = {
   editorIssueEventTimeRange: 'Az idő legyen kisebb a szakasz hosszánál ({duration} mp).',
   editorIssueEventOrder: 'Az időpontoknak növekvő sorrendben kell állniuk.',
   editorIssueWaveCount: 'Egész darabszám kell {min} és {max} között.',
+  editorIssueWaveCapacity: 'Az átfedő hullámok túlléphetik a(z) {max} aktív ellenfelet; ritkítsd a hullámokat.',
   editorIssueWaveKind: 'Ismeretlen hullámtípus.',
   editorIssueWaveVariant: 'A változat csak a hozzá illő reactor flotta- és ellenségtípusnál használható.',
   editorIssueGateMode: 'A kapu módja constant vagy periodic legyen.',

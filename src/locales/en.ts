@@ -93,6 +93,7 @@ const en: Translations = {
   editorIssueEventTimeRange: 'Event time must be less than the stage duration ({duration} sec).',
   editorIssueEventOrder: 'Event times must be in ascending order.',
   editorIssueWaveCount: 'Enter a whole-number count from {min} to {max}.',
+  editorIssueWaveCapacity: 'Overlapping waves may exceed {max} active enemies; space the waves further apart.',
   editorIssueWaveKind: 'Unknown wave kind.',
   editorIssueWaveVariant: 'The variant must match a supported reactor fleet and enemy role.',
   editorIssueGateMode: 'Gate mode must be constant or periodic.',

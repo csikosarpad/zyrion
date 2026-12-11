@@ -11,6 +11,8 @@ export const HEIGHT = CORE_CONFIG.viewport.height;
 export const MAX_UPGRADE = CORE_CONFIG.upgrades.defenseLimit;
 export const MAX_WEAPON_UPGRADE = CORE_CONFIG.upgrades.weaponLimit;
 export const MAX_ENEMY_POOL_SIZE = CORE_CONFIG.pools.enemies;
+export const ENEMY_TARGET_CAPACITY = MAX_ENEMY_POOL_SIZE + 1;
+export const ENEMY_ESCAPE_Y = HEIGHT + 80;
 export const TERRAIN_SCROLL_SPEED = CORE_CONFIG.terrain.scrollSpeed;
 export const PLAYER_SPEED = CORE_CONFIG.player.keyboardSpeed;
 export const PLAYER_POINTER_SPEED = CORE_CONFIG.player.pointerSpeed;
@@ -26,6 +28,10 @@ export const SPECTRAL_COOLDOWN = CORE_CONFIG.boss.spectral.cooldown;
 export const SPECTRAL_SPEED = CORE_CONFIG.boss.spectral.speed;
 export const SPECTRAL_DAMAGE = CORE_CONFIG.boss.spectral.damage;
 export const SPECTRAL_HALF_WIDTH = CORE_CONFIG.boss.spectral.halfWidth;
+
+export function enemySpawnY(index: number): number {
+  return CORE_CONFIG.enemies.spawn.y - (index % 2) * CORE_CONFIG.enemies.spawn.rowOffset;
+}
 
 const enemyProfiles: Record<EnemyKind, EnemyProfile> = CORE_CONFIG.enemies.profiles;
 const spectralPatterns: Record<EnemyFleet, readonly SpectralPattern[]> = CORE_CONFIG.boss.spectral.patterns;

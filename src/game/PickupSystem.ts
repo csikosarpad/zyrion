@@ -33,7 +33,7 @@ export class PickupSystem extends Container {
       sprite.visible = false;
       this.addChild(sprite);
       return { active: false, kind: 'energy', sprite };
-    });
+    }, 'pickups');
   }
 
   update(

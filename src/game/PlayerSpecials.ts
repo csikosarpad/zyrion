@@ -1,7 +1,7 @@
 import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from 'pixi.js';
 import type { PlayerSpecial, SecondaryWeaponKind, WaveOrientation } from '@/types/weapon';
 import { Pool } from '@/game/Pool';
-import { MAX_ENEMY_POOL_SIZE, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
+import { ENEMY_TARGET_CAPACITY, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 
 interface SpecialVisual extends PlayerSpecial {
@@ -15,7 +15,7 @@ export class PlayerSpecials extends Container {
   private pool: Pool<SpecialVisual>;
   private textures: [Texture, Texture, Texture];
 
-  constructor(renderer: Renderer, targetCapacity: number = MAX_ENEMY_POOL_SIZE, waveTier = 0) {
+  constructor(renderer: Renderer, targetCapacity: number = ENEMY_TARGET_CAPACITY, waveTier = 0) {
     super();
     // Higher energy-wave tiers render a stronger, deeper blue arc.
     const intensity = Math.min(1, waveTier / CORE_CONFIG.upgrades.weaponLimit);
@@ -56,7 +56,7 @@ export class PlayerSpecials extends Container {
       return { active: false, kind: 'energyWave', orientation: 'side', age: 0, x: 0, y: 0,
         previousDistance: startRadius, distance: startRadius, hits: new Array<number>(targetCapacity).fill(0),
         body, left, right, blast: explosion };
-    });
+    }, 'playerSpecials');
   }
 
   launch(kind: SecondaryWeaponKind, x: number, y: number, orientation: WaveOrientation = 'side'): void {

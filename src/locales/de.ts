@@ -93,6 +93,7 @@ const de: Translations = {
   editorIssueEventTimeRange: 'Die Ereigniszeit muss kürzer als der Abschnitt sein ({duration} Sek.).',
   editorIssueEventOrder: 'Die Ereigniszeiten müssen aufsteigend sortiert sein.',
   editorIssueWaveCount: 'Gib eine ganze Anzahl von {min} bis {max} ein.',
+  editorIssueWaveCapacity: 'Überlappende Wellen können {max} aktive Gegner überschreiten; vergrößere die Abstände.',
   editorIssueWaveKind: 'Unbekannter Wellentyp.',
   editorIssueWaveVariant: 'Die Variante muss zu einer unterstützten Reactor-Flotte und Gegnerrolle passen.',
   editorIssueGateMode: 'Der Schleusenmodus muss constant oder periodic sein.',

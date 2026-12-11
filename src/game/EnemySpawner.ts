@@ -34,12 +34,14 @@ interface EnemySpawnerOptions {
 }
 
 export class EnemySpawner {
-  readonly pool: Pool<EnemyInstance>;
+  readonly items: readonly EnemyInstance[];
+  private readonly pool: Pool<EnemyInstance>;
+  private readonly bossPool: Pool<EnemyInstance>;
   private spawnSequence = 0;
 
   constructor(private readonly options: EnemySpawnerOptions) {
     const fleet = options.sprites.fleet;
-    this.pool = new Pool(MAX_ENEMY_POOL_SIZE, () => {
+    const createEnemy = (): EnemyInstance => {
       const sprite = new Sprite(fleet.scout);
       sprite.anchor.set(0.5);
       sprite.rotation = Math.PI;
@@ -70,11 +72,14 @@ export class EnemySpawner {
         cooldown: 0, secondaryCooldown: 0, assaultCooldown: 0, spectrumCooldown: 0,
         damageMultiplier: 1, cooldownMultiplier: 1,
       };
-    });
+    };
+    this.pool = new Pool(MAX_ENEMY_POOL_SIZE, createEnemy, 'enemies');
+    this.bossPool = new Pool(1, createEnemy, 'boss');
+    this.items = [...this.pool.items, ...this.bossPool.items];
   }
 
   spawn(kind: EnemyKind, x: number, y: number, elapsed: number): EnemyInstance | undefined {
-    const foe = this.pool.acquire();
+    const foe = (kind === 'boss' ? this.bossPool : this.pool).acquire();
     if (!foe) return undefined;
     const { level, progress, sprites } = this.options;
     const turret = kind === 'turret';

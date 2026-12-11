@@ -143,7 +143,13 @@ branch protectionben történő kötelezővé tétele után igazolható.
   callbackeket biztosítja. Tizenegyedik lépésként az `OutroPresentation`
   végzi a levezetés alatti takarítást, robbanásos látványt, kamerarázást,
   fade-et és futamlezárást; a `Game` csak az állapotot és a callbackeket köti
-  össze.
+  össze. Tizenkettedik lépésként az `ExplosionSystem` és a `WreckSystem`
+  kezeli a poolozott robbanásokat és roncsokat; a `Game` megtartja a
+  frissítési sorrend, a szünet és a levezetés koordinálását. A sprite-okat
+  továbbra is a Pixi-réteghierarchia, a közös atlasznézeteket az asset-tulajdonos
+  szabadítja fel. Tizenharmadik lépésként az `EnemyFire` végzi az ellenséges
+  fegyverek lövedék- és hangkibocsátásának számítását; az ütemezés és a
+  lövedékpool továbbra is a meglévő rendszerek felelőssége.
 - [ ] A kódmozgatás minden lépéséhez adj viselkedést védő tesztet, és ne
   változtasd meg észrevétlenül a delta-idő, ütközés, jutalom vagy szünet
   szemantikáját. **Az első két lépés regressziós tesztjei:** a hullámütemező időhatárai
@@ -167,7 +173,12 @@ branch protectionben történő kötelezővé tétele után igazolható.
   lépés teszteli az egyszeri spawnonkénti sebzést, az energiahullám
   lövedéktakarítását és a végzetes találat utáni leállítási sorrendet. A
   tizenegyedik lépés ellenőrzi a levezetéskori entity-takarítást, a loss
-  hajórejtését és a 180 delta-egységnél történő befejezést.
+  hajórejtését és a 180 delta-egységnél történő befejezést. A tizenkettedik
+  lépés teszteli a robbanás frame-váltását, elhalványulását, talajhoz kötött
+  mozgását és újrahasználatát, valamint a roncsrétegek szinkronját,
+  képernyőn kívüli eltávolítását és újrahasználatát. A tizenharmadik lépés
+  teszteli a toronycsövek pozícióját, a párhuzamos lövéseket, a célzott és
+  sugárirányú mintát, a skálázott sebzést és a hangok sorrendjét.
 - [ ] Tartsd a játékciklust Reacttől és tartós store-frissítésektől függetlenül;
   a React/store csak életciklust és jelentős állapotváltozást kezeljen.
 - [ ] Minden poolozott entitásnál legyen egyértelmű aktiválási, reset- és
@@ -175,15 +186,66 @@ branch protectionben történő kötelezővé tétele után igazolható.
   ticker, listener, hang vagy menet-tulajdonú texture.
 - [ ] Ha egy pool kifogyhat, legyen szándékos, tesztelt viselkedés és
   megfigyelhető diagnosztika; ne legyen csendes, részleges játékmenet.
+  **Részben javítva:** a boss külön előre létrehozott helyet kapott, ezért a
+  normál ellenségpool telítettsége nem akadályozza az érkezését. Regressziós
+  teszt védi a telített poolt, az újrahasználatot és a boss/kapu találati
+  indexeinek függetlenségét. A frontend és a PHP mentési API a felhasználó által
+  választott konzervatív hullámkapacitás-validációt alkalmazza: lelövés nélküli
+  képernyőelhagyással és időzítési ráhagyással számol. Korábban elfogadott
+  egyedi kampányt is elutasíthat. A többi pool kimerülésének kezelése továbbra
+  is vizsgálandó. A poolkimerülés naplója azonosítja az érintett poolt,
+  kapacitását és a kimerülések számát. A PHP és TypeScript validátorok
+  hullámkapacitási paritástesztje a `pnpm run test:php` külön parancsban fut,
+  PHP CLI mellett; nem része a `pnpm verify` kapunak.
+
+#### Közös lövedékpool: szintetikus terhelésvizsgálat
+
+**2026-12-11; módszer:** `pnpm run measure:projectiles`, determinisztikus Node/Pixi
+headless szimuláció, nem valós eszközön végzett játékmeneti vagy
+teljesítménymérés. A jelenlegi validált kampány négy flottájának fegyvereit,
+az `EnemyFire` és a `ProjectileSystem` tényleges lövedékeit, mozgását és
+képernyőn kívüli újrahasználatát használja. Az aktív lövedékek számát minden
+egyes létrehozási kísérlet után, a következő mozgatás előtt méri; külön számolja
+a játékos és az ellenség sikertelen foglalásait.
+
+Mind a 72 forgatókönyv 60 szimulált másodpercig, delta=1 lépésekkel futott.
+Flottánként a három MK.6 elsődleges fegyvert, három rögzített játékospozíciót
+(x=120/360/600, y=1110), valamint a teljes és a 30%-os boss-páncélhoz tartozó
+fegyverütemezést vizsgáltuk. A terhelés szándékosan mesterséges: 40 helyhez
+kötött torony és egy helyhez kötött boss egyszerre aktív és kezdetben egyszerre
+tüzel; a játékos folyamatosan lő. A szimuláció nem futtatja a kampányhullámokat,
+az ellenségek mozgását és lelövését, az ütközéseket, a játékos halálát vagy az
+energiahullám lövedéktakarítását; a sprite-ok helyőrző textúrát használnak.
+Nem vizsgálja a többi poolt, és a boss külön energiakitörése sem lövedékpool-elem.
+Ezek a forgatókönyvek nem bizonyított felső korlátok, és nem helyettesítik a
+tényleges játékpróbát vagy az összes lehetséges mozgás és hullám vizsgálatát.
+
+| Flotta | Boss-páncél | Csúcs / kapacitás | Csúcshoz tartozó fegyver és x |
+| --- | ---: | ---: | --- |
+| harbor | 100% | 120 / 320 | plasma, 600 |
+| harbor | 30% | 136 / 320 | plasma, 600 |
+| fortress | 100% | 132 / 320 | plasma, 600 |
+| fortress | 30% | 140 / 320 | plasma, 600 |
+| reactor | 100% | 169 / 320 | plasma, 360 |
+| reactor | 30% | 178 / 320 | plasma, 360 |
+| antarctic | 100% | 140 / 320 | plasma, 360 |
+| antarctic | 30% | 154 / 320 | plasma, 360 |
+
+A 72 vizsgált esetben sem játékos-, sem ellenséges lövedékfoglalás nem hiúsult
+meg. Ez csak a fenti mintára igaz; a pool mérete és telítődési viselkedése
+változatlan. Külön regressziós teszt igazolja, hogy tényleges telítődéskor a
+közös pool naplózza a sikertelen lövést, majd felszabadulás után újra fogad.
 
 **Elfogadás:** a felelősségi határok olvashatóak, az alrendszerek célzottan
 tesztelhetők, és a refaktor előtti/utáni ellenőrzések azonos játékmenetet
 igazolnak.
 
-> **Nyitott specifikáció/runtime-eltérés:** a projektutasítások 55 px-es
-> bomber-bombasugarat írnak elő, a jelenlegi `CORE_CONFIG.bomber.detonationRadius`
-> viszont 75 px. A P2 refaktor a meglévő 75 px-es runtime-viselkedést őrzi meg;
-> a jóváhagyott gameplay-értéket külön kell egyeztetni, mielőtt változna.
+> **Tisztázott specifikáció/runtime-eltérés:** 2026-12-11-én a jelenlegi 75 px-es
+> bomber-bomba 75 px-es sebzési távolsághatára jóváhagyva, és a sebzést a
+> tényleges robbanás helyétől mérjük. A mozgás előtti 54 px-es közelségi
+> robbanási határ és az 55 px sugarú figyelmeztető jelzés változatlan.
+> A projektutasítások és a README ehhez igazodnak; regressziós teszt védi a
+> mozgó robbanás középpontját és a sebzési határt.
 
 ### P3 — Mért teljesítmény, hozzáférhetőség és üzemeltethetőség
 

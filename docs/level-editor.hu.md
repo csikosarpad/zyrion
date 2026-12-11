@@ -120,6 +120,15 @@ az első pálya 193 pontja a megengedett 144–194 pontos sávon belül van.
   [SpriteAssets betöltőjét](../src/game/SpriteAssets.ts), a típusokat és az
   atlaszokat is regisztrálni kell.
 - Importálás csak JSON-szintaktikailag és kampánysémában érvényes fájlt fogad el.
+- Az átfedő hullámok nem léphetik túl a normál ellenségpool kapacitását.
+  A validáció a mozgási profilokból, soronkénti indulási helyből és
+  időzítési ráhagyással számol, úgy, mintha semelyik ellenséget nem lőnék le.
+  Emiatt egy gyors kilövésekre építő, egyébként játszható pályát is
+  elutasíthat; a korábban elfogadott egyedi kampányokat újra ellenőrizni kell.
+  A boss külön helyet kap. A frontend és a PHP mentési API szabályait
+  változtatáskor együtt kell frissíteni. A PHP–TypeScript paritásteszt külön futtatható a
+  `pnpm run test:php` paranccsal (PHP CLI szükséges a `PATH`-on); nem része
+  a `pnpm verify` kapunak.
 - A `variant` mezőt az editor nem kínálja fel. A típus és a validáció
   kompatibilitásból megmaradt, de a játék nem használja artwork-választásra;
   variáns-artwork és runtime-támogatás később készülhet.

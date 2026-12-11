@@ -48,6 +48,15 @@ ellenőrzés és a célzott tesztek mellett jelenleg nincs külön lintelő vagy
 formázó eszköz: nem vezetünk be ilyen függőséget önmagáért, visszatérő
 stílusprobléma esetén újraértékeljük.
 
+A PHP és TypeScript kampányvalidátorok külön paritástesztje `pnpm run test:php`; ehhez
+PHP CLI szükséges a `PATH`-on. Ez a külön parancs nem része a `pnpm verify`
+kapunak.
+
+A `pnpm run measure:projectiles` a közös lövedékpool szintetikus terhelését
+vizsgálja; a forgatókönyvet, eredményeket és korlátokat a
+[senior-readiness terv](./docs/senior-readiness-roadmap.hu.md) tartalmazza.
+Ez nem valós játékpróba és nem része a `pnpm verify` kapunak.
+
 A [vite.config.mjs](./vite.config.mjs) külön cache-elhető JavaScript-csomagba
 helyezi a React/React DOM/Zustand és a Howler függőségeket. A Pixi renderelők
 automatikus darabolása megmarad; az 500 kB-os figyelmeztetési korlátot nem emeljük meg.
@@ -294,6 +303,12 @@ jelenik meg, a mentés érintetlen marad.
 - `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
   `fighter`, `heavy`, `bomber` vagy `turret`. Az idő nemnegatív és kisebb a
   `duration` értékénél. A bomber külön célkövető bombamechanikát használ.
+  A normál ellenfelek közös poolja legfeljebb 40 aktív entitást tartalmaz;
+  a validátor a hullámok lehetséges átfedését konzervatívan, lelövés nélküli
+  képernyőelhagyással és időzítési ráhagyással ellenőrzi. Ez biztonságosan
+  játszható, de kizárólag gyors lelövésre építő hullámokat is elutasíthat.
+  A korábban validált egyedi kampányokat az új szabály alapján újra kell
+  ellenőrizni. A boss külön foglalt helyet használ.
   A `variant` opcionális, csak `reactor` esetén és a megfelelő szerepkörrel
   validálódik, de a runtime jelenleg figyelmen kívül hagyja; az editor nem
   kínálja fel, amíg a hozzá tartozó artwork- és runtime-támogatás el nem készül.
@@ -568,10 +583,12 @@ Minden boss két, egymástól független delta-idős újratöltést használ.
 A lövéshangok továbbra is fegyverhez kötöttek, a meglévő hangkészletből.
 
 A bomber bomba 0,8 másodperces előjelzése alatt a célkereszt a játékos aktuális
-pozícióját követi. Ezután a bomba 2,4 pixel/delta sebességgel, korlátozott
+pozícióját követi. Ezután a bomba 3,4 pixel/delta sebességgel, korlátozott
 fordulással továbbra is a játékost közelíti, miközben a függőleges sprite nem
-forog. Becsapódáskor egyszeri 30 alap-sebzést ad 55 pixeles sugárban, majd eltűnik;
-a bombázó pusztulása után is végigfut.
+forog. A figyelmeztető jelzés sugara 55 pixel, a közelségi robbanást a mozgás
+előtti 54 pixeles távolság váltja ki. Robbanáskor a robbanás helyétől mért legfeljebb
+75 pixeles távolságnál egyszeri 30 alap-sebzést ad, majd eltűnik; a bombázó
+pusztulása után is végigfut.
 
 Egy kis ellenség fegyvere az élettartama alatt nem változik; a boss két
 alapfegyvert használ. A pályaórát és a görgetést az egyszerű ágyúk nem lassítják.

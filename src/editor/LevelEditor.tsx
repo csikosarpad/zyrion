@@ -86,6 +86,7 @@ const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
   'event-time-range': 'editorIssueEventTimeRange',
   'event-order': 'editorIssueEventOrder',
   'wave-count': 'editorIssueWaveCount',
+  'wave-capacity': 'editorIssueWaveCapacity',
   'wave-kind': 'editorIssueWaveKind',
   'wave-variant': 'editorIssueWaveVariant',
   'gate-mode': 'editorIssueGateMode',

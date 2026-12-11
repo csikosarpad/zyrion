@@ -2,7 +2,7 @@ import type { Enemy, EnemyFleet } from '@/types/enemy';
 import type { HostileWeaponKind } from '@/types/weapon';
 import { CORE_CONFIG } from '@/game/config/config';
 import {
-  BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, HEIGHT, WIDTH, bossCombatPhase,
+  BOSS_CHASE_SPEED, BOSS_CONTACT_DAMAGE_PER_SECOND, ENEMY_ESCAPE_Y, HEIGHT, WIDTH, bossCombatPhase,
   bossHoverOffset, circleContactFraction, clamp, enemyHorizontalOffset, enemyProfileFor,
   hostileWeaponFor, SPECTRAL_COOLDOWN, turnTowards,
 } from '@/game/rules';
@@ -153,7 +153,7 @@ export class EnemySimulation {
         if (this.callbacks.shouldStop()) return;
         if (!boss && !turret) this.callbacks.removeEnemy(enemy, false);
       }
-      if (enemy.sprite.y > HEIGHT + 80) this.callbacks.removeEnemy(enemy, false);
+      if (enemy.sprite.y > ENEMY_ESCAPE_Y) this.callbacks.removeEnemy(enemy, false);
     }
   }
 

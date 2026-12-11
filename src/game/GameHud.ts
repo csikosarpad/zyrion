@@ -160,11 +160,8 @@ export class GameHud {
   }
 
   showPickupNotice(kind: PickupKind, language: Language): void {
-    const key = kind === 'energy' ? 'pickupHealth'
-      : kind === 'shield' ? 'pickupShield' : 'pickupXp';
-    this.pickupNotice.textContent = kind === 'xp'
-      ? format(language, key, { amount: CORE_CONFIG.pickups.experience })
-      : text(language, key);
+    const key = kind === 'energy' ? 'pickupHealth' : 'pickupShield';
+    this.pickupNotice.textContent = text(language, key);
     this.pickupNotice.classList.add('hud-pickup-notice--visible');
   }
 

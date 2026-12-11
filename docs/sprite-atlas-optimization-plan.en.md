@@ -11,7 +11,12 @@ Reduce the runtime memory and download cost of PixiJS sprites while preserving:
 - explicit errors for missing assets,
 - the original artwork, pooling, and deterministic sprite generation workflow.
 
-## Baseline
+## Historical baseline — 2026-11-30
+
+This is the pre-expansion snapshot, not the current state. Atlas and file counts,
+plus compressed PNG/JSON sizes, were read from the sprite directory. RGBA8 values
+are estimates calculated from image dimensions, not physical-device or GPU
+profiler measurements.
 
 - 21 PNG and 21 Spritesheet JSON files in `src/assets/sprites/`,
 - 14.56 MiB of compressed PNG files,
@@ -49,7 +54,7 @@ The future green-plasma explosion atlas remains available to the generator but i
 
 Acceptance criteria:
 
-- levels 1/2/3 load only their own floor and fleet,
+- levels 1–4 load only their own floor and fleet,
 - level 2 does not load props,
 - every required frame failure is explicit,
 - no silent procedural fallback or fallback to another atlas.
@@ -76,6 +81,10 @@ Safe consolidations are grouped by purpose:
 | `neon-forge-fleet-light` | all six fleet light frames | 512×660 |
 | `combat-weapon` | bomber bomb frame | 256×256 |
 
+Atlas names and pixel dimensions above describe the 2026-11-30 sprite snapshot;
+dimensions came from PNG IHDR and spritesheet metadata. These are file
+properties, not device memory measurements.
+
 ### Biome atlases and level names
 
 | Level | Level name | Biome | Runtime atlas |
@@ -83,20 +92,31 @@ Safe consolidations are grouped by purpose:
 | 1 | Neonkohó / Neon Forge / Neonwerk | Orbital Industrial Zone | `neon-forge-floor` |
 | 2 | Kristályhasadék / Crystal Rift / Kristallkluft | Crystalline Mountain World | `crystal-rift-floor` |
 | 3 | Magmamag / Magma Core / Magmakern | Volcanic Reactor Complex | `magma-core-floor` |
+| 4 | Sarkvidéki Front / Polar Front / Polarfront | Antarctic Research Base | `antarctic-floor` |
 
 The original `terrain-bg-05.jpg`, `terrain-bg-04.jpg`, and `terrain-bg-03.jpg` source images remain unchanged under `plan/images/`.
 
-The floors remain separate by biome. Fleets remain separate so loading the first level does not upload fortress or reactor textures. Running `prepare_sprites.py` without arguments regenerates only runtime atlases; original JPG sources remain under `plan/`.
+The 2026-11-30 consolidation kept level terrain and boss fleets in separate
+atlases. The current four-level loading inventory is below. Running
+`prepare_sprites.py` without arguments regenerates only runtime atlases;
+original JPG sources remain under `plan/`.
 
-## Development status
+## Historical development snapshot
 
 Status recorded: **2026-11-30**
 
 Base commit: `69a841cf5dfc63052eeac81932692a4d6a33396b`
 
 The status includes changes currently present in the working tree and not yet committed.
+This three-level measurement is a historical snapshot, not a complete asset or
+visual verification of the current four-level campaign; the fourth level still
+needs separate measurement and verification.
 
-| Metric | Baseline | Current | Result |
+The historical figures below count atlas files and compressed file sizes from
+that snapshot; RGBA8 values are estimates from PNG dimensions. No physical-device
+or PixiJS GPU profiling was performed.
+
+| Metric | Baseline | Snapshot 2026-11-30 | Result |
 | --- | ---: | ---: | --- |
 | Atlas pairs | 21 | 14 | **−7 pairs** |
 | Total PNG size | 14.56 MiB | 12.70 MiB | **−1.86 MiB (−12.8%)** |
@@ -108,7 +128,24 @@ The status includes changes currently present in the working tree and not yet co
 | Level 3 runtime RGBA8 | 78.07 MiB | 42.57 MiB | **−35.50 MiB (−45.5%)** |
 | Runtime loader imports | 21 PNG + 21 JSON | 14 PNG + 14 JSON | **−33.3%** |
 
-Calculated RGBA8 values are based on bitmap dimensions and exclude PixiJS objects and browser conversion overhead.
+### Current atlas inventory — 2026-12-11
+
+The campaign and atlas dependencies were derived from `public/levels.json` and
+`src/game/SpriteAssets.ts`. Per-level rows summarize atlases requested by the
+loader. PNG and JSON sizes were measured from file byte counts. RGBA8 is an
+estimate calculated as PNG IHDR width × height × 4, converted to MiB. This is
+not a physical-device or GPU measurement, excludes PixiJS/browser overhead and
+does not represent memory retained by shared `Assets` cache textures between
+level transitions.
+
+| Scope | PNG+JSON pairs | Compressed PNG | JSON | Estimated RGBA8 |
+| --- | ---: | ---: | ---: | ---: |
+| Current sprite catalog | 18 | 16.25 MiB | 70.78 KiB | 65.77 MiB |
+| Hangar | 1 | 0.26 MiB | 4.47 KiB | 2.13 MiB |
+| Level 1 — Neon Forge | 12 | 9.36 MiB | 44.53 KiB | 44.20 MiB |
+| Level 2 — Crystal Rift | 12 | 9.75 MiB | 44.53 KiB | 44.20 MiB |
+| Level 3 — Magma Core | 11 | 10.90 MiB | 52.47 KiB | 46.18 MiB |
+| Level 4 — Polar Front | 12 | 9.92 MiB | 55.26 KiB | 43.32 MiB |
 
 ## Completed
 
@@ -118,7 +155,8 @@ Calculated RGBA8 values are based on bitmap dimensions and exclude PixiJS object
 - Removal of unused legacy and future runtime atlases.
 - Runtime generation list and atlas composition tests.
 - Fixed the level 3 `ventRound` → `vent_round` frame-resolution regression.
-- Visually verified hangar and all three level starts.
+- As of 2026-11-30, visually verified the hangar and three then-available
+  level starts; the later Polar Front level was not included.
 - Neon Forge now replaces the former `ship_03` harbor atlas on level 1.
 - `neon-forge-floor` is a direct 720×1152 texture without the former 1024×1160 padding canvas.
 - Unused `ship_03`, `fortress-fleet`, and `reactor-fleet` atlas pairs, the three floor light images, and Crystal Rift `_old` copies have been removed from the runtime sprite directory. The generator no longer produces these by default.
@@ -134,7 +172,8 @@ After each stage:
 1. `pnpm run build`
 2. `pnpm test`
 3. `python -m unittest discover -s scripts -p "test_prepare_sprites.py"`
-4. Visual checks in the hangar and all three levels.
+4. Historical scope: the hangar and three levels available at the 2026-11-30
+   snapshot were visually checked; the later Polar Front level was not included.
 5. Re-measure build output and estimated RGBA8 usage.
 
 ## Recommended next steps

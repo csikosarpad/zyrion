@@ -1,6 +1,6 @@
 # Pályaszerkesztő – állapot és folytatási terv
 
-2026-12-08
+2026-12-11
 
 [English](./level-editor.en.md)
 
@@ -76,8 +76,6 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ## Mit tud most?
 
-- A hullámok Változat mezője csak akkor látszik, ha az adott flottához és
-  ellenségtípushoz van választható változat.
 - Az alapadatok, terep, hullámok, kapuk és pályatérkép blokkjai a fejlécükkel
   külön nyithatók és zárhatók, billentyűzettel is. Kezdetben minden blokk nyitott;
   az összecsukás a szerkesztett adatokat nem módosítja.
@@ -87,13 +85,18 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
   a flotta, a padló, a díszítési mód és a két szín.
 - A tereptárgyak jelölőnégyzetekkel, a hat struktúra külön legördülő listával
   választható ki.
-- Az ellenséghullámok ideje, darabszáma, szerepe és változata, valamint a kapuk
+- Az ellenséghullámok ideje, darabszáma és szerepe, valamint a kapuk
   ideje, szélei és működési módja szerkeszthető.
 - A jobb oldali sematikus 720×1280 előnézet a hullámok és kapuk időbeli /
   képernyőbeli helyét mutatja. Ez még nem sprite-alapú játékmenet-előnézet.
 - A felület magyar, angol és német nyelvre váltható.
 
 ### A harci keret számítása
+
+Ellenőrizve **2026-12-11-én**. A referenciaértékek a
+[`level-budget.ts`](../src/game/level-budget.ts) tervezési konstansai, nem
+játékpróbából mért eredmények; a kampányérték ugyanennek a fájlnak a képletével
+számolható a `public/levels.json` adataiból.
 
 A pontértékek súlyozott szerkesztői mérőszámok, nem közvetlen játékmeneti
 szimuláció: felderítő 1, vadász 2, nehéz 4, bombázó 3, löveg 8 pont;
@@ -103,6 +106,12 @@ Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169,
 a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
+2026-12-11-i állapot: a kampány számított értékei 193 / 233 / 307 / 367 pont;
+az első pálya 169 pontos referenciaértéke eltér, a másik három a referenciával
+egyezik. Az értékek a `public/levels.json` hullámaira, boss-életerejére és
+kapuira az [editor súlyozási képletét](../src/game/level-budget.ts) alkalmazva
+adódnak. Ez adatból számolt editor-mérőszám, nem játékpróba vagy eszközmérés;
+az első pálya 193 pontja a megengedett 144–194 pontos sávon belül van.
 
 ## Jelenlegi korlátok
 
@@ -111,6 +120,18 @@ validátorában ugyanazokat az értékeket kell tartani.
   [SpriteAssets betöltőjét](../src/game/SpriteAssets.ts), a típusokat és az
   atlaszokat is regisztrálni kell.
 - Importálás csak JSON-szintaktikailag és kampánysémában érvényes fájlt fogad el.
+- Az átfedő hullámok nem léphetik túl a normál ellenségpool kapacitását.
+  A validáció a mozgási profilokból, soronkénti indulási helyből és
+  időzítési ráhagyással számol, úgy, mintha semelyik ellenséget nem lőnék le.
+  Emiatt egy gyors kilövésekre építő, egyébként játszható pályát is
+  elutasíthat; a korábban elfogadott egyedi kampányokat újra ellenőrizni kell.
+  A boss külön helyet kap. A frontend és a PHP mentési API szabályait
+  változtatáskor együtt kell frissíteni. A PHP–TypeScript paritásteszt külön futtatható a
+  `pnpm run test:php` paranccsal (PHP CLI szükséges a `PATH`-on); nem része
+  a `pnpm verify` kapunak.
+- A `variant` mezőt az editor nem kínálja fel. A típus és a validáció
+  kompatibilitásból megmaradt, de a játék nem használja artwork-választásra;
+  variáns-artwork és runtime-támogatás később készülhet.
 - A kampányellenőrzés minden hibát felsorol pontos JSON-útvonallal és
   magyar/angol/német magyarázattal. Automatikus javítási javaslatot még nem ad.
 - Nincs sprite-csere, atlasz-ellenőrzés, automatikus hullámrendezés vagy a játék

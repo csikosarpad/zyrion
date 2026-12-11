@@ -1,6 +1,6 @@
 # Level editor — status and continuation plan
 
-2026-12-08
+2026-12-11
 
 [Magyar](./level-editor.hu.md)
 
@@ -69,8 +69,6 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 
 ## Current features
 
-- A wave's Variant selector is shown only when its fleet and enemy kind have
-  available variants.
 - Basics, terrain, waves, gates and level-map panels can be independently
   expanded or collapsed using their headings, including with the keyboard.
   All panels start expanded; collapsing them does not change edited data.
@@ -79,12 +77,17 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 - Edit localized level and biome names, duration, boss base armor, fleet, floor,
   decoration mode, and both colors.
 - Select terrain props with checkboxes and the six structures with dropdowns.
-- Edit wave time, count, role and variant, plus gate time, edges and mode.
+- Edit wave time, count and role, plus gate time, edges and mode.
 - A schematic 720×1280 preview shows the relative time and playfield position of
   waves and gates. It is not yet a sprite-based gameplay preview.
 - The editor UI can switch between Hungarian, English and German.
 
 ### Combat budget calculation
+
+Checked on **2026-12-11**. Reference values are design constants in
+[`level-budget.ts`](../src/game/level-budget.ts), not results measured in
+playtests; campaign values are calculated from `public/levels.json` using the
+same file's weighted formula.
 
 These weighted points are an editor metric, not a gameplay simulation: scout 1,
 fighter 2, heavy 4, bomber 3, turret 8; one point per 100 boss health; constant
@@ -93,6 +96,13 @@ reference budgets of 169, 233, 307 and 367 points. The permitted range is
 reference +/-15%; from level five onward the reference grows by 16% per level.
 These are initial balancing values to refine through playtesting. Keep the
 frontend and `api/save-levels.php` validator values in sync.
+As of 2026-12-11, the calculated campaign values are 193 / 233 / 307 / 367
+points. The first level differs from its 169-point reference; the other three
+match theirs. These values apply the
+[editor's weighted formula](../src/game/level-budget.ts) to the waves, boss
+health and gates in `public/levels.json`. They are data-derived editor metrics,
+not playtest or device measurements; the first level's 193 points remain within
+the permitted 144–194 range.
 
 ## Current limitations
 
@@ -101,6 +111,16 @@ frontend and `api/save-levels.php` validator values in sync.
   [SpriteAssets loader](../src/game/SpriteAssets.ts), types and atlases.
 - Import accepts only syntactically valid JSON that also passes campaign
   validation.
+- Overlapping waves must fit the normal enemy pool. Validation conservatively
+  assumes enemies are never destroyed, using role speeds, staggered spawn rows
+  and a timing margin. This can reject otherwise playable levels that rely on
+  quick kills; previously accepted custom campaigns must be revalidated. The
+  boss has a reserved slot. Keep the frontend and PHP save API rules in sync.
+  Run the PHP–TypeScript parity test with `pnpm run test:php` separately with PHP CLI on `PATH`; it is not part of
+  `pnpm verify`.
+- The editor does not offer the `variant` field. Its type and validation remain
+  for compatibility, but gameplay does not use it to select artwork; variant
+  art and runtime support may be added later.
 - Validation reports all campaign issues with exact JSON paths and localized
   explanations. Automatic repair suggestions are not available yet.
 - No sprite replacement, atlas validation, automatic wave sorting or full game

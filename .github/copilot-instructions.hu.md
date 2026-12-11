@@ -17,6 +17,13 @@
 - A megtervezett pályákat és ellenséghullámokat JSON-ban definiáld; a szerkesztéshez használható a Tiled.
 - Az ellenőrzött `public/levels.json` kampányt az előrehaladás store importja előtt töltsd be. FTP-telepítéskor az explicit frissítés kivételével őrizd meg a szerveren szerkesztett kampányt; meglévő pályaazonosítót ne számozz át.
 
+## Mérnöki minőség
+- A projekt 9/10-es senior-readiness célja felé haladást a [fejlesztési terv](../docs/senior-readiness-roadmap.hu.md) alapján kövesd. A pontszám a projekt érettségét jelöli, nem egy fejlesztő személyes teljesítményét.
+- Viselkedésmódosítás előtt ellenőrizd a tényleges implementációt és adatokat. Oldd fel a kampányadatok, kód, projektirányelvek, README és státuszdokumentumok közötti ellentmondásokat; jóváhagyott játékmeneti értéket ne módosíts csendben.
+- A változó viselkedéshez adj célzott regressziós tesztet, a közvetlenül érintett magyar és angol dokumentációt pedig — ahol párhuzamos változat létezik — ugyanabban a változtatásban frissítsd. Sikertelen kötelező ellenőrzés mellett ne jelents teljes verifikációt.
+- Release-minőségű változtatásnál futtasd a buildet, a játékteszteket, a kampányvalidációt, a telepítési és a sprite-előkészítési teszteket; jelezd a ki nem futtatott ellenőrzéseket és az ismert korlátozásokat.
+- A nagy rendszereket viselkedést megőrző tesztekkel, fokozatosan refaktoráld. Kerüld a nagy átírásokat, a mérés nélküli teljesítményállításokat és a csendes fallbackeket.
+
 ## Pályák és előrehaladás
 - A játék több pályából áll. Minden pálya végén egy főellenfél vár, akit le kell győzni a pálya teljesítéséhez és a következő pálya feloldásához.
 - A teljesített pályák újrajátszhatók, de minden újrajátszáskor ismét végig kell küzdeni a pályát és le kell győzni a főellenfelet.

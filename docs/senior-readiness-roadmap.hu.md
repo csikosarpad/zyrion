@@ -1,0 +1,159 @@
+# Senior-readiness fejlesztési terv
+
+## Cél és értelmezés
+
+Ez a dokumentum a Zyrion kódbázisának mérhető, fokozatos fejlesztési tervét
+rögzíti. A „9/10 senior-readiness” a projekt minőségi és szállítási állapotának
+belső célértéke; nem egy fejlesztő személyes teljesítményének objektív
+minősítése.
+
+A feladatokat kis, felülvizsgálható változtatásokban kell elvégezni. A játék
+egyensúlyát, mentésformátumát vagy felhasználói élményét érintő döntést
+implementálás előtt tisztázni kell. Az implementációhoz tartozó teszteket,
+útmutatókat és az érintett HU/EN dokumentációt — ahol párhuzamos változat
+létezik — ugyanabban a változtatásban kell frissíteni.
+
+## Követési pontozás
+
+Minden mérföldkő után pontozd újra az alábbi öt területet. A pontszám
+bizonyítékhoz kötött: **0** = hiányzik vagy nem ellenőrzött, **1** = részben
+megvan, **2** = automatizáltan vagy reprodukálható módon igazolt.
+
+| Terület | Jelenlegi pont | Cél |
+| --- | ---: | ---: |
+| Helyesség és adatkonzisztencia | — | 2 |
+| Tesztek és CI-minőségi kapuk | — | 2 |
+| Architektúra és erőforrás-életciklus | — | 2 |
+| Dokumentáció és fejlesztői reprodukálhatóság | — | 2 |
+| Mért teljesítmény és felhasználói folyamatok | — | 2 |
+
+Az összpont legfeljebb 10. A **9/10** célhoz legalább 9 pont, nulla
+nullapontos terület és nyitott P0/P1 feladat nélküli állapot szükséges. A
+„jelenlegi pont” csak friss ellenőrzési eredmény alapján tölthető ki; bizonyíték
+nélkül maradjon „—”.
+
+## Alapállapot
+
+Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
+
+- A production build és a kampányvalidáció sikeres.
+- A `pnpm test` 47 tesztből 46-ot teljesített. A kampány harcipontjait
+  ellenőrző teszt 169-et vár az első pályára, a jelenlegi adatból 193 adódik.
+- Az FTP-deploy tesztek 9/9, a sprite-előkészítő tesztek 26/26 eredménnyel
+  futottak le.
+- A kódban négy pálya szerepel, 60/90/120/150 másodperces boss előtti
+  időtartammal; több leírás és projektirányelv ettől eltérő állapotot rögzít.
+- Az editor validálja és szerkeszti a hullámok `variant` mezőjét, de a
+  játékmenet spawn útvonala jelenleg nem adja tovább a változatot.
+- A `Game.ts` körülbelül 1120 soros, és több játékrendszerért felel.
+- A sprite-optimalizálási státusz 2026-11-30-i, három pályás állapotot ír le;
+  ezt az új kampányhoz és assetkészlethez újra kell mérni.
+
+Az alapállapot csak tájékoztató pillanatfelvétel. Minden feladat megkezdésekor
+ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
+
+## Végrehajtási sorrend
+
+### P0 — Helyesség és közös igazságforrás
+
+- [ ] Döntsd el és rögzítsd a kampány pályaszámát, a pályák boss előtti
+  időtartamát és a boss-harcra vonatkozó elvárásokat. Tartsd összhangban a
+  `public/levels.json`, a projektirányelvek, a README és a státuszdokumentumok
+  értékeit.
+- [ ] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
+  egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
+  a jelenlegi pálya tényleges pontszámától. A `pnpm test` legyen zöld.
+- [ ] Döntsd el a `variant` mező szerepét. Ha aktív editorfunkció, vezessük végig
+  az adatot a spawnig, kizárólag artwork-választásra használva; ha még nem
+  támogatott, az editor ne kínálja fel, és a dokumentáció mondja ezt ki.
+- [ ] Frissítsd az elavult atlasz-, pálya- és fegyverstátuszokat. Minden
+  számszerű mérésnél legyen dátum, mérési módszer és annak jelzése, hogy
+  becslésről vagy valós eszközön végzett mérésről van-e szó.
+
+**Elfogadás:** a kampány és az összes „jelenlegi állapotot” leíró dokumentum
+egyezzen; ne legyen ismert, működő funkcióként bemutatott, de hatástalan mező;
+a kampányvalidáció és a tesztek hibamentesek.
+
+### P1 — Megbízható minőségi kapuk
+
+- [ ] Hozz létre pull requestenként futó CI-folyamatot. Legalább a buildet,
+  `pnpm test`-et, kampányvalidációt, deploy-teszteket és sprite-előkészítő
+  teszteket futtassa.
+- [ ] Készíts egy dokumentált, reprodukálható helyi ellenőrző parancsot
+  (például `pnpm verify`), amely a release-hez szükséges ellenőrzéseket egyben
+  futtatja, és az első hibánál nem jelezhet hamis sikert.
+- [ ] Válassz és rögzíts lintelési/formázási szabályt, ha az indokoltnak bizonyul.
+  Ne vezess be eszközt csak a pontszám kedvéért; a CI-ben ugyanaz a parancs
+  fusson, mint helyben.
+- [ ] Bővítsd a teszteket a magas kockázatú útvonalakon: mentésmigráció és
+  sérült mentés, kampány betöltési hiba, pályateljesítés/újrajátszás,
+  poolkapacitás, asset-életciklus, játék megszakítása és nyelvváltás.
+- [ ] A tesztek a megfigyelhető viselkedést és határértékeket ellenőrizzék,
+  ne csak belső implementációs részleteket.
+
+**Elfogadás:** a CI tiszta checkouton zöld; egy sikertelen kötelező lépés
+megakadályozza a merge-et vagy release-t; a fejlesztői útmutató ugyanazt a
+parancssort írja le.
+
+### P2 — Moduláris, tesztelhető játékmotor
+
+- [ ] Bontsd kisebb, egyértelmű felelősségű egységekre a `Game` osztályt:
+  például run lifecycle, hullámütemezés, ellenségszimuláció, lövedékütközés,
+  felvétel és outro. A `Game` maradjon koordinátor; a szétbontás legyen
+  fokozatos, ne egyszeri nagy átírás.
+- [ ] A kódmozgatás minden lépéséhez adj viselkedést védő tesztet, és ne
+  változtasd meg észrevétlenül a delta-idő, ütközés, jutalom vagy szünet
+  szemantikáját.
+- [ ] Tartsd a játékciklust Reacttől és tartós store-frissítésektől függetlenül;
+  a React/store csak életciklust és jelentős állapotváltozást kezeljen.
+- [ ] Minden poolozott entitásnál legyen egyértelmű aktiválási, reset- és
+  felszabadítási útvonal. Aszinkron betöltés megszakításakor ne maradjon élő
+  ticker, listener, hang vagy menet-tulajdonú texture.
+- [ ] Ha egy pool kifogyhat, legyen szándékos, tesztelt viselkedés és
+  megfigyelhető diagnosztika; ne legyen csendes, részleges játékmenet.
+
+**Elfogadás:** a felelősségi határok olvashatóak, az alrendszerek célzottan
+tesztelhetők, és a refaktor előtti/utáni ellenőrzések azonos játékmenetet
+igazolnak.
+
+### P3 — Mért teljesítmény, hozzáférhetőség és üzemeltethetőség
+
+- [ ] Mérd meg a betöltési időt, a futásidejű memóriahasználatot és a
+  képkockasebességet reprezentatív asztali és mobil eszközökön. Különítsd el a
+  fájlméretből becsült GPU-memóriát a tényleges méréstől.
+- [ ] A poolméreteket és atlaszokat a mérés alapján hangold; rögzítsd a
+  tesztkörnyezetet, a mérési módszert és az elfogadott regressziós határt.
+- [ ] Ellenőrizd a billentyűzetes és érintéses kezelést, a HUD olvashatóságát,
+  a kontrasztot, a lokalizációkat és a hibaállapotokat. A HU/EN/DE kulcsok és
+  placeholder-ek maradjanak szinkronban.
+- [ ] A telepítési és pályaszerkesztési útmutatókat teszteld a tényleges
+  parancsokkal és az aktuális API-/sémaállapottal. Az elkészült funkciókat
+  különítsd el a tervektől.
+- [ ] A release-előnézetben ellenőrizd a hangárat, minden kampánypályát,
+  szünetet, újrajátszást, vereséget/győzelmet és a hibás kampányból történő
+  visszaállást.
+
+**Elfogadás:** a teljesítményállítások méréshez kötöttek; dokumentált a
+célhardver és a regressziós határ; a kritikus felhasználói folyamatokat
+automatikus teszt vagy ismételhető kézi ellenőrzőlista fedi.
+
+## 9/10-es cél ellenőrzőkapuja
+
+Ne tekintsd a feladatlisták kipipálását önmagában 9/10-es eredménynek. A
+célérték akkor vállalható, ha mindegyik feltétel teljesül:
+
+- nincs nyitott kritikus vagy magas prioritású, ismert helyességi hiba;
+- minden kötelező CI-kapu zöld tiszta checkouton;
+- az aktív funkciók, kampányadatok és státuszdokumentáció egyeznek;
+- a mentés, kampánybetöltés, játékmenet és asset-életciklus kockázatos
+  útvonalai automatizáltan vagy dokumentált release-próbával ellenőrzöttek;
+- a nagyobb architekturális módosítások fokozatosak, visszagörgethetők és
+  regressziós tesztekkel védettek;
+- a teljesítményre és memóriahasználatra vonatkozó állításokat valós mérés
+  támasztja alá;
+- minden változtatás leírja az ellenőrzött parancsokat és a fennmaradó
+  korlátozásokat.
+
+Minden mérföldkő után frissítsd az alapállapotot, a kipipált feladatokat és az
+ellenőrzések eredményét. A hiányzó adatot „nem mérve” jelöléssel kezeld, ne
+feltételezéssel vagy becsült pontszámmal.

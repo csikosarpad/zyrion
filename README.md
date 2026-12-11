@@ -17,6 +17,8 @@ Az eredeti [favicon.jpg](./plan/images/favicon.jpg) alapján készült többmér
   a runtime sprite-betöltés és atlaszösszevonás magyar terv- és állapotdokumentuma.
 - [Sprite atlas optimization](./docs/sprite-atlas-optimization-plan.en.md):
   English plan and status for runtime sprite loading and atlas consolidation.
+- [Senior-readiness fejlesztési terv](./docs/senior-readiness-roadmap.hu.md):
+  mérföldkövek, ellenőrizhető minőségi kapuk és a jelenlegi auditból következő teendők.
 
 ## Indítás
 

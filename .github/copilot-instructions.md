@@ -17,6 +17,13 @@
 - Define designed levels and enemy waves in JSON; Tiled can be used as an authoring tool.
 - Load the validated `public/levels.json` campaign before importing the progress store. Preserve existing server-edited campaigns during FTP deployment unless explicitly updating them; never renumber existing level IDs.
 
+## Engineering Quality
+- Track the project's progress toward a 9/10 senior-readiness target in [the roadmap](../docs/senior-readiness-roadmap.hu.md). Treat the score as project maturity, not an individual performance rating.
+- Before behavior changes, verify the current implementation and data. Resolve contradictions between campaign data, code, project instructions, README and status docs; do not silently change approved gameplay values.
+- Add focused regression tests for changed behavior and update directly related HU/EN documentation in the same change where parallel language versions exist. Never report a task as fully verified while a required check is failing.
+- For release-quality changes, run the build, game tests, campaign validation, deployment tests and sprite-preparation tests; report any checks not run and known limitations.
+- Refactor large systems incrementally behind behavior-preserving tests. Avoid broad rewrites, unmeasured performance claims and silent fallbacks.
+
 ## Level Progression
 - The game consists of multiple levels. Each level ends with a boss that must be defeated to complete the level and unlock progression to the next.
 - Completed levels can be replayed, but each replay requires fighting through the level and defeating its boss again.

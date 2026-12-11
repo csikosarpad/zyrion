@@ -1,6 +1,6 @@
 # Pályaszerkesztő – állapot és folytatási terv
 
-2026-12-08
+2026-12-11
 
 [English](./level-editor.en.md)
 
@@ -93,6 +93,11 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ### A harci keret számítása
 
+Ellenőrizve **2026-12-11-én**. A referenciaértékek a
+[`level-budget.ts`](../src/game/level-budget.ts) tervezési konstansai, nem
+játékpróbából mért eredmények; a kampányérték ugyanennek a fájlnak a képletével
+számolható a `public/levels.json` adataiból.
+
 A pontértékek súlyozott szerkesztői mérőszámok, nem közvetlen játékmeneti
 szimuláció: felderítő 1, vadász 2, nehéz 4, bombázó 3, löveg 8 pont;
 boss-életerőnként 100 pont jár, minden állandó kapu 4, időszakos kapu 3 pont.
@@ -101,8 +106,12 @@ Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169,
 a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
-Az első pálya ténylegesen számolt értéke jelenleg 193 pont: ez nem referencia,
-hanem a megengedett 144–194 pontos sávon belüli aktuális kampányadat.
+2026-12-11-i állapot: a kampány számított értékei 193 / 233 / 307 / 367 pont;
+az első pálya 169 pontos referenciaértéke eltér, a másik három a referenciával
+egyezik. Az értékek a `public/levels.json` hullámaira, boss-életerejére és
+kapuira az [editor súlyozási képletét](../src/game/level-budget.ts) alkalmazva
+adódnak. Ez adatból számolt editor-mérőszám, nem játékpróba vagy eszközmérés;
+az első pálya 193 pontja a megengedett 144–194 pontos sávon belül van.
 
 ## Jelenlegi korlátok
 

@@ -1,6 +1,6 @@
 # Level editor — status and continuation plan
 
-2026-12-08
+2026-12-11
 
 [Magyar](./level-editor.hu.md)
 
@@ -84,6 +84,11 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 
 ### Combat budget calculation
 
+Checked on **2026-12-11**. Reference values are design constants in
+[`level-budget.ts`](../src/game/level-budget.ts), not results measured in
+playtests; campaign values are calculated from `public/levels.json` using the
+same file's weighted formula.
+
 These weighted points are an editor metric, not a gameplay simulation: scout 1,
 fighter 2, heavy 4, bomber 3, turret 8; one point per 100 boss health; constant
 gates 4 and periodic gates 3. The current campaign's first four levels provide
@@ -91,8 +96,13 @@ reference budgets of 169, 233, 307 and 367 points. The permitted range is
 reference +/-15%; from level five onward the reference grows by 16% per level.
 These are initial balancing values to refine through playtesting. Keep the
 frontend and `api/save-levels.php` validator values in sync.
-The current first level calculates to 193 points; this is its actual campaign
-value, not the 169-point reference, and remains within the permitted 144–194 range.
+As of 2026-12-11, the calculated campaign values are 193 / 233 / 307 / 367
+points. The first level differs from its 169-point reference; the other three
+match theirs. These values apply the
+[editor's weighted formula](../src/game/level-budget.ts) to the waves, boss
+health and gates in `public/levels.json`. They are data-derived editor metrics,
+not playtest or device measurements; the first level's 193 points remain within
+the permitted 144–194 range.
 
 ## Current limitations
 

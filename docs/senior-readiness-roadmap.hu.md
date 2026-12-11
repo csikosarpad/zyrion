@@ -68,9 +68,11 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
 - [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
   variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
   típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.
-- [ ] Frissítsd az elavult atlasz-, pálya- és fegyverstátuszokat. Minden
+- [x] Frissítsd az elavult atlasz-, pálya- és fegyverstátuszokat. Minden
   számszerű mérésnél legyen dátum, mérési módszer és annak jelzése, hogy
-  becslésről vagy valós eszközön végzett mérésről van-e szó.
+  becslésről vagy valós eszközön végzett mérésről van-e szó. A 2026-12-11-i
+  atlaszleltár fájlméreteket mér és RGBA8-at becsül; valós GPU-profilozás a P3
+  mérési feladat része, nem tekintjük elvégzettnek.
 
 **Elfogadás:** a kampány és az összes „jelenlegi állapotot” leíró dokumentum
 egyezzen; ne legyen ismert, működő funkcióként bemutatott, de hatástalan mező;

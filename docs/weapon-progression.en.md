@@ -4,6 +4,11 @@
 
 [Magyar](./weapon-progression.hu.md)
 
+Implemented values were checked on 2026-12-11 against
+`src/game/config/config.ts` and `src/game/rules.ts`. Firepower, boss-time and
+economy tables are theoretical calculations from source data, not playtests or
+measurements on a physical device.
+
 ## Status and objective
 
 The MK.6 maximum is approved and implemented. MK.10, progressive unlocking
@@ -36,6 +41,12 @@ Sources: [weapon and scaling rules](../src/game/rules.ts),
 
 The current formula increases damage and firing frequency simultaneously.
 Keeping it unchanged would produce the following laser progression:
+
+Calculation snapshot: **2026-12-11**. Damage/s uses damage × barrels × 60 Hz /
+delta-time cooldown. Boss time assumes continuous hits, 5000 base armor, 25%
+shield and 2.25× scaling. These are theoretical model results, not gameplay or
+hardware measurements. Upgrade costs are summed from the `upgradePrice` formula
+in `rules.ts` and the base price in `config.ts`.
 
 | Maximum | Laser damage/s | Theoretical Magma Core boss defeat time | Upgrade cost per weapon |
 |---|---:|---:|---:|
@@ -79,7 +90,9 @@ the loadout-based health multiplier has already reached its cap.
   gate once yields a theoretical 1455 / 1680 / 2120 / 2365 CR across the
   four-level campaign as of 2026-12-11, or 7620 CR combined. This covers the
   current four levels, not a final campaign-wide maximum; the campaign can grow.
-  The calculation assumes every reward-bearing target is destroyed. Each gate
+  The calculation sums wave counts from `public/levels.json` and rewards from
+  `src/game/config/config.ts`; it assumes every reward-bearing target is
+  destroyed. This is a theoretical data calculation, not a playtest. Each gate
   awards 35 CR once.
 - Plan later-level rewards and upgrade prices together, including weapon
   purchases, armor and shield generators. Excessive repetition of the same

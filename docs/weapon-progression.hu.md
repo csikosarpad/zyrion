@@ -4,6 +4,11 @@
 
 [English](./weapon-progression.en.md)
 
+Az implementált értékeket 2026-12-11-én ellenőriztem a
+`src/game/config/config.ts` és `src/game/rules.ts` alapján. A tűzerő-,
+boss-idő- és gazdasági táblázatok forrásadatokból számolt elméleti becslések;
+nem játékpróbák vagy valós eszközön végzett mérések.
+
 ## Állapot és cél
 
 Az MK.6 maximum jóváhagyott és megvalósított. Az MK.10, a fokozatos feloldás
@@ -36,6 +41,12 @@ Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
 
 A jelenlegi képlet egyszerre növeli a sebzést és gyorsítja a tüzelést.
 Változatlan képlettel a lézer a következőképpen erősödne:
+
+Számítási állapot: **2026-12-11**. A sebzés/mp érték a sebzés × csövek ×
+60 Hz / delta-idős újratöltés képlettel készült; a boss-idő folyamatos találatot,
+5000 alappáncélt, 25% pajzsot és 2,25× skálázást feltételez. Az eredmény
+elméleti modell, nem játékmeneti vagy hardvermérés. A fejlesztési költségek a
+`rules.ts` `upgradePrice` képletéből és a `config.ts` alapárából összegezhetők.
 
 | Maximum | Lézer sebzés/mp | A Magmamag bossának elméleti leküzdése | Fejlesztési költség egy fegyvernél |
 |---|---:|---:|---:|
@@ -79,8 +90,10 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
   megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
   1455 / 1680 / 2120 / 2365 CR szerezhető, összesen 7620 CR. Ez a jelenlegi
   négy pályára vonatkozó teljesítés; a kampány bővíthető, ezért nem végleges
-  kampányszintű maximum. A számítás feltételezi, hogy minden jutalmazó célpont
-  megsemmisül; egy kapuért egyszer 35 CR jár.
+  kampányszintű maximum. A számítás a `public/levels.json` hullámszámait és a
+  `src/game/config/config.ts` jutalmait összegzi; feltételezi, hogy minden
+  jutalmazó célpont megsemmisül. Elméleti adatösszegzés, nem játékteszt;
+  egy kapuért egyszer 35 CR jár.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.

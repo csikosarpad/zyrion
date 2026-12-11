@@ -188,7 +188,6 @@ export class SpriteAssets extends SharedSheetOwner<Spritesheet> {
     this.pickups = {
       energy: frame(assets.packages, 'energy'),
       shield: frame(assets.packages, 'shield'),
-      xp: frame(assets.packages, 'xp'),
     };
     this.gate = {
       left: painted(assets.mainGround, 'gate_left'),

@@ -11,7 +11,7 @@ import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
 import { OutroPresentation } from '@/game/OutroPresentation';
-import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { creditsForRun, damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
@@ -31,7 +31,7 @@ import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validate
 
 levels.push(...validateLevelCatalog(levelData));
 
-const progress: Progress = { credits: 400, experience: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const progress: Progress = { credits: 400, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 
 function simulationDisplay(x: number, y: number): EnemyActor['sprite'] {
   const position: EnemyActor['sprite']['position'] = {
@@ -657,11 +657,10 @@ test('enemy combat applies kill rewards by role and skips kill effects on escape
 
 test('pickup system respects scheduling phases and collects swept health pickups once', () => {
   const collected: string[] = [];
-  const experience: number[] = [];
   const defense = { health: 80, maxHealth: 100, shield: 60, maxShield: 60 };
   const pickups = new PickupSystem(
-    { energy: Texture.WHITE, shield: Texture.WHITE, xp: Texture.WHITE },
-    { experience: amount => experience.push(amount), collected: kind => collected.push(kind) },
+    { energy: Texture.WHITE, shield: Texture.WHITE },
+    { collected: kind => collected.push(kind) },
   );
   try {
     pickups.update(0, 12, 'outro', defense, 30, 100, 150, 100);
@@ -678,7 +677,6 @@ test('pickup system respects scheduling phases and collects swept health pickups
     pickups.update(1, 12, 'waves', defense, 30, 100, 150, 100);
     assert.equal(defense.health, 100);
     assert.deepEqual(collected, ['energy']);
-    assert.deepEqual(experience, []);
     assert.ok(Math.abs(sprite.y - 102.4) < 1e-10);
     assert.equal(sprite.visible, false);
     pickups.update(1, 12, 'waves', defense, 30, 100, 150, 100);
@@ -688,30 +686,26 @@ test('pickup system respects scheduling phases and collects swept health pickups
   }
 });
 
-test('pickup system grants XP when defenses are full and clears active pickups', () => {
+test('pickup system skips full defenses and clears active pickups', () => {
   const collected: string[] = [];
-  const experience: number[] = [];
   const defense = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
   const pickups = new PickupSystem(
-    { energy: Texture.WHITE, shield: Texture.WHITE, xp: Texture.WHITE },
-    { experience: amount => experience.push(amount), collected: kind => collected.push(kind) },
+    { energy: Texture.WHITE, shield: Texture.WHITE },
+    { collected: kind => collected.push(kind) },
   );
   try {
     pickups.update(0, 12, 'boss', defense, 436, 200, 436, 200);
-    const sprite = pickups.children[0];
+    assert.equal(pickups.children.some(child => child.visible), false);
+
+    defense.health = 80;
+    pickups.update(0, 30, 'boss', defense, 436, 200, 436, 200);
+    const sprite = pickups.children.find(child => child.visible);
     assert.ok(sprite instanceof Sprite);
     assert.equal(sprite.x, 436);
-    sprite.position.set(436, 200);
-    pickups.update(0, 12, 'boss', defense, 436, 200, 436, 200);
-    assert.deepEqual(experience, [500]);
-    assert.deepEqual(collected, ['xp']);
-    assert.equal(sprite.visible, false);
-
-    pickups.update(0, 30, 'boss', defense, 436, 200, 436, 200);
-    const nextSprite = pickups.children.find(child => child.visible);
-    assert.ok(nextSprite instanceof Sprite);
+    assert.equal(sprite.visible, true);
     pickups.clear();
-    assert.equal(nextSprite.visible, false);
+    assert.equal(sprite.visible, false);
+    assert.deepEqual(collected, []);
   } finally {
     pickups.destroy({ children: true });
   }
@@ -774,24 +768,21 @@ test('destroyed input does not accept events after a run is interrupted', () => 
   }
 });
 
-test('pickups restore health or shield up to their caps, while XP returns its award separately', () => {
+test('pickups restore health and shield only when below their caps', () => {
   const defense = { health: 80, maxHealth: 100, shield: 20, maxShield: 60 };
   assert.equal(isPickupUseful('energy', defense), true);
   assert.equal(isPickupUseful('shield', defense), true);
-  assert.equal(isPickupUseful('xp', defense), true);
-  assert.equal(applyPickup('energy', defense), 0);
+  assert.equal(applyPickup('energy', defense), true);
   assert.equal(defense.health, 100);
   assert.equal(defense.shield, 20);
   assert.equal(isPickupUseful('energy', defense), false);
-  assert.equal(applyPickup('energy', defense), null);
-  assert.equal(applyPickup('shield', defense), 0);
+  assert.equal(applyPickup('energy', defense), false);
+  assert.equal(applyPickup('shield', defense), true);
   assert.equal(defense.shield, 45);
-  assert.equal(applyPickup('xp', defense), 500);
   assert.equal(defense.health, 100);
   assert.equal(defense.shield, 45);
   assert.equal(text('en-US', 'pickupShield'), 'SHIELD RECOVERED');
   assert.equal(text('hu-HU', 'pickupHealth'), 'ÉLETERŐ VISSZATÖLTVE');
-  assert.equal(format('de-DE', 'pickupXp', { amount: 500 }), '+500 XP');
 });
 
 test('demo input does not control the ship', () => {
@@ -1106,10 +1097,24 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   const upgraded = purchase(progress, 'weapon');
   const completed = completedProgress(upgraded, 1, 2);
   assert.equal(completed.unlockedLevel, 2);
+  assert.deepEqual(completed.completedLevels, [1]);
   assert.equal(completed.weaponTiers.plasma, 1);
   assert.equal(completed.credits, 250);
   assert.deepEqual(completedProgress(completed, 1, 2), completed);
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
+});
+
+test('completed level replays award reduced whole credits without changing first attempts', () => {
+  const first = progress.completedLevels.includes(1);
+  assert.equal(creditsForRun(15, first), 15);
+  const won = completedProgress(progress, 1, 2);
+  assert.equal(creditsForRun(15, won.completedLevels.includes(1)), 7);
+  assert.equal(creditsForRun(35, won.completedLevels.includes(1)), 17);
+  assert.equal(creditsForRun(150, won.completedLevels.includes(1)), 75);
+  assert.equal(creditsForRun(15, won.completedLevels.includes(2)), 15);
+  const last = completedProgress(won, 2, 2);
+  assert.deepEqual(last.completedLevels, [1, 2]);
+  assert.equal(creditsForRun(150, last.completedLevels.includes(2)), 75);
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
@@ -1118,7 +1123,7 @@ test('level 4 unlock grants combat calibration without changing credits or upgra
   assert.equal(unlocked.unlockedLevel, 4);
   assert.equal(unlocked.credits, thirdLevelProgress.credits);
   assert.deepEqual(completedProgress(unlocked, 3, 4), unlocked);
-  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3), thirdLevelProgress);
+  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3).completedLevels, [3]);
   assert.equal(frontlineCalibrationUnlocked(thirdLevelProgress), false);
   assert.equal(playerDamageMultiplier(thirdLevelProgress), 1);
   assert.equal(frontlineCalibrationUnlocked(unlocked), true);
@@ -1339,6 +1344,18 @@ test('small enemies become stronger near the boss but their stage scaling is bou
   assert.deepEqual(enemyScalingFor(progress, 0, 90, 'boss'), enemyScalingFor(progress, 90, 90, 'boss'));
 });
 
+test('enemy health scaling includes the equipped secondary weapon firepower', () => {
+  const withoutSecondary = enemyScalingFor(progress, 0, 90, 'boss').healthMultiplier;
+  const withMaxWave = {
+    ...progress,
+    secondaryWeapon: 'energyWave' as const,
+    ownedWeapons: [...progress.ownedWeapons, 'energyWave' as const],
+    weaponTiers: { ...progress.weaponTiers, energyWave: 5 },
+  };
+  const withSecondary = enemyScalingFor(withMaxWave, 0, 90, 'boss').healthMultiplier;
+  assert.ok(withSecondary > withoutSecondary);
+});
+
 test('later-stage small ships have more armor and 15 percent more base damage per level', () => {
   for (const kind of ['scout', 'fighter'] as const) {
     const early = enemyScalingFor(progress, 0, 90, kind, 1);
@@ -1493,8 +1510,8 @@ test('German localization covers the HUD, formatted text and errors with matchin
   assert.equal(levelName('de-DE', reactor.name), 'Magmakern');
   assert.equal(text('de-DE', 'hull'), 'PANZERUNG');
   assert.equal(format('de-DE', 'skinLabel', { color: text('de-DE', 'violet') }), 'Lackierung: Violett');
-  assert.equal(format('de-DE', 'result', { score: '1.234', experience: '500', totalExperience: '1.500' }),
-    'Punktzahl: 1.234. +500 XP in diesem Einsatz, insgesamt 1.500 XP. Verdiente Credits bleiben erhalten.');
+  assert.equal(format('de-DE', 'result', { score: '1.234' }),
+    'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
   const dictionaries = { hu, en, de };
   const source = new Map(Object.entries(hu));
   for (const [language, dictionary] of Object.entries(dictionaries)) {
@@ -1531,17 +1548,15 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
     useGameStore.getState().reward(500);
-    useGameStore.getState().gainExperience(500);
-    assert.equal(useGameStore.getState().progress.experience, 500);
-    useGameStore.getState().finish({ won: false, level: 1, score: 1000, experienceEarned: 500 });
+    useGameStore.getState().finish({ won: false, level: 1, score: 1000 });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000, experienceEarned: 500 });
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000 });
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
     assert.deepEqual(JSON.parse(saved), {
-      credits: 250, experience: 500, unlockedLevel: 2, armor: 0, generator: 0,
+      credits: 250, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
       weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 1 },
@@ -1552,12 +1567,19 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldStore = oldModule.useGameStore;
     assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
     assert.equal(oldStore.getState().saveBlocked, false);
-    oldStore.getState().finish({ won: true, level: 2, score: 2000, experienceEarned: 0 });
-    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3 };
+    data.set('zyrion.progress.v1', JSON.stringify({ ...JSON.parse(saved), experience: 11500 }));
+    const oldExperienceModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?legacy-experience-save', import.meta.url).href);
+    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, JSON.parse(saved));
+    assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
+    oldExperienceModule.useGameStore.getState().reward(0);
+    assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), JSON.parse(saved));
+    oldStore.getState().finish({ won: true, level: 2, score: 2000 });
+    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2] };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000, experienceEarned: 0 });
-    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length) };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000, experienceEarned: 0 });
+    oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
+    oldStore.getState().finish({ won: true, level: 1, score: 1000 });
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
@@ -1568,13 +1590,21 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
       new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
     assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);
     assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, completedLevels: undefined }));
+    const oldCompletionModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?legacy-completion', import.meta.url).href);
+    assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.completedLevels, [1, 2, 3]);
+    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000 });
+    const completedLast: typeof import('../store.ts') = await import(
+      new URL('../store.ts?last-level-completed', import.meta.url).href);
+    assert.deepEqual(completedLast.useGameStore.getState().progress.completedLevels, [1, 2, 3, 4]);
     data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...thirdLevelProgress, experience: undefined, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
+      ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,
     }));
     const legacyModule: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-loadout', import.meta.url).href);
-    const legacyProgress = { ...thirdLevelProgress, experience: 0 };
+    const legacyProgress = { ...thirdLevelProgress };
     assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
     legacyModule.useGameStore.getState().reward(750);
@@ -1622,6 +1652,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     try {
       const invalid = [
         { credits: -1 }, { unlockedLevel: 0 }, { skins: [] },
+        { completedLevels: null }, { completedLevels: [0] }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
         { ownedWeapons: ['kinetic', 'energyWave'] },

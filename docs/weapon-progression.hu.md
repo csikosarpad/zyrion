@@ -28,7 +28,8 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 - Tüzelési időköz: `12 - tier` deltaegység, ahol `tier = MK - 1`.
 - A másodlagos fegyverek szintenként az alapsebzés további 25%-át kapják.
   Az energiahullám alapsebzése 30, újratöltése 3 mp; a bombáé 80 és 8 mp.
-- A felszerelésfüggő ellenfél-életerőszorzó legfeljebb 2,25×. Ez nem a későbbi
+- A felszerelésfüggő ellenfél-életerőszorzó a felszerelt fő- és másodlagos
+  fegyver elméleti sebzés/mp értékéből számol, legfeljebb 2,25×. Ez nem a későbbi
   pályák alapéleterejének korlátja, hanem az arra alkalmazott felszerelésskálázásé.
 - A hangár és a HUD elméleti, egy célpontra számolt sebzés/mp értéket jelez.
   A főfegyver összes csövének tűzerejét és a másodlagos sebzés/újratöltés értékét
@@ -89,7 +90,7 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
   A 2026-12-11-i, négypályás kampány minden hullámában szereplő ellenség és boss
   megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
   1455 / 1680 / 2120 / 2365 CR szerezhető, összesen 7620 CR. Ez a jelenlegi
-  négy pályára vonatkozó teljesítés; a kampány bővíthető, ezért nem végleges
+  négy pályára vonatkozó, teljes kreditjutalmú első teljesítés; a kampány bővíthető, ezért nem végleges
   kampányszintű maximum. A számítás a `public/levels.json` hullámszámait és a
   `src/game/config/config.ts` jutalmait összegzi; feltételezi, hogy minden
   jutalmazó célpont megsemmisül. Elméleti adatösszegzés, nem játékteszt;
@@ -97,6 +98,11 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
+- Az első győzelem előtti próbálkozások teljes jutalmat adnak; egy már teljesített
+  pályán az egyes kreditjutalmak 50%-ára csökkennek, lefelé kerekítve. Az arány
+  a `CORE_CONFIG.progression.replayCreditPercent` mezőben állítható. A pontszám
+  változatlan; régi mentésnél az utolsó feloldott pálya a következő győzelemig
+  nem teljesítettnek számít. Az első győzelem előtti farmolás továbbra is lehetséges.
 
 ## Nyitott döntések és ellenőrzés
 

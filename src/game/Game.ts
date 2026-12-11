@@ -31,7 +31,6 @@ interface Explosion extends ExplosionState { sprite: Sprite }
 interface Wreck { active: boolean; sprite: Sprite; paint: Sprite }
 interface GameCallbacks {
   reward: (credits: number) => void;
-  gainExperience: (amount: number) => void;
   finish: (result: RunResult) => void;
   phase?: (phase: RunPhase) => void;
   pause?: (paused: boolean) => void;
@@ -100,7 +99,6 @@ export class Game {
   private pickupNoticeTimer = 0;
   private waveOrientation: WaveOrientation = 'side';
   private score = 0;
-  private experienceEarned = 0;
   private weapon: Weapon;
   private secondary: SecondaryWeapon | null;
   private weaponPower: number;
@@ -235,10 +233,6 @@ export class Game {
       this.effectLayer.addChild(this.hostileBombs);
     }
     const pickupSystem = new PickupSystem(sprites.pickups, {
-      experience: amount => {
-        this.experienceEarned += amount;
-        this.callbacks.gainExperience(amount);
-      },
       collected: kind => {
         this.hudCooldown = 0;
         this.pickupNotice = kind;
@@ -601,7 +595,7 @@ export class Game {
     if (!this.lifecycle.finish(won)) return;
     this.callbacks.phase?.(this.phase);
     this.input?.reset();
-    this.callbacks.finish({ won, level: this.level.id, score: this.score, experienceEarned: this.experienceEarned });
+    this.callbacks.finish({ won, level: this.level.id, score: this.score });
   }
 
   private isEnded(): boolean {

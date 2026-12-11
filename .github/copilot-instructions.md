@@ -30,6 +30,7 @@
 - The game consists of multiple levels. Each level ends with a boss that must be defeated to complete the level and unlock progression to the next.
 - Completed levels can be replayed, but each replay requires fighting through the level and defeating its boss again.
 - Retain ship upgrades across levels and replays so that earlier levels become easier as the ship improves.
+- Attempts before a level's first victory award full credits; replays of a completed level award each credit reward at `CORE_CONFIG.progression.replayCreditPercent`, rounded down, without reducing score. Persist completed levels; for older saves only levels before the last unlocked level count as completed.
 - The validated campaign currently has four levels with 60/90/120/150-second boss approaches for levels 1–4, respectively, and varied JSON waves throughout. Boss combat and the destruction outro add to this time. Menu and save/progression limits use the shared validated level list, not a hardcoded count.
 
 ## Combat and Readability
@@ -42,7 +43,7 @@
 - Include destructible anti-air batteries among the JSON waves. Simple turrets scroll with the terrain and may leave the screen alive; only destruction awards credits, and escaped turrets do not block boss progression.
 - Ground turrets use pooled, separate platform, head, shadow, light mask, and hit halo sprites. Rotate only the centered head toward the player with delta time and fire along the barrels from fleet-specific muzzles; retain the 37px collision radius and 35 CR reward.
 - Later, larger and tougher batteries may slow the stage to model combat-related deceleration. Simple batteries currently do not slow or stop scrolling or the stage timer; confirm the heavy-battery slowdown rules before implementing them.
-- Scale from the run's snapshotted loadout without reducing saved upgrades or weapon stats: enemy health gets the square root of relative firepower, capped at 2.25x, and damage the square root of relative hull-plus-shield capacity, capped at 1.5x.
+- Scale from the run's snapshotted loadout without reducing saved upgrades or weapon stats: enemy health gets the square root of relative firepower from the equipped primary and secondary weapons combined, capped at 2.25x, and damage the square root of relative hull-plus-shield capacity, capped at 1.5x.
 - All airborne minor enemies (`scout`, `fighter`, `heavy`, `bomber`) receive spawn-time stage growth toward the boss: up to 2.2x health, 1.4x damage, and 20% shorter cooldowns. Exclude bosses, turrets and heavy ground batteries; bosses receive only loadout scaling. Do not retroactively heal active enemies.
 - Scout/fighter ships gain 6 base armor and 15 percentage points of base damage per level above level 1. Heavy and bomber roles do not receive this scout/fighter-specific bonus; all rewards remain unchanged.
 - Airborne roles must be separate `EnemyKind` values: `scout`, `fighter`, `heavy`, `bomber`; keep `turret` and `boss` as separate categories. Each role has distinct attack, movement, health, size and reward profiles. `variant` is currently validated legacy metadata that runtime ignores; do not expose it in the editor until role-specific art and runtime support exist. If implemented, it may select artwork only and must not alter combat stats, size, movement or rewards.

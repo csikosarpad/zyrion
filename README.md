@@ -105,10 +105,9 @@ pnpm run test:deploy
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A csomagok a 12. másodperctől 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
-  az XP 500 tapasztalati pontot ad, amely azonnal a játékos mentett összegéhez
-  kerül, a menet pontszámától külön. A hasznos csomagok a boss-harc alatt is
-  érkezhetnek. Felvételüket rövid, lokalizált HUD-jelzés erősíti meg; az XP
-  összesített értéke a hangárban és a menet végi összegzésben is látható.
+  és a hasznos csomagok a boss-harc alatt is érkezhetnek. Felvételüket rövid,
+  lokalizált HUD-jelzés erősíti meg. XP-felvétel jelenleg nincs; játékosprofil
+  vagy ranglista hiányában nem gyűjtünk céltalan tapasztalati pontot.
 - Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
@@ -141,6 +140,13 @@ pnpm run test:deploy
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
 - A teljesített pályák újrajátszhatók; a kreditek és hajófejlesztések megmaradnak.
+  Az első győzelem előtt minden próbálkozás teljes kreditjutalmat ad; ezután az
+  újrajátszásokon az ellenfelek, kapuk és boss jutalma egyenként lefelé
+  kerekítve 50%. A pontszám változatlan. Az arány a
+  `CORE_CONFIG.progression.replayCreditPercent` mezőben 0 és 100 közötti
+  százalékként állítható. A régi
+  mentésekben a legutolsó feloldott pálya teljesítése nem állapítható meg,
+  ezért azt a következő győzelemig még nem teljesítettként kezeljük.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. A hajót automata vezérli; a demó nem ad kreditet és
   nem módosítja a mentést. Egérmozgás, érintés vagy billentyűnyomás szünetelteti,

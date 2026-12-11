@@ -11,11 +11,10 @@ interface Pickup {
 }
 
 interface PickupCallbacks {
-  experience: (amount: number) => void;
   collected: (kind: PickupKind) => void;
 }
 
-const pickupKinds: readonly PickupKind[] = ['energy', 'shield', 'xp'];
+const pickupKinds: readonly PickupKind[] = ['energy', 'shield'];
 
 export class PickupSystem extends Container {
   private readonly pool: Pool<Pickup>;
@@ -64,9 +63,7 @@ export class PickupSystem extends Container {
         0, 0, CORE_CONFIG.pickups.radius,
       );
       if (contact !== null) {
-        const experience = applyPickup(pickup.kind, defense);
-        if (experience !== null) {
-          if (experience > 0) this.callbacks.experience(experience);
+        if (applyPickup(pickup.kind, defense)) {
           pickup.active = false;
           pickup.sprite.visible = false;
           this.callbacks.collected(pickup.kind);

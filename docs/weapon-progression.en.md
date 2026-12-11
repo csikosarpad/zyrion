@@ -20,6 +20,13 @@ earlier levels easier to replay without making later boss fights too short.
 
 ## Current behavior
 
+Attempts before the first victory award full credits. Replays of a completed
+level award 50% per credit reward, rounded down, without changing score.
+`CORE_CONFIG.progression.replayCreditPercent` controls the rate as a percentage
+from 0 to 100. For older
+saves, the last unlocked level is treated as incomplete until its next win.
+Farming before the first win remains possible.
+
 - All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
 - MK.5 → MK.6 costs 750 CR per weapon; armor and generator still stop at MK.5.
   Existing saved upgrades are preserved.
@@ -28,8 +35,9 @@ earlier levels easier to replay without making later boss fights too short.
 - Firing interval: `12 - tier` delta units, where `tier = MK - 1`.
 - Secondary weapons gain another 25% of base damage per tier.
   Energy wave base damage is 30 with a 3-second cooldown; bomb values are 80 and 8 seconds.
-- The loadout-based enemy health multiplier is capped at 2.25×. This limits the
-  loadout adjustment, not the base health designed for later levels.
+- The loadout-based enemy health multiplier uses theoretical DPS from both
+  equipped weapons and is capped at 2.25×. This limits the loadout adjustment,
+  not the base health designed for later levels.
 - Hangar and HUD values represent theoretical single-target damage per second.
   They combine all primary barrels with secondary damage divided by cooldown;
   the current reload state does not reduce the displayed rating.

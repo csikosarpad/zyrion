@@ -174,21 +174,17 @@ export function applyDefenseDamage(target: DefenseState, damage: number): void {
 
 export function isPickupUseful(kind: PickupKind, target: DefenseState): boolean {
   if (kind === 'energy') return target.health < target.maxHealth;
-  if (kind === 'shield') return target.shield < target.maxShield;
-  return true;
+  return target.shield < target.maxShield;
 }
 
-export function applyPickup(kind: PickupKind, target: DefenseState): number | null {
-  if (!isPickupUseful(kind, target)) return null;
+export function applyPickup(kind: PickupKind, target: DefenseState): boolean {
+  if (!isPickupUseful(kind, target)) return false;
   if (kind === 'energy') {
     target.health = Math.min(target.maxHealth, target.health + CORE_CONFIG.pickups.health);
-    return 0;
+    return true;
   }
-  if (kind === 'shield') {
-    target.shield = Math.min(target.maxShield, target.shield + CORE_CONFIG.pickups.shield);
-    return 0;
-  }
-  return CORE_CONFIG.pickups.experience;
+  target.shield = Math.min(target.maxShield, target.shield + CORE_CONFIG.pickups.shield);
+  return true;
 }
 
 export function gatePhase(mode: EnergyGateWave['mode'], age: number): 'off' | 'warning' | 'active' {
@@ -439,9 +435,7 @@ export function enemyScalingFor(progress: Progress, elapsed: number, duration: n
 }
 
 export function loadoutHealthMultiplier(progress: Progress): number {
-  const weapon = primaryWeaponForProgress(progress);
-  const base = weaponFor(0);
-  const firepower = (weapon.damage * weapon.barrels / weapon.cooldown) / (base.damage * base.barrels / base.cooldown);
+  const firepower = loadoutDps(progress).total / playerWeaponPower('plasma', 0);
   return Math.min(CORE_CONFIG.enemies.scaling.healthCap, Math.sqrt(firepower));
 }
 
@@ -470,7 +464,13 @@ export function completedProgress(progress: Progress, level: number, totalLevels
   return {
     ...progress,
     unlockedLevel: Math.max(progress.unlockedLevel, Math.min(totalLevels, level + 1)),
+    completedLevels: progress.completedLevels.includes(level)
+      ? progress.completedLevels : [...progress.completedLevels, level],
   };
+}
+
+export function creditsForRun(credits: number, completed: boolean): number {
+  return completed ? Math.floor(credits * CORE_CONFIG.progression.replayCreditPercent / 100) : credits;
 }
 
 export function clamp(value: number, min: number, max: number): number {

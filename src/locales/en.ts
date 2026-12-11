@@ -120,7 +120,7 @@ const en: Translations = {
   editorWaves: 'ENEMY WAVES', editorAddWave: 'ADD WAVE',
   editorGates: 'ENERGY GATES', editorAddGate: 'ADD GATE',
   editorTime: 'Time (sec)', editorCount: 'Count', editorKind: 'Kind',
-  editorVariant: 'Variant', editorNoVariant: 'None', editorLeft: 'Left position',
+  editorLeft: 'Left position',
   editorRight: 'Right position', editorMode: 'Mode', editorRemove: 'Remove row',
   editorPreview: 'LEVEL MAP', editorPreviewHint: 'The player starts at the bottom; later waves and gates appear higher up.',
   editorPlayerStart: 'PLAYER / START',

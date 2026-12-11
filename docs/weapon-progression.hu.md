@@ -1,6 +1,6 @@
 # Fegyverfejlesztés és kampányskálázás
 
-2026-11-29
+2026-12-11
 
 [English](./weapon-progression.en.md)
 
@@ -53,7 +53,7 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 
 ## Ajánlott irány
 
-1. **MK.6 megvalósítva:** a jelenlegi három pályához mérsékelt emelés.
+1. **MK.6 megvalósítva:** a jelenlegi négypályás kampányhoz mérsékelt emelés.
 2. **Hosszabb kampányhoz MK.10:** minden fegyvernél továbbra is önálló szintekkel.
 3. **A tüzelési gyorsulás korlátozása:** a későbbi bővítésnél javasolt minimum
    6 deltaegység két lövés között, azaz 0,1 mp a játék 60 Hz-es deltaidő-egységében.
@@ -75,9 +75,12 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - Az új pályák alapéleterejét, pajzsát, sebzését és támadási mintáit együtt kell
   hangolni az adott kampányrészben elérhető fegyverszintekkel.
 - A jelenlegi árképlettel MK.10-ig 6750 CR kell fegyverenként.
-  A három meglévő pálya egyszeri, minden ellenfél és boss megsemmisítésével,
-  valamint minden energiakapu egyszeri kikapcsolásával elérhető jutalma
-  1030 / 1520 / 2120 CR, összesen 4670 CR. Egy kapuért egyszer 35 CR jár.
+  A 2026-12-11-i, négypályás kampány minden hullámában szereplő ellenség és boss
+  megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
+  1455 / 1680 / 2120 / 2365 CR szerezhető, összesen 7620 CR. Ez a jelenlegi
+  négy pályára vonatkozó teljesítés; a kampány bővíthető, ezért nem végleges
+  kampányszintű maximum. A számítás feltételezi, hogy minden jutalmazó célpont
+  megsemmisül; egy kapuért egyszer 35 CR jár.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.

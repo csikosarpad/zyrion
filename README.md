@@ -92,21 +92,21 @@ node --test scripts/deploy-ftp.test.mjs
   fegyvertől függően bomba- vagy hullámiránygomb is megjelenik. A bomba a gomb
   megérintésekor indul, mozgás közben másik ujjal is; újratöltés alatt letiltott.
   A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
-- Három pálya, pályánként eltérő ellenségkészlet és kötelező, különböző megjelenésű és harci mintájú Sentinel főellenfél.
-- A boss előtti szakasz 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
+- Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
+- A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A csomagok a 12. másodperctől 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
   az XP 500 tapasztalati pontot ad, amely azonnal a játékos mentett összegéhez
   kerül, a menet pontszámától külön. A hasznos csomagok a boss-harc alatt is
   érkezhetnek. Felvételüket rövid, lokalizált HUD-jelzés erősíti meg; az XP
   összesített értéke a hangárban és a menet végi összegzésben is látható.
-- Az első két pályán két, a harmadikon három légvédelmi üteg érkezik,
-  ütegenként két megsemmisíthető ágyúval.
+- Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
+  turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
   Megsemmisítésük 35 CR-t ad; kikerülésük nem ad jutalmat, de nem gátolja a továbbjutást.
 - A földi lövegek vörösen izzó, fehér fényes magú és külön additív glow-jú
   lövedéket lőnek 7,6 pixel/delta sebességgel (456 virtuális pixel/mp).
-  Ez az első két pályán kétszeres, a harmadikon kb. 2,7-szeres sebesség.
+  Ez az 1., 2. és 4. pályán kétszeres, a 3. pályán kb. 2,7-szeres sebesség.
   Az egyes/két párhuzamos/hármas legyezős lövésminta, sebzés, újratöltés és hang
   megmarad; a bossok sárga flakja és a többi ellenség lövedékei nem változnak.
 - JSON-ban tervezett energiakapuk görögnek a tereppel. Át lehet rajtuk repülni,
@@ -267,9 +267,9 @@ jelenik meg, a mentés érintetlen marad.
 
 - `name`, `biome`: nem üres magyar, angol és német szöveg; `accent`:
   egész RGB-szín 0 és 16777215 között; `backgroundColor`: `#RRGGBB`.
-- `fleet`: `harbor`, `fortress` vagy `reactor`; az adott készlet a kis
+- `fleet`: `harbor`, `fortress`, `reactor` vagy `antarctic`; az adott készlet a kis
   ellenségeket, a lövegeket és a boss kinézetét és támadásait is meghatározza.
-- `terrain.floor`: `industrial`, `ice` vagy `lava`. `props` dekorációnál a
+- `terrain.floor`: `industrial`, `crystalline`, `volcanic` vagy `antarctic`. `props` dekorációnál a
   `props` nem üres, a `structures` pontosan hat elemet tartalmaz; `clouds`
   esetén mindkettő üres. Az engedélyezett nevek a
   [típusokban](./src/types/game-state.ts) és a mintában szerepelnek.
@@ -279,8 +279,9 @@ jelenik meg, a mentés érintetlen marad.
 - `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
   `fighter`, `heavy`, `bomber` vagy `turret`. Az idő nemnegatív és kisebb a
   `duration` értékénél. A bomber külön célkövető bombamechanikát használ.
-  Csak `reactor` esetén adható `variant`: scouthoz `dart`, fighterhez `winged`
-  vagy `gunship`.
+  A `variant` opcionális, csak `reactor` esetén és a megfelelő szerepkörrel
+  validálódik, de a runtime jelenleg figyelmen kívül hagyja; az editor nem
+  kínálja fel, amíg a hozzá tartozó artwork- és runtime-támogatás el nem készül.
 - `gates`: időrendi `at`, `left`, `right`, `mode`: `constant` vagy `periodic`.
   A szélek 32–688 közötti virtuális koordináták, `left < right`; az állandó
   kapu teljes szélessége a pólusokkal együtt legfeljebb 432 pixel
@@ -337,6 +338,7 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 | Neonkohó / Neon Forge | `#091422`, orbitális ipari zóna | ládák, radar, platform, napelemek | 2200 / 550 |
 | Kristályhasadék / Crystal Rift | `#160f24`, kristályos hegyvilág | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
 | Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
+| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6500 / 1625 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
@@ -344,7 +346,8 @@ az `accent` a külön neonfények színe. A `terrain.floor` választja ki a
 képes, függőlegesen ismétlődő alapot: `industrial` az első pályán
 ([terrain-bg-05.jpg](./plan/images/terrain-bg-05.jpg)) → `neon-forge-floor`; az ipari zóna,
 a kristályos hegyvilág ([terrain-bg-04.jpg](./plan/images/terrain-bg-04.jpg)) → `crystal-rift-floor`,
-a vulkanikus zóna ([terrain-bg-03.jpg](./plan/images/terrain-bg-03.jpg)) → `magma-core-floor`.
+a vulkanikus zóna ([terrain-bg-03.jpg](./plan/images/terrain-bg-03.jpg)) → `magma-core-floor`;
+a negyedik pálya az `antarctic-floor` textúrát használja.
 Az előkészítés aránytartó képkivágással, enyhe lágyítással, csökkentett
 telítettséggel és fényerővel készít 720×1152-es runtime frame-eket.
 A felső/alsó képrész 128 pixeles átkeverése és az azonos peremsor
@@ -379,7 +382,7 @@ hozzájuk PixiJS v8 `Spritesheet` JSON-leírókat tartalmaz. Az eredeti
 és [tereptargyak_effektek.jpg](./plan/images/tereptargyak_effektek.jpg), továbbá a
 [terrain-features-sprites.jpg](./plan/images/terrain-features-sprites.jpg) és
 [terrain-features-sprites-02.jpg](./plan/images/terrain-features-sprites-02.jpg) a `plan/images` alatt marad.
-A három háttér saját, átlátszatlan 720×1152-es `floor` textúrát használ, külön
+Mind a négy pálya saját, átlátszatlan 720×1152-es `floor` textúrát használ, külön
 1024-es atlaszvászon nélkül; ezeket is a
 [prepare_sprites.py](./scripts/prepare_sprites.py) generálja. A Neon Forge
 `floor-light` csak előkészített opcionális textúra, jelenleg nincs betöltve
@@ -536,16 +539,17 @@ Az ellenfélkészletet a [levels.json](./public/levels.json) `fleet` mezője vá
 amelyet a [levels.ts](./src/game/levels.ts) validál. A fegyverek és mozgások a
 [rules.ts](./src/game/rules.ts) típusos konfigurációjából származnak.
 
-| Pálya / készlet | Sentinel | Kis hajók és lövegek |
+| Pálya / készlet | Boss | Kis hajók és lövegek |
 | --- | --- | --- |
 | 1. Neonkohó / `harbor` | Új ipari `neon_forge_boss`: 5 lézeres legyező + 2 célzott nehéz plazma | Scout 56×62, fighter 72×78, heavy 92×98, bomber 96×78; az első három hagyományos fegyvermintát, a bomber poolozott célkövető bombát használ |
 | 2. Kristályhasadék / `fortress` | A `ship_04` bal oldali körgyűrűje: forgó, 8 lézeres teljes kör + célzott, 3 nehéz plazma | `ship_05` vörös hajók: célzott lézer, illetve cikcakkos vadász 3 plazmás legyezővel; vörös kétcsövű fej, két párhuzamos gyors vörös lövedékkel |
 | 3. Magmamag / `reactor` | A `ship_07` középső zöld hajója: célzott, 3 zöld lézer + széles, 5 nehéz plazma | `ship_06` zöld hajója és a `ship_08` három új változata: gyors zöld lézer; zöld löveg, három gyors vörös lövedékes legyezővel |
+| 4. Sarkvidéki Front / `antarctic` | 5 lézeres legyező + széles, 5 nehéz plazma; két késleltetett, ellentétesen forgó energiagyűrű | A sarkvidéki flottatlasz szerepkör-frame-jei; a hullámok fegyverzetét az `antarctic` loadout választja |
 
 A körsugár a Sentinel közepéből indul, a lövési iránya delta idővel forog.
 A harmadik Sentinel a beérkezés után legfeljebb 22 virtuális pixelt lebeg fel-le;
 a cikcakkos vadászok teljes hajóteste a játéktéren belül marad.
-Minden Sentinel két, egymástól független delta-idős újratöltést használ.
+Minden boss két, egymástól független delta-idős újratöltést használ.
 A lövéshangok továbbra is fegyverhez kötöttek, a meglévő hangkészletből.
 
 A bomber bomba 0,8 másodperces előjelzése alatt a célkereszt a játékos aktuális
@@ -565,9 +569,9 @@ csak a jóváhagyott mozgás- és fegyvermintákban térnek el; az életerők, p
 Későbbi terv: nagyobb, nehezebben legyőzhető ütegek harc közbeni pályalassítással;
 ennek mértéke és aktiválási feltétele még egyeztetendő.
 
-### Sentinel: 50%-os rohamfázis
+### Boss: 50%-os rohamfázis
 
-Mindhárom Sentinel a megmaradt páncéléleterő 50%-ánál vagy alatta rohamozni kezd;
+Mind a négy boss a megmaradt páncéléleterő 50%-ánál vagy alatta rohamozni kezd;
 a pajzs nem része a küszöbszámításnak. A két alapfegyvere tovább működik, mellé
 célzott, hármas flak kerül saját, 3 másodperces újratöltéssel. A boss a játékost
 követi 3 virtuális pixel/delta sebességgel, tehát lassabb a játékos
@@ -578,7 +582,7 @@ Swept körütközésből mért érintkezési idővel számolunk, bármely megkö
 irányból, nem teljes képkockát számlázva. Szünetben a követés és az extra
 újratöltés is megáll; a levezetés megszünteti az aktív támadókat.
 
-### Sentinel: 30%-os energiafázis
+### Boss: 30%-os energiafázis
 
 30% megmaradt páncélnál a roham és a korábbi fegyverek mellé küllős,
 menekülőrésekkel megszakított energiagyűrű kerül. Saját újratöltése 3 másodperc; minden
@@ -592,12 +596,15 @@ A porlasztódás vizuális; nem szünteti meg a gyűrű sebzését.
 - 2. pálya: hat 20°-os rés, a gyűrűvel együtt 30°/másodperc sebességgel forogva.
 - 3. pálya: két robbanás ugyanabból a rögzített pontból, 0,6 másodperc különbséggel.
   Az első négy 30°-os, a második nyolc 15°-os rést hagy; egyik sem forog.
+- 4. pálya: két, egyenként nyolc 15°-os rést hagyó robbanás ugyanabból a pontból,
+  0,6 másodperc különbséggel; a gyűrűk ellentétes irányban, 30°/másodperc
+  sebességgel forognak.
 
 A rések szögszélessége állandó, fizikai szélességük a robbanás sugarával nő.
 Az egyik rés induláskor a játéktér közepe felé mutat.
 A hullám 35 alap sebzést okoz az ellenfél-sebzésskálázással, pajzsra először,
 hullámonként legfeljebb egyszer, a lövedék-sérthetetlenségtől függetlenül.
-A harmadik pálya két robbanása külön-külön okozhat sebzést.
+A harmadik és negyedik pálya két-két robbanása külön-külön okozhat sebzést.
 A mozgó játékos és a táguló gyűrű képkockák közötti keresztezését is ellenőrizzük;
 a forgó szektorok köztes érintkezése sem marad ki. Négy újrahasznált gyűrű közös,
 egyszer generált energiaatlaszt, központi robbanás-sprite-ot és gyűrűnként 96 előre létrehozott, közös

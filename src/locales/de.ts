@@ -120,7 +120,7 @@ const de: Translations = {
   editorWaves: 'FEINDWELLEN', editorAddWave: 'WELLE HINZUFÜGEN',
   editorGates: 'ENERGIESCHLEUSEN', editorAddGate: 'SCHLEUSE HINZUFÜGEN',
   editorTime: 'Zeit (Sek.)', editorCount: 'Anzahl', editorKind: 'Typ',
-  editorVariant: 'Variante', editorNoVariant: 'Keine', editorLeft: 'Linke Position',
+  editorLeft: 'Linke Position',
   editorRight: 'Rechte Position', editorMode: 'Modus', editorRemove: 'Zeile löschen',
   editorPreview: 'LEVELKARTE', editorPreviewHint: 'Der Spieler startet unten; spätere Wellen und Tore erscheinen weiter oben.',
   editorPlayerStart: 'SPIELER / START',

@@ -116,7 +116,7 @@ test('level validation rejects malformed or unordered wave schedules', () => {
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [169, 233, 307, 367]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 233, 307, 367]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);

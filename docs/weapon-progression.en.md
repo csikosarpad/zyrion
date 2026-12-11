@@ -1,6 +1,6 @@
 # Weapon progression and campaign scaling
 
-2026-11-29
+2026-12-11
 
 [Magyar](./weapon-progression.hu.md)
 
@@ -53,7 +53,7 @@ the loadout-based health multiplier has already reached its cap.
 
 ## Recommended direction
 
-1. **MK.6 implemented:** a modest increase for the current three levels.
+1. **MK.6 implemented:** a modest increase for the current four-level campaign.
 2. **MK.10 for a longer campaign:** retain independent progression for every weapon.
 3. **Limit firing acceleration:** for the later expansion, use a proposed minimum
    interval of 6 delta units, or 0.1 seconds in the game's 60 Hz delta-time units.
@@ -75,9 +75,12 @@ the loadout-based health multiplier has already reached its cap.
 - Balance new levels' base health, shields, damage and attack patterns together
   with the weapon tiers available in that campaign portion.
 - With the current price formula, reaching MK.10 costs 6750 CR per weapon.
-  Clearing every enemy and boss and disabling every energy gate once in the three
-  existing levels yields at most 1030 / 1520 / 2120 CR, or 4670 CR combined.
-  Each gate awards 35 CR once.
+  Destroying every enemy and boss scheduled in the campaign and disabling each
+  gate once yields a theoretical 1455 / 1680 / 2120 / 2365 CR across the
+  four-level campaign as of 2026-12-11, or 7620 CR combined. This covers the
+  current four levels, not a final campaign-wide maximum; the campaign can grow.
+  The calculation assumes every reward-bearing target is destroyed. Each gate
+  awards 35 CR once.
 - Plan later-level rewards and upgrade prices together, including weapon
   purchases, armor and shield generators. Excessive repetition of the same
   early level should not become mandatory.

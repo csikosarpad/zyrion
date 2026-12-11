@@ -37,14 +37,15 @@ nélkül maradjon „—”.
 Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
 
 - A production build és a kampányvalidáció sikeres.
-- A `pnpm test` 47 tesztből 46-ot teljesített. A kampány harcipontjait
-  ellenőrző teszt 169-et vár az első pályára, a jelenlegi adatból 193 adódik.
+- A kiindulási auditban a `pnpm test` 47 tesztből 46-ot teljesített. A hibás
+  169-es tesztelvárást a 193-as aktuális kampányértékre javítottuk; a
+  `pnpm test` azóta 47/47 eredménnyel lefutott.
 - Az FTP-deploy tesztek 9/9, a sprite-előkészítő tesztek 26/26 eredménnyel
   futottak le.
 - A kódban négy pálya szerepel, 60/90/120/150 másodperces boss előtti
-  időtartammal; több leírás és projektirányelv ettől eltérő állapotot rögzít.
-- Az editor validálja és szerkeszti a hullámok `variant` mezőjét, de a
-  játékmenet spawn útvonala jelenleg nem adja tovább a változatot.
+  időtartammal; a korábbi kampány- és gazdasági leírásokat egységesítettük.
+- A hullámok `variant` mezője korábban szerkeszthető volt, de a runtime
+  figyelmen kívül hagyta; a szerkesztőmezőt a döntés alapján elrejtettük.
 - A `Game.ts` körülbelül 1120 soros, és több játékrendszerért felel.
 - A sprite-optimalizálási státusz 2026-11-30-i, három pályás állapotot ír le;
   ezt az új kampányhoz és assetkészlethez újra kell mérni.
@@ -56,16 +57,17 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
 
 ### P0 — Helyesség és közös igazságforrás
 
-- [ ] Döntsd el és rögzítsd a kampány pályaszámát, a pályák boss előtti
+- [x] Döntsd el és rögzítsd a kampány pályaszámát, a pályák boss előtti
   időtartamát és a boss-harcra vonatkozó elvárásokat. Tartsd összhangban a
   `public/levels.json`, a projektirányelvek, a README és a státuszdokumentumok
-  értékeit.
-- [ ] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
+  értékeit. Jóváhagyva 2026-12-11: négy pálya, 60/90/120/150 másodperc.
+- [x] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
   egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
-  a jelenlegi pálya tényleges pontszámától. A `pnpm test` legyen zöld.
-- [ ] Döntsd el a `variant` mező szerepét. Ha aktív editorfunkció, vezessük végig
-  az adatot a spawnig, kizárólag artwork-választásra használva; ha még nem
-  támogatott, az editor ne kínálja fel, és a dokumentáció mondja ezt ki.
+  a jelenlegi pálya tényleges pontszámától. A jelenlegi első pálya 193 pontja
+  a 169 pontos referencia +/-15%-os sávjában van; a teszt ezt rögzíti.
+- [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
+  variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
+  típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.
 - [ ] Frissítsd az elavult atlasz-, pálya- és fegyverstátuszokat. Minden
   számszerű mérésnél legyen dátum, mérési módszer és annak jelzése, hogy
   becslésről vagy valós eszközön végzett mérésről van-e szó.

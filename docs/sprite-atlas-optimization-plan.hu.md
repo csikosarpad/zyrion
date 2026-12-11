@@ -126,6 +126,9 @@ A komplett összevonás így is megőrzi az előző memóriahatárt: a jégtér,
 Alapcommit: `69a841cf5dfc63052eeac81932692a4d6a33396b`
 
 A státusz a táblázatban nem commitolt munkakönyvtár-módosításokat is tartalmaz.
+Ez a hárompályás mérés történeti pillanatfelvétel, nem a jelenlegi négypályás
+kampány teljes asset- vagy vizuális ellenőrzése; a negyedik pálya külön mérése
+és ellenőrzése még szükséges.
 
 | Mérés | Kiindulás | Jelenlegi | Eredmény |
 | --- | ---: | ---: | --- |
@@ -147,7 +150,8 @@ A státusz a táblázatban nem commitolt munkakönyvtár-módosításokat is tar
 - Nem használt legacy és jövőbeli runtime-atlaszok eltávolítása.
 - Runtime-generálási lista és atlaszkompozíciós tesztek.
 - A harmadik pálya `ventRound` → `vent_round` névfeloldási regressziójának javítása.
-- Mindhárom pálya indítása vizuálisan ellenőrizve.
+- A 2026-11-30-i állapotban elérhető három pálya indítása vizuálisan
+  ellenőrizve; a később felvett Sarkvidéki Front nem része ennek a mérésnek.
 - A Neon Forge flotta az első pályán leváltotta a korábbi `ship_03` atlaszt.
 - A `neon-forge-floor` közvetlenül 720×1152-es textúra, felesleges 1024×1160-as atlaszvászon nélkül.
 - A nem használt `ship_03`, `fortress-fleet`, `reactor-fleet` atlaszpárok, a három padló-fénykép és a Crystal Rift `_old` másolatai kikerültek a runtime sprite-mappából. A generátor alapértelmezésben nem állítja elő újra ezeket.
@@ -169,5 +173,6 @@ Minden szakasz után:
 1. `pnpm run build`
 2. `pnpm test`
 3. `python -m unittest scripts/test_prepare_sprites.py`
-4. vizuális ellenőrzés a hangarban és mindhárom pályán,
+4. a 2026-11-30-i állapot három pályájának vizuális ellenőrzése; a későbbi
+   Sarkvidéki Front külön ellenőrzést és újramérést igényel,
 5. build-output és becsült RGBA8 memória újramérése.

@@ -76,8 +76,6 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ## Mit tud most?
 
-- A hullámok Változat mezője csak akkor látszik, ha az adott flottához és
-  ellenségtípushoz van választható változat.
 - Az alapadatok, terep, hullámok, kapuk és pályatérkép blokkjai a fejlécükkel
   külön nyithatók és zárhatók, billentyűzettel is. Kezdetben minden blokk nyitott;
   az összecsukás a szerkesztett adatokat nem módosítja.
@@ -87,7 +85,7 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
   a flotta, a padló, a díszítési mód és a két szín.
 - A tereptárgyak jelölőnégyzetekkel, a hat struktúra külön legördülő listával
   választható ki.
-- Az ellenséghullámok ideje, darabszáma, szerepe és változata, valamint a kapuk
+- Az ellenséghullámok ideje, darabszáma és szerepe, valamint a kapuk
   ideje, szélei és működési módja szerkeszthető.
 - A jobb oldali sematikus 720×1280 előnézet a hullámok és kapuk időbeli /
   képernyőbeli helyét mutatja. Ez még nem sprite-alapú játékmenet-előnézet.
@@ -103,6 +101,8 @@ Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169,
 a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
+Az első pálya ténylegesen számolt értéke jelenleg 193 pont: ez nem referencia,
+hanem a megengedett 144–194 pontos sávon belüli aktuális kampányadat.
 
 ## Jelenlegi korlátok
 
@@ -111,6 +111,9 @@ validátorában ugyanazokat az értékeket kell tartani.
   [SpriteAssets betöltőjét](../src/game/SpriteAssets.ts), a típusokat és az
   atlaszokat is regisztrálni kell.
 - Importálás csak JSON-szintaktikailag és kampánysémában érvényes fájlt fogad el.
+- A `variant` mezőt az editor nem kínálja fel. A típus és a validáció
+  kompatibilitásból megmaradt, de a játék nem használja artwork-választásra;
+  variáns-artwork és runtime-támogatás később készülhet.
 - A kampányellenőrzés minden hibát felsorol pontos JSON-útvonallal és
   magyar/angol/német magyarázattal. Automatikus javítási javaslatot még nem ad.
 - Nincs sprite-csere, atlasz-ellenőrzés, automatikus hullámrendezés vagy a játék

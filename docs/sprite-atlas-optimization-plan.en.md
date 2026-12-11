@@ -95,6 +95,9 @@ Status recorded: **2026-11-30**
 Base commit: `69a841cf5dfc63052eeac81932692a4d6a33396b`
 
 The status includes changes currently present in the working tree and not yet committed.
+This three-level measurement is a historical snapshot, not a complete asset or
+visual verification of the current four-level campaign; the fourth level still
+needs separate measurement and verification.
 
 | Metric | Baseline | Current | Result |
 | --- | ---: | ---: | --- |
@@ -134,7 +137,8 @@ After each stage:
 1. `pnpm run build`
 2. `pnpm test`
 3. `python -m unittest discover -s scripts -p "test_prepare_sprites.py"`
-4. Visual checks in the hangar and all three levels.
+4. Historical scope: the hangar and three levels available at the 2026-11-30
+   snapshot were visually checked; the later Polar Front level was not included.
 5. Re-measure build output and estimated RGBA8 usage.
 
 ## Recommended next steps

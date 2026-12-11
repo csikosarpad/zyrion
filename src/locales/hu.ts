@@ -118,7 +118,7 @@ const hu = {
   editorWaves: 'ELLENSÉGHULLÁMOK', editorAddWave: 'HULLÁM HOZZÁADÁSA',
   editorGates: 'ENERGIAKAPUK', editorAddGate: 'KAPU HOZZÁADÁSA',
   editorTime: 'Idő (mp)', editorCount: 'Darab', editorKind: 'Típus',
-  editorVariant: 'Változat', editorNoVariant: 'Nincs', editorLeft: 'Bal pozíció',
+  editorLeft: 'Bal pozíció',
   editorRight: 'Jobb pozíció', editorMode: 'Működés', editorRemove: 'Sor törlése',
   editorPreview: 'PÁLYATÉRKÉP', editorPreviewHint: 'A játékos alul indul; a későbbi hullámok és kapuk feljebb jelennek meg.',
   editorPlayerStart: 'JÁTÉKOS / START',

@@ -113,10 +113,51 @@ branch protectionben történő kötelezővé tétele után igazolható.
 - [ ] Bontsd kisebb, egyértelmű felelősségű egységekre a `Game` osztályt:
   például run lifecycle, hullámütemezés, ellenségszimuláció, lövedékütközés,
   felvétel és outro. A `Game` maradjon koordinátor; a szétbontás legyen
-  fokozatos, ne egyszeri nagy átírás.
+  fokozatos, ne egyszeri nagy átírás. **Első lépések elkészültek:** a
+  `WaveScheduler` az esedékes hullámokat ütemezi, a `PickupSystem` a felvételek
+  ütemezését, poolját, mozgását és ütközését kezeli. A `Game` koordinálja a
+  hullámokból érkező spawnokat és a felvételhez kapcsolódó HUD-/store-hatásokat.
+  Harmadik lépésként az `EnemySimulation` kezeli az ellenségek delta-idős
+  mozgását, turret-célzását, sprite-szinkronját, fegyver- és cooldown-
+  ütemezését, valamint a boss támadási fázisait és kontaktját. Negyedik
+  lépésként az `EnemySpawner` birtokolja az enemy poolt, az asset-alapú Pixi
+  nézethierarchiát, és inicializálja a szerep-, loadout- és skálázási adatokat.
+  Ötödik lépésként az `EnemyCombat` kezeli a pajzsot előbb fogyasztó sebzést,
+  a találati fényhatást, az ellenfél inaktiválását és a halálhoz tartozó
+  jutalom-/hatás callbackeket. Hatodik lépésként a `ProjectileSystem` kezeli
+  a lövedék poolt, létrehozását, delta-idős mozgását, swept célpontkeresését,
+  kapuval való találatelsőbbségét, játékosütközését, energia-hullám általi
+  törlését és saját generált textúráinak felszabadítását. A `Game` koordinálja
+  a fegyverek tüzelési mintáit, és biztosítja a játékállapothoz kötött
+  sebzés-, robbanás-, roncs- és boss-outro callbackeket. Hetedik lépésként a
+  `RunLifecycle` kezeli a futamfázis-átmeneteket, a szünetet, a futamidőt és
+  az outro időzítését; a `Game` koordinálja az ezekhez kötődő vizuális
+  takarítást és callbackeket. Nyolcadik lépésként a `PlayerSimulation` kezeli
+  a játékos delta-idős mozgását, cooldownjait, shield-regenerációját és
+  sebzését; a `Game` marad a Pixi-sprite és a találati effektek tulajdonosa.
+  Kilencedik lépésként a `HostileBombSystem` birtokolja az ellenséges bombák
+  figyelmeztetését, célkövetését, poolját és detonációját; a játékos sebzését
+  és robbanási effektet a `Game` callbackeken keresztül biztosítja.
 - [ ] A kódmozgatás minden lépéséhez adj viselkedést védő tesztet, és ne
   változtasd meg észrevétlenül a delta-idő, ütközés, jutalom vagy szünet
-  szemantikáját.
+  szemantikáját. **Az első két lépés regressziós tesztjei:** a hullámütemező időhatárai
+  és felzárkózása, valamint a felvételek delta-idős mozgása, swept ütközése,
+  egyszeri jutalma és levezetéskori törlése. A harmadik lépés regressziós
+  tesztjei ellenőrzik az ellenség delta-idős mozgását, cooldownját és a boss
+  üldözési/támadási ütemezését, valamint a normál és swept boss-kontaktot. A
+  negyedik lépés teszteli a pool újrahasználatát és a szerepspecifikus
+  inicializálást. Az ötödik lépés a pajzs/armor sebzés sorrendjét, a halál
+  jutalmazását, a turret/boss-specifikus következményeket és a menekülő
+  ellenfél jutalom nélküli eltávolítását ellenőrzi. A hatodik lépés
+  regressziós tesztjei a swept mozgást, a legközelebbi célpontot, a kapu
+  találati elsőbbségét, az ellenséges lövedékek játékosütközését és energia-
+  hullám általi törlését ellenőrzik. A hetedik lépés teszteli a fázisátmenetek
+  idempotenciáját, a szünet alatti időfagyasztást, valamint az outro egyszeri
+  lezárását. A nyolcadik lépés regressziós tesztjei védik a billentyűzetes és
+  pointeres mozgást, a pályahatárokat, a cooldownokat, a shield-first sebzést
+  és a folyamatos sebzés invulnerabilityt megkerülő viselkedését. A kilencedik
+  lépés teszteli a célpontot követő figyelmeztető jelölőt, a figyelmeztetés
+  utáni mozgást, a skálázott egyszeri találatot és a takarítást.
 - [ ] Tartsd a játékciklust Reacttől és tartós store-frissítésektől függetlenül;
   a React/store csak életciklust és jelentős állapotváltozást kezeljen.
 - [ ] Minden poolozott entitásnál legyen egyértelmű aktiválási, reset- és
@@ -128,6 +169,11 @@ branch protectionben történő kötelezővé tétele után igazolható.
 **Elfogadás:** a felelősségi határok olvashatóak, az alrendszerek célzottan
 tesztelhetők, és a refaktor előtti/utáni ellenőrzések azonos játékmenetet
 igazolnak.
+
+> **Nyitott specifikáció/runtime-eltérés:** a projektutasítások 55 px-es
+> bomber-bombasugarat írnak elő, a jelenlegi `CORE_CONFIG.bomber.detonationRadius`
+> viszont 75 px. A P2 refaktor a meglévő 75 px-es runtime-viselkedést őrzi meg;
+> a jóváhagyott gameplay-értéket külön kell egyeztetni, mielőtt változna.
 
 ### P3 — Mért teljesítmény, hozzáférhetőség és üzemeltethetőség
 

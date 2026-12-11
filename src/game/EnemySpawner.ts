@@ -1,0 +1,156 @@
+import { Container, Sprite } from 'pixi.js';
+import type { EnemyKind } from '@/types/enemy';
+import type { Level, Progress } from '@/types/game-state';
+import { CORE_CONFIG } from '@/game/config/config';
+import type { EnemyActor } from '@/game/EnemySimulation';
+import { Pool } from '@/game/Pool';
+import type { SpriteAssets } from '@/game/SpriteAssets';
+import { HitGlow } from '@/game/visuals';
+import {
+  MAX_ENEMY_POOL_SIZE, enemyBaseHealth, enemyLoadoutFor, enemyProfileFor, enemyScalingFor,
+  enemySpriteScale, hostileWeaponFor,
+} from '@/game/rules';
+
+export interface EnemyInstance extends EnemyActor {
+  sprite: Sprite;
+  paint: Sprite;
+  head: Sprite;
+  headPaint: Sprite;
+  shadow: Sprite;
+  baseLight: Sprite;
+  hitGlow: HitGlow;
+}
+
+interface EnemySpawnerOptions {
+  level: Level;
+  progress: Progress;
+  sprites: Pick<SpriteAssets, 'fleet'>;
+  groundLayer: Container;
+  shipsLayer: Container;
+  shipLightLayer: Container;
+  effectLayer: Container;
+  getPlayer: () => { x: number; y: number } | null;
+  orientTurret: (enemy: EnemyInstance, dt: number, player: { x: number; y: number }) => void;
+}
+
+export class EnemySpawner {
+  readonly pool: Pool<EnemyInstance>;
+  private spawnSequence = 0;
+
+  constructor(private readonly options: EnemySpawnerOptions) {
+    const fleet = options.sprites.fleet;
+    this.pool = new Pool(MAX_ENEMY_POOL_SIZE, () => {
+      const sprite = new Sprite(fleet.scout);
+      sprite.anchor.set(0.5);
+      sprite.rotation = Math.PI;
+      sprite.visible = false;
+      const paint = new Sprite(fleet.masks.scout);
+      paint.anchor.set(0.5);
+      paint.visible = false;
+      options.shipsLayer.addChild(sprite, paint);
+      const head = new Sprite(fleet.turretHead);
+      const headPaint = new Sprite(fleet.turretHeadMask);
+      const shadow = new Sprite(fleet.turret);
+      const baseLight = new Sprite(fleet.turretHeadMask);
+      for (const visual of [head, headPaint, shadow, baseLight]) {
+        visual.anchor.set(0.5);
+        visual.visible = false;
+      }
+      shadow.tint = 0x000000;
+      shadow.alpha = 0.5;
+      baseLight.alpha = 0.28;
+      baseLight.blendMode = 'add';
+      options.groundLayer.addChild(shadow, baseLight, head, headPaint);
+      const hitGlow = new HitGlow(fleet.scout, 0xffab75);
+      options.effectLayer.addChild(hitGlow);
+      return {
+        active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, paint, head, headPaint, shadow,
+        baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
+        health: 0, maxHealth: 0, shield: 0, maxShield: 0, radius: 28, age: 0, originX: 0,
+        cooldown: 0, secondaryCooldown: 0, assaultCooldown: 0, spectrumCooldown: 0,
+        damageMultiplier: 1, cooldownMultiplier: 1,
+      };
+    });
+  }
+
+  spawn(kind: EnemyKind, x: number, y: number, elapsed: number): EnemyInstance | undefined {
+    const foe = this.pool.acquire();
+    if (!foe) return undefined;
+    const { level, progress, sprites } = this.options;
+    const turret = kind === 'turret';
+    const loadout = enemyLoadoutFor(kind, level.fleet);
+    const scaling = enemyScalingFor(progress, elapsed, level.duration, kind, level.id);
+    foe.kind = kind;
+    foe.spawnId = ++this.spawnSequence;
+    foe.previousX = x;
+    foe.previousY = y;
+    foe.weapon = loadout.primary;
+    foe.secondaryWeapon = loadout.secondary;
+    const baseHealth = kind === 'boss' ? level.bossHealth : enemyBaseHealth(kind, level.id);
+    foe.maxHealth = foe.health = Math.ceil(baseHealth * scaling.healthMultiplier);
+    foe.maxShield = foe.shield = kind === 'boss'
+      ? Math.ceil(foe.maxHealth * CORE_CONFIG.boss.shieldFraction) : 0;
+    foe.damageMultiplier = scaling.damageMultiplier;
+    foe.cooldownMultiplier = scaling.cooldownMultiplier;
+    const profile = enemyProfileFor(kind);
+    foe.radius = profile.radius;
+    foe.originX = x;
+    foe.age = 0;
+    foe.cooldown = (kind === 'boss' ? CORE_CONFIG.boss.initialCooldown : 100) * foe.cooldownMultiplier;
+    foe.secondaryCooldown = loadout.secondary
+      ? hostileWeaponFor(loadout.secondary).cooldown * foe.cooldownMultiplier : 0;
+    foe.assaultCooldown = 0;
+    foe.spectrumCooldown = 0;
+
+    const fleet = sprites.fleet;
+    const texture = fleet[kind];
+    if (!texture) throw new Error(`Missing enemy sprite: ${kind}`);
+    foe.sprite.texture = texture;
+    foe.sprite.rotation = 0;
+    foe.sprite.position.set(x, y);
+    const scale = enemySpriteScale(profile, texture.frame.width, texture.frame.height);
+    foe.sprite.scale.set(scale.x, scale.y);
+    foe.sprite.tint = 0xffffff;
+    foe.paint.visible = kind !== 'boss';
+    if (kind !== 'boss') foe.paint.texture = fleet.masks[kind];
+    foe.paint.tint = level.accent;
+    foe.paint.position.copyFrom(foe.sprite.position);
+    foe.paint.scale.copyFrom(foe.sprite.scale);
+    foe.paint.rotation = foe.sprite.rotation;
+    foe.sprite.visible = true;
+    const light = turret ? fleet.turretHeadMask : kind === 'boss' ? fleet.bossLight : undefined;
+    foe.head.visible = foe.headPaint.visible = foe.shadow.visible = turret;
+    foe.baseLight.visible = light !== undefined;
+    if (light) foe.baseLight.texture = light;
+    if (turret) {
+      foe.head.texture = fleet.turretHead;
+      foe.headPaint.texture = fleet.turretHeadMask;
+      foe.headPaint.tint = level.accent;
+      foe.shadow.texture = fleet.turret;
+      this.options.groundLayer.addChild(foe.sprite, foe.paint, foe.baseLight, foe.head, foe.headPaint);
+      foe.shadow.scale.copyFrom(foe.sprite.scale);
+      const headScale = enemySpriteScale(profile, foe.head.texture.frame.width, foe.head.texture.frame.height);
+      foe.head.scale.set(headScale.x, headScale.y);
+      foe.baseLight.scale.copyFrom(foe.head.scale);
+      foe.baseLight.tint = level.accent;
+      const player = this.options.getPlayer();
+      foe.head.rotation = player ? Math.atan2(player.x - x, y - player.y) : Math.PI;
+      if (player) this.options.orientTurret(foe, 0, player);
+    } else {
+      this.options.shipsLayer.addChild(foe.sprite, foe.paint);
+      if (light) this.options.shipLightLayer.addChild(foe.baseLight);
+      foe.baseLight.tint = 0xffffff;
+      foe.baseLight.scale.copyFrom(foe.sprite.scale);
+      foe.baseLight.position.copyFrom(foe.sprite.position);
+      foe.baseLight.rotation = foe.sprite.rotation;
+      foe.head.rotation = 0;
+    }
+    foe.hitGlow.reset();
+    foe.hitGlow.texture = foe.sprite.texture;
+    foe.hitGlow.width = foe.sprite.width * 1.04;
+    foe.hitGlow.height = foe.sprite.height * 1.04;
+    foe.hitGlow.rotation = foe.sprite.rotation;
+    foe.hitGlow.position.copyFrom(foe.sprite.position);
+    return foe;
+  }
+}

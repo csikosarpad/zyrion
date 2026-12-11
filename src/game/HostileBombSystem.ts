@@ -1,0 +1,122 @@
+import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { Pool } from '@/game/Pool';
+import { steerBomberBomb, HEIGHT, WIDTH } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
+
+interface PlayerTarget {
+  x: number;
+  y: number;
+}
+
+interface HostileBomb {
+  active: boolean;
+  warning: number;
+  age: number;
+  velocityX: number;
+  velocityY: number;
+  damage: number;
+  sprite: Sprite;
+  indicator: Graphics;
+}
+
+interface HostileBombCallbacks {
+  damagePlayer: (damage: number) => void;
+  explode: (x: number, y: number) => void;
+  shot: () => void;
+  shouldStop: () => boolean;
+}
+
+export class HostileBombSystem extends Container {
+  private readonly pool: Pool<HostileBomb>;
+
+  constructor(texture: Texture, private readonly callbacks: HostileBombCallbacks) {
+    super();
+    this.pool = new Pool(CORE_CONFIG.pools.hostileBombs, () => {
+      const sprite = new Sprite(texture);
+      sprite.anchor.set(0.5);
+      sprite.width = 32;
+      sprite.height = 96;
+      sprite.visible = false;
+      const indicator = new Graphics();
+      indicator.visible = false;
+      this.addChild(indicator, sprite);
+      return {
+        active: false, warning: CORE_CONFIG.bomber.warning, age: 0,
+        velocityX: 0, velocityY: CORE_CONFIG.bomber.speed, damage: CORE_CONFIG.bomber.damage,
+        sprite, indicator,
+      };
+    });
+  }
+
+  launch(x: number, y: number, damageMultiplier: number, player: PlayerTarget | null): void {
+    const bomb = this.pool.acquire();
+    if (!bomb) return;
+    const targetX = player?.x ?? x;
+    const targetY = player?.y ?? Math.min(y + 190, HEIGHT - 140);
+    const launchY = y + CORE_CONFIG.bomber.launchOffset;
+    const dx = targetX - x;
+    const dy = targetY - launchY;
+    const length = Math.hypot(dx, dy) || 1;
+    bomb.warning = CORE_CONFIG.bomber.warning;
+    bomb.age = 0;
+    bomb.velocityX = dx / length * CORE_CONFIG.bomber.speed;
+    bomb.velocityY = dy / length * CORE_CONFIG.bomber.speed;
+    bomb.damage = Math.round(CORE_CONFIG.bomber.damage * damageMultiplier);
+    bomb.sprite.position.set(x, launchY);
+    bomb.sprite.visible = true;
+    bomb.sprite.alpha = 1;
+    bomb.indicator.position.set(x, targetY);
+    bomb.indicator.clear()
+      .circle(0, 0, 55).stroke({ color: 0xff4b3d, width: 2, alpha: 0.85 })
+      .circle(0, 0, 8).stroke({ color: 0xffc05c, width: 2, alpha: 0.9 })
+      .moveTo(-55, 0).lineTo(-38, 0).moveTo(38, 0).lineTo(55, 0)
+      .moveTo(0, -55).lineTo(0, -38).moveTo(0, 38).lineTo(0, 55)
+      .stroke({ color: 0xff4b3d, width: 3, alpha: 0.85 });
+    bomb.indicator.alpha = 1;
+    bomb.indicator.visible = true;
+    this.callbacks.shot();
+  }
+
+  update(deltaTime: number, player: PlayerTarget | null): void {
+    if (!player) return;
+    for (const bomb of this.pool.items) {
+      if (!bomb.active) continue;
+      if (bomb.warning > 0) {
+        bomb.warning -= deltaTime;
+        bomb.indicator.position.set(player.x, player.y);
+        bomb.indicator.alpha = 0.35 + 0.35 * (1 + Math.sin(bomb.warning * 0.45));
+        if (bomb.warning > 0) continue;
+        bomb.indicator.visible = false;
+      }
+      bomb.age += deltaTime;
+      const dx = player.x - bomb.sprite.x;
+      const dy = player.y - bomb.sprite.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const velocity = steerBomberBomb(
+        bomb.velocityX, bomb.velocityY, bomb.sprite.x, bomb.sprite.y, player.x, player.y, deltaTime);
+      bomb.velocityX = velocity.x;
+      bomb.velocityY = velocity.y;
+      bomb.sprite.x += bomb.velocityX * deltaTime;
+      bomb.sprite.y += bomb.velocityY * deltaTime;
+      if (distance > 34 + 20 && bomb.age < CORE_CONFIG.bomber.maximumAge
+        && bomb.sprite.x > -50 && bomb.sprite.x < WIDTH + 50
+        && bomb.sprite.y > -50 && bomb.sprite.y < HEIGHT + 50) continue;
+      bomb.indicator.visible = false;
+      bomb.active = false;
+      bomb.sprite.visible = false;
+      this.callbacks.explode(bomb.sprite.x, bomb.sprite.y);
+      if (distance <= CORE_CONFIG.bomber.detonationRadius) {
+        this.callbacks.damagePlayer(bomb.damage);
+        if (this.callbacks.shouldStop()) return;
+      }
+    }
+  }
+
+  clear(): void {
+    for (const bomb of this.pool.items) {
+      bomb.active = false;
+      bomb.sprite.visible = false;
+      bomb.indicator.visible = false;
+    }
+  }
+}

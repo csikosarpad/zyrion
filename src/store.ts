@@ -8,14 +8,19 @@ import { levels } from '@/game/levels';
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
 const initial: Progress = {
-  credits: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
+  credits: 0, experience: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
   ...defaultWeapons,
 };
 const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 'violet' || value === 'gold';
 
-function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> {
+type SavedProgress = Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers' | 'experience'>
+  & { experience?: number };
+type SavedLoadout = Omit<Progress, 'weaponTiers' | 'experience'> & { experience?: number };
+
+function isProgress(value: unknown): value is SavedProgress {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
+    && (!('experience' in value) || (Number.isSafeInteger(value.experience) && Number(value.experience) >= 0))
     && 'unlockedLevel' in value && Number.isSafeInteger(value.unlockedLevel)
     && Number(value.unlockedLevel) >= 1
     && ['armor', 'generator'].every(key => {
@@ -26,7 +31,7 @@ function isProgress(value: unknown): value is Omit<Progress, 'primaryWeapon' | '
     && 'skin' in value && isSkin(value.skin) && value.skins.includes(value.skin);
 }
 
-function isLoadout(value: unknown): value is Omit<Progress, 'weaponTiers'> {
+function isLoadout(value: unknown): value is SavedLoadout {
   return isProgress(value)
     && 'primaryWeapon' in value && isPrimaryWeapon(value.primaryWeapon)
     && 'secondaryWeapon' in value && (value.secondaryWeapon === null || isSecondaryWeapon(value.secondaryWeapon))
@@ -71,7 +76,8 @@ function load(): { progress: Progress; error: TextKey | null } {
       throw new Error('Saved upgrades belong to an unowned weapon.');
     }
     return { progress: {
-      credits: restored.credits, unlockedLevel: Math.min(restored.unlockedLevel, levels.length),
+      credits: restored.credits, experience: restored.experience ?? 0,
+      unlockedLevel: Math.min(restored.unlockedLevel, levels.length),
       armor: restored.armor, generator: restored.generator,
       skins: restored.skins, skin: restored.skin, primaryWeapon: restored.primaryWeapon,
       secondaryWeapon: restored.secondaryWeapon, ownedWeapons: restored.ownedWeapons, weaponTiers,
@@ -106,6 +112,7 @@ interface Store {
   saveBlocked: boolean;
   result: RunResult | null;
   reward: (credits: number) => void;
+  gainExperience: (amount: number) => void;
   finish: (result: RunResult) => void;
   buy: (upgrade: Upgrade) => void;
   selectSkin: (skin: Skin) => void;
@@ -138,6 +145,7 @@ export const useGameStore = create<Store>((set, get) => {
       }
     },
     reward: credits => save({ ...get().progress, credits: get().progress.credits + credits }),
+    gainExperience: amount => save({ ...get().progress, experience: get().progress.experience + amount }),
     finish: result => {
       if (result.won) save(completedProgress(get().progress, result.level, levels.length));
       set({ result });

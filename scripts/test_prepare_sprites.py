@@ -11,7 +11,7 @@ import prepare_sprites
 from prepare_sprites import (
     BOSS_ATLASES, COMPOSITES, ROOT, RUNTIME_SHEETS, SHEETS, SOURCE_ATLASES, SOURCE_IMAGES, adaptive_light_mask,
     blend_wrap_seam, center_pivot, floor_light_mask, isolate_sprite, light_mask,
-    pack, prepare_frame, prepare_main_scout, remove_background, remove_black_background,
+    pack, prepare_frame, prepare_main_scout, remove_background, remove_black_background, remove_gray_background,
 )
 
 
@@ -47,6 +47,26 @@ class SpritePreparationTests(unittest.TestCase):
         self.assertTrue(set(RUNTIME_SHEETS) <= configured)
         self.assertNotIn("ship_explosion_sprite_03", RUNTIME_SHEETS)
         self.assertNotIn("ships_sprite_01", RUNTIME_SHEETS)
+
+    def test_packages_are_trimmed_and_removed_from_gray_matte(self):
+        source = Image.new("RGB", (32, 32), (150, 150, 145))
+        drawing = ImageDraw.Draw(source)
+        drawing.rectangle((8, 8, 23, 23), fill=(35, 40, 45))
+        result = remove_gray_background(source)
+        self.assertEqual(result.getpixel((0, 0))[3], 0)
+        self.assertEqual(result.getpixel((16, 16))[3], 255)
+
+        config = SHEETS["packages"]
+        with Image.open(ROOT / "plan" / "packages.png") as artwork:
+            for name in config["frames"]:
+                with self.subTest(package=name):
+                    image = prepare_frame(artwork, config, name)
+                    left, top, right, bottom = config["frames"][name]
+                    self.assertLessEqual(image.width, right - left)
+                    self.assertLess(image.height, bottom - top)
+                    for point in ((0, 0), (image.width - 1, 0),
+                                  (0, image.height - 1), (image.width - 1, image.height - 1)):
+                        self.assertEqual(image.getpixel(point)[3], 0)
 
     def test_boss_atlases_preserve_original_frames_and_light_layers(self):
         directory = ROOT / "src" / "assets" / "sprites"

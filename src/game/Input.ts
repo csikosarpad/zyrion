@@ -9,8 +9,9 @@ export class Input {
   private abort = new AbortController();
   private pointerId: number | null = null;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, enabled = true) {
     this.canvas = canvas;
+    if (!enabled) return;
     const options = { signal: this.abort.signal };
     window.addEventListener('keydown', event => {
       if (event.target instanceof HTMLElement && event.target.closest('button, a, input, select, textarea, dialog, [contenteditable="true"]')) return;

@@ -9,6 +9,8 @@ import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
+import { SpecialHitSystem } from '@/game/SpecialHitSystem';
+import { OutroPresentation } from '@/game/OutroPresentation';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
@@ -155,6 +157,66 @@ test('run lifecycle gates phase transitions, freezes elapsed time on pause, and 
   assert.equal(lifecycle.elapsed, 12.5);
 });
 
+test('outro presentation clears run entities and completes the visual sequence at its boundary', () => {
+  const stage = new Container();
+  const world = new Container();
+  const effectLayer = new Container();
+  world.addChild(effectLayer);
+  stage.addChild(world);
+  const events: string[] = [];
+  const fades: number[] = [];
+  const ship = { visible: true, alpha: 0.4, y: 1000 };
+  const enemy = simulationEnemy('scout', 200, 300);
+  let enemyGlowResets = 0;
+  enemy.hitGlow.reset = () => { enemyGlowResets++; };
+  const presentation = new OutroPresentation({
+    stage, world, effectLayer, ship, playerHitGlow: { reset: () => events.push('player-glow') },
+    input: { reset: () => events.push('input') },
+    hud: {
+      clearPickupNotice: () => events.push('hud-notice'),
+      fade: alpha => fades.push(alpha),
+    },
+    gates: { clear: () => events.push('gates') },
+    spectralWaves: { clear: () => events.push('spectral') },
+    playerSpecials: { clear: () => events.push('specials') },
+    pickups: { clear: () => events.push('pickups') },
+    enemies: [enemy],
+    projectiles: { clear: () => events.push('projectiles') },
+    hostileBombs: null,
+    callbacks: {
+      hideDanger: () => events.push('danger'),
+      clearPickupNotice: () => events.push('notice-state'),
+      explode: (_x, _y, size) => events.push(`explode:${size}`),
+      updateExplosions: dt => events.push(`update:${dt}`),
+      complete: won => events.push(`complete:${won}`),
+    },
+  });
+  try {
+    presentation.begin(250, 400, false);
+    assert.deepEqual(events, [
+      'danger', 'player-glow', 'gates', 'spectral', 'specials', 'notice-state',
+      'hud-notice', 'pickups', 'input', 'projectiles', 'explode:4',
+    ]);
+    assert.equal(ship.visible, false);
+    assert.equal(enemy.active, false);
+    assert.equal(enemy.sprite.visible, false);
+    assert.equal(enemyGlowResets, 1);
+
+    presentation.update(8, 8, false, true);
+    assert.ok(world.position.x !== 0 || world.position.y !== 0);
+    assert.ok(events.includes('explode:1.5'));
+    assert.ok(events.includes('update:8'));
+
+    presentation.update(3, 180, false, false);
+    assert.ok(Math.abs(world.position.x) < Number.EPSILON);
+    assert.ok(Math.abs(world.position.y) < Number.EPSILON);
+    assert.equal(fades[fades.length - 1], 1);
+    assert.ok(events.includes('complete:false'));
+  } finally {
+    stage.destroy({ children: true, context: true });
+  }
+});
+
 test('player simulation preserves normalized keyboard and capped pointer movement', () => {
   const player = new PlayerSimulation(progress);
   const position = { x: 200, y: 300 };
@@ -240,6 +302,54 @@ test('hostile bombs track the warning target and detonate with one scaled hit', 
   } finally {
     system.destroy({ children: true, context: true });
   }
+});
+
+test('special-hit system records each enemy spawn once and respects lethal-stop ordering', () => {
+  const waveConfig = secondaryWeaponFor('energyWave');
+  const waveSystemEvents: string[] = [];
+  const waveSystem = new SpecialHitSystem(waveConfig, {
+    hitEnemy: (_enemy, damage) => { waveSystemEvents.push(`enemy:${damage}`); return false; },
+    killEnemy: () => assert.fail('nonlethal wave hit must not kill'),
+    hitGate: () => { waveSystemEvents.push('gate'); },
+    clearHostileProjectiles: () => { waveSystemEvents.push('sweep'); },
+    shot: () => assert.fail('energy waves do not play their sound on impact'),
+    shouldStop: () => false,
+  });
+  const wave: PlayerSpecial = {
+    active: true, kind: 'energyWave', orientation: 'side', age: 1,
+    x: 100, y: 400, previousDistance: 55, distance: 320, hits: new Array(40).fill(0),
+  };
+  const target = damageTarget('scout', 365, 400);
+  target.spawnId = 12;
+  waveSystem.resolve(wave, [target]);
+  waveSystem.resolve(wave, [target]);
+  assert.deepEqual(waveSystemEvents, [
+    `enemy:${waveConfig.damage}`, 'gate', 'sweep', 'gate', 'sweep',
+  ]);
+
+  const bombConfig = secondaryWeaponFor('bomb');
+  const bombEvents: string[] = [];
+  let stopped = false;
+  const bombSystem = new SpecialHitSystem(bombConfig, {
+    hitEnemy: (enemy, damage) => {
+      enemy.health = Math.max(0, enemy.health - damage);
+      bombEvents.push(`enemy:${damage}`);
+      return enemy.health <= 0;
+    },
+    killEnemy: () => { bombEvents.push('kill'); stopped = true; },
+    hitGate: () => { bombEvents.push('gate'); },
+    clearHostileProjectiles: () => { bombEvents.push('sweep'); },
+    shot: sound => { bombEvents.push(`shot:${sound}`); },
+    shouldStop: () => stopped,
+  });
+  const bomb: PlayerSpecial = {
+    active: true, kind: 'bomb', orientation: 'side', age: 1,
+    x: 100, y: 400, previousDistance: 55, distance: 55, hits: new Array(40).fill(0),
+  };
+  const lethalTarget = damageTarget('scout', 150, 400);
+  lethalTarget.health = 30;
+  bombSystem.resolve(bomb, [lethalTarget]);
+  assert.deepEqual(bombEvents, [`shot:${bombConfig.sound}`, `enemy:${bombConfig.damage}`, 'kill']);
 });
 
 test('enemy simulation preserves delta-time movement and firing cooldowns', () => {

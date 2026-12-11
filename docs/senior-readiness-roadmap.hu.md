@@ -137,7 +137,13 @@ branch protectionben történő kötelezővé tétele után igazolható.
   sebzését; a `Game` marad a Pixi-sprite és a találati effektek tulajdonosa.
   Kilencedik lépésként a `HostileBombSystem` birtokolja az ellenséges bombák
   figyelmeztetését, célkövetését, poolját és detonációját; a játékos sebzését
-  és robbanási effektet a `Game` callbackeken keresztül biztosítja.
+  és robbanási effektet a `Game` callbackeken keresztül biztosítja. Tizedik
+  lépésként a `SpecialHitSystem` oldja fel a játékos energiahullámának és
+  bombájának találatait; a `Game` a sebzés-, kill-, kapu- és lövedék-takarítási
+  callbackeket biztosítja. Tizenegyedik lépésként az `OutroPresentation`
+  végzi a levezetés alatti takarítást, robbanásos látványt, kamerarázást,
+  fade-et és futamlezárást; a `Game` csak az állapotot és a callbackeket köti
+  össze.
 - [ ] A kódmozgatás minden lépéséhez adj viselkedést védő tesztet, és ne
   változtasd meg észrevétlenül a delta-idő, ütközés, jutalom vagy szünet
   szemantikáját. **Az első két lépés regressziós tesztjei:** a hullámütemező időhatárai
@@ -157,7 +163,11 @@ branch protectionben történő kötelezővé tétele után igazolható.
   pointeres mozgást, a pályahatárokat, a cooldownokat, a shield-first sebzést
   és a folyamatos sebzés invulnerabilityt megkerülő viselkedését. A kilencedik
   lépés teszteli a célpontot követő figyelmeztető jelölőt, a figyelmeztetés
-  utáni mozgást, a skálázott egyszeri találatot és a takarítást.
+  utáni mozgást, a skálázott egyszeri találatot és a takarítást. A tizedik
+  lépés teszteli az egyszeri spawnonkénti sebzést, az energiahullám
+  lövedéktakarítását és a végzetes találat utáni leállítási sorrendet. A
+  tizenegyedik lépés ellenőrzi a levezetéskori entity-takarítást, a loss
+  hajórejtését és a 180 delta-egységnél történő befejezést.
 - [ ] Tartsd a játékciklust Reacttől és tartós store-frissítésektől függetlenül;
   a React/store csak életciklust és jelentős állapotváltozást kezeljen.
 - [ ] Minden poolozott entitásnál legyen egyértelmű aktiválási, reset- és

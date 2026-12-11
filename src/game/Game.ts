@@ -18,9 +18,11 @@ import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
+import { SpecialHitSystem } from '@/game/SpecialHitSystem';
+import { OutroPresentation } from '@/game/OutroPresentation';
 import { loadSpriteAssets, type PaintedSprite, type SpriteAssets } from '@/game/SpriteAssets';
 import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
-import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, playerSpecialHits, primaryWeaponForProgress, secondaryWeaponForProgress, clamp, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, TERRAIN_SCROLL_SPEED, WIDTH } from '@/game/rules';
+import { EXPLOSION_FRAME_TIME, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryWeaponForProgress, secondaryWeaponForProgress, clamp, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, TERRAIN_SCROLL_SPEED, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 
@@ -62,6 +64,7 @@ export class Game {
   private pickups: PickupSystem | null = null;
   private enemyCombat: EnemyCombat;
   private enemySimulation: EnemySimulation;
+  private specialHitSystem: SpecialHitSystem;
   private playerSimulation: PlayerSimulation;
   private hostileBombs: HostileBombSystem | null = null;
   private wreckLayer = new Container();
@@ -75,10 +78,8 @@ export class Game {
   private effectLayer = new Container();
   private danger = new Graphics().rect(0, 0, WIDTH, HEIGHT).fill(0xb51f32);
   private dangerPhase = 0;
-  private fade = new Graphics().rect(0, 0, WIDTH, HEIGHT).fill(0x080e1a);
-  private shockwave = new Graphics().circle(0, 0, 65).stroke({ color: 0xffc079, width: 3 });
-  private explosionPosition = { x: 0, y: 0 };
   private hud: GameHud | null = null;
+  private outroPresentation: OutroPresentation | null = null;
   private readonly lifecycle = new RunLifecycle();
   private get phase(): RunPhase { return this.lifecycle.phase; }
   private get elapsed(): number { return this.lifecycle.elapsed; }
@@ -137,6 +138,14 @@ export class Game {
       damagePlayer: (damage, continuous) => this.damagePlayer(damage, continuous),
       removeEnemy: (enemy, killed) => this.removeEnemy(enemy, killed),
       shouldStop: () => this.isOutro() || this.isEnded(),
+    });
+    this.specialHitSystem = new SpecialHitSystem(this.secondary, {
+      hitEnemy: (enemy, damage) => this.enemyCombat.hit(enemy, damage),
+      killEnemy: enemy => this.removeEnemy(enemy, true),
+      hitGate: (effect, damage) => this.gates?.hitSpecial(effect, damage),
+      clearHostileProjectiles: effect => this.projectileSystem?.sweepHostileProjectiles(effect),
+      shot: sound => this.callbacks.shot?.(sound),
+      shouldStop: () => this.isEnded() || this.isOutro(),
     });
   }
 
@@ -263,11 +272,41 @@ export class Game {
     this.danger.visible = false;
     this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.shipLightLayer, pickupSystem,
       this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
-    this.shockwave.visible = false;
     this.effectLayer.addChild(this.playerSpecials);
-    this.effectLayer.addChild(this.shockwave);
-    this.fade.alpha = 0;
-    this.app.stage.addChild(this.world, this.fade);
+    this.app.stage.addChild(this.world);
+    const gates = this.gates;
+    const spectralWaves = this.spectralWaves;
+    const playerSpecials = this.playerSpecials;
+    const pickups = this.pickups;
+    const input = this.input;
+    const ship = this.ship;
+    const playerHitGlow = this.playerHitGlow;
+    const projectiles = this.projectileSystem;
+    const enemies = this.enemies;
+    const hud = this.hud;
+    if (!gates || !spectralWaves || !playerSpecials || !pickups || !input || !ship
+      || !playerHitGlow || !projectiles || !enemies || !hud) {
+      throw new Error('Game systems must be initialized before the outro presentation.');
+    }
+    this.outroPresentation = new OutroPresentation({
+      world: this.world, effectLayer: this.effectLayer, stage: this.app.stage, ship,
+      playerHitGlow, input, hud, gates, spectralWaves, playerSpecials, pickups,
+      enemies: enemies.items, projectiles, hostileBombs: this.hostileBombs,
+      callbacks: {
+        hideDanger: () => {
+          this.danger.visible = false;
+          this.danger.alpha = 0;
+          this.dangerPhase = 0;
+        },
+        clearPickupNotice: () => {
+          this.pickupNotice = null;
+          this.pickupNoticeTimer = 0;
+        },
+        explode: (x, y, size) => this.explode(x, y, size),
+        updateExplosions: dt => this.updateExplosions(dt),
+        complete: won => this.end(won),
+      },
+    });
     this.updateHud();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.host);
@@ -381,7 +420,7 @@ export class Game {
     this.enemySimulation.update(this.enemies.items, dt, this.elapsed, this.ship, previousX, previousY);
     this.hostileBombs?.update(dt, this.ship);
     if (this.isEnded() || this.isOutro()) return;
-    this.playerSpecials?.update(dt, this.hitWithSpecial);
+    this.playerSpecials?.update(dt, this.resolveSpecialHits);
     if (this.isEnded() || this.isOutro()) return;
     const waveDamage = this.spectralWaves?.update(dt, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (waveDamage > 0) this.damagePlayer(waveDamage, true);
@@ -486,61 +525,19 @@ export class Game {
 
   private beginOutro(x: number, y: number, won: boolean): void {
     if (!this.lifecycle.beginOutro(won)) return;
-    this.danger.visible = false;
-    this.danger.alpha = 0;
-    this.dangerPhase = 0;
-    this.explosionPosition.x = x;
-    this.explosionPosition.y = y;
-    if (!won && this.ship) this.ship.visible = false;
-    this.playerHitGlow?.reset();
-    this.gates?.clear();
-    this.spectralWaves?.clear();
-    this.playerSpecials?.clear();
-    this.pickupNotice = null;
-    this.pickupNoticeTimer = 0;
-    this.hud?.clearPickupNotice();
-    this.pickups?.clear();
-    this.input?.reset();
-    for (const foe of this.enemies?.items ?? []) {
-      foe.active = false;
-      foe.sprite.visible = false;
-      foe.paint.visible = false;
-      foe.head.visible = foe.headPaint.visible = foe.shadow.visible = foe.baseLight.visible = false;
-      foe.hitGlow.reset();
-    }
-    this.projectileSystem?.clear();
-    this.hostileBombs?.clear();
-    this.explode(x, y, 4);
-    this.shockwave.position.set(x, y);
-    this.shockwave.scale.set(1);
-    this.shockwave.alpha = 0.8;
-    this.shockwave.visible = true;
+    const presentation = this.outroPresentation;
+    if (!presentation) throw new Error('Outro presentation is not initialized.');
+    presentation.begin(x, y, won);
     this.updateHud();
     this.showPause();
     this.callbacks.phase?.('outro');
   }
 
   private updateOutro(dt: number): void {
-    if (this.lifecycle.advanceOutro(dt)) {
-      const angle = this.outroElapsed * 2.4;
-      const radius = 25 + Math.random() * 55;
-      this.explode(this.explosionPosition.x + Math.cos(angle) * radius, this.explosionPosition.y + Math.sin(angle) * radius, 1.5);
-    }
-    this.updateExplosions(dt);
-    const shake = Math.max(0, 1 - this.outroElapsed / 90) * 4;
-    this.world.position.set(Math.sin(this.outroElapsed * 1.7) * shake, Math.cos(this.outroElapsed * 1.3) * shake);
-    this.shockwave.scale.set(1 + this.outroElapsed / 25);
-    this.shockwave.alpha = Math.max(0, 0.8 * (1 - this.outroElapsed / 90));
-    if (this.outroWon && this.ship) {
-      this.ship.alpha = 1;
-      this.ship.y -= dt * 2.5;
-    }
-    this.fade.alpha = clamp((this.outroElapsed - 120) / 60, 0, 1);
-    this.hud?.fade(this.fade.alpha);
-    if (this.outroElapsed >= 180) {
-      this.world.position.set(0, 0);
-      this.end(this.outroWon);
-    }
+    const presentation = this.outroPresentation;
+    if (!presentation) throw new Error('Outro presentation is not initialized.');
+    const burstDue = this.lifecycle.advanceOutro(dt);
+    presentation.update(dt, this.outroElapsed, this.outroWon, burstDue);
   }
 
   private updateHud(): void {
@@ -578,21 +575,8 @@ export class Game {
     this.callbacks.shot?.(weapon.sound);
   }
 
-  private hitWithSpecial = (effect: PlayerSpecial): void => {
-    if (!this.enemies || !this.secondary || this.isEnded() || this.isOutro()) return;
-    const config = this.secondary;
-    if (effect.kind === 'bomb') this.callbacks.shot?.(config.sound);
-    for (let i = 0; i < this.enemies.items.length; i++) {
-      const enemy = this.enemies.items[i];
-      if (!enemy || !enemy.active || effect.hits[i] === enemy.spawnId) continue;
-      if (!playerSpecialHits(effect, enemy.previousX, enemy.previousY, enemy.sprite.x, enemy.sprite.y, enemy.radius)) continue;
-      effect.hits[i] = enemy.spawnId;
-      if (this.enemyCombat.hit(enemy, config.damage)) this.removeEnemy(enemy, true);
-      if (this.isEnded() || this.isOutro()) return;
-    }
-    this.gates?.hitSpecial(effect, config.damage);
-    if (effect.kind === 'energyWave') this.projectileSystem?.sweepHostileProjectiles(effect);
-  };
+  private resolveSpecialHits = (effect: PlayerSpecial): void =>
+    this.specialHitSystem.resolve(effect, this.enemies?.items ?? null);
 
   private awardCredits(credits: number): void {
     this.score += credits * 10;

@@ -100,7 +100,7 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 
 ### Combat budget calculation
 
-Checked on **2026-12-11**. Reference values are design constants in
+Checked on **2026-12-12**. Reference values are design constants in
 [`level-budget.ts`](../src/game/level-budget.ts), not results measured in
 playtests; campaign values are calculated from `public/levels.json` using the
 same file's weighted formula.
@@ -112,9 +112,9 @@ reference budgets of 169, 233, 307 and 367 points. The permitted range is
 reference +/-15%; from level five onward the reference grows by 16% per level.
 These are initial balancing values to refine through playtesting. Keep the
 frontend and `api/save-levels.php` validator values in sync.
-As of 2026-12-11, the calculated campaign values are 193 / 233 / 307 / 367
-points. The first level differs from its 169-point reference; the other three
-match theirs. These values apply the
+As of 2026-12-12, the calculated campaign values are 193 / 233 / 322 / 367
+points. The first and third levels differ from their references; the second and
+fourth match theirs. These values apply the
 [editor's weighted formula](../src/game/level-budget.ts) to the waves, boss
 health and gates in `public/levels.json`. They are data-derived editor metrics,
 not playtest or device measurements; the first level's 193 points remain within

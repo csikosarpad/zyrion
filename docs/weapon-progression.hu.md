@@ -110,9 +110,9 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - Az új pályák alapéleterejét, pajzsát, sebzését és támadási mintáit együtt kell
   hangolni az adott kampányrészben elérhető fegyverszintekkel.
 - A jelenlegi árképlettel MK.10-ig 6750 CR kell fegyverenként.
-  A 2026-12-11-i, négypályás kampány minden hullámában szereplő ellenség és boss
+  A 2026-12-12-i, négypályás kampány minden hullámában szereplő ellenség és boss
   megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
-  1455 / 1680 / 2120 / 2365 CR szerezhető, összesen 7620 CR. Ez a jelenlegi
+  1455 / 1680 / 2165 / 2410 CR szerezhető, összesen 7710 CR. Ez a jelenlegi
   négy pályára vonatkozó, teljes kreditjutalmú első teljesítés; a kampány bővíthető, ezért nem végleges
   kampányszintű maximum. A számítás a `public/levels.json` hullámszámait és a
   `src/game/config/config.ts` jutalmait összegzi; feltételezi, hogy minden

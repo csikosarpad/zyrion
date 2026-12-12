@@ -108,7 +108,7 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
 
 ### A harci keret számítása
 
-Ellenőrizve **2026-12-11-én**. A referenciaértékek a
+Ellenőrizve **2026-12-12-én**. A referenciaértékek a
 [`level-budget.ts`](../src/game/level-budget.ts) tervezési konstansai, nem
 játékpróbából mért eredmények; a kampányérték ugyanennek a fájlnak a képletével
 számolható a `public/levels.json` adataiból.
@@ -121,9 +121,9 @@ Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169,
 a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
-2026-12-11-i állapot: a kampány számított értékei 193 / 233 / 307 / 367 pont;
-az első pálya 169 pontos referenciaértéke eltér, a másik három a referenciával
-egyezik. Az értékek a `public/levels.json` hullámaira, boss-életerejére és
+2026-12-12-i állapot: a kampány számított értékei 193 / 233 / 322 / 367 pont;
+az első és a harmadik pálya eltér a referenciaértékétől, a második és a negyedik
+egyezik azzal. Az értékek a `public/levels.json` hullámaira, boss-életerejére és
 kapuira az [editor súlyozási képletét](../src/game/level-budget.ts) alkalmazva
 adódnak. Ez adatból számolt editor-mérőszám, nem játékpróba vagy eszközmérés;
 az első pálya 193 pontja a megengedett 144–194 pontos sávon belül van.

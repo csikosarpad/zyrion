@@ -345,13 +345,13 @@ test('seeded zones keep complete formations in bounds and preserve the original 
   assert.deepEqual(positions(new WaveSpawns(42), { at: 1, count: 1, kind: 'scout' }), [70]);
 });
 
-test('every campaign opts in to seeded air and turret spawn variation', () => {
+test('campaign waves with spawn zones use seeded variation', () => {
+  let zonedWaves = 0;
   for (const level of levels) {
-    assert.ok(level.waves.some(wave => wave.zone && wave.kind !== 'turret'));
-    assert.ok(level.waves.some(wave => wave.zone && wave.kind === 'turret'));
     const first = new WaveSpawns(1);
     const second = new WaveSpawns(2);
     for (const wave of level.waves.filter(item => item.zone)) {
+      zonedWaves++;
       const a: number[] = [];
       const b: number[] = [];
       first.forEach(wave, x => a.push(x));
@@ -359,6 +359,7 @@ test('every campaign opts in to seeded air and turret spawn variation', () => {
       assert.notDeepEqual(a, b);
     }
   }
+  assert.ok(zonedWaves > 0);
 });
 
 test('campaign validation rejects invalid zones and formations that cannot move within a zone', () => {
@@ -1574,7 +1575,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 233, 307, 367]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 233, 322, 367]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);

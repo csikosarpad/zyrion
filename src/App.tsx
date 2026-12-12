@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
 import { RunRewards } from '@/game/RunRewards';
-import { AudioManager, type AudioScene } from '@/game/AudioManager';
+import { AudioManager, DEFAULT_MUSIC_VOLUME, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
 import { levels } from '@/game/levels';
@@ -13,10 +13,20 @@ import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSou
 import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
+import { InfoDialog } from '@/InfoDialog';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
 };
+const ruleSections: { title: TextKey; body: TextKey }[] = [
+  { title: 'rulesObjectiveTitle', body: 'rulesObjective' },
+  { title: 'rulesControlsTitle', body: 'rulesControls' },
+  { title: 'rulesWeaponsTitle', body: 'rulesWeapons' },
+  { title: 'rulesDefenseTitle', body: 'rulesDefense' },
+  { title: 'rulesEnemiesTitle', body: 'rulesEnemies' },
+  { title: 'rulesRewardsTitle', body: 'rulesRewards' },
+  { title: 'rulesHangarTitle', body: 'rulesHangar' },
+];
 
 interface GameViewProps {
   level: Level;
@@ -98,10 +108,9 @@ export function App() {
   const [audioEnabled, setAudioEnabled] = useState(true);
   const [audioError, setAudioError] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
-  const [musicVolume, setMusicVolume] = useState(0.3);
+  const [musicVolume, setMusicVolume] = useState(DEFAULT_MUSIC_VOLUME);
   const [effectsVolume, setEffectsVolume] = useState(0.25);
   const audio = useRef<AudioManager | null>(null);
-  const creditsDialog = useRef<HTMLDialogElement>(null);
   const demoDialog = useRef<HTMLDialogElement>(null);
   const abortDialog = useRef<HTMLDialogElement>(null);
   const wasPausedBeforeAbort = useRef(false);
@@ -361,13 +370,32 @@ export function App() {
           <label>{t('effectsVolume')}<input type="range" min="0" max="1" step="0.05" value={effectsVolume}
             onChange={event => setEffectsVolume(Number(event.target.value))} /></label>
           {audioBlocked && <p className="audio-hint" role="status">{t('audioBlocked')}</p>}
-          <button className="credits-button" disabled={run !== null} onClick={() => creditsDialog.current?.showModal()}>{t('creditsButton')}</button>
         </details>
         <details className="sidebar-block controls" open><summary>{t('controls')}</summary><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
           <kbd>CTRL</kbd> · {t('shooting')} / {t('energyWave')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
           <kbd>SPACE</kbd> · {t('bombControls')}<br />
           <kbd>T</kbd> / <kbd>V</kbd> · {t('waveDirection')}<br />
           <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></details>
+        <div className="information-buttons">
+          <InfoDialog title={t('rulesTitle')} buttonLabel={t('rulesTitle')} closeLabel={t('close')} disabled={run !== null}>
+            {ruleSections.map(section => <section key={section.title}>
+              <h3>{t(section.title)}</h3>
+              {section.title === 'rulesRewardsTitle' && <p><strong>{t('rulesNoFarming')}</strong></p>}
+              <p>{t(section.body)}</p>
+            </section>)}
+          </InfoDialog>
+          <InfoDialog title={t('creditsTitle')} buttonLabel={t('creditsButton')} closeLabel={t('close')} disabled={run !== null}>
+            <p>{t('sourceNotes')}</p>
+            <ul>
+              <li><a href="https://pixabay.com/hu/users/energysound-41316904/" target="_blank" rel="noreferrer">EnergySound / Pavel Prakapovich — Pixabay</a></li>
+              <li><a href="https://pixabay.com/hu/music/szintihull%C3%A1m-cyberpunk-cyberpunk-music-632727/" target="_blank" rel="noreferrer">Andrii Poradovskyi — Pixabay</a></li>
+              <li><a href="https://pixabay.com/hu/users/kaazoom-448850/" target="_blank" rel="noreferrer">kaazoom — Pixabay</a></li>
+              <li><a href="https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2" target="_blank" rel="noreferrer">SFX Engine — Sci-fi weapons</a></li>
+              <li><a href="https://pixabay.com/hu/music/search/laser%20shoot%2C%20plasma%20gun%2C%20sci-fi%20weapon%2C%20blaster/" target="_blank" rel="noreferrer">Pixabay — Laser / Plasma / Blaster</a></li>
+            </ul>
+            <pre>{sourceNotes[language]}</pre>
+          </InfoDialog>
+        </div>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>
       <section className="arena" aria-label={t('canvasLabel')}>
@@ -424,25 +452,6 @@ export function App() {
           <button className="primary" onClick={backToHangar}>{t('demoExit')}</button>
           <button className="demo-button" autoFocus onClick={continueDemo}>{t('demoContinue')}</button>
         </div>
-      </dialog>
-      <dialog className="credits-dialog" ref={creditsDialog} aria-labelledby="credits-heading"
-        onKeyDown={event => {
-          if (event.key === 'Escape') {
-            event.preventDefault();
-            event.currentTarget.close();
-          }
-        }}>
-        <h2 id="credits-heading">{t('creditsTitle')}</h2>
-        <p>{t('sourceNotes')}</p>
-        <ul>
-          <li><a href="https://pixabay.com/hu/users/energysound-41316904/" target="_blank" rel="noreferrer">EnergySound / Pavel Prakapovich — Pixabay</a></li>
-          <li><a href="https://pixabay.com/hu/music/szintihull%C3%A1m-cyberpunk-cyberpunk-music-632727/" target="_blank" rel="noreferrer">Andrii Poradovskyi — Pixabay</a></li>
-          <li><a href="https://pixabay.com/hu/users/kaazoom-448850/" target="_blank" rel="noreferrer">kaazoom — Pixabay</a></li>
-          <li><a href="https://sfxengine.com/sound-effects/sci-fi?categories=weapons&page=2" target="_blank" rel="noreferrer">SFX Engine — Sci-fi weapons</a></li>
-          <li><a href="https://pixabay.com/hu/music/search/laser%20shoot%2C%20plasma%20gun%2C%20sci-fi%20weapon%2C%20blaster/" target="_blank" rel="noreferrer">Pixabay — Laser / Plasma / Blaster</a></li>
-        </ul>
-        <pre>{sourceNotes[language]}</pre>
-        <button className="primary" onClick={() => creditsDialog.current?.close()}>{t('close')}</button>
       </dialog>
       {(error || audioError || previewError) && <div className="notification" role="alert">{error && <div>{t(error)}</div>}{audioError && <div>{t('audioError')}</div>}{previewError && <div>{t(previewError)}</div>}</div>}
     </main>

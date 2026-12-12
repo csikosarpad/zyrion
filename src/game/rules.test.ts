@@ -9,6 +9,7 @@ import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
+import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
@@ -40,6 +41,60 @@ import { campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, levels, loa
 levels.push(...validateLevelCatalog(levelData));
 
 const progress: Progress = { credits: 400, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+
+test('information auto-scroll waits, moves slowly and stops on manual input or cleanup', () => {
+  const originalRequest = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  const originalCancel = Object.getOwnPropertyDescriptor(globalThis, 'cancelAnimationFrame');
+  const frames = new Map<number, FrameRequestCallback>();
+  let nextId = 0;
+  Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: (callback: FrameRequestCallback) => {
+    const id = ++nextId;
+    frames.set(id, callback);
+    return id;
+  } });
+  Object.defineProperty(globalThis, 'cancelAnimationFrame', { configurable: true, value: (id: number) => frames.delete(id) });
+  const advance = (time: number): void => {
+    const callbacks = [...frames.values()];
+    frames.clear();
+    callbacks.forEach(callback => callback(time));
+  };
+  const dialog = new EventTarget() as HTMLElement;
+  const content = Object.assign(new EventTarget(), { scrollTop: 0, scrollHeight: 1000, clientHeight: 200 }) as HTMLElement;
+  try {
+    let stop = startAutoScroll(dialog, content);
+    for (let time = 0; time <= 2000; time += 100) advance(time);
+    assert.equal(content.scrollTop, 0);
+    for (let time = 2100; time <= 3000; time += 100) advance(time);
+    assert.ok(Math.abs(content.scrollTop - 7) < 0.001);
+    content.dispatchEvent(new Event('wheel'));
+    assert.equal(frames.size, 0);
+    content.scrollTop = 90;
+    advance(3100);
+    assert.equal(content.scrollTop, 90);
+    stop();
+
+    stop = startAutoScroll(dialog, content);
+    const key = new Event('keydown');
+    Object.defineProperty(key, 'key', { value: 'PageDown' });
+    dialog.dispatchEvent(key);
+    assert.equal(frames.size, 0);
+    stop = startAutoScroll(dialog, content);
+    content.dispatchEvent(new Event('pointerdown'));
+    assert.equal(frames.size, 0);
+    stop = startAutoScroll(dialog, content);
+    content.scrollTop = 100;
+    content.dispatchEvent(new Event('scroll'));
+    assert.equal(frames.size, 0);
+    stop = startAutoScroll(dialog, content);
+    stop();
+    assert.equal(frames.size, 0);
+  } finally {
+    if (originalRequest) Object.defineProperty(globalThis, 'requestAnimationFrame', originalRequest);
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+    if (originalCancel) Object.defineProperty(globalThis, 'cancelAnimationFrame', originalCancel);
+    else Reflect.deleteProperty(globalThis, 'cancelAnimationFrame');
+  }
+});
 
 function simulationDisplay(x: number, y: number): EnemyActor['sprite'] {
   const position: EnemyActor['sprite']['position'] = {

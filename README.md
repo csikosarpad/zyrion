@@ -114,6 +114,10 @@ pnpm run test:deploy
 - A küldetések, a hangármodulok, a hangbeállítások és az irányítás blokkjai
   a fejlécükre kattintva vagy Enter/Space billentyűvel nyithatók és zárhatók.
   Alapértelmezésben nyitva vannak; összecsukásuk nem módosítja a beállításokat.
+- A hangárban megnyitható a játékszabályok és a teljes stáblista ablaka.
+  A tartalom rövid várakozás után lassan görög; egérrel, érintéssel vagy a
+  görgetőbillentyűkkel beavatkozva az automatikus görgetés leáll. ESC vagy
+  az X bezárja az ablakot. Csökkentett mozgás esetén nincs automatikus görgetés.
 - WASD / nyilak: mozgás. Bal vagy jobb CTRL: főfegyver és energiahullám.
   Szóköz: bomba, külön lenyomásonként, nem folyamatosan. P / Esc: szünet.
   M: némítás / feloldás. CTRL mellett a nyilakkal elkerülhetők a böngésző
@@ -250,7 +254,8 @@ pnpm run test:deploy
   Pályamenet közben a nyelvváltás nem indítja újra a játékot.
 - A zene automatikusan indul, ha a böngésző engedélyezi; egyébként az első
   kattintás vagy billentyűnyomás oldja fel a hangindítást. A hangok az M
-  billentyűvel vagy a hanggombbal némíthatók. A zene és az effektek hangereje külön állítható.
+  billentyűvel vagy a hanggombbal némíthatók. A zene 15%-os hangerővel indul;
+  a zene és az effektek hangereje külön állítható.
 - Az előrehaladás a böngésző `localStorage` tárában marad, az adott originhez kötve.
   Ha a szerveres kampány átmenetileg kevesebb pályát tartalmaz, mint a korábban
   feloldott legmagasabb pálya, a mentés továbbra is érvényes marad. A futó játék

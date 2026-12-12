@@ -480,10 +480,6 @@ export function completedProgress(progress: Progress, level: number, totalLevels
   };
 }
 
-export function creditsForRun(credits: number, completed: boolean): number {
-  return completed ? Math.floor(credits * CORE_CONFIG.progression.replayCreditPercent / 100) : credits;
-}
-
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

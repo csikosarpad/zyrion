@@ -16,6 +16,7 @@
 - A játék tömörített hangfájlokat használjon, az eredetik megőrzésével. A `src/assets/licenses.hu.txt`, `src/assets/licenses.en.txt` és `src/assets/licenses.de.txt` kerüljön az éles buildbe; a stáblista az aktuális nyelv teljes alkotói és forrásjegyzékét mutassa, nyelvváltáskor azonnal frissítve.
 - A megtervezett pályákat és ellenséghullámokat JSON-ban definiáld; a szerkesztéshez használható a Tiled.
 - Az ellenőrzött `public/levels.json` kampányt az előrehaladás store importja előtt töltsd be. FTP-telepítéskor az explicit frissítés kivételével őrizd meg a szerveren szerkesztett kampányt; meglévő pályaazonosítót ne számozz át.
+- A hullám- és kapu-ID pályán és típuson belül egyedi, tartós legyen; törölt ID ne legyen újrahasználható. A jutalom a hullám ID-jét és tagpozícióját, illetve a kapu ID-jét használja. Régi kampány játék előtt kifejezett szerkesztői mentést igényel; a TypeScript- és PHP-validáció maradjon összhangban.
 
 ## Mérnöki minőség
 - A projekt 9/10-es senior-readiness célja felé haladást a [fejlesztési terv](../docs/senior-readiness-roadmap.hu.md) alapján kövesd. A pontszám a projekt érettségét jelöli, nem egy fejlesztő személyes teljesítményét.
@@ -30,7 +31,7 @@
 - A játék több pályából áll. Minden pálya végén egy főellenfél vár, akit le kell győzni a pálya teljesítéséhez és a következő pálya feloldásához.
 - A teljesített pályák újrajátszhatók, de minden újrajátszáskor ismét végig kell küzdeni a pályát és le kell győzni a főellenfelet.
 - A hajó fejlesztései maradjanak meg a pályák és újrajátszások között, hogy a korábbi pályák a hajó fejlődésével könnyebbé váljanak.
-- Egy pálya első győzelme előtt minden próbálkozás teljes kreditet ad; utána az újrajátszások minden egyes kreditjutalma a `CORE_CONFIG.progression.replayCreditPercent` szerinti, lefelé kerekített érték. A pontszám nem csökken. A teljesített pályák mentődjenek; régi mentésnél csak az utolsó feloldott előtti pályák számítanak teljesítettnek.
+- Az első győzelem előtt minden ütemezett ellenség és kapu egyszer teljes, majd egyszer 50%-os, lefelé kerekített kreditet ad, utána nem ad többet; teljesített pálya ismétlése nem ad kreditet. Minden megsemmisítés az eredeti kreditértéknek megfelelő XP-t ad, ismétléskor is; az XP nem költhető el. Győzelem és vereség mentse a futam jutalmait, megszakítás veszítse el, előzetes figyelmeztetéssel. A pontszám ne változzon. Mentődjön a teljesítés és a jutalmak nyilvántartása; régi mentésnél az XP nulláról indul és csak az utolsó feloldott előtti pályák teljesítettek.
 - Az ellenőrzött kampány jelenleg négy pályát tartalmaz; a boss előtti szakasz az 1–4. pályán rendre 60/90/120/150 másodperc, változatos JSON-hullámokkal. A boss-harc és a robbanásos levezetés ezen felül értendő. A menü és a mentés/továbbjutás korlátai a közösen ellenőrzött pályalistát használják, nem beégetett pályaszámot.
 
 ## Harc és olvashatóság

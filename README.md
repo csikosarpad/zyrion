@@ -79,17 +79,27 @@ pnpm run deploy:ftp:only
 pnpm run deploy:ftp:only --dry-run
 pnpm run deploy:ftp --prune-assets
 pnpm run deploy:ftp --update-levels
+pnpm run deploy:api:ftp --dry-run
+pnpm run deploy:api:ftp
 ```
 
 Az első parancs buildel is, a második a meglévő buildet tölti fel.
 A `--dry-run` kapcsolódik és listázza a szervert, de nem módosítja.
 Alapértelmezésben nincs törlés; a `--prune-assets` csak a cél `assets` mappájának
-elavult fájljait törli. Az `api`, `lib`, `config.php` és `.htaccess` nem írható felül.
+elavult fájljait törli. A szokásos frontend-telepítés az `api`, `lib`,
+`config.php` és `.htaccess` fájlokat nem írja felül.
 Az assetek a HTML előtt töltődnek fel, a változatlan hash-elt fájlokat kihagyja.
 A már létező szerveres `levels.json` normál telepítéskor megmarad; a
 `--update-levels` kifejezetten felülírja a buildelt helyi változattal.
-A célmappa utolsó eleme kizárólag `zyrion` lehet. A sikeres feltöltés után
-a script ellenőrzi az élő `index.html` tartalmát. A Vite relatív asset-URL-jei
+A külön `deploy:api:ftp` csak a már létező szerveres
+[save-levels.php](./api/save-levels.php) végpontot frissíti; a szerveres
+`config.php`, `.htaccess`, kampány és egyéb fájlok érintetlenek maradnak.
+A parancs nem készít biztonsági másolatot: a szerveres PHP-fájlt előtte
+töltsd le biztonságos helyre. Az első API-telepítést továbbra is kézzel végezd
+el a [pályaszerkesztő útmutatója](./docs/level-editor.hu.md) szerint.
+A célmappa utolsó eleme kizárólag `zyrion` lehet. A frontend sikeres feltöltése után
+a script ellenőrzi az élő `index.html` tartalmát; API-frissítéskor ezt kihagyja.
+A Vite relatív asset-URL-jei
 miatt a build alkönyvtárban is működik.
 
 A deploy-tesztek mockolt FTP-klienssel futnak, nem kapcsolódnak az éles szerverhez:
@@ -118,8 +128,7 @@ pnpm run test:deploy
 - A csomagok a 12. másodperctől 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
   és a hasznos csomagok a boss-harc alatt is érkezhetnek. Felvételüket rövid,
-  lokalizált HUD-jelzés erősíti meg. XP-felvétel jelenleg nincs; játékosprofil
-  vagy ranglista hiányában nem gyűjtünk céltalan tapasztalati pontot.
+  lokalizált HUD-jelzés erősíti meg. Külön XP-csomag jelenleg nincs.
 - Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
@@ -151,16 +160,19 @@ pnpm run test:deploy
   levezetés végén nyílik meg. A levezetés alatt nincs további harc vagy sérülés.
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
-- A teljesített pályák újrajátszhatók; a kreditek és hajófejlesztések megmaradnak.
-  Az első győzelem előtt minden próbálkozás teljes kreditjutalmat ad; ezután az
-  újrajátszásokon az ellenfelek, kapuk és boss jutalma egyenként lefelé
-  kerekítve 50%. A pontszám változatlan. Az arány a
-  `CORE_CONFIG.progression.replayCreditPercent` mezőben 0 és 100 közötti
-  százalékként állítható. A régi
-  mentésekben a legutolsó feloldott pálya teljesítése nem állapítható meg,
-  ezért azt a következő győzelemig még nem teljesítettként kezeljük.
+- A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
+  előtt az adott ellenség és kapu először teljes, másodszor 50%-os, lefelé
+  kerekített jutalmat ad, azután több kreditet nem. A különböző hullámtagokat
+  külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
+  legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je
+  mentődik; megszakításkor mindkettő elvész, és erről megerősítés figyelmeztet.
+  Az XP az eredeti kreditértékkel egyenlő minden megsemmisítésnél, ismétléseknél
+  is; a hangárban látható, de nem költhető el. A pontszám változatlan.
+  A korábbi mentésekben az XP nulláról indul, a régi megsemmisítések nem
+  állapíthatók meg. Az utolsó feloldott pálya régi mentésnél a következő
+  győzelemig nem teljesítettnek számít. A helyi mentés nem csalásbiztos.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
-  elindul az első pályán. A hajót automata vezérli; a demó nem ad kreditet és
+  elindul az első pályán. A hajót automata vezérli; a demó nem ad kreditet vagy XP-t és
   nem módosítja a mentést. Egérmozgás, érintés vagy billentyűnyomás szünetelteti,
   és a kérdésnél a hangárba lehet visszatérni vagy folytatni a demót.
 - Sikeres pályateljesítés után a hangár „KÜLDETÉS INDÍTÁSA” gombja a következő
@@ -268,9 +280,26 @@ ezért új pálya felvétele nem igényel azonosítóhoz kötött fordítási t�
 A kampány egyetlen, a szerverről indításkor letöltött `levels.json` tömb.
 A build a [helyi példányt](./public/levels.json) a `dist/levels.json` fájlba másolja;
 éles üzemben a játék `index.html` fájlja melletti szerveres példányt használja.
-A böngésző nem ír a szerverre: a fájlt az üzemeltető tölti fel. A betöltés
+A fájlt az üzemeltető feltöltheti, vagy a hitelesített pályaszerkesztővel mentheti. A betöltés
 `no-store` kéréssel történik; futó játék nem változik, az új adat oldalfrissítéskor
 érvényes. Ügyelj arra is, hogy a szerver/CDN ne szolgáljon ki régi fájlt.
+
+Az új jutalomnyilvántartáshoz minden hullám és kapu tartós `id` mezőt igényel.
+Régi szerveres kampánynál a játék indítása helyett megjelenő hivatkozással
+nyisd meg a szerkesztőt, majd az éles szerkesztő tokenjével mentsd a felajánlott
+migrációt. A szerkesztő először csak az azonosítókat adja hozzá, a többi adatot
+megőrzi; mentés előtt nem enged további szerkesztést. A korábbi fájl
+`levels.json.bak` néven megmarad. Mentés után frissítsd a játékot. A migráció
+nem történik meg automatikusan, a normál FTP deploy nem írja felül a kampányt.
+Előbb az új PHP API-t telepítsd a `pnpm run deploy:api:ftp` paranccsal;
+a helyi fejlesztői szerkesztő is támogatja a mentést.
+
+Az esemény-ID-k pályánként és eseménytípusonként egyediek, 1–48 ASCII betűből,
+számjegyből, kötőjelből vagy aláhúzásból állnak. A szerkesztő új eseménynél
+véletlen ID-t hoz létre; meglévő esemény ID-jét átrendezéskor, időpontváltoztatáskor
+is meg kell őrizni. Törölt esemény ID-jét ne használd újra. Hullámtagonként
+a hullám ID-je és a tag helye azonosítja a jutalmat, ezért a darabszám vagy a
+tagok jelentésének módosítása befolyásolhatja a korábbi igényeket.
 
 1. Töltsd le a jelenlegi szerveres `levels.json` fájlt, és őrizz meg róla
    külön biztonsági másolatot. Szerkeszd a másolatot UTF-8 JSON-ként.
@@ -281,7 +310,7 @@ A böngésző nem ír a szerverre: a fájlt az üzemeltető tölti fel. A betöl
 3. A projekt könyvtárában ellenőrizd a szerkesztett fájlt:
 
    ```sh
-   pnpm run validate:levels -- "C:\utvonal\levels.json"
+   pnpm run validate:levels "C:\utvonal\levels.json"
    ```
 
    Paraméter nélkül a helyi `public/levels.json` ellenőrződik. A parancs ugyanazt
@@ -295,8 +324,8 @@ A böngésző nem ír a szerverre: a fájlt az üzemeltető tölti fel. A betöl
 
 Meglévő pályát is így módosíthatsz, de a mentések numerikus pályaazonosítót
 tárolnak: meglévő ID-t ne számozz át, ne használj új pályához, és ne törölj.
-Ha a lista rövidebb a már feloldott szintnél, a mentés érvénytelenként jelenik
-meg és nem íródik felül; a teljes kampány visszaállítása szükséges.
+Ha a lista rövidebb a már feloldott szintnél, a futó játék a betöltött lista
+végéhez igazítja az elérhető pályát.
 Hiányzó, hibás vagy nem elérhető fájlnál lokalizált indítási hiba és újrapróbálás
 jelenik meg, a mentés érintetlen marad.
 

@@ -10,7 +10,7 @@ export interface EnemyDamageTarget extends EnemyActor {
 export interface EnemyCombatCallbacks {
   turretDestroyed: (enemy: EnemyActor) => void;
   explode: (enemy: EnemyActor) => void;
-  reward: (credits: number) => void;
+  reward: (credits: number, enemy: EnemyActor) => void;
   bossDestroyed: (enemy: EnemyActor) => void;
 }
 
@@ -33,7 +33,7 @@ export class EnemyCombat {
     if (!killed) return;
     if (enemy.kind === 'turret') this.callbacks.turretDestroyed(enemy);
     if (enemy.kind !== 'boss') this.callbacks.explode(enemy);
-    this.callbacks.reward(enemyProfileFor(enemy.kind).reward);
+    this.callbacks.reward(enemyProfileFor(enemy.kind).reward, enemy);
     if (enemy.kind === 'boss') this.callbacks.bossDestroyed(enemy);
   }
 }

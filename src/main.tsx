@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { loadLevelCatalog } from '@/game/levels';
+import { LegacyCampaignError, loadLevelCatalog } from '@/game/levels';
 import { normalizeLanguage, text, type Language } from '@/i18n';
 import './style.css';
 
@@ -31,7 +31,11 @@ async function start(): Promise<void> {
     }
     appRoot.render(<main className="startup-error" role="alert">
       <h1>{text(language, 'systemError')}</h1>
-      <p>{text(language, loadingLevels ? 'levelLoadError' : 'appLoadError')}</p>
+      <p>{text(language, error instanceof LegacyCampaignError ? 'levelMigrationRequired'
+        : loadingLevels ? 'levelLoadError' : 'appLoadError')}</p>
+      {error instanceof LegacyCampaignError && <p>
+        <a href={`${import.meta.env.BASE_URL}?editor=levels`}>{text(language, 'levelMigrationEditor')}</a>
+      </p>}
       <button className="primary" onClick={() => window.location.reload()}>{text(language, 'retry')}</button>
     </main>);
   }

@@ -17,6 +17,7 @@ export type LevelValidationIssueCode =
   | 'positive-number' | 'floor-invalid' | 'decoration-invalid' | 'array-required'
   | 'terrain-kind-invalid' | 'clouds-empty' | 'props-required' | 'structure-count'
   | 'event-object' | 'event-time-number' | 'event-time-negative' | 'event-time-range' | 'event-order'
+  | 'event-id' | 'event-id-duplicate'
   | 'wave-count' | 'wave-kind' | 'wave-variant' | 'wave-capacity' | 'wave-zone' | 'wave-zone-capacity' | 'gate-mode' | 'gate-left'
   | 'gate-right' | 'constant-gate-width' | 'combat-budget-low' | 'combat-budget-high';
 
@@ -129,12 +130,19 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
     let previousWaveAt = -Infinity;
     const waveIssuesStart = issues.length;
     const validWaves: Wave[] = [];
+    const waveIds = new Set<string>();
     value.waves.forEach((wave, index) => {
       const wavePath = `${path}.waves[${index}]`;
       if (!isRecord(wave)) {
         issues.push({ path: wavePath, code: 'event-object' });
         return;
       }
+      const id = wave.id === undefined ? `legacy-wave-${index}` : wave.id;
+      if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) {
+        issues.push({ path: `${wavePath}.id`, code: 'event-id' });
+      } else if (waveIds.has(id)) {
+        issues.push({ path: `${wavePath}.id`, code: 'event-id-duplicate' });
+      } else waveIds.add(id);
 
       if (!isFiniteNumber(wave.at)) {
         issues.push({ path: `${wavePath}.at`, code: 'event-time-number' });
@@ -224,12 +232,19 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
     issues.push({ path: `${path}.gates`, code: 'array-required' });
   } else {
     let previousGateAt = -Infinity;
+    const gateIds = new Set<string>();
     value.gates.forEach((gate, index) => {
       const gatePath = `${path}.gates[${index}]`;
       if (!isRecord(gate)) {
         issues.push({ path: gatePath, code: 'event-object' });
         return;
       }
+      const id = gate.id === undefined ? `legacy-gate-${index}` : gate.id;
+      if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,48}$/.test(id)) {
+        issues.push({ path: `${gatePath}.id`, code: 'event-id' });
+      } else if (gateIds.has(id)) {
+        issues.push({ path: `${gatePath}.id`, code: 'event-id-duplicate' });
+      } else gateIds.add(id);
 
       if (gate.mode !== 'constant' && gate.mode !== 'periodic') {
         issues.push({ path: `${gatePath}.mode`, code: 'gate-mode' });
@@ -309,6 +324,15 @@ export function isValidLevel(value: unknown): value is Level {
   return collectLevelIssues(value, 'level').length === 0;
 }
 
+export function campaignNeedsEventIds(data: unknown): boolean {
+  if (!Array.isArray(data)) return true;
+  return data.some(level => !isRecord(level) || !Array.isArray(level.waves) || !Array.isArray(level.gates)
+    || level.waves.some(wave => !isRecord(wave) || wave.id === undefined)
+    || level.gates.some(gate => !isRecord(gate) || gate.id === undefined));
+}
+
+export class LegacyCampaignError extends Error {}
+
 export function validateLevelCatalog(data: unknown): Level[] {
   const issues = getLevelCatalogIssues(data);
   if (issues.length > 0) {
@@ -330,7 +354,11 @@ export function validateLevelCatalog(data: unknown): Level[] {
   if (Array.isArray(data)) {
     for (const value of data) {
       if (!isValidLevel(value)) throw new Error('Campaign validation unexpectedly failed.');
-      result.push(value);
+      result.push({
+        ...value,
+        waves: value.waves.map((wave, index) => ({ ...wave, id: wave.id ?? `legacy-wave-${index}` })),
+        gates: value.gates.map((gate, index) => ({ ...gate, id: gate.id ?? `legacy-gate-${index}` })),
+      });
     }
   }
   return result;
@@ -343,6 +371,9 @@ export async function loadLevelCatalog(url: string): Promise<void> {
   if (!response.ok) throw new Error(`Level catalog request failed: HTTP ${response.status}.`);
   const parsed: unknown = await response.json();
   const validated = validateLevelCatalog(parsed);
+  if (campaignNeedsEventIds(parsed)) {
+    throw new LegacyCampaignError('Campaign event identities must be saved in the level editor before playing.');
+  }
   levels.length = 0;
   for (const level of validated) levels.push(level);
 }

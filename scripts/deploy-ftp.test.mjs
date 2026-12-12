@@ -25,8 +25,15 @@ function run(args = [], overrides = {}) {
         if (path === '/public_html') return process.env.TEST_NEW_TARGET === 'true'
           ? [] : [{ name: 'zyrion', isDirectory: true }];
         if (path === '/public_html/zyrion')
-          return [{ name: 'assets', isDirectory: true }, { name: 'index.html', isFile: true, size: 1 },
+          return [{ name: 'assets', isDirectory: true },
+            ...(process.env.TEST_MISSING_API === 'true' ? [] : [{ name: 'api', isDirectory: true }]),
+            { name: 'index.html', isFile: true, size: 1 },
             { name: 'levels.json', isFile: true, size: 20 }];
+        if (path === '/public_html/zyrion/api') {
+          if (process.env.TEST_API_LIST_ERROR === 'true') throw new Error('API listing denied');
+          return [{ name: 'config.php', isFile: true, size: 40 }, { name: '.htaccess', isFile: true, size: 20 },
+            ...(process.env.TEST_MISSING_API_ENDPOINT === 'true' ? [] : [{ name: 'save-levels.php', isFile: true, size: 50 }])];
+        }
         if (path === '/public_html/zyrion/assets')
           return [{ name: ${JSON.stringify(unchanged)}, isFile: true, size: ${size} },
             { name: 'old-build.js', isFile: true, size: 1 }];
@@ -61,6 +68,7 @@ function run(args = [], overrides = {}) {
       FTP_HOST: 'localhost', FTP_USER: 'test', FTP_PASSWORD: 'test',
       FTP_REMOTE_DIR: '/public_html/zyrion', FTP_SECURE: 'true', FTP_PORT: '21',
       DEPLOY_PUBLIC_URL: '', TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', TEST_BACKUP_ERROR: 'false',
+      TEST_MISSING_API: 'false', TEST_MISSING_API_ENDPOINT: 'false', TEST_API_LIST_ERROR: 'false',
       ...overrides,
     },
   });
@@ -146,6 +154,33 @@ test('aborts a campaign replacement if the remote backup cannot be read', () => 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Backup download denied/);
   assert.ok(!result.operations.some(op => op.action === 'upload'));
+});
+
+test('API deployment uploads only the PHP endpoint without touching configuration or campaign', () => {
+  const result = run(['--api-only'], { DEPLOY_PUBLIC_URL: 'https://example.invalid/' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.operations.filter(op => op.action === 'upload'),
+    [{ action: 'upload', path: '/public_html/zyrion/api/save-levels.php' }]);
+  assert.ok(!result.operations.some(op => ['download', 'remove'].includes(op.action)));
+  const dryRun = run(['--api-only', '--dry-run']);
+  assert.equal(dryRun.status, 0, dryRun.stderr);
+  assert.match(dryRun.stdout, /\[próba\] ↑ api\/save-levels\.php/);
+  assert.ok(!dryRun.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
+});
+
+test('API deployment rejects unsafe flags, missing endpoints and listing failures', () => {
+  for (const flags of [['--api-only', '--prune-assets'], ['--api-only', '--update-levels'],
+    ['--api-only', '--levels-only', '--update-levels']]) {
+    const result = run(flags);
+    assert.equal(result.status, 1);
+    assert.equal(result.operations.length, 0);
+  }
+  for (const override of [{ TEST_MISSING_API: 'true' }, { TEST_MISSING_API_ENDPOINT: 'true' },
+    { TEST_API_LIST_ERROR: 'true' }]) {
+    const result = run(['--api-only'], override);
+    assert.equal(result.status, 1);
+    assert.ok(!result.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
+  }
 });
 
 test('rejects other projects, traversal paths and invalid ports before connecting', () => {

@@ -35,10 +35,10 @@ export class EnergyGates extends Container {
   private soundActive = false;
   private onSoundChange: (active: boolean) => void;
   private health: number;
-  private onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide) => void;
+  private onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide, index: number) => void;
 
   constructor(sprites: Pick<SpriteAssets, 'gate'>, waves: EnergyGateWave[], healthMultiplier: number, private readonly accent: number,
-    onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide) => void,
+    onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide, index: number) => void,
     onSoundChange: (active: boolean) => void = () => {}) {
     super();
     this.waves = waves;
@@ -203,7 +203,7 @@ export class EnergyGates extends Container {
     gate[side === 'left' ? 'rightPaint' : 'leftPaint'].tint = 0x667789;
     this.setSoundActive(this.pool.items.some(item => item.active && !item.disabled
       && gateSoundActive(item.mode, item.age, item.body.y + item.beam.y, item.beam.height)));
-    this.onPoleDestroyed(pole.x, gate.body.y, result === 'disabled', side);
+    this.onPoleDestroyed(pole.x, gate.body.y, result === 'disabled', side, gate.spawnId - 1);
   }
 
   private setSoundActive(active: boolean): void {

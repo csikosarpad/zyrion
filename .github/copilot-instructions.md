@@ -16,6 +16,7 @@
 - Use compressed runtime audio assets while retaining the originals. Bundle `src/assets/licenses.hu.txt`, `src/assets/licenses.en.txt`, and `src/assets/licenses.de.txt` in the production build; display the active language's full creator/source credits and update them immediately on language changes.
 - Define designed levels and enemy waves in JSON; Tiled can be used as an authoring tool.
 - Load the validated `public/levels.json` campaign before importing the progress store. Preserve existing server-edited campaigns during FTP deployment unless explicitly updating them; never renumber existing level IDs.
+- Persist unique wave and gate IDs per level and type; never reuse deleted IDs. Reward claims use wave ID and member position or gate ID. Legacy campaigns require an explicit editor save before gameplay; keep TypeScript and PHP validation aligned.
 
 ## Engineering Quality
 - Track the project's progress toward a 9/10 senior-readiness target in [the roadmap](../docs/senior-readiness-roadmap.hu.md). Treat the score as project maturity, not an individual performance rating.
@@ -30,7 +31,7 @@
 - The game consists of multiple levels. Each level ends with a boss that must be defeated to complete the level and unlock progression to the next.
 - Completed levels can be replayed, but each replay requires fighting through the level and defeating its boss again.
 - Retain ship upgrades across levels and replays so that earlier levels become easier as the ship improves.
-- Attempts before a level's first victory award full credits; replays of a completed level award each credit reward at `CORE_CONFIG.progression.replayCreditPercent`, rounded down, without reducing score. Persist completed levels; for older saves only levels before the last unlocked level count as completed.
+- Before a level's first victory, each scheduled enemy or gate awards full credits once, then 50% rounded down once, then none; completed-level replays award no credits. Every destruction awards XP equal to its original credit value, including replays; XP cannot be spent. Save run rewards on victory or defeat, discard them on abort, and warn before aborting. Preserve score. Persist completed levels and claims; older saves start with zero XP and only levels before the last unlocked count as completed.
 - The validated campaign currently has four levels with 60/90/120/150-second boss approaches for levels 1–4, respectively, and varied JSON waves throughout. Boss combat and the destruction outro add to this time. Menu and save/progression limits use the shared validated level list, not a hardcoded count.
 
 ## Combat and Readability

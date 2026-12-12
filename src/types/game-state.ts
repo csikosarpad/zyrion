@@ -15,8 +15,12 @@ export type TerrainPropKind = (typeof terrainPropKinds)[number];
 export const terrainStructureKinds = ['platform', 'ventRound', 'ventSquare', 'panel', 'arrows'] as const;
 export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
 
+export type RewardClaimSet = Partial<Record<string, 1 | 2>>;
+
 export interface Progress {
   credits: number;
+  xp: number;
+  rewardClaims: Partial<Record<string, RewardClaimSet>>;
   unlockedLevel: number;
   completedLevels: number[];
   weaponTiers: WeaponTiers;
@@ -29,6 +33,12 @@ export interface Progress {
   ownedWeapons: PlayerWeaponKind[];
 }
 
+export interface RunEarnings {
+  credits: number;
+  xp: number;
+  claims: RewardClaimSet;
+}
+
 export interface RunResult {
   won: boolean;
   level: number;
@@ -39,6 +49,7 @@ export const spawnZones = ['left', 'center', 'right', 'full'] as const;
 export type SpawnZone = (typeof spawnZones)[number];
 
 export interface Wave {
+  id?: string;
   at: number;
   count: number;
   kind: 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret';
@@ -47,6 +58,7 @@ export interface Wave {
 }
 
 export interface EnergyGateWave {
+  id?: string;
   at: number;
   left: number;
   right: number;

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Progress, RunResult, Skin, Upgrade } from '@/types/game-state';
+import type { Progress, RunEarnings, RunResult, Skin, Upgrade } from '@/types/game-state';
 import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
 import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
@@ -8,18 +8,31 @@ import { levels } from '@/game/levels';
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
 const initial: Progress = {
-  credits: 0, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
+  credits: 0, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan',
   ...defaultWeapons,
 };
 const isSkin = (value: unknown): value is Skin => value === 'cyan' || value === 'violet' || value === 'gold';
 
-type SavedProgress = Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers' | 'completedLevels'>
-  & { completedLevels?: number[] };
-type SavedLoadout = Omit<Progress, 'weaponTiers' | 'completedLevels'> & { completedLevels?: number[] };
+type LegacyFields = { completedLevels?: number[]; xp?: number; rewardClaims?: Progress['rewardClaims'] };
+type SavedProgress = Omit<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers' | keyof LegacyFields>
+  & LegacyFields;
+type SavedLoadout = Omit<Progress, 'weaponTiers' | keyof LegacyFields> & LegacyFields;
+
+function isRewardClaims(value: unknown): value is Progress['rewardClaims'] {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    && Object.entries(value).every(([level, claims]) =>
+      /^[1-9]\d*$/.test(level) && Number.isSafeInteger(Number(level))
+      && typeof claims === 'object' && claims !== null && !Array.isArray(claims)
+      && Object.entries(claims).every(([id, count]) =>
+        /^(boss|enemy:[a-zA-Z0-9_-]{1,48}:\d+|gate:[a-zA-Z0-9_-]{1,48})$/.test(id)
+        && (count === 1 || count === 2)));
+}
 
 function isProgress(value: unknown): value is SavedProgress {
   if (typeof value !== 'object' || value === null) return false;
   return 'credits' in value && Number.isSafeInteger(value.credits) && Number(value.credits) >= 0
+    && (!('xp' in value) || (Number.isSafeInteger(value.xp) && Number(value.xp) >= 0))
+    && (!('rewardClaims' in value) || isRewardClaims(value.rewardClaims))
     && 'unlockedLevel' in value && Number.isSafeInteger(value.unlockedLevel)
     && Number(value.unlockedLevel) >= 1
     && (!('completedLevels' in value) || (Array.isArray(value.completedLevels)
@@ -79,7 +92,7 @@ function load(): { progress: Progress; error: TextKey | null } {
       throw new Error('Saved upgrades belong to an unowned weapon.');
     }
     return { progress: {
-      credits: restored.credits,
+      credits: restored.credits, xp: restored.xp ?? 0, rewardClaims: restored.rewardClaims ?? {},
       unlockedLevel: Math.min(restored.unlockedLevel, levels.length),
       completedLevels: restored.completedLevels ?? levels.filter(level => level.id < restored.unlockedLevel).map(level => level.id),
       armor: restored.armor, generator: restored.generator,
@@ -115,8 +128,7 @@ interface Store {
   setLanguage: (language: Language) => void;
   saveBlocked: boolean;
   result: RunResult | null;
-  reward: (credits: number) => void;
-  finish: (result: RunResult) => void;
+  finish: (result: RunResult, earnings: RunEarnings) => void;
   buy: (upgrade: Upgrade) => void;
   selectSkin: (skin: Skin) => void;
   buyWeapon: (kind: PlayerWeaponKind) => void;
@@ -147,9 +159,13 @@ export const useGameStore = create<Store>((set, get) => {
         set({ error: 'settingsError' });
       }
     },
-    reward: credits => save({ ...get().progress, credits: get().progress.credits + credits }),
-    finish: result => {
-      if (result.won) save(completedProgress(get().progress, result.level, levels.length));
+    finish: (result, earnings) => {
+      const current = get().progress;
+      const rewardClaims: Progress['rewardClaims'] = { ...current.rewardClaims, [result.level]: earnings.claims };
+      if (result.won) delete rewardClaims[result.level];
+      const updated = { ...current, credits: current.credits + earnings.credits,
+        xp: current.xp + earnings.xp, rewardClaims };
+      save(result.won ? completedProgress(updated, result.level, levels.length) : updated);
       set({ result });
     },
     buy: upgrade => {

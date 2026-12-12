@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, LocalizedText, TerrainPropKind, TerrainStructureKind, Wave } from '@/types/game-state';
 import { enemyFleetKinds } from '@/types/enemy';
 import {
-  getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
+  campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
 } from '@/game/levels';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { format, languageLabels, languages, text, type Language, type TextKey } from '@/i18n';
@@ -85,6 +85,8 @@ const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
   'event-time-negative': 'editorIssueEventTimeNegative',
   'event-time-range': 'editorIssueEventTimeRange',
   'event-order': 'editorIssueEventOrder',
+  'event-id': 'editorIssueEventId',
+  'event-id-duplicate': 'editorIssueEventIdDuplicate',
   'wave-count': 'editorIssueWaveCount',
   'wave-capacity': 'editorIssueWaveCapacity',
   'wave-kind': 'editorIssueWaveKind',
@@ -105,6 +107,7 @@ export function LevelEditor() {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [saved, setSaved] = useState(true);
   const [savedOnce, setSavedOnce] = useState(false);
+  const [migrationPending, setMigrationPending] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [editorToken, setEditorToken] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
@@ -116,11 +119,14 @@ export function LevelEditor() {
       .then(async response => {
         if (!response.ok) throw new Error(`Campaign request failed: HTTP ${response.status}.`);
         const data: unknown = await response.json();
-        return validateLevelCatalog(data);
+        const campaign = validateLevelCatalog(data);
+        return { campaign, migration: campaignNeedsEventIds(data) };
       })
-      .then(campaign => {
+      .then(({ campaign, migration }) => {
         if (!active) return;
         setLevels(campaign);
+        setMigrationPending(migration);
+        setSaved(!migration);
       })
       .catch(error => {
         console.error('Level editor campaign loading failed', error);
@@ -189,6 +195,7 @@ export function LevelEditor() {
       const parsed: unknown = JSON.parse(await file.text());
       const campaign = validateLevelCatalog(parsed);
       setLevels(campaign);
+      setMigrationPending(campaignNeedsEventIds(parsed));
       setSelectedIndex(0);
       setSaved(false);
       setOperationError(null);
@@ -219,6 +226,7 @@ export function LevelEditor() {
       if (!response.ok) throw new Error(message || `Save failed: HTTP ${response.status}.`);
       setSaved(true);
       setSavedOnce(true);
+      setMigrationPending(false);
       setOperationError(null);
     } catch (error) {
       console.error('Level editor campaign save failed', error);
@@ -235,6 +243,24 @@ export function LevelEditor() {
       <p className={operationError ? 'level-editor-error' : 'level-editor-message'}>
         {operationError ? `${t('editorLoadFailed')} ${operationError}` : t('editorLoading')}
       </p>
+    </main>;
+  }
+
+  if (migrationPending) {
+    return <main className="level-editor-shell">
+      <header className="level-editor-header">
+        <div><h1>{t('editorTitle')}</h1></div>
+        <LanguagePicker language={language} setLanguage={setLanguage} />
+      </header>
+      <p role="alert">{t('editorMigrationRequired')}</p>
+      {import.meta.env.PROD && <label className="level-editor-token">
+        <span>{t('editorTokenLabel')}</span>
+        <input type="password" autoComplete="off" value={editorToken}
+          onChange={event => setEditorToken(event.currentTarget.value)} />
+      </label>}
+      <button className="level-editor-button primary" disabled={campaignError || missingToken}
+        onClick={() => { void saveCampaign(); }}>{t('editorSave')}</button>
+      {operationError && <p className="level-editor-error">{operationError}</p>}
     </main>;
   }
 
@@ -437,12 +463,14 @@ export function LevelEditor() {
             <button className="level-editor-button small" onClick={() => updateLevel(current => ({
               ...current,
               waves: [...current.waves, {
+                id: `w-${crypto.randomUUID()}`,
                 at: current.waves.at(-1)?.at ?? Math.min(1, current.duration / 2),
                 count: 1, kind: 'scout',
               }],
             }))}>{t('editorAddWave')}</button>
           </div>
-          {level.waves.map((wave, index) => <div className="level-editor-row" key={`wave-${index}`}>
+          {level.waves.map((wave, index) => <div className="level-editor-row" key={wave.id}>
+            <code title="ID">{wave.id}</code>
             <NumberField label={t('editorTime')} value={wave.at} min={0} step={1}
               onChange={at => updateWave(index, current => ({ ...current, at }))} />
             <NumberField label={t('editorCount')} value={wave.count} min={1} max={40}
@@ -490,12 +518,14 @@ export function LevelEditor() {
             <button className="level-editor-button small" onClick={() => updateLevel(current => ({
               ...current,
               gates: [...current.gates, {
+                id: `g-${crypto.randomUUID()}`,
                 at: current.gates.at(-1)?.at ?? Math.min(1, current.duration / 2),
                 left: 32, right: 688, mode: 'periodic',
               }],
             }))}>{t('editorAddGate')}</button>
           </div>
-          {level.gates.map((gate, index) => <div className="level-editor-row" key={`gate-${index}`}>
+          {level.gates.map((gate, index) => <div className="level-editor-row" key={gate.id}>
+            <code title="ID">{gate.id}</code>
             <NumberField label={t('editorTime')} value={gate.at} min={0}
               onChange={at => updateLevel(current => ({
                 ...current, gates: current.gates.map((item, i) => i === index ? { ...item, at } : item),

@@ -110,11 +110,17 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
-- Az első győzelem előtti próbálkozások teljes jutalmat adnak; egy már teljesített
-  pályán az egyes kreditjutalmak 50%-ára csökkennek, lefelé kerekítve. Az arány
-  a `CORE_CONFIG.progression.replayCreditPercent` mezőben állítható. A pontszám
-  változatlan; régi mentésnél az utolsó feloldott pálya a következő győzelemig
-  nem teljesítettnek számít. Az első győzelem előtti farmolás továbbra is lehetséges.
+- Az első győzelem előtt minden ellenség és kapu egyszer teljes, másodszor 50%-os,
+  lefelé kerekített kreditjutalmat ad; többször nem jár kredit. Teljesített pálya
+  ismétlése nem ad kreditet. A pontszám változatlan, XP minden megsemmisítésért az
+  eredeti kreditérték szerint jár, ismétléskor is, és nem költhető el. Győzelem
+  és vereség menti a futam kreditjét és XP-jét, megszakításkor mindkettő elvész.
+  Régi mentésnél az XP nulláról indul, a korábbi egyedi jutalmak nem állapíthatók
+  meg; az utolsó feloldott pálya a következő győzelemig nem teljesített.
+  A nyilvántartás tartós hullám-ID-t és azon belüli pozíciót, illetve kapu-ID-t
+  használ. Régi kampányt játék előtt egyszer menteni kell a szerkesztőben;
+  az automatikus FTP deploy megőrzi a szerveres kampányt és nem frissíti a PHP API-t.
+  A helyi mentés módosítható, ezért önmagában nem alapoz hiteles ranglistát.
 
 ## Nyitott döntések és ellenőrzés
 

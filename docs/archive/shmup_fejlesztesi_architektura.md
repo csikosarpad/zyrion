@@ -1,5 +1,9 @@
 # Professzionális Shoot 'em Up (Shmup) Fejlesztési Architektúra
 
+> **Archív ötletanyag:** általános shmup-javaslatok, nem a Zyrion aktuális
+> architektúrája vagy jóváhagyott követelményei. Egyes javaslatok eltérnek a
+> jelenlegi játékszabályoktól. Lásd a [dokumentáció áttekintését](../README.hu.md).
+
 A professzionális shoot 'em up (shmup) fejlesztéshez a **determinisztikus fizika**, az **Object Pooling** (objektum-újrahasznosítás) és az **idővonal-alapú pályatervezés** (Timeline Scripting) alkotja a legstabilabb technikai gerincet.
 
 Az alábbi architektúra és tervezési logika iparági sztenderd (pl. CAVE, Treasure stílusú játékok) az átláthatóság és a stabil képkockasebesség érdekében.

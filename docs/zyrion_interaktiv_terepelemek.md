@@ -1,8 +1,15 @@
 # Interaktív terepelemek: Láncreakciós generátorok és pályalassító nehéz ütegek
 
+> **Állapot: kidolgozatlan javaslat, nem megvalósított funkció.** A számok,
+> sebzés, jutalom, lassítás, pályaóra és kompatibilitás nincs jóváhagyva vagy
+> igazolva; implementálás előtt ezeket külön egyeztetni kell. Az alábbi séma és
+> kód szemléltető vázlat, nem a jelenlegi kampányformátum.
+> [Dokumentáció áttekintése](./README.hu.md)
+
 A **Zyrion** jelenlegi architektúrájához determinisztikus, a `rules.ts`-ben centralizált paraméterekkel vezérelt földi entitásokat érdemes bevezetni, amelyek ugyanazt a `1.3 px/delta` talajgörgetést és roncs-rendszert használják, mint a meglévő lövegek és energiakapuk.
 
-Így illesztheted be a **láncreakciós generátorokat** és a **pályalassító nehéz ütegeket** úgy, hogy a régi `levels.json` fájlok is 100%-ban kompatibilisek maradjanak.
+A **láncreakciós generátorok** és a **pályalassító nehéz ütegek** bevezetésénél
+a régi `levels.json` fájlok kompatibilitását külön tervezni és tesztelni kell.
 
 ---
 

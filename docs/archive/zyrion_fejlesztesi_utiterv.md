@@ -1,5 +1,10 @@
 # Zyrion – Fejlődési és Pályatervezési Útiterv
 
+> **Archív ötletanyag:** korábbi, vegyes gameplay- és editorjavaslatok, nem
+> jóváhagyott ütemterv. A nehézütegek, generátorok és radarok szabályai
+> tisztázásra várnak. Az aktuális terveket lásd a
+> [dokumentáció áttekintésében](../README.hu.md).
+
 A **Zyrion** repó jelenlegi alapjai már messze túlmutatnak a kezdeti fázison: ez egy kifejezetten érett, adatvezérelt és teljesítményorientált **PixiJS v8 + React + TypeScript** architektúra, amely szinte minden iparági *best practice*-t (poolozott effektek, Spritesheet atlaszok, `localStorage` + `Zustand` mentés, imperatív HUD, JSON-vezérelt `levels.json`) már eleve alkalmaz.
 
 A dokumentáció és a meglévő rendszerek alapján az alábbi professzionális fejlődési és pályatervezési irányokat érdemes megcélozni a következő mérföldkövekhez.

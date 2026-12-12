@@ -4,6 +4,9 @@
 
 [Magyar](./weapon-progression.hu.md)
 
+**Type:** implemented behavior and design proposals awaiting approval.
+[Documentation index](./README.en.md)
+
 Implemented values were checked on 2026-12-11 against
 `src/game/config/config.ts` and `src/game/rules.ts`. Firepower, boss-time and
 economy tables are theoretical calculations from source data, not playtests or

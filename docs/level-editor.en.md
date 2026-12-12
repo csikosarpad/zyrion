@@ -4,6 +4,9 @@
 
 [Magyar](./level-editor.hu.md)
 
+**Type:** current usage guide and open continuation plan.
+[Documentation index](./README.en.md)
+
 ## Current status
 
 The editor is available in development and production builds at

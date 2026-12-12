@@ -1,6 +1,14 @@
 # Sablonalapú és költségvetés-vezérelt pályagenerátor a Zyrion pályaeditorhoz
 
-A tisztán véletlenszerű elhelyezés helyett **súlyozott sablonalapú (Template-Based)** és **költségvetés-vezérelt (Budget-Driven)** generátort ajánlok. Egy shoot 'em up játékban a valódi véletlen könnyen kikerülhetetlen lövedékfalakat (*unfair* helyzeteket) vagy üres, unalmas szakaszokat eredményez, míg a csoportosított sablonok garantálják a kézzel tervezett pályák ritmusát.
+> **Állapot: nem megvalósított tervezési ötlet.** Az alábbi értékek és
+> algoritmusok nincsenek jóváhagyva. A TypeScript-példa szemléltető vázlat,
+> nem futtatható vagy valid kampányt garantáló megoldás: például nem használ
+> seedet, és nem valósítja meg a leírt összes költségvetési és fairness-ellenőrzést.
+> A jelenlegi sémát, a frontend és PHP validátorát, valamint a szerkesztő
+> működését megvalósítás előtt újra ellenőrizni kell.
+> [Dokumentáció áttekintése](./README.hu.md)
+
+A tisztán véletlenszerű elhelyezés helyett **súlyozott sablonalapú (Template-Based)** és **költségvetés-vezérelt (Budget-Driven)** generátor javasolt. A csoportosított sablonok segíthetnek a pályák ritmusának kialakításában, de önmagukban nem garantálják a kiegyensúlyozott vagy játszható eredményt.
 
 Így érdemes felépíteni a generátort a **Zyrion** meglévő `levels.json` struktúrájához és szabályaihoz (`fleet`, `waves`, `gates`, `duration`).
 
@@ -36,7 +44,9 @@ Ahelyett, hogy egyenként sorsolnád ki az ellenségeket, definiálj 4–5 alapv
 
 ## 3. TypeScript vázlat a pályaeditorba (`src/utils/levelGenerator.ts`)
 
-Ezt a modult közvetlenül bekötheted a fejlesztői pályaszerkesztődbe egy *„Véletlen kampánypálya generálása”* gombbal, amely a kiválasztott `fleet` (`harbor`, `fortress`, `reactor`) és `duration` alapján azonnal valid `LevelData` objektumot ad vissza:
+Az alábbi történeti vázlat egy lehetséges *„Véletlen kampánypálya generálása”*
+gomb ötletét mutatja be. A típusneveket, flottákat, kimenetet és validálást a
+megvalósításkor a tényleges kódhoz kell igazítani; a példa nem garantál érvényes pályát:
 
 ```typescript
 import type { LevelData, WaveEvent, GateEvent, FleetType } from '@/types/game-state';
@@ -163,4 +173,4 @@ export function generateGroupedLevel(base: LevelData, opts: GeneratorOptions): L
 ## 4. Két hasznos kiegészítés az editorba
 
 * **Seedelt véletlenszám-generátor (PRNG):** A `Math.random()` helyett érdemes egy egyszerű **Mulberry32** függvényt használni egy számszerű `seed` értékkel. Így ha a generátor készít egy különösen jó pályát, elég elmentened a `seed` számot (pl. `48291`), és bármikor hajszálpontosan reprodukálható.
-* **Automatikus validátor-futtatás:** A generálás végén hívd meg közvetlenül a meglévő `validateLevel()` függvényedet, mielőtt az editor betölti a pályát a `Game` példányba — így garantált, hogy egyetlen generált pálya sem sérti a koordináta- vagy időrendi szabályokat.
+* **Automatikus validálás:** A generált teljes kampányt az aktuális kampányvalidátorral kell ellenőrizni, mielőtt az editor elfogadja vagy menti. A validáció nem helyettesíti a játszhatóság ellenőrzését.

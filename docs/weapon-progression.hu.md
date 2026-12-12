@@ -4,6 +4,9 @@
 
 [English](./weapon-progression.en.md)
 
+**Típus:** megvalósított működés és jóváhagyásra váró tervezési javaslat.
+[Dokumentáció áttekintése](./README.hu.md)
+
 Az implementált értékeket 2026-12-11-én ellenőriztem a
 `src/game/config/config.ts` és `src/game/rules.ts` alapján. A tűzerő-,
 boss-idő- és gazdasági táblázatok forrásadatokból számolt elméleti becslések;

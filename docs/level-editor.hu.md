@@ -4,6 +4,9 @@
 
 [English](./level-editor.en.md)
 
+**Típus:** aktuális használati útmutató és nyitott folytatási terv.
+[Dokumentáció áttekintése](./README.hu.md)
+
 ## Jelenlegi állapot
 
 Az editor fejlesztői módban és éles buildben is elérhető a `?editor=levels`

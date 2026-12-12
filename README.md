@@ -180,6 +180,11 @@ pnpm run test:deploy
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
   A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
   az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
+  A lövedékes fegyver a 2., a lézer a 3. pálya feloldásától vásárolható;
+  az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
+  már megvásárolt fegyverek minden mentésben használhatók és fejleszthetők,
+  a feloldott felszerelés pedig a korábbi pályák újrajátszásakor is megmarad.
+  A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
   Mind az öt fegyver külön MK.1–MK.6 szinttel rendelkezik. A plazma/lövedék/lézer
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
   A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
@@ -201,6 +206,9 @@ pnpm run test:deploy
   mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
+  A bomber célkövető bombáját már az előjelzés alatt is semlegesíti, ha magát
+  a bombát találja el; a célkereszt eltalálása nem elegendő. A semlegesített
+  bomba nem robban és nem sebez. Ez oldalirányú és előre döntött hullámra is igaz.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
   robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
   Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;

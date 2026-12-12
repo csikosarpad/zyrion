@@ -13,6 +13,7 @@ const hu = {
   primaryWeapon: 'FŐFEGYVER', secondaryWeapon: 'MÁSODLAGOS', kinetic: 'LÖVEDÉK', laser: 'LÉZER',
   energyWave: 'ENERGIAHULLÁM', bomb: 'BOMBA', noWeapon: 'NINCS', ready: 'KÉSZ',
   weaponNotOwned: 'Ezt a fegyvert még nem vásároltad meg.', weaponOwned: 'Ez a fegyver már a tiéd.',
+  weaponLevelLocked: 'A fegyver megvásárlásához előbb fel kell oldanod a szükséges pályát.',
   bombControls: 'bomba', waveDirection: 'energiahullám iránya: oldalra / 45° előre',
   cyan: 'Cián', violet: 'Ibolya', gold: 'Arany', skinLabel: '{color} festés', skinCost: ', 100 kredit',
   select: 'Kiválasztás', controls: 'IRÁNYÍTÁS', arrows: 'nyilak', movement: 'mozgás', shooting: 'lövés',

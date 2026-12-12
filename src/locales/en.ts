@@ -15,6 +15,7 @@ const en: Translations = {
   primaryWeapon: 'PRIMARY', secondaryWeapon: 'SECONDARY', kinetic: 'KINETIC', laser: 'LASER',
   energyWave: 'ENERGY WAVE', bomb: 'BOMB', noWeapon: 'NONE', ready: 'READY',
   weaponNotOwned: 'You have not purchased this weapon.', weaponOwned: 'You already own this weapon.',
+  weaponLevelLocked: 'Unlock the required level before purchasing this weapon.',
   bombControls: 'bomb', waveDirection: 'energy wave direction: sideways / 45° forward',
   cyan: 'Cyan', violet: 'Violet', gold: 'Gold', skinLabel: '{color} paint', skinCost: ', 100 credits',
   select: 'Select', controls: 'CONTROLS', arrows: 'arrows', movement: 'move', shooting: 'fire',

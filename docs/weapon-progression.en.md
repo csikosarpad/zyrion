@@ -14,8 +14,9 @@ measurements on a physical device.
 
 ## Status and objective
 
-The MK.6 maximum is approved and implemented. MK.10, progressive unlocking
-and the firing-interval floor remain design proposals, not implementations.
+The MK.6 maximum and level-based primary weapon purchase unlocks are implemented.
+MK.10, progressive unlocking of higher MK tiers and the firing-interval floor
+remain design proposals, not implementations.
 
 The planned longer campaign, with increasingly difficult enemies, needs more
 upgrade opportunities. Upgrades should provide a meaningful advantage and make
@@ -31,6 +32,11 @@ saves, the last unlocked level is treated as incomplete until its next win.
 Farming before the first win remains possible.
 
 - All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
+- Plasma is owned initially; kinetic can be purchased after unlocking level 2
+  and laser after unlocking level 3. Energy wave and bomb remain available from
+  level 1 for their usual prices. Weapons already owned in older saves can
+  still be equipped and upgraded; replaying earlier levels does not restrict
+  the loadout. Locked weapons not already owned are hidden in the hangar.
 - MK.5 → MK.6 costs 750 CR per weapon; armor and generator still stop at MK.5.
   Existing saved upgrades are preserved.
 - Primary base damage: plasma 6, kinetic 8, laser 10.
@@ -38,6 +44,8 @@ Farming before the first win remains possible.
 - Firing interval: `12 - tier` delta units, where `tier = MK - 1`.
 - Secondary weapons gain another 25% of base damage per tier.
   Energy wave base damage is 30 with a 3-second cooldown; bomb values are 80 and 8 seconds.
+  Energy waves neutralize the bomber's homing bomb during its warning or flight
+  when they hit the bomb itself, not its target marker.
 - The loadout-based enemy health multiplier uses theoretical DPS from both
   equipped weapons and is capped at 2.25×. This limits the loadout adjustment,
   not the base health designed for later levels.
@@ -112,6 +120,8 @@ the loadout-based health multiplier has already reached its cap.
 ## Open decisions and verification
 
 - MK.6 is implemented; the long-term MK.10 maximum still needs approval.
+- A stronger bomb and a new effect need separate design and approval; current
+  damage and visuals remain unchanged.
 - Decide the level boundaries and conditions for unlocking higher tiers.
 - Playtest the 6-delta minimum and later enemy/reward values; the theoretical
   defeat times above are not a substitute for playtesting.

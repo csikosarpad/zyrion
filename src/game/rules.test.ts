@@ -15,6 +15,7 @@ import { OutroPresentation } from '@/game/OutroPresentation';
 import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { WreckSystem } from '@/game/WreckSystem';
 import { creditsForRun, damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
+import { weaponAvailable } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
@@ -524,6 +525,147 @@ test('hostile bomb damage uses the moved explosion center and its 75px boundary'
   } finally {
     system.clear();
     system.destroy({ children: true, context: true });
+  }
+});
+
+test('energy waves neutralize the bomb during its warning, not its target marker, and the pool can reuse it', () => {
+  const damage: number[] = [];
+  let explosions = 0;
+  const system = new HostileBombSystem(Texture.WHITE, {
+    damagePlayer: amount => damage.push(amount),
+    explode: () => { explosions++; },
+    shot: () => {},
+    shouldStop: () => false,
+  });
+  const wave: PlayerSpecial = {
+    active: true, kind: 'energyWave', orientation: 'side', age: 1,
+    x: 500, y: 500, previousDistance: 55, distance: 55, hits: [],
+  };
+  try {
+    system.launch(300, 65, 1, { x: 500, y: 500 });
+    const indicator = system.children[0];
+    const bomb = system.children[1];
+    assert.ok(indicator instanceof Graphics);
+    assert.ok(bomb instanceof Sprite);
+    system.update(1, { x: 500, y: 500 });
+    system.sweepEnergyWave(wave);
+    assert.equal(bomb.visible, true);
+    assert.equal(indicator.visible, true);
+
+    system.sweepEnergyWave({ ...wave, kind: 'bomb', x: 300, y: 100 });
+    assert.equal(bomb.visible, true);
+    system.sweepEnergyWave({ ...wave, x: 300, y: 100 });
+    assert.equal(bomb.visible, false);
+    assert.equal(indicator.visible, false);
+    system.update(100, { x: 300, y: 100 });
+    assert.deepEqual(damage, []);
+    assert.equal(explosions, 0);
+
+    system.launch(300, 65, 1, { x: 300, y: 100 });
+    assert.equal(bomb.visible, true);
+    assert.equal(indicator.visible, true);
+    system.update(CORE_CONFIG.bomber.warning, { x: 300, y: 100 });
+    assert.deepEqual(damage, [30]);
+    assert.equal(explosions, 1);
+  } finally {
+    system.clear();
+    system.destroy({ children: true, context: true });
+  }
+});
+
+test('energy waves intercept a moving bomb before same-frame detonation; misses still detonate', () => {
+  const damage: number[] = [];
+  let explosions = 0;
+  const bombs = new HostileBombSystem(Texture.WHITE, {
+    damagePlayer: amount => damage.push(amount),
+    explode: () => { explosions++; },
+    shot: () => {},
+    shouldStop: () => false,
+  });
+  const wave: PlayerSpecial = {
+    active: true, kind: 'energyWave', orientation: 'side', age: 1,
+    x: 200, y: 200, previousDistance: 55, distance: 63, hits: [],
+  };
+  const hits = new SpecialHitSystem(secondaryWeaponFor('energyWave'), {
+    hitEnemy: () => false,
+    killEnemy: () => {},
+    hitGate: () => {},
+    clearHostileProjectiles: effect => bombs.sweepEnergyWave(effect),
+    shot: () => {},
+    shouldStop: () => false,
+  });
+  try {
+    bombs.launch(200, 165, 1, { x: 500, y: 200 });
+    bombs.update(CORE_CONFIG.bomber.warning, { x: 500, y: 200 });
+    const sprite = bombs.children[1];
+    assert.ok(sprite instanceof Sprite);
+    sprite.position.set(200, 200);
+    bombs.update(1, { x: 240, y: 200 }, () => hits.resolve(wave, []));
+    assert.equal(sprite.visible, false);
+    assert.deepEqual(damage, []);
+    assert.equal(explosions, 0);
+
+    bombs.launch(200, 165, 1, { x: 500, y: 200 });
+    bombs.update(CORE_CONFIG.bomber.warning, { x: 500, y: 200 });
+    sprite.position.set(200, 200);
+    bombs.update(1, { x: 240, y: 200 }, () => hits.resolve({ ...wave, y: 600 }, []));
+    assert.equal(sprite.visible, false);
+    assert.deepEqual(damage, [30]);
+    assert.equal(explosions, 1);
+  } finally {
+    bombs.clear();
+    bombs.destroy({ children: true, context: true });
+  }
+});
+
+test('forward waves clear multiple bombs while leaving an off-path bomb active', () => {
+  const bombs = new HostileBombSystem(Texture.WHITE, {
+    damagePlayer: () => assert.fail('warning bombs cannot damage the player'),
+    explode: () => assert.fail('intercepted bombs do not explode'),
+    shot: () => {},
+    shouldStop: () => false,
+  });
+  try {
+    bombs.launch(200, 165, 1, { x: 300, y: 600 });
+    bombs.launch(400, 165, 1, { x: 300, y: 600 });
+    bombs.launch(300, 515, 1, { x: 300, y: 600 });
+    const first = bombs.children[1], second = bombs.children[3], miss = bombs.children[5];
+    bombs.update(1, { x: 300, y: 600 });
+    bombs.sweepEnergyWave({
+      active: true, kind: 'energyWave', orientation: 'forward', age: 1,
+      x: 300, y: 300, previousDistance: 55, distance: 255, hits: [],
+    });
+    assert.equal(first.visible, false);
+    assert.equal(second.visible, false);
+    assert.equal(miss.visible, true);
+  } finally {
+    bombs.clear();
+    bombs.destroy({ children: true, context: true });
+  }
+});
+
+test('wave interception sweeps the bomb movement between frames', () => {
+  const bombs = new HostileBombSystem(Texture.WHITE, {
+    damagePlayer: () => assert.fail('bomb is far from the player'),
+    explode: () => assert.fail('intercepted bomb does not explode'),
+    shot: () => {},
+    shouldStop: () => false,
+  });
+  try {
+    bombs.launch(100, 165, 1, { x: 700, y: 200 });
+    bombs.update(CORE_CONFIG.bomber.warning, { x: 700, y: 200 });
+    const sprite = bombs.children[1];
+    assert.ok(sprite instanceof Sprite);
+    sprite.position.set(100, 200);
+    bombs.update(50, { x: 700, y: 200 }, () => bombs.sweepEnergyWave({
+      active: true, kind: 'energyWave', orientation: 'side', age: 1,
+      x: 185, y: 200, previousDistance: 55, distance: 55, hits: [],
+    }));
+    assert.equal(sprite.x, 270);
+    assert.equal(sprite.visible, false);
+  } finally {
+    bombs.clear();
+    bombs.destroy({ children: true, context: true });
   }
 });
 
@@ -1533,6 +1675,45 @@ test('purchases cannot overspend or exceed the upgrade cap', () => {
   assert.throws(() => purchase(progress, 'secondaryWeapon'), /fegyvert/);
 });
 
+test('primary weapon purchases unlock with campaign progress without restricting owned weapons', () => {
+  const first: Progress = { ...progress, credits: 2000 };
+  assert.equal(weaponAvailable(first, 'plasma'), true);
+  assert.equal(weaponAvailable(first, 'kinetic'), false);
+  assert.equal(weaponAvailable(first, 'laser'), false);
+  assert.equal(weaponAvailable(first, 'bomb'), true);
+  assert.throws(() => purchaseWeapon(first, 'kinetic'), /szükséges pályát/);
+  assert.throws(() => purchaseWeapon(first, 'laser'), /szükséges pályát/);
+  assert.equal(first.credits, 2000);
+  assert.deepEqual(first.ownedWeapons, ['plasma']);
+  assert.equal(purchase(first, 'weapon').weaponTiers.plasma, 1);
+  assert.equal(purchaseWeapon(first, 'energyWave').secondaryWeapon, 'energyWave');
+  assert.equal(purchaseWeapon(first, 'bomb').secondaryWeapon, 'bomb');
+
+  const second = completedProgress(first, 1, 4);
+  assert.equal(weaponAvailable(second, 'kinetic'), true);
+  assert.equal(weaponAvailable(second, 'laser'), false);
+  const kinetic = purchaseWeapon(second, 'kinetic');
+  assert.equal(kinetic.primaryWeapon, 'kinetic');
+  assert.equal(kinetic.credits, 1700);
+  assert.throws(() => purchaseWeapon(second, 'laser'), /szükséges pályát/);
+  const third = completedProgress(kinetic, 2, 4);
+  assert.equal(weaponAvailable(third, 'laser'), true);
+  const laser = purchaseWeapon(third, 'laser');
+  assert.equal(laser.primaryWeapon, 'laser');
+  assert.equal(laser.credits, 1250);
+  assert.equal(completedProgress(laser, 1, 4).primaryWeapon, 'laser');
+
+  const legacy: Progress = {
+    ...first, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'],
+    weaponTiers: { ...first.weaponTiers, laser: 2 },
+  };
+  const reequip = equipWeapon(equipWeapon(legacy, 'plasma'), 'laser');
+  assert.equal(weaponAvailable(legacy, 'laser'), true);
+  assert.equal(reequip.primaryWeapon, 'laser');
+  assert.equal(purchase(reequip, 'weapon').weaponTiers.laser, 3);
+  assert.equal(legacy.weaponTiers.laser, 2);
+});
+
 test('upgrades follow the selected weapon and never raise another weapon or a new purchase', () => {
   let loadout: Progress = { ...progress, credits: 10000, ownedWeapons: ['plasma', 'kinetic', 'laser', 'energyWave', 'bomb'] };
   loadout = purchase(loadout, 'weapon');
@@ -1543,7 +1724,7 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   assert.deepEqual(loadout.weaponTiers, { plasma: 2, kinetic: 1, laser: 0, energyWave: 1, bomb: 1 });
   assert.equal(loadout.credits, 9100);
   assert.deepEqual(progress.weaponTiers, defaultWeapons.weaponTiers);
-  const newlyPurchased = purchaseWeapon({ ...progress, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, 'laser');
+  const newlyPurchased = purchaseWeapon({ ...progress, unlockedLevel: 3, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, 'laser');
   assert.equal(newlyPurchased.weaponTiers.laser, 0);
   assert.equal(newlyPurchased.weaponTiers.plasma, 4);
   assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /maximális/);
@@ -2031,6 +2212,15 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const mk6Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk6-reload', import.meta.url).href);
     assert.deepEqual(mk6Reload.useGameStore.getState().progress, mk6);
     assert.equal(mk6Reload.useGameStore.getState().saveBlocked, false);
+    const earlyLegacy = { ...mk6, credits: 1000, unlockedLevel: 1, completedLevels: [] };
+    data.set('zyrion.progress.v1', JSON.stringify(earlyLegacy));
+    const earlyLegacyModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?early-owned-laser', import.meta.url).href);
+    assert.deepEqual(earlyLegacyModule.useGameStore.getState().progress, earlyLegacy);
+    assert.equal(earlyLegacyModule.useGameStore.getState().saveBlocked, false);
+    earlyLegacyModule.useGameStore.getState().selectWeapon('plasma');
+    earlyLegacyModule.useGameStore.getState().selectWeapon('laser');
+    assert.equal(earlyLegacyModule.useGameStore.getState().progress.primaryWeapon, 'laser');
     const originalError = console.error;
     const errors: unknown[][] = [];
     console.error = (...args: unknown[]) => { errors.push(args); };

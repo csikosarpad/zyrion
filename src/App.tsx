@@ -9,7 +9,7 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { creditsForRun, frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
+import { creditsForRun, frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice, weaponAvailable } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
@@ -304,6 +304,7 @@ export function App() {
                   onClick={() => selectWeapon(null)}>{t('noWeapon')}</button>}
                 {(slot === 'primaryWeapon' ? primaryWeaponKinds : secondaryWeaponKinds).map(kind => {
                   const owned = progress.ownedWeapons.includes(kind);
+                  if (!weaponAvailable(progress, kind)) return null;
                   const tier = progress.weaponTiers[kind];
                   const powerLabel = format(language, isPrimaryWeapon(kind) ? 'primaryPower' : 'secondaryPower', {
                     power: playerWeaponPower(kind, tier, damageMultiplier).toLocaleString(language, { maximumFractionDigits: 1 }),

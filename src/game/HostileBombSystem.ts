@@ -1,7 +1,11 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import { Pool } from '@/game/Pool';
-import { steerBomberBomb, HEIGHT, WIDTH } from '@/game/rules';
+import { playerSpecialHits, steerBomberBomb, HEIGHT, WIDTH } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
+import type { PlayerSpecial } from '@/types/weapon';
+
+const BOMB_WIDTH = 32;
+const BOMB_HEIGHT = 96;
 
 interface PlayerTarget {
   x: number;
@@ -15,6 +19,9 @@ interface HostileBomb {
   velocityX: number;
   velocityY: number;
   damage: number;
+  previousX: number;
+  previousY: number;
+  pendingDetonation: boolean;
   sprite: Sprite;
   indicator: Graphics;
 }
@@ -34,8 +41,8 @@ export class HostileBombSystem extends Container {
     this.pool = new Pool(CORE_CONFIG.pools.hostileBombs, () => {
       const sprite = new Sprite(texture);
       sprite.anchor.set(0.5);
-      sprite.width = 32;
-      sprite.height = 96;
+      sprite.width = BOMB_WIDTH;
+      sprite.height = BOMB_HEIGHT;
       sprite.visible = false;
       const indicator = new Graphics();
       indicator.visible = false;
@@ -43,6 +50,7 @@ export class HostileBombSystem extends Container {
       return {
         active: false, warning: CORE_CONFIG.bomber.warning, age: 0,
         velocityX: 0, velocityY: CORE_CONFIG.bomber.speed, damage: CORE_CONFIG.bomber.damage,
+        previousX: 0, previousY: 0, pendingDetonation: false,
         sprite, indicator,
       };
     }, 'hostileBombs');
@@ -62,6 +70,9 @@ export class HostileBombSystem extends Container {
     bomb.velocityX = dx / length * CORE_CONFIG.bomber.speed;
     bomb.velocityY = dy / length * CORE_CONFIG.bomber.speed;
     bomb.damage = Math.round(CORE_CONFIG.bomber.damage * damageMultiplier);
+    bomb.previousX = x;
+    bomb.previousY = launchY;
+    bomb.pendingDetonation = false;
     bomb.sprite.position.set(x, launchY);
     bomb.sprite.visible = true;
     bomb.sprite.alpha = 1;
@@ -77,10 +88,15 @@ export class HostileBombSystem extends Container {
     this.callbacks.shot();
   }
 
-  update(deltaTime: number, player: PlayerTarget | null): void {
-    if (!player) return;
+  update(deltaTime: number, player: PlayerTarget | null, intercept?: (deltaTime: number) => void): void {
+    if (!player) {
+      intercept?.(deltaTime);
+      return;
+    }
     for (const bomb of this.pool.items) {
       if (!bomb.active) continue;
+      bomb.previousX = bomb.sprite.x;
+      bomb.previousY = bomb.sprite.y;
       if (bomb.warning > 0) {
         bomb.warning -= deltaTime;
         bomb.indicator.position.set(player.x, player.y);
@@ -101,22 +117,52 @@ export class HostileBombSystem extends Container {
       if (distance > 34 + 20 && bomb.age < CORE_CONFIG.bomber.maximumAge
         && bomb.sprite.x > -50 && bomb.sprite.x < WIDTH + 50
         && bomb.sprite.y > -50 && bomb.sprite.y < HEIGHT + 50) continue;
-      bomb.indicator.visible = false;
-      bomb.active = false;
-      bomb.sprite.visible = false;
-      this.callbacks.explode(bomb.sprite.x, bomb.sprite.y);
-      if (Math.hypot(player.x - bomb.sprite.x, player.y - bomb.sprite.y) <= CORE_CONFIG.bomber.detonationRadius) {
-        this.callbacks.damagePlayer(bomb.damage);
-        if (this.callbacks.shouldStop()) return;
+      if (intercept) bomb.pendingDetonation = true;
+      else if (this.detonate(bomb, player)) return;
+    }
+    if (intercept) {
+      intercept(deltaTime);
+      if (this.callbacks.shouldStop()) return;
+      for (const bomb of this.pool.items) {
+        if (bomb.active && bomb.pendingDetonation && this.detonate(bomb, player)) return;
       }
     }
   }
 
-  clear(): void {
+  sweepEnergyWave(effect: PlayerSpecial): void {
+    if (effect.kind !== 'energyWave') return;
+    const radius = BOMB_WIDTH / 2;
+    const offset = (BOMB_HEIGHT - BOMB_WIDTH) / 2;
     for (const bomb of this.pool.items) {
-      bomb.active = false;
-      bomb.sprite.visible = false;
-      bomb.indicator.visible = false;
+      if (!bomb.active) continue;
+      for (let i = -1; i <= 1; i++) {
+        const y = i * offset;
+        if (!playerSpecialHits(effect, bomb.previousX, bomb.previousY + y,
+          bomb.sprite.x, bomb.sprite.y + y, radius)) continue;
+        this.deactivate(bomb);
+        break;
+      }
     }
+  }
+
+  private detonate(bomb: HostileBomb, player: PlayerTarget): boolean {
+    this.deactivate(bomb);
+    this.callbacks.explode(bomb.sprite.x, bomb.sprite.y);
+    if (Math.hypot(player.x - bomb.sprite.x, player.y - bomb.sprite.y) <= CORE_CONFIG.bomber.detonationRadius) {
+      this.callbacks.damagePlayer(bomb.damage);
+      return this.callbacks.shouldStop();
+    }
+    return false;
+  }
+
+  private deactivate(bomb: HostileBomb): void {
+    bomb.active = false;
+    bomb.pendingDetonation = false;
+    bomb.sprite.visible = false;
+    bomb.indicator.visible = false;
+  }
+
+  clear(): void {
+    for (const bomb of this.pool.items) this.deactivate(bomb);
   }
 }

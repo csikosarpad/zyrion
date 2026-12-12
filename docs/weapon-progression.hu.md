@@ -14,8 +14,9 @@ nem játékpróbák vagy valós eszközön végzett mérések.
 
 ## Állapot és cél
 
-Az MK.6 maximum jóváhagyott és megvalósított. Az MK.10, a fokozatos feloldás
-és a tüzelési időköz korlátozása továbbra is tervezési javaslat, nem implementáció.
+Az MK.6 maximum és a főfegyverek pályák szerinti vásárlási feloldása megvalósult.
+Az MK.10, a magasabb MK-szintek fokozatos feloldása és a tüzelési időköz
+korlátozása továbbra is tervezési javaslat, nem implementáció.
 
 A tervezett hosszabb kampány egyre nehezebb ellenfeleihez több fejlesztési
 lehetőség szükséges. A cél, hogy a fejlesztések érezhető előnyt adjanak, a korábbi
@@ -24,6 +25,12 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 ## Jelenlegi működés
 
 - Mind az öt fegyver saját MK.1–MK.6 szintet tárol a `weaponTiers` mezőben.
+- A plazma alapból megvan; a lövedékes fegyver a 2., a lézer a 3. pálya
+  feloldásától vásárolható. Az energia-hullám és a bomba változatlanul az
+  1. pályától elérhető, elegendő kreditért. A régi mentésekben már birtokolt
+  fegyverek korlátozás nélkül felszerelhetők és fejleszthetők; a korábbi pályák
+  újrajátszása sem korlátozza a felszerelést. A még fel nem oldott, nem birtokolt
+  fegyverek nem láthatók a hangárban.
 - Az MK.5 → MK.6 fejlesztés ára fegyverenként 750 CR; a páncél és a generátor
   maximuma továbbra is MK.5. A meglévő mentések fejlesztései megmaradnak.
 - Főfegyverek alapsebzése: plazma 6, lövedék 8, lézer 10.
@@ -31,6 +38,8 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 - Tüzelési időköz: `12 - tier` deltaegység, ahol `tier = MK - 1`.
 - A másodlagos fegyverek szintenként az alapsebzés további 25%-át kapják.
   Az energiahullám alapsebzése 30, újratöltése 3 mp; a bombáé 80 és 8 mp.
+  Az energiahullám a bomber célkövető bombáját az előjelzés alatt és repülés
+  közben is semlegesíti, ha magát a bombát találja el; a célkeresztet nem.
 - A felszerelésfüggő ellenfél-életerőszorzó a felszerelt fő- és másodlagos
   fegyver elméleti sebzés/mp értékéből számol, legfeljebb 2,25×. Ez nem a későbbi
   pályák alapéleterejének korlátja, hanem az arra alkalmazott felszerelésskálázásé.
@@ -110,6 +119,8 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 ## Nyitott döntések és ellenőrzés
 
 - Az MK.6 megvalósult; az MK.10 hosszú távú maximum még jóváhagyásra vár.
+- A bomba későbbi erősítése és új effektje külön tervezendő; a sebzés és a
+  grafika még nincs jóváhagyva, a jelenlegi működés változatlan.
 - El kell dönteni a magasabb szintek feloldásának pályahatárait és feltételeit.
 - A 6 deltaegységes minimumot és a későbbi ellenfél-/jutalomértékeket
   játékpróbával kell ellenőrizni; a fenti harcidők nem helyettesítik ezt.

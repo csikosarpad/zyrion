@@ -15,6 +15,7 @@ const de: Translations = {
   primaryWeapon: 'HAUPTWAFFE', secondaryWeapon: 'ZWEITWAFFE', kinetic: 'PROJEKTIL', laser: 'LASER',
   energyWave: 'ENERGIEWELLE', bomb: 'BOMBE', noWeapon: 'KEINE', ready: 'BEREIT',
   weaponNotOwned: 'Diese Waffe wurde noch nicht gekauft.', weaponOwned: 'Diese Waffe besitzt du bereits.',
+  weaponLevelLocked: 'Schalte vor dem Kauf dieser Waffe das benötigte Level frei.',
   bombControls: 'Bombe', waveDirection: 'Richtung der Energiewelle: seitlich / 45° nach vorn',
   cyan: 'Cyan', violet: 'Violett', gold: 'Gold', skinLabel: 'Lackierung: {color}', skinCost: ', 100 Credits',
   select: 'Auswählen', controls: 'STEUERUNG', arrows: 'Pfeiltasten', movement: 'bewegen', shooting: 'feuern',

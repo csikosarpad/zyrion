@@ -144,7 +144,10 @@ export class Game {
       hitEnemy: (enemy, damage) => this.enemyCombat.hit(enemy, damage),
       killEnemy: enemy => this.removeEnemy(enemy, true),
       hitGate: (effect, damage) => this.gates?.hitSpecial(effect, damage),
-      clearHostileProjectiles: effect => this.projectileSystem?.sweepHostileProjectiles(effect),
+      clearHostileProjectiles: effect => {
+        this.projectileSystem?.sweepHostileProjectiles(effect);
+        this.hostileBombs?.sweepEnergyWave(effect);
+      },
       shot: sound => this.callbacks.shot?.(sound),
       shouldStop: () => this.isEnded() || this.isOutro(),
     });
@@ -397,9 +400,13 @@ export class Game {
       this.callbacks.phase?.('boss');
     }
     this.enemySimulation.update(this.enemies, dt, this.elapsed, this.ship, previousX, previousY);
-    this.hostileBombs?.update(dt, this.ship);
-    if (this.isEnded() || this.isOutro()) return;
-    this.playerSpecials?.update(dt, this.resolveSpecialHits);
+    if (this.hostileBombs && secondary === 'energyWave') {
+      this.hostileBombs.update(dt, this.ship, this.updatePlayerSpecials);
+    } else {
+      this.hostileBombs?.update(dt, this.ship);
+      if (this.isEnded() || this.isOutro()) return;
+      this.updatePlayerSpecials(dt);
+    }
     if (this.isEnded() || this.isOutro()) return;
     const waveDamage = this.spectralWaves?.update(dt, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (waveDamage > 0) this.damagePlayer(waveDamage, true);
@@ -481,6 +488,10 @@ export class Game {
 
   private resolveSpecialHits = (effect: PlayerSpecial): void =>
     this.specialHitSystem.resolve(effect, this.enemies);
+
+  private updatePlayerSpecials = (dt: number): void => {
+    if (!this.isEnded() && !this.isOutro()) this.playerSpecials?.update(dt, this.resolveSpecialHits);
+  };
 
   private awardCredits(credits: number): void {
     this.score += credits * 10;

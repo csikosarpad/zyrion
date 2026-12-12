@@ -1,8 +1,13 @@
 # Fegyverfejlesztés és kampányskálázás
 
-2026-11-29
+2026-12-11
 
 [English](./weapon-progression.en.md)
+
+Az implementált értékeket 2026-12-11-én ellenőriztem a
+`src/game/config/config.ts` és `src/game/rules.ts` alapján. A tűzerő-,
+boss-idő- és gazdasági táblázatok forrásadatokból számolt elméleti becslések;
+nem játékpróbák vagy valós eszközön végzett mérések.
 
 ## Állapot és cél
 
@@ -23,7 +28,8 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 - Tüzelési időköz: `12 - tier` deltaegység, ahol `tier = MK - 1`.
 - A másodlagos fegyverek szintenként az alapsebzés további 25%-át kapják.
   Az energiahullám alapsebzése 30, újratöltése 3 mp; a bombáé 80 és 8 mp.
-- A felszerelésfüggő ellenfél-életerőszorzó legfeljebb 2,25×. Ez nem a későbbi
+- A felszerelésfüggő ellenfél-életerőszorzó a felszerelt fő- és másodlagos
+  fegyver elméleti sebzés/mp értékéből számol, legfeljebb 2,25×. Ez nem a későbbi
   pályák alapéleterejének korlátja, hanem az arra alkalmazott felszerelésskálázásé.
 - A hangár és a HUD elméleti, egy célpontra számolt sebzés/mp értéket jelez.
   A főfegyver összes csövének tűzerejét és a másodlagos sebzés/újratöltés értékét
@@ -36,6 +42,12 @@ Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
 
 A jelenlegi képlet egyszerre növeli a sebzést és gyorsítja a tüzelést.
 Változatlan képlettel a lézer a következőképpen erősödne:
+
+Számítási állapot: **2026-12-11**. A sebzés/mp érték a sebzés × csövek ×
+60 Hz / delta-idős újratöltés képlettel készült; a boss-idő folyamatos találatot,
+5000 alappáncélt, 25% pajzsot és 2,25× skálázást feltételez. Az eredmény
+elméleti modell, nem játékmeneti vagy hardvermérés. A fejlesztési költségek a
+`rules.ts` `upgradePrice` képletéből és a `config.ts` alapárából összegezhetők.
 
 | Maximum | Lézer sebzés/mp | A Magmamag bossának elméleti leküzdése | Fejlesztési költség egy fegyvernél |
 |---|---:|---:|---:|
@@ -53,7 +65,7 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 
 ## Ajánlott irány
 
-1. **MK.6 megvalósítva:** a jelenlegi három pályához mérsékelt emelés.
+1. **MK.6 megvalósítva:** a jelenlegi négypályás kampányhoz mérsékelt emelés.
 2. **Hosszabb kampányhoz MK.10:** minden fegyvernél továbbra is önálló szintekkel.
 3. **A tüzelési gyorsulás korlátozása:** a későbbi bővítésnél javasolt minimum
    6 deltaegység két lövés között, azaz 0,1 mp a játék 60 Hz-es deltaidő-egységében.
@@ -75,12 +87,22 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - Az új pályák alapéleterejét, pajzsát, sebzését és támadási mintáit együtt kell
   hangolni az adott kampányrészben elérhető fegyverszintekkel.
 - A jelenlegi árképlettel MK.10-ig 6750 CR kell fegyverenként.
-  A három meglévő pálya egyszeri, minden ellenfél és boss megsemmisítésével,
-  valamint minden energiakapu egyszeri kikapcsolásával elérhető jutalma
-  1030 / 1520 / 2120 CR, összesen 4670 CR. Egy kapuért egyszer 35 CR jár.
+  A 2026-12-11-i, négypályás kampány minden hullámában szereplő ellenség és boss
+  megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
+  1455 / 1680 / 2120 / 2365 CR szerezhető, összesen 7620 CR. Ez a jelenlegi
+  négy pályára vonatkozó, teljes kreditjutalmú első teljesítés; a kampány bővíthető, ezért nem végleges
+  kampányszintű maximum. A számítás a `public/levels.json` hullámszámait és a
+  `src/game/config/config.ts` jutalmait összegzi; feltételezi, hogy minden
+  jutalmazó célpont megsemmisül. Elméleti adatösszegzés, nem játékteszt;
+  egy kapuért egyszer 35 CR jár.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
+- Az első győzelem előtti próbálkozások teljes jutalmat adnak; egy már teljesített
+  pályán az egyes kreditjutalmak 50%-ára csökkennek, lefelé kerekítve. Az arány
+  a `CORE_CONFIG.progression.replayCreditPercent` mezőben állítható. A pontszám
+  változatlan; régi mentésnél az utolsó feloldott pálya a következő győzelemig
+  nem teljesítettnek számít. Az első győzelem előtti farmolás továbbra is lehetséges.
 
 ## Nyitott döntések és ellenőrzés
 

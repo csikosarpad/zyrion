@@ -3,7 +3,7 @@ import type { EnergyGateDefense, EnergyGateWave, GateSide } from '@/types/game-s
 import type { PlayerSpecial } from '@/types/weapon';
 import type { SpriteAssets } from '@/game/SpriteAssets';
 import { Pool } from '@/game/Pool';
-import { beamContact, damageGatePole, GATE_DAMAGE_PER_SECOND, GATE_POLE_HEALTH, GATE_POLE_RADIUS, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, MAX_ENEMY_POOL_SIZE, playerSpecialHits, segmentCircleEntry, TERRAIN_SCROLL_SPEED } from '@/game/rules';
+import { beamContact, damageGatePole, ENEMY_TARGET_CAPACITY, GATE_DAMAGE_PER_SECOND, GATE_POLE_HEALTH, GATE_POLE_RADIUS, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, playerSpecialHits, segmentCircleEntry, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 
 const gateSides = ['left', 'right'] as const;
@@ -78,7 +78,7 @@ export class EnergyGates extends Container {
       return { active: false, mode: 'constant', age: 0, body, left, right, leftPaint, rightPaint, leftShadow, rightShadow, beam, glow,
         index: index++, spawnId: 0, leftHealth: 0, rightHealth: 0, disabled: false,
         previousY: 0, previousAge: 0, stepSeconds: 0 };
-    });
+    }, 'gates');
   }
 
   update(dt: number, elapsed: number): void {
@@ -177,7 +177,7 @@ export class EnergyGates extends Container {
     for (const gate of this.pool.items) {
       if (!gate.active) continue;
       for (const side of gateSides) {
-        const index = MAX_ENEMY_POOL_SIZE + gate.index * 2 + (side === 'left' ? 0 : 1);
+        const index = ENEMY_TARGET_CAPACITY + gate.index * 2 + (side === 'left' ? 0 : 1);
         if (effect.hits[index] === gate.spawnId || gate[side === 'left' ? 'leftHealth' : 'rightHealth'] <= 0) continue;
         const pole = gate[side];
         if (!playerSpecialHits(effect, pole.x, gate.previousY, pole.x, gate.body.y, GATE_POLE_RADIUS)) continue;

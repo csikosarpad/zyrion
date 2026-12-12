@@ -1,5 +1,5 @@
 export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
-export type PickupKind = 'energy' | 'shield' | 'xp';
+export type PickupKind = 'energy' | 'shield';
 export type Skin = 'cyan' | 'violet' | 'gold';
 export type Upgrade = 'weapon' | 'secondaryWeapon' | 'armor' | 'generator';
 export const terrainFloorKinds = ['industrial', 'crystalline', 'volcanic', 'antarctic'] as const;
@@ -17,8 +17,8 @@ export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
 
 export interface Progress {
   credits: number;
-  experience: number;
   unlockedLevel: number;
+  completedLevels: number[];
   weaponTiers: WeaponTiers;
   armor: number;
   generator: number;
@@ -33,7 +33,6 @@ export interface RunResult {
   won: boolean;
   level: number;
   score: number;
-  experienceEarned: number;
 }
 
 export interface Wave {

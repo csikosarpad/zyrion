@@ -1,8 +1,13 @@
 # Weapon progression and campaign scaling
 
-2026-11-29
+2026-12-11
 
 [Magyar](./weapon-progression.hu.md)
+
+Implemented values were checked on 2026-12-11 against
+`src/game/config/config.ts` and `src/game/rules.ts`. Firepower, boss-time and
+economy tables are theoretical calculations from source data, not playtests or
+measurements on a physical device.
 
 ## Status and objective
 
@@ -15,6 +20,13 @@ earlier levels easier to replay without making later boss fights too short.
 
 ## Current behavior
 
+Attempts before the first victory award full credits. Replays of a completed
+level award 50% per credit reward, rounded down, without changing score.
+`CORE_CONFIG.progression.replayCreditPercent` controls the rate as a percentage
+from 0 to 100. For older
+saves, the last unlocked level is treated as incomplete until its next win.
+Farming before the first win remains possible.
+
 - All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
 - MK.5 → MK.6 costs 750 CR per weapon; armor and generator still stop at MK.5.
   Existing saved upgrades are preserved.
@@ -23,8 +35,9 @@ earlier levels easier to replay without making later boss fights too short.
 - Firing interval: `12 - tier` delta units, where `tier = MK - 1`.
 - Secondary weapons gain another 25% of base damage per tier.
   Energy wave base damage is 30 with a 3-second cooldown; bomb values are 80 and 8 seconds.
-- The loadout-based enemy health multiplier is capped at 2.25×. This limits the
-  loadout adjustment, not the base health designed for later levels.
+- The loadout-based enemy health multiplier uses theoretical DPS from both
+  equipped weapons and is capped at 2.25×. This limits the loadout adjustment,
+  not the base health designed for later levels.
 - Hangar and HUD values represent theoretical single-target damage per second.
   They combine all primary barrels with secondary damage divided by cooldown;
   the current reload state does not reduce the displayed rating.
@@ -36,6 +49,12 @@ Sources: [weapon and scaling rules](../src/game/rules.ts),
 
 The current formula increases damage and firing frequency simultaneously.
 Keeping it unchanged would produce the following laser progression:
+
+Calculation snapshot: **2026-12-11**. Damage/s uses damage × barrels × 60 Hz /
+delta-time cooldown. Boss time assumes continuous hits, 5000 base armor, 25%
+shield and 2.25× scaling. These are theoretical model results, not gameplay or
+hardware measurements. Upgrade costs are summed from the `upgradePrice` formula
+in `rules.ts` and the base price in `config.ts`.
 
 | Maximum | Laser damage/s | Theoretical Magma Core boss defeat time | Upgrade cost per weapon |
 |---|---:|---:|---:|
@@ -53,7 +72,7 @@ the loadout-based health multiplier has already reached its cap.
 
 ## Recommended direction
 
-1. **MK.6 implemented:** a modest increase for the current three levels.
+1. **MK.6 implemented:** a modest increase for the current four-level campaign.
 2. **MK.10 for a longer campaign:** retain independent progression for every weapon.
 3. **Limit firing acceleration:** for the later expansion, use a proposed minimum
    interval of 6 delta units, or 0.1 seconds in the game's 60 Hz delta-time units.
@@ -75,9 +94,14 @@ the loadout-based health multiplier has already reached its cap.
 - Balance new levels' base health, shields, damage and attack patterns together
   with the weapon tiers available in that campaign portion.
 - With the current price formula, reaching MK.10 costs 6750 CR per weapon.
-  Clearing every enemy and boss and disabling every energy gate once in the three
-  existing levels yields at most 1030 / 1520 / 2120 CR, or 4670 CR combined.
-  Each gate awards 35 CR once.
+  Destroying every enemy and boss scheduled in the campaign and disabling each
+  gate once yields a theoretical 1455 / 1680 / 2120 / 2365 CR across the
+  four-level campaign as of 2026-12-11, or 7620 CR combined. This covers the
+  current four levels, not a final campaign-wide maximum; the campaign can grow.
+  The calculation sums wave counts from `public/levels.json` and rewards from
+  `src/game/config/config.ts`; it assumes every reward-bearing target is
+  destroyed. This is a theoretical data calculation, not a playtest. Each gate
+  awards 35 CR once.
 - Plan later-level rewards and upgrade prices together, including weapon
   purchases, armor and shield generators. Excessive repetition of the same
   early level should not become mandatory.

@@ -85,7 +85,7 @@ export class SpectralWaves extends Container {
         return { sprite: spark, directionX: 0, directionY: 0, drift: 0, size: 0 };
       });
       return { active: false, age: 0, hit: false, damage: 0, sprite, sparks, flash, pattern: first, rotation: 0 };
-    });
+    }, 'spectralWaves');
   }
 
   launch(x: number, y: number, multiplier: number): void {

@@ -89,6 +89,7 @@ interface CoreConfig {
   };
   upgrades: { defenseLimit: number; weaponLimit: number; basePrice: number };
   progression: {
+    replayCreditPercent: number;
     calibrationUnlockLevel: number;
     calibrationDamageMultiplier: number;
     calibrationDefenseMultiplier: number;
@@ -145,7 +146,6 @@ interface CoreConfig {
     radius: number;
     health: number;
     shield: number;
-    experience: number;
     edgeInset: number;
     noticeDuration: number;
   };
@@ -254,6 +254,7 @@ export const CORE_CONFIG = {
   },
   upgrades: { defenseLimit: 4, weaponLimit: 5, basePrice: 150 },
   progression: {
+    replayCreditPercent: 50,
     calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,
   },
   gates: {
@@ -288,7 +289,7 @@ export const CORE_CONFIG = {
   },
   pickups: {
     poolSize: 8, firstAt: 12, interval: 18, speed: 2.4, radius: 40,
-    health: 25, shield: 25, experience: 500, edgeInset: 90, noticeDuration: 108,
+    health: 25, shield: 25, edgeInset: 90, noticeDuration: 108,
   },
   visuals: {
     hitGlowDuration: 8, hitGlowAlpha: 0.72, hudRefresh: 6,

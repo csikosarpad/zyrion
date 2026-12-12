@@ -3,6 +3,11 @@
 const MAX_CAMPAIGN_BYTES = 1048576;
 const PLAYFIELD_WIDTH = 720;
 const MAX_WAVE_COUNT = 40;
+const ENEMY_ESCAPE_Y = 1360;
+const ENEMY_SPAWN_Y = -60;
+const ENEMY_ROW_OFFSET = 65;
+const FRAMES_PER_SECOND = 60;
+const MAX_FRAME_DELTA = 3;
 
 function respond(int $status, string $message): void
 {
@@ -224,6 +229,23 @@ function validate_campaign($campaign): void
                 }
             }
         }
+        $enemy_speeds = ['scout' => 3.5, 'fighter' => 2.5, 'heavy' => 1.9, 'bomber' => 1.8, 'turret' => 1.3];
+        $active_until = [];
+        // Keep the frame margins and movement constants in sync with the game validator.
+        $margin = 2 * MAX_FRAME_DELTA / FRAMES_PER_SECOND;
+        foreach ($waves as $wave_index => $wave) {
+            $at = (float)$wave['at'];
+            $active_until = array_filter($active_until, static fn($until) => $until >= $at);
+            if (count($active_until) + $wave['count'] > MAX_WAVE_COUNT) {
+                throw new RuntimeException("$path.waves[$wave_index]: overlapping waves may exceed "
+                    . MAX_WAVE_COUNT . ' active enemies.');
+            }
+            for ($i = 0; $i < $wave['count']; $i++) {
+                $spawn_y = ENEMY_SPAWN_Y - ($i % 2) * ENEMY_ROW_OFFSET;
+                $travel_time = (ENEMY_ESCAPE_Y - $spawn_y) / $enemy_speeds[$wave['kind']] / FRAMES_PER_SECOND;
+                $active_until[] = $at + $travel_time + $margin;
+            }
+        }
 
         $gates = require_list($level['gates'] ?? null, "$path.gates");
         $previous_gate_at = -INF;
@@ -305,6 +327,10 @@ function request_is_https(): bool
     $https = strtolower((string)($_SERVER['HTTPS'] ?? ''));
     return ($https !== '' && $https !== 'off' && $https !== '0')
         || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
+}
+
+if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+    return;
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {

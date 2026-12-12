@@ -4,6 +4,11 @@ A tisztán véletlenszerű elhelyezés helyett **súlyozott sablonalapú (Templa
 
 Így érdemes felépíteni a generátort a **Zyrion** meglévő `levels.json` struktúrájához és szabályaihoz (`fleet`, `waves`, `gates`, `duration`).
 
+**Aktuális korlát:** a `variant` mező validálódik, de a runtime nem használja
+artwork-választásra; az editor sem kínálja fel. A lentebbi sablonok ezért ne
+generáljanak `variant` értékeket, amíg a szerepkör-artwork és a runtime-támogatás
+el nem készül.
+
 ---
 
 ## 1. A generátor 4 rétegű működési logikája
@@ -19,13 +24,13 @@ A tisztán véletlenszerű elhelyezés helyett **súlyozott sablonalapú (Templa
 
 ## 2. Csoportosított sablonok (Encounter Archetypes)
 
-Ahelyett, hogy egyenként sorsolnád ki az ellenségeket, definiálj 4–5 alapvető csoporttípust, amelyek a Zyrion meglévő `kind` és `variant` készletéből építkeznek:
+Ahelyett, hogy egyenként sorsolnád ki az ellenségeket, definiálj 4–5 alapvető csoporttípust, amelyek a Zyrion meglévő `kind` készletéből építkeznek:
 
-* **Előőrs raj (`Swarm`):** `6–12` darab `scout` (vagy `reactor` flottánál `dart`), gyors egymásutánban. Célja a játékos bemelegítése és a kreditgyűjtés.
-* **Taktikai kíséret (`Escort Group`):** `1` darab `heavy` középen, és vele egy időben (vagy `+0.8 mp` eltolással) `2–4` darab `fighter` (vagy `winged`) a két szélén. A `heavy` leköti a tüzet, a `fighter`-ek oldalról szorítják a játékost.
+* **Előőrs raj (`Swarm`):** `6–12` darab `scout`, gyors egymásutánban. Célja a játékos bemelegítése és a kreditgyűjtés.
+* **Taktikai kíséret (`Escort Group`):** `1` darab `heavy` középen, és vele egy időben (vagy `+0.8 mp` eltolással) `2–4` darab `fighter` a két szélén. A `heavy` leköti a tüzet, a `fighter`-ek oldalról szorítják a játékost.
 * **Földi kereszttűz (`Ground Chokepoint`):** `1` darab `turret` + `1` darab `gate` (`periodic` vagy `constant` módban) `2–3` másodperces eltolással. A kapu korlátozza a mozgásteret, miközben az ágyú célzott lövéseket ad le.
 * **Zónázó csapás (`Area Denial`):** `2` darab `bomber` + `3–4` `scout`. A bombázók célkeresztje mozgásra kényszeríti a hajót, miközben a felderítők elzárják a menekülőutakat.
-* **Nehéz ostrom (`Siege Wave` – csak a pálya `60%`-a után):** `2` `heavy` + `1` `turret` + `2` `gunship` (`reactor` esetén). Csúcspont a boss érkezése előtt.
+* **Nehéz ostrom (`Siege Wave` – csak a pálya `60%`-a után):** `2` `heavy` + `1` `turret` + `2` `fighter`. Csúcspont a boss érkezése előtt.
 
 ---
 
@@ -63,7 +68,6 @@ const TEMPLATES: EncounterTemplate[] = [
         at,
         kind: 'scout',
         count: 8,
-        ...(fleet === 'reactor' ? { variant: 'dart' } : {}),
       }],
     }),
   },
@@ -78,7 +82,6 @@ const TEMPLATES: EncounterTemplate[] = [
           at: Number((at + 1.0).toFixed(1)),
           kind: 'fighter',
           count: 4,
-          ...(fleet === 'reactor' ? { variant: 'winged' } : {}),
         },
       ],
     }),

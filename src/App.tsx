@@ -9,7 +9,8 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
+import { creditsForRun, frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 
@@ -38,8 +39,8 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
   useEffect(() => {
     if (!host.current) return;
     const game = new Game(host.current, level, loadout, {
-      reward: demo ? () => {} : useGameStore.getState().reward,
-      gainExperience: demo ? () => {} : useGameStore.getState().gainExperience,
+      reward: demo ? () => {} : credits => useGameStore.getState().reward(
+        creditsForRun(credits, loadout.completedLevels.includes(level.id))),
       finish: demo ? onDemoFinish : useGameStore.getState().finish,
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     }, language, demo);
@@ -273,8 +274,6 @@ export function App() {
         <div className="wallet">
           <div className="wallet-row"><span>{t('credits')}</span>
             <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
-          <div className="wallet-row wallet-experience"><span>{t('experience')}</span>
-            <strong>{progress.experience.toLocaleString(language)} <small>XP</small></strong></div>
         </div>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
@@ -283,7 +282,10 @@ export function App() {
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
-              <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small></span>
+              <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
+                {progress.completedLevels.includes(level.id) && <small>{format(language, 'replayCredits', {
+                  percent: CORE_CONFIG.progression.replayCreditPercent,
+                })}</small>}</span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
             </button>;
           })}
@@ -377,8 +379,6 @@ export function App() {
             <h2>{t(engineError ? 'launchFailed' : result?.won ? 'victory' : 'defeat')}</h2>
             <p>{engineError ? t(engineError) : format(language, 'result', {
               score: result?.score.toLocaleString(language) ?? '0',
-              experience: result?.experienceEarned.toLocaleString(language) ?? '0',
-              totalExperience: progress.experience.toLocaleString(language),
             })}</p>
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}

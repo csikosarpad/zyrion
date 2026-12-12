@@ -37,14 +37,15 @@ nélkül maradjon „—”.
 Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
 
 - A production build és a kampányvalidáció sikeres.
-- A `pnpm test` 47 tesztből 46-ot teljesített. A kampány harcipontjait
-  ellenőrző teszt 169-et vár az első pályára, a jelenlegi adatból 193 adódik.
+- A kiindulási auditban a `pnpm test` 47 tesztből 46-ot teljesített. A hibás
+  169-es tesztelvárást a 193-as aktuális kampányértékre javítottuk; a
+  `pnpm test` azóta 47/47 eredménnyel lefutott.
 - Az FTP-deploy tesztek 9/9, a sprite-előkészítő tesztek 26/26 eredménnyel
   futottak le.
 - A kódban négy pálya szerepel, 60/90/120/150 másodperces boss előtti
-  időtartammal; több leírás és projektirányelv ettől eltérő állapotot rögzít.
-- Az editor validálja és szerkeszti a hullámok `variant` mezőjét, de a
-  játékmenet spawn útvonala jelenleg nem adja tovább a változatot.
+  időtartammal; a korábbi kampány- és gazdasági leírásokat egységesítettük.
+- A hullámok `variant` mezője korábban szerkeszthető volt, de a runtime
+  figyelmen kívül hagyta; a szerkesztőmezőt a döntés alapján elrejtettük.
 - A `Game.ts` körülbelül 1120 soros, és több játékrendszerért felel.
 - A sprite-optimalizálási státusz 2026-11-30-i, három pályás állapotot ír le;
   ezt az új kampányhoz és assetkészlethez újra kell mérni.
@@ -56,19 +57,22 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
 
 ### P0 — Helyesség és közös igazságforrás
 
-- [ ] Döntsd el és rögzítsd a kampány pályaszámát, a pályák boss előtti
+- [x] Döntsd el és rögzítsd a kampány pályaszámát, a pályák boss előtti
   időtartamát és a boss-harcra vonatkozó elvárásokat. Tartsd összhangban a
   `public/levels.json`, a projektirányelvek, a README és a státuszdokumentumok
-  értékeit.
-- [ ] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
+  értékeit. Jóváhagyva 2026-12-11: négy pálya, 60/90/120/150 másodperc.
+- [x] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
   egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
-  a jelenlegi pálya tényleges pontszámától. A `pnpm test` legyen zöld.
-- [ ] Döntsd el a `variant` mező szerepét. Ha aktív editorfunkció, vezessük végig
-  az adatot a spawnig, kizárólag artwork-választásra használva; ha még nem
-  támogatott, az editor ne kínálja fel, és a dokumentáció mondja ezt ki.
-- [ ] Frissítsd az elavult atlasz-, pálya- és fegyverstátuszokat. Minden
+  a jelenlegi pálya tényleges pontszámától. A jelenlegi első pálya 193 pontja
+  a 169 pontos referencia +/-15%-os sávjában van; a teszt ezt rögzíti.
+- [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
+  variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
+  típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.
+- [x] Frissítsd az elavult atlasz-, pálya- és fegyverstátuszokat. Minden
   számszerű mérésnél legyen dátum, mérési módszer és annak jelzése, hogy
-  becslésről vagy valós eszközön végzett mérésről van-e szó.
+  becslésről vagy valós eszközön végzett mérésről van-e szó. A 2026-12-11-i
+  atlaszleltár fájlméreteket mér és RGBA8-at becsül; valós GPU-profilozás a P3
+  mérési feladat része, nem tekintjük elvégzettnek.
 
 **Elfogadás:** a kampány és az összes „jelenlegi állapotot” leíró dokumentum
 egyezzen; ne legyen ismert, működő funkcióként bemutatott, de hatástalan mező;
@@ -76,34 +80,105 @@ a kampányvalidáció és a tesztek hibamentesek.
 
 ### P1 — Megbízható minőségi kapuk
 
-- [ ] Hozz létre pull requestenként futó CI-folyamatot. Legalább a buildet,
-  `pnpm test`-et, kampányvalidációt, deploy-teszteket és sprite-előkészítő
-  teszteket futtassa.
-- [ ] Készíts egy dokumentált, reprodukálható helyi ellenőrző parancsot
-  (például `pnpm verify`), amely a release-hez szükséges ellenőrzéseket egyben
-  futtatja, és az első hibánál nem jelezhet hamis sikert.
-- [ ] Válassz és rögzíts lintelési/formázási szabályt, ha az indokoltnak bizonyul.
-  Ne vezess be eszközt csak a pontszám kedvéért; a CI-ben ugyanaz a parancs
-  fusson, mint helyben.
-- [ ] Bővítsd a teszteket a magas kockázatú útvonalakon: mentésmigráció és
-  sérült mentés, kampány betöltési hiba, pályateljesítés/újrajátszás,
-  poolkapacitás, asset-életciklus, játék megszakítása és nyelvváltás.
-- [ ] A tesztek a megfigyelhető viselkedést és határértékeket ellenőrizzék,
-  ne csak belső implementációs részleteket.
+- [x] Pull requestenként futó CI-folyamat készült a
+  [quality-gates workflow-ban](../.github/workflows/quality-gates.yml).
+  Node.js 22.18.0 és pnpm 12.21.0 mellett a buildet, `pnpm test`-et,
+  kampányvalidációt, deploy-teszteket és sprite-előkészítő teszteket futtatja.
+- [x] Dokumentált, reprodukálható `pnpm verify` parancs futtatja ugyanezeket a
+  kapukat sorrendben, az első hibánál leállva. A CI ezt az egy parancsot hívja.
+- [x] Lintelő/formázó eszköz most nem indokolt: a build szigorú TypeScript-,
+  nem használt változó- és paraméterellenőrzést végez, a célzott tesztek pedig
+  lefedik a viselkedést. Külön függőséget visszatérő, igazolt stílusprobléma
+  nélkül nem vezetünk be; ezt a döntést a README és a Copilot-utasítások rögzítik.
+- [x] Magas kockázatú tesztek fedik a régi/hibás mentés migrációját és
+  megőrzését, a kampány betöltési hibáit, pályateljesítést/újrajátszást,
+  poolkimerülést és diagnosztikáját, az `Input.destroy()` utáni inputot, valamint a
+  nyelvváltást.
+- [x] Teszteld az aszinkron asset-betöltés megszakítását, a futam- és hangár
+  asset-életciklusát, valamint a megosztott PixiJS-források biztonságos
+  megőrzését. A `SharedSheetOwner` idempotens `destroy(false)` viselkedését és
+  a képernyő megszűnése után beérkező assetek felszabadítását célzott teszt fedi.
+- [x] A meglévő és új tesztek megfigyelhető eredményeket és határokat
+  ellenőriznek, például a kampány atomikus cseréjét és a pool kimerülésének
+  diagnosztikáját.
+- [ ] A GitHub repository szabályaiban tedd kötelezővé a `verify` státuszt.
+  Ezt a workflow-fájl nem tudja engedélyezni; repository-admin beállítás kell.
 
-**Elfogadás:** a CI tiszta checkouton zöld; egy sikertelen kötelező lépés
-megakadályozza a merge-et vagy release-t; a fejlesztői útmutató ugyanazt a
-parancssort írja le.
+**Elfogadás:** a helyi `pnpm verify` ellenőrzés sikeres. A PR workflow a
+repositoryban szerepel, de merge-blokkoló hatása csak a `verify` státusz
+branch protectionben történő kötelezővé tétele után igazolható.
 
 ### P2 — Moduláris, tesztelhető játékmotor
 
 - [ ] Bontsd kisebb, egyértelmű felelősségű egységekre a `Game` osztályt:
   például run lifecycle, hullámütemezés, ellenségszimuláció, lövedékütközés,
   felvétel és outro. A `Game` maradjon koordinátor; a szétbontás legyen
-  fokozatos, ne egyszeri nagy átírás.
+  fokozatos, ne egyszeri nagy átírás. **Első lépések elkészültek:** a
+  `WaveScheduler` az esedékes hullámokat ütemezi, a `PickupSystem` a felvételek
+  ütemezését, poolját, mozgását és ütközését kezeli. A `Game` koordinálja a
+  hullámokból érkező spawnokat és a felvételhez kapcsolódó HUD-/store-hatásokat.
+  Harmadik lépésként az `EnemySimulation` kezeli az ellenségek delta-idős
+  mozgását, turret-célzását, sprite-szinkronját, fegyver- és cooldown-
+  ütemezését, valamint a boss támadási fázisait és kontaktját. Negyedik
+  lépésként az `EnemySpawner` birtokolja az enemy poolt, az asset-alapú Pixi
+  nézethierarchiát, és inicializálja a szerep-, loadout- és skálázási adatokat.
+  Ötödik lépésként az `EnemyCombat` kezeli a pajzsot előbb fogyasztó sebzést,
+  a találati fényhatást, az ellenfél inaktiválását és a halálhoz tartozó
+  jutalom-/hatás callbackeket. Hatodik lépésként a `ProjectileSystem` kezeli
+  a lövedék poolt, létrehozását, delta-idős mozgását, swept célpontkeresését,
+  kapuval való találatelsőbbségét, játékosütközését, energia-hullám általi
+  törlését és saját generált textúráinak felszabadítását. A `Game` koordinálja
+  a fegyverek tüzelési mintáit, és biztosítja a játékállapothoz kötött
+  sebzés-, robbanás-, roncs- és boss-outro callbackeket. Hetedik lépésként a
+  `RunLifecycle` kezeli a futamfázis-átmeneteket, a szünetet, a futamidőt és
+  az outro időzítését; a `Game` koordinálja az ezekhez kötődő vizuális
+  takarítást és callbackeket. Nyolcadik lépésként a `PlayerSimulation` kezeli
+  a játékos delta-idős mozgását, cooldownjait, shield-regenerációját és
+  sebzését; a `Game` marad a Pixi-sprite és a találati effektek tulajdonosa.
+  Kilencedik lépésként a `HostileBombSystem` birtokolja az ellenséges bombák
+  figyelmeztetését, célkövetését, poolját és detonációját; a játékos sebzését
+  és robbanási effektet a `Game` callbackeken keresztül biztosítja. Tizedik
+  lépésként a `SpecialHitSystem` oldja fel a játékos energiahullámának és
+  bombájának találatait; a `Game` a sebzés-, kill-, kapu- és lövedék-takarítási
+  callbackeket biztosítja. Tizenegyedik lépésként az `OutroPresentation`
+  végzi a levezetés alatti takarítást, robbanásos látványt, kamerarázást,
+  fade-et és futamlezárást; a `Game` csak az állapotot és a callbackeket köti
+  össze. Tizenkettedik lépésként az `ExplosionSystem` és a `WreckSystem`
+  kezeli a poolozott robbanásokat és roncsokat; a `Game` megtartja a
+  frissítési sorrend, a szünet és a levezetés koordinálását. A sprite-okat
+  továbbra is a Pixi-réteghierarchia, a közös atlasznézeteket az asset-tulajdonos
+  szabadítja fel. Tizenharmadik lépésként az `EnemyFire` végzi az ellenséges
+  fegyverek lövedék- és hangkibocsátásának számítását; az ütemezés és a
+  lövedékpool továbbra is a meglévő rendszerek felelőssége.
 - [ ] A kódmozgatás minden lépéséhez adj viselkedést védő tesztet, és ne
   változtasd meg észrevétlenül a delta-idő, ütközés, jutalom vagy szünet
-  szemantikáját.
+  szemantikáját. **Az első két lépés regressziós tesztjei:** a hullámütemező időhatárai
+  és felzárkózása, valamint a felvételek delta-idős mozgása, swept ütközése,
+  egyszeri jutalma és levezetéskori törlése. A harmadik lépés regressziós
+  tesztjei ellenőrzik az ellenség delta-idős mozgását, cooldownját és a boss
+  üldözési/támadási ütemezését, valamint a normál és swept boss-kontaktot. A
+  negyedik lépés teszteli a pool újrahasználatát és a szerepspecifikus
+  inicializálást. Az ötödik lépés a pajzs/armor sebzés sorrendjét, a halál
+  jutalmazását, a turret/boss-specifikus következményeket és a menekülő
+  ellenfél jutalom nélküli eltávolítását ellenőrzi. A hatodik lépés
+  regressziós tesztjei a swept mozgást, a legközelebbi célpontot, a kapu
+  találati elsőbbségét, az ellenséges lövedékek játékosütközését és energia-
+  hullám általi törlését ellenőrzik. A hetedik lépés teszteli a fázisátmenetek
+  idempotenciáját, a szünet alatti időfagyasztást, valamint az outro egyszeri
+  lezárását. A nyolcadik lépés regressziós tesztjei védik a billentyűzetes és
+  pointeres mozgást, a pályahatárokat, a cooldownokat, a shield-first sebzést
+  és a folyamatos sebzés invulnerabilityt megkerülő viselkedését. A kilencedik
+  lépés teszteli a célpontot követő figyelmeztető jelölőt, a figyelmeztetés
+  utáni mozgást, a skálázott egyszeri találatot és a takarítást. A tizedik
+  lépés teszteli az egyszeri spawnonkénti sebzést, az energiahullám
+  lövedéktakarítását és a végzetes találat utáni leállítási sorrendet. A
+  tizenegyedik lépés ellenőrzi a levezetéskori entity-takarítást, a loss
+  hajórejtését és a 180 delta-egységnél történő befejezést. A tizenkettedik
+  lépés teszteli a robbanás frame-váltását, elhalványulását, talajhoz kötött
+  mozgását és újrahasználatát, valamint a roncsrétegek szinkronját,
+  képernyőn kívüli eltávolítását és újrahasználatát. A tizenharmadik lépés
+  teszteli a toronycsövek pozícióját, a párhuzamos lövéseket, a célzott és
+  sugárirányú mintát, a skálázott sebzést és a hangok sorrendjét.
 - [ ] Tartsd a játékciklust Reacttől és tartós store-frissítésektől függetlenül;
   a React/store csak életciklust és jelentős állapotváltozást kezeljen.
 - [ ] Minden poolozott entitásnál legyen egyértelmű aktiválási, reset- és
@@ -111,10 +186,66 @@ parancssort írja le.
   ticker, listener, hang vagy menet-tulajdonú texture.
 - [ ] Ha egy pool kifogyhat, legyen szándékos, tesztelt viselkedés és
   megfigyelhető diagnosztika; ne legyen csendes, részleges játékmenet.
+  **Részben javítva:** a boss külön előre létrehozott helyet kapott, ezért a
+  normál ellenségpool telítettsége nem akadályozza az érkezését. Regressziós
+  teszt védi a telített poolt, az újrahasználatot és a boss/kapu találati
+  indexeinek függetlenségét. A frontend és a PHP mentési API a felhasználó által
+  választott konzervatív hullámkapacitás-validációt alkalmazza: lelövés nélküli
+  képernyőelhagyással és időzítési ráhagyással számol. Korábban elfogadott
+  egyedi kampányt is elutasíthat. A többi pool kimerülésének kezelése továbbra
+  is vizsgálandó. A poolkimerülés naplója azonosítja az érintett poolt,
+  kapacitását és a kimerülések számát. A PHP és TypeScript validátorok
+  hullámkapacitási paritástesztje a `pnpm run test:php` külön parancsban fut,
+  PHP CLI mellett; nem része a `pnpm verify` kapunak.
+
+#### Közös lövedékpool: szintetikus terhelésvizsgálat
+
+**2026-12-11; módszer:** `pnpm run measure:projectiles`, determinisztikus Node/Pixi
+headless szimuláció, nem valós eszközön végzett játékmeneti vagy
+teljesítménymérés. A jelenlegi validált kampány négy flottájának fegyvereit,
+az `EnemyFire` és a `ProjectileSystem` tényleges lövedékeit, mozgását és
+képernyőn kívüli újrahasználatát használja. Az aktív lövedékek számát minden
+egyes létrehozási kísérlet után, a következő mozgatás előtt méri; külön számolja
+a játékos és az ellenség sikertelen foglalásait.
+
+Mind a 72 forgatókönyv 60 szimulált másodpercig, delta=1 lépésekkel futott.
+Flottánként a három MK.6 elsődleges fegyvert, három rögzített játékospozíciót
+(x=120/360/600, y=1110), valamint a teljes és a 30%-os boss-páncélhoz tartozó
+fegyverütemezést vizsgáltuk. A terhelés szándékosan mesterséges: 40 helyhez
+kötött torony és egy helyhez kötött boss egyszerre aktív és kezdetben egyszerre
+tüzel; a játékos folyamatosan lő. A szimuláció nem futtatja a kampányhullámokat,
+az ellenségek mozgását és lelövését, az ütközéseket, a játékos halálát vagy az
+energiahullám lövedéktakarítását; a sprite-ok helyőrző textúrát használnak.
+Nem vizsgálja a többi poolt, és a boss külön energiakitörése sem lövedékpool-elem.
+Ezek a forgatókönyvek nem bizonyított felső korlátok, és nem helyettesítik a
+tényleges játékpróbát vagy az összes lehetséges mozgás és hullám vizsgálatát.
+
+| Flotta | Boss-páncél | Csúcs / kapacitás | Csúcshoz tartozó fegyver és x |
+| --- | ---: | ---: | --- |
+| harbor | 100% | 120 / 320 | plasma, 600 |
+| harbor | 30% | 136 / 320 | plasma, 600 |
+| fortress | 100% | 132 / 320 | plasma, 600 |
+| fortress | 30% | 140 / 320 | plasma, 600 |
+| reactor | 100% | 169 / 320 | plasma, 360 |
+| reactor | 30% | 178 / 320 | plasma, 360 |
+| antarctic | 100% | 140 / 320 | plasma, 360 |
+| antarctic | 30% | 154 / 320 | plasma, 360 |
+
+A 72 vizsgált esetben sem játékos-, sem ellenséges lövedékfoglalás nem hiúsult
+meg. Ez csak a fenti mintára igaz; a pool mérete és telítődési viselkedése
+változatlan. Külön regressziós teszt igazolja, hogy tényleges telítődéskor a
+közös pool naplózza a sikertelen lövést, majd felszabadulás után újra fogad.
 
 **Elfogadás:** a felelősségi határok olvashatóak, az alrendszerek célzottan
 tesztelhetők, és a refaktor előtti/utáni ellenőrzések azonos játékmenetet
 igazolnak.
+
+> **Tisztázott specifikáció/runtime-eltérés:** 2026-12-11-én a jelenlegi 75 px-es
+> bomber-bomba 75 px-es sebzési távolsághatára jóváhagyva, és a sebzést a
+> tényleges robbanás helyétől mérjük. A mozgás előtti 54 px-es közelségi
+> robbanási határ és az 55 px sugarú figyelmeztető jelzés változatlan.
+> A projektutasítások és a README ehhez igazodnak; regressziós teszt védi a
+> mozgó robbanás középpontját és a sebzési határt.
 
 ### P3 — Mért teljesítmény, hozzáférhetőség és üzemeltethetőség
 

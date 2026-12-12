@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, LocalizedText, TerrainPropKind, TerrainStructureKind, Wave } from '@/types/game-state';
 import { enemyFleetKinds } from '@/types/enemy';
-import type { EnemyVariant } from '@/types/enemy';
 import {
   getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
 } from '@/game/levels';
@@ -62,13 +61,6 @@ function propsForFloor(floor: Level['terrain']['floor']): TerrainPropKind[] {
   return terrainPropKinds.filter(kind => floor === 'antarctic' ? antarcticProps.has(kind) : !antarcticProps.has(kind));
 }
 
-function variantsFor(fleet: Level['fleet'], kind: Wave['kind']): readonly EnemyVariant[] {
-  if (fleet !== 'reactor') return [];
-  if (kind === 'scout') return ['dart'];
-  if (kind === 'fighter') return ['winged', 'gunship'];
-  return [];
-}
-
 const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
   'catalog-array': 'editorIssueCatalogArray',
   'catalog-empty': 'editorIssueCatalogEmpty',
@@ -94,6 +86,7 @@ const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
   'event-time-range': 'editorIssueEventTimeRange',
   'event-order': 'editorIssueEventOrder',
   'wave-count': 'editorIssueWaveCount',
+  'wave-capacity': 'editorIssueWaveCapacity',
   'wave-kind': 'editorIssueWaveKind',
   'wave-variant': 'editorIssueWaveVariant',
   'gate-mode': 'editorIssueGateMode',
@@ -466,22 +459,6 @@ export function LevelEditor() {
                   <option key={kind} value={kind}>{kind}</option>)}
               </select>
             </label>
-            {variantsFor(level.fleet, wave.kind).length > 0 && <label className="level-editor-field">
-              <span>{t('editorVariant')}</span>
-              <select value={wave.variant ?? ''} onChange={event => {
-                const variant = event.currentTarget.value as EnemyVariant | '';
-                updateWave(index, current => {
-                  const next = { ...current };
-                  if (variant) next.variant = variant;
-                  else delete next.variant;
-                  return next;
-                });
-              }}>
-                <option value="">{t('editorNoVariant')}</option>
-                {variantsFor(level.fleet, wave.kind).map(kind =>
-                  <option key={kind} value={kind}>{kind}</option>)}
-              </select>
-            </label>}
             <button className="level-editor-remove" aria-label={t('editorRemove')}
               onClick={() => updateLevel(current => ({ ...current, waves: current.waves.filter((_, i) => i !== index) }))}>×</button>
           </div>)}

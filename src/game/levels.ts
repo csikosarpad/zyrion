@@ -1,5 +1,6 @@
-import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level } from '@/types/game-state';
-import { MAX_ENEMY_POOL_SIZE, WIDTH } from '@/game/rules';
+import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level, type Wave } from '@/types/game-state';
+import { ENEMY_ESCAPE_Y, enemyProfileFor, enemySpawnY, MAX_ENEMY_POOL_SIZE, WIDTH } from '@/game/rules';
+import { CORE_CONFIG } from '@/game/config/config';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { enemyFleetKinds, enemyVariantKinds } from '@/types/enemy';
 
@@ -15,7 +16,7 @@ export type LevelValidationIssueCode =
   | 'positive-number' | 'floor-invalid' | 'decoration-invalid' | 'array-required'
   | 'terrain-kind-invalid' | 'clouds-empty' | 'props-required' | 'structure-count'
   | 'event-object' | 'event-time-number' | 'event-time-negative' | 'event-time-range' | 'event-order'
-  | 'wave-count' | 'wave-kind' | 'wave-variant' | 'gate-mode' | 'gate-left'
+  | 'wave-count' | 'wave-kind' | 'wave-variant' | 'wave-capacity' | 'gate-mode' | 'gate-left'
   | 'gate-right' | 'constant-gate-width' | 'combat-budget-low' | 'combat-budget-high';
 
 export interface LevelValidationIssue {
@@ -125,6 +126,8 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
     issues.push({ path: `${path}.waves`, code: 'array-required' });
   } else {
     let previousWaveAt = -Infinity;
+    const waveIssuesStart = issues.length;
+    const validWaves: Wave[] = [];
     value.waves.forEach((wave, index) => {
       const wavePath = `${path}.waves[${index}]`;
       if (!isRecord(wave)) {
@@ -171,7 +174,34 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
         if (!validVariant) issues.push({ path: `${wavePath}.variant`, code: 'wave-variant' });
       }
 
+      if (isFiniteNumber(wave.at) && isFiniteNumber(wave.count)
+        && (wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'heavy'
+          || wave.kind === 'bomber' || wave.kind === 'turret')) {
+        validWaves.push({ at: wave.at, count: wave.count, kind: wave.kind });
+      }
     });
+    if (issues.length === waveIssuesStart) {
+      let activeUntil: number[] = [];
+      const timing = CORE_CONFIG.timing;
+      // Allow one capped frame for spawn scheduling and one for escape processing.
+      const margin = 2 * timing.maximumDeltaTime / timing.framesPerSecond;
+      for (let index = 0; index < validWaves.length; index++) {
+        const wave = validWaves[index]!;
+        activeUntil = activeUntil.filter(until => until >= wave.at);
+        if (activeUntil.length + wave.count > MAX_ENEMY_POOL_SIZE) {
+          issues.push({
+            path: `${path}.waves[${index}]`, code: 'wave-capacity',
+            params: { max: MAX_ENEMY_POOL_SIZE },
+          });
+          break;
+        }
+        for (let i = 0; i < wave.count; i++) {
+          const travelTime = (ENEMY_ESCAPE_Y - enemySpawnY(i))
+            / enemyProfileFor(wave.kind).speed / timing.framesPerSecond;
+          activeUntil.push(wave.at + travelTime + margin);
+        }
+      }
+    }
   }
 
   if (!Array.isArray(value.gates)) {

@@ -25,7 +25,6 @@ h1 em { color: #57e4f4; font-style: normal; }
 .wallet { padding: 18px 22px; border-left: 2px solid #53e8f7; background: linear-gradient(110deg, #102331, #0b1523); margin-bottom: 28px; }
 .wallet-row > span { display: block; font-size: 9px; letter-spacing: 1.7px; color: #89a1b2; }
 .wallet-row strong { display: block; font: 600 32px 'Barlow Condensed', sans-serif; margin-top: 4px; }.wallet-row small { font-size: 13px; color: #52e6f4; }
-.wallet-experience { margin-top: 12px; padding-top: 12px; border-top: 1px solid #1b3544; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 h2 { margin: 0; }.section-heading h2 { font-size: 11px; letter-spacing: 2px; }.section-heading > span { font-size: 9px; color: #52697e; letter-spacing: 1px; }
 .mission { width: 100%; display: flex; align-items: center; text-align: left; gap: 16px; background: #0d1726; color: #e0e9f2; border: 1px solid #1b2b3d; padding: 17px 16px; margin-bottom: 8px; transition: border-color .15s, background .15s; }

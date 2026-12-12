@@ -1,11 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
-import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, hostileShotAngle, hostileWeaponFor, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, turnTowards, weaponFor } from '@/game/rules';
+import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
+import { EnemySpawner } from '@/game/EnemySpawner';
+import { EnemyCombat, type EnemyDamageTarget } from '@/game/EnemyCombat';
+import { EnemyFire } from '@/game/EnemyFire';
+import { ProjectileSystem } from '@/game/ProjectileSystem';
+import { RunLifecycle } from '@/game/RunLifecycle';
+import { PlayerSimulation } from '@/game/PlayerSimulation';
+import { HostileBombSystem } from '@/game/HostileBombSystem';
+import { SpecialHitSystem } from '@/game/SpecialHitSystem';
+import { OutroPresentation } from '@/game/OutroPresentation';
+import { ExplosionSystem } from '@/game/ExplosionSystem';
+import { WreckSystem } from '@/game/WreckSystem';
+import { creditsForRun, damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
 import { Pool } from '@/game/Pool';
+import { PickupSystem } from '@/game/PickupSystem';
+import { WaveScheduler } from '@/game/WaveScheduler';
+import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
-import type { Progress } from '@/types/game-state';
+import { CORE_CONFIG } from '@/game/config/config';
+import type { Progress, Wave } from '@/types/game-state';
+import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
+import type { ProjectileVisual } from '@/game/visuals';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import hu from '@/locales/hu';
@@ -16,7 +34,892 @@ import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validate
 
 levels.push(...validateLevelCatalog(levelData));
 
-const progress: Progress = { credits: 400, experience: 0, unlockedLevel: 1, armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const progress: Progress = { credits: 400, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+
+function simulationDisplay(x: number, y: number): EnemyActor['sprite'] {
+  const position: EnemyActor['sprite']['position'] = {
+    x, y,
+    set(nextX, nextY) { this.x = nextX; this.y = nextY; },
+    copyFrom(point) { this.x = point.x; this.y = point.y; },
+  };
+  return {
+    get x() { return position.x; },
+    set x(value) { position.x = value; },
+    get y() { return position.y; },
+    set y(value) { position.y = value; },
+    rotation: 0,
+    visible: true,
+    alpha: 1,
+    position,
+    scale: { x: 1, y: 1, copyFrom(scale) { this.x = scale.x; this.y = scale.y; } },
+    texture: { orig: { height: 100 } },
+  };
+}
+
+function simulationEnemy(kind: EnemyActor['kind'], x: number, y: number): EnemyActor {
+  const sprite = simulationDisplay(x, y);
+  return {
+    active: true, spawnId: 1, previousX: x, previousY: y, kind, weapon: 'laser', secondaryWeapon: null,
+    radius: 24, age: 0, originX: x, cooldown: 1, secondaryCooldown: 0, assaultCooldown: 1, spectrumCooldown: 1,
+    health: 100, maxHealth: 100, shield: 0, maxShield: 0, damageMultiplier: 1, cooldownMultiplier: 1,
+    sprite, paint: simulationDisplay(x, y), head: simulationDisplay(x, y), headPaint: simulationDisplay(x, y),
+    shadow: simulationDisplay(x, y), baseLight: simulationDisplay(x, y),
+    hitGlow: { position: simulationDisplay(x, y).position, rotation: 0, update() {}, reset() {} },
+  };
+}
+
+function damageTarget(kind: EnemyActor['kind'], x: number, y: number): EnemyDamageTarget {
+  const actor = simulationEnemy(kind, x, y);
+  return {
+    ...actor,
+    sprite: { ...actor.sprite, texture: Texture.WHITE },
+    hitGlow: { ...actor.hitGlow, flash() {} },
+  };
+}
+
+function projectileVisuals(): Record<ProjectileKind, ProjectileVisual> {
+  const visual = { core: Texture.WHITE, glow: Texture.WHITE, color: 0xff3348 };
+  return {
+    playerPlasma: visual, playerKinetic: visual, playerLaser: visual,
+    laser: visual, greenLaser: visual, plasma: visual, heavyPlasma: visual, flak: visual, turretBolt: visual,
+  };
+}
+
+test('shared sprite-sheet ownership releases views once without destroying cached sources', () => {
+  const destructions: boolean[] = [];
+  const sheet = { destroy: (destroySource?: boolean) => { destructions.push(destroySource ?? true); } };
+  const owner = new SharedSheetOwner([sheet, sheet]);
+  owner.destroy();
+  owner.destroy();
+  assert.deepEqual(destructions, [false]);
+});
+
+test('late sprite loads are destroyed after their owning screen is disposed', async () => {
+  let resolve!: (assets: { destroy(): void }) => void;
+  let destructions = 0;
+  let disposed = false;
+  const pending = new Promise<{ destroy(): void }>(done => { resolve = done; });
+  const adoption = retainAssetsUnlessDisposed(pending, () => disposed);
+  disposed = true;
+  resolve({ destroy: () => { destructions++; } });
+  assert.equal(await adoption, null);
+  assert.equal(destructions, 1);
+});
+
+test('sprite loads remain available to their active screen', async () => {
+  let destructions = 0;
+  const assets = { destroy: () => { destructions++; } };
+  assert.equal(await retainAssetsUnlessDisposed(Promise.resolve(assets), () => false), assets);
+  assert.equal(destructions, 0);
+});
+
+test('explosions advance and fade, scroll only on the ground, and reset when reused', () => {
+  const layer = new Container();
+  const frames = Array.from({ length: 16 }, (_, index) => index % 2 ? Texture.EMPTY : Texture.WHITE);
+  const system = new ExplosionSystem({ ship: frames, terrain: frames }, layer);
+  const ground = layer.children[0];
+  const air = layer.children[1];
+  assert.ok(ground instanceof Sprite);
+  assert.ok(air instanceof Sprite);
+  try {
+    system.spawn(10, 20, 2, 'terrain', true);
+    system.spawn(30, 40);
+    system.update(EXPLOSION_FRAME_TIME);
+    assert.equal(ground.texture, frames[1]);
+    assert.equal(ground.alpha, 1);
+    assert.equal(ground.y, 20 + EXPLOSION_FRAME_TIME * TERRAIN_SCROLL_SPEED);
+    assert.equal(air.y, 40);
+
+    system.update(9 * EXPLOSION_FRAME_TIME);
+    assert.equal(ground.alpha, 0.25);
+    system.update(6 * EXPLOSION_FRAME_TIME);
+    assert.equal(ground.visible, false);
+    assert.equal(air.visible, false);
+
+    system.spawn(50, 60, 1);
+    assert.equal(ground.visible, true);
+    assert.equal(ground.texture, frames[0]);
+    assert.equal(ground.alpha, 1);
+    assert.equal(ground.scale.x, 0.5);
+    system.update(EXPLOSION_FRAME_TIME);
+    assert.equal(ground.y, 60);
+  } finally {
+    layer.destroy({ children: true });
+  }
+  assert.equal(Texture.WHITE.source.destroyed, false);
+});
+
+test('wrecks keep body and paint aligned, scroll offscreen, and reuse their sprites', () => {
+  const layer = new Container();
+  const appearance = { body: Texture.WHITE, mask: Texture.WHITE };
+  const system = new WreckSystem(1, appearance, 0xabcdef, layer);
+  const body = layer.children[0];
+  const paint = layer.children[1];
+  assert.ok(body instanceof Sprite);
+  assert.ok(paint instanceof Sprite);
+  try {
+    system.spawn(100, HEIGHT, appearance, 32, 32, 0.75);
+    assert.equal(paint.tint, 0xabcdef);
+    assert.equal(paint.rotation, 0.75);
+    assert.equal(paint.scale.x, body.scale.x);
+    system.update(2);
+    assert.equal(body.y, HEIGHT + 2 * TERRAIN_SCROLL_SPEED);
+    assert.equal(paint.y, body.y);
+    system.update(100);
+    assert.equal(body.visible, false);
+    assert.equal(paint.visible, false);
+
+    system.spawn(200, 30, appearance, 16, 16);
+    assert.equal(body.visible, true);
+    assert.equal(paint.visible, true);
+    assert.equal(body.x, 200);
+    assert.equal(paint.x, body.x);
+    assert.equal(paint.y, body.y);
+    assert.equal(body.rotation, 0);
+    assert.equal(paint.rotation, 0);
+    assert.equal(paint.scale.x, body.scale.x);
+  } finally {
+    layer.destroy({ children: true });
+  }
+  assert.equal(Texture.WHITE.source.destroyed, false);
+});
+
+test('enemy firing preserves turret muzzle, parallel barrels, damage, and shot sound order', () => {
+  const projectiles: { x: number; y: number; vx: number; vy: number; kind: ProjectileKind; damage: number }[] = [];
+  const events: string[] = [];
+  const firing = new EnemyFire({
+    projectile: (x, y, vx, vy, kind, damage) => { projectiles.push({ x, y, vx, vy, kind, damage }); events.push('projectile'); },
+    shot: sound => events.push(sound),
+  });
+  const turret = simulationEnemy('turret', 100, 100);
+  turret.head.texture = { orig: { height: 100 }, trim: { y: 10 } };
+  turret.head.scale.y = 0.5;
+  turret.damageMultiplier = 1.25;
+  firing.fire(turret, 'doubleFlak', { x: 100, y: 500 });
+
+  assert.equal(projectiles.length, 2);
+  assert.deepEqual(events, ['projectile', 'projectile', 'turretCannon']);
+  assert.ok(Math.abs(projectiles[0].x - 109) < 1e-9);
+  assert.ok(Math.abs(projectiles[1].x - 91) < 1e-9);
+  for (const shot of projectiles) {
+    assert.ok(Math.abs(shot.y - 80) < 1e-9);
+    assert.ok(Math.abs(shot.vx) < 1e-9);
+    assert.equal(shot.vy, -7.6);
+    assert.equal(shot.kind, 'turretBolt');
+    assert.equal(shot.damage, 18);
+  }
+});
+
+test('enemy firing preserves aimed and radial origins, directions, and configured sounds', () => {
+  const projectiles: { x: number; y: number; vx: number; vy: number; kind: ProjectileKind; damage: number }[] = [];
+  const sounds: string[] = [];
+  const firing = new EnemyFire({
+    projectile: (x, y, vx, vy, kind, damage) => projectiles.push({ x, y, vx, vy, kind, damage }),
+    shot: sound => sounds.push(sound),
+  });
+  const enemy = simulationEnemy('boss', 100, 200);
+  enemy.damageMultiplier = 1.5;
+  firing.fire(enemy, 'laser', { x: 100, y: 500 });
+  assert.deepEqual(projectiles[0], { x: 100, y: 235, vx: 0, vy: 4.5, kind: 'laser', damage: 18 });
+
+  projectiles.length = 0;
+  firing.fire(enemy, 'laserRing', { x: 500, y: 200 });
+  assert.equal(projectiles.length, 8);
+  assert.deepEqual(projectiles[0], { x: 100, y: 200, vx: 0, vy: 3.8, kind: 'laser', damage: 27 });
+  assert.ok(Math.abs(projectiles[2].vx - 3.8) < 1e-9);
+  assert.ok(Math.abs(projectiles[2].vy) < 1e-9);
+  assert.deepEqual(sounds, ['enemyLaser', 'bossLaser']);
+});
+
+test('wave scheduler emits due events once, in order, and catches up after a long frame', () => {
+  const waves = [
+    { at: 0, count: 1, kind: 'scout' },
+    { at: 0.5, count: 2, kind: 'fighter' },
+    { at: 1, count: 1, kind: 'turret' },
+    { at: 1.25, count: 3, kind: 'bomber' },
+  ] as const;
+  const scheduler = new WaveScheduler();
+  const emitted: Wave[] = [];
+  scheduler.advance(waves, 0, wave => emitted.push(wave));
+  assert.deepEqual(emitted, [waves[0]]);
+  scheduler.advance(waves, 0.5, wave => emitted.push(wave));
+  assert.deepEqual(emitted, [waves[0], waves[1]]);
+  scheduler.advance(waves, 0.99, wave => emitted.push(wave));
+  assert.deepEqual(emitted, [waves[0], waves[1]]);
+  scheduler.advance(waves, 2, wave => emitted.push(wave));
+  scheduler.advance(waves, 2, wave => emitted.push(wave));
+  assert.deepEqual(emitted, [...waves]);
+});
+
+test('run lifecycle gates phase transitions, freezes elapsed time on pause, and completes outro once', () => {
+  const lifecycle = new RunLifecycle();
+  lifecycle.advance(12);
+  assert.equal(lifecycle.elapsed, 12);
+  assert.equal(lifecycle.beginBoss(), true);
+  assert.equal(lifecycle.beginBoss(), false);
+  assert.equal(lifecycle.beginOutro(true), true);
+  assert.equal(lifecycle.beginOutro(false), false);
+  assert.equal(lifecycle.outroWon, true);
+
+  lifecycle.setPaused(true);
+  lifecycle.advance(4);
+  assert.equal(lifecycle.elapsed, 12);
+  assert.equal(lifecycle.advanceOutro(8), false);
+  assert.equal(lifecycle.outroElapsed, 0);
+
+  lifecycle.setPaused(false);
+  lifecycle.advance(0.5);
+  assert.equal(lifecycle.elapsed, 12.5);
+  assert.equal(lifecycle.advanceOutro(8), true);
+  assert.equal(lifecycle.outroElapsed, 8);
+  assert.equal(lifecycle.finish(true), true);
+  assert.equal(lifecycle.finish(false), false);
+  lifecycle.advance(5);
+  assert.equal(lifecycle.elapsed, 12.5);
+});
+
+test('outro presentation clears run entities and completes the visual sequence at its boundary', () => {
+  const stage = new Container();
+  const world = new Container();
+  const effectLayer = new Container();
+  world.addChild(effectLayer);
+  stage.addChild(world);
+  const events: string[] = [];
+  const fades: number[] = [];
+  const ship = { visible: true, alpha: 0.4, y: 1000 };
+  const enemy = simulationEnemy('scout', 200, 300);
+  let enemyGlowResets = 0;
+  enemy.hitGlow.reset = () => { enemyGlowResets++; };
+  const presentation = new OutroPresentation({
+    stage, world, effectLayer, ship, playerHitGlow: { reset: () => events.push('player-glow') },
+    input: { reset: () => events.push('input') },
+    hud: {
+      clearPickupNotice: () => events.push('hud-notice'),
+      fade: alpha => fades.push(alpha),
+    },
+    gates: { clear: () => events.push('gates') },
+    spectralWaves: { clear: () => events.push('spectral') },
+    playerSpecials: { clear: () => events.push('specials') },
+    pickups: { clear: () => events.push('pickups') },
+    enemies: [enemy],
+    projectiles: { clear: () => events.push('projectiles') },
+    hostileBombs: null,
+    callbacks: {
+      hideDanger: () => events.push('danger'),
+      clearPickupNotice: () => events.push('notice-state'),
+      explode: (_x, _y, size) => events.push(`explode:${size}`),
+      updateExplosions: dt => events.push(`update:${dt}`),
+      complete: won => events.push(`complete:${won}`),
+    },
+  });
+  try {
+    presentation.begin(250, 400, false);
+    assert.deepEqual(events, [
+      'danger', 'player-glow', 'gates', 'spectral', 'specials', 'notice-state',
+      'hud-notice', 'pickups', 'input', 'projectiles', 'explode:4',
+    ]);
+    assert.equal(ship.visible, false);
+    assert.equal(enemy.active, false);
+    assert.equal(enemy.sprite.visible, false);
+    assert.equal(enemyGlowResets, 1);
+
+    presentation.update(8, 8, false, true);
+    assert.ok(world.position.x !== 0 || world.position.y !== 0);
+    assert.ok(events.includes('explode:1.5'));
+    assert.ok(events.includes('update:8'));
+
+    presentation.update(3, 180, false, false);
+    assert.ok(Math.abs(world.position.x) < Number.EPSILON);
+    assert.ok(Math.abs(world.position.y) < Number.EPSILON);
+    assert.equal(fades[fades.length - 1], 1);
+    assert.ok(events.includes('complete:false'));
+  } finally {
+    stage.destroy({ children: true, context: true });
+  }
+});
+
+test('player simulation preserves normalized keyboard and capped pointer movement', () => {
+  const player = new PlayerSimulation(progress);
+  const position = { x: 200, y: 300 };
+  player.move(position, 1, 0, { demo: false, pointer: null, horizontal: 1, vertical: 1 });
+  assert.ok(Math.abs(position.x - (200 + 7 / Math.sqrt(2))) < 1e-9);
+  assert.ok(Math.abs(position.y - (300 + 7 / Math.sqrt(2))) < 1e-9);
+
+  const beforePointer = { ...position };
+  player.move(position, 1, 0, { demo: false, pointer: { x: 500, y: 700 }, horizontal: 0, vertical: 0 });
+  assert.ok(Math.abs(Math.hypot(position.x - beforePointer.x, position.y - beforePointer.y) - 8) < 1e-9);
+
+  const edge = { x: 70, y: 165 };
+  player.move(edge, 1, 0, { demo: false, pointer: null, horizontal: -1, vertical: -1 });
+  assert.deepEqual(edge, { x: 70, y: 165 });
+});
+
+test('player simulation owns cooldowns, shield-first damage, and continuous-damage bypass', () => {
+  const player = new PlayerSimulation(progress);
+  player.startPrimaryCooldown(5);
+  player.startSecondaryCooldown(3);
+  assert.equal(player.primaryReady, false);
+  assert.equal(player.secondaryReady, false);
+  player.advanceWeaponCooldowns(3);
+  assert.equal(player.primaryReady, false);
+  assert.equal(player.secondaryReady, true);
+  player.advanceWeaponCooldowns(2);
+  assert.equal(player.primaryReady, true);
+
+  const firstHit = player.damage(70, false);
+  assert.deepEqual(firstHit, { shieldHit: true, lethal: false });
+  assert.equal(player.defense.shield, 0);
+  assert.equal(player.defense.health, 90);
+  assert.equal(player.damage(10, false), null);
+  assert.deepEqual(player.damage(5, true), { shieldHit: false, lethal: false });
+  assert.equal(player.defense.health, 85);
+  assert.equal(player.invulnerability, CORE_CONFIG.player.projectileInvulnerability);
+  player.advanceDefenses(3, 0);
+  assert.equal(player.invulnerability, CORE_CONFIG.player.projectileInvulnerability - 3);
+  assert.equal(player.defense.shield, 0);
+});
+
+test('hostile bombs track the warning target and detonate with one scaled hit', () => {
+  const damage: number[] = [];
+  const explosions: { x: number; y: number }[] = [];
+  let shots = 0;
+  const system = new HostileBombSystem(Texture.WHITE, {
+    damagePlayer: amount => damage.push(amount),
+    explode: (x, y) => explosions.push({ x, y }),
+    shot: () => { shots++; },
+    shouldStop: () => false,
+  });
+  try {
+    system.launch(100, 100, 1.5, { x: 120, y: 190 });
+    const indicator = system.children[0];
+    const bomb = system.children[1];
+    assert.ok(indicator instanceof Graphics);
+    assert.ok(bomb instanceof Sprite);
+    const launchY = bomb.y;
+
+    const warningHalf = CORE_CONFIG.bomber.warning / 2;
+    system.update(warningHalf, { x: 220, y: 300 });
+    assert.equal(indicator.x, 220);
+    assert.equal(indicator.y, 300);
+    assert.equal(bomb.y, launchY);
+    assert.deepEqual(damage, []);
+
+    system.update(warningHalf, { x: 220, y: 300 });
+    assert.notEqual(bomb.y, launchY);
+    assert.equal(indicator.visible, false);
+
+    system.update(0.01, { x: bomb.x, y: bomb.y });
+    assert.deepEqual(damage, [45]);
+    assert.equal(explosions.length, 1);
+    system.update(1, { x: bomb.x, y: bomb.y });
+    assert.deepEqual(damage, [45]);
+    assert.equal(shots, 1);
+
+    system.launch(200, 200, 1, { x: 300, y: 400 });
+    system.clear();
+    system.update(2, { x: 300, y: 400 });
+    assert.deepEqual(damage, [45]);
+    assert.equal(explosions.length, 1);
+  } finally {
+    system.destroy({ children: true, context: true });
+  }
+});
+
+test('hostile bomb damage uses the moved explosion center and its 75px boundary', () => {
+  const damage: number[] = [];
+  const explosions: { x: number; y: number }[] = [];
+  const system = new HostileBombSystem(Texture.WHITE, {
+    damagePlayer: amount => damage.push(amount),
+    explode: (x, y) => explosions.push({ x, y }),
+    shot: () => {},
+    shouldStop: () => false,
+  });
+  const readyBomb = (): Sprite => {
+    system.launch(100, 100, 1, { x: 600, y: 135 });
+    system.update(CORE_CONFIG.bomber.warning, { x: 600, y: 135 });
+    const bomb = system.children[1];
+    assert.ok(bomb instanceof Sprite);
+    for (let age = CORE_CONFIG.bomber.warning; age < CORE_CONFIG.bomber.maximumAge - 1; age++) {
+      bomb.position.set(200 - CORE_CONFIG.bomber.speed, 200);
+      system.update(1, { x: 300, y: 200 });
+    }
+    bomb.position.set(200 - CORE_CONFIG.bomber.speed, 200);
+    return bomb;
+  };
+  try {
+    for (const distance of [74, 75, 76]) {
+      readyBomb();
+      system.update(1, { x: 200 + distance, y: 200 });
+    }
+    assert.deepEqual(damage, [30, 30]);
+    assert.deepEqual(explosions, Array.from({ length: 3 }, () => ({ x: 200, y: 200 })));
+
+    const bomb = readyBomb();
+    system.update(1, { x: bomb.x - 73, y: 200 });
+    assert.equal(explosions.length, 4);
+    assert.deepEqual(damage, [30, 30]);
+  } finally {
+    system.clear();
+    system.destroy({ children: true, context: true });
+  }
+});
+
+test('special-hit system records each enemy spawn once and respects lethal-stop ordering', () => {
+  const waveConfig = secondaryWeaponFor('energyWave');
+  const waveSystemEvents: string[] = [];
+  const waveSystem = new SpecialHitSystem(waveConfig, {
+    hitEnemy: (_enemy, damage) => { waveSystemEvents.push(`enemy:${damage}`); return false; },
+    killEnemy: () => assert.fail('nonlethal wave hit must not kill'),
+    hitGate: () => { waveSystemEvents.push('gate'); },
+    clearHostileProjectiles: () => { waveSystemEvents.push('sweep'); },
+    shot: () => assert.fail('energy waves do not play their sound on impact'),
+    shouldStop: () => false,
+  });
+  const wave: PlayerSpecial = {
+    active: true, kind: 'energyWave', orientation: 'side', age: 1,
+    x: 100, y: 400, previousDistance: 55, distance: 320, hits: new Array(40).fill(0),
+  };
+  const target = damageTarget('scout', 365, 400);
+  target.spawnId = 12;
+  waveSystem.resolve(wave, [target]);
+  waveSystem.resolve(wave, [target]);
+  assert.deepEqual(waveSystemEvents, [
+    `enemy:${waveConfig.damage}`, 'gate', 'sweep', 'gate', 'sweep',
+  ]);
+
+  const bombConfig = secondaryWeaponFor('bomb');
+  const bombEvents: string[] = [];
+  let stopped = false;
+  const bombSystem = new SpecialHitSystem(bombConfig, {
+    hitEnemy: (enemy, damage) => {
+      enemy.health = Math.max(0, enemy.health - damage);
+      bombEvents.push(`enemy:${damage}`);
+      return enemy.health <= 0;
+    },
+    killEnemy: () => { bombEvents.push('kill'); stopped = true; },
+    hitGate: () => { bombEvents.push('gate'); },
+    clearHostileProjectiles: () => { bombEvents.push('sweep'); },
+    shot: sound => { bombEvents.push(`shot:${sound}`); },
+    shouldStop: () => stopped,
+  });
+  const bomb: PlayerSpecial = {
+    active: true, kind: 'bomb', orientation: 'side', age: 1,
+    x: 100, y: 400, previousDistance: 55, distance: 55, hits: new Array(40).fill(0),
+  };
+  const lethalTarget = damageTarget('scout', 150, 400);
+  lethalTarget.health = 30;
+  bombSystem.resolve(bomb, [lethalTarget]);
+  assert.deepEqual(bombEvents, [`shot:${bombConfig.sound}`, `enemy:${bombConfig.damage}`, 'kill']);
+});
+
+test('enemy simulation preserves delta-time movement and firing cooldowns', () => {
+  const fired: string[] = [];
+  const enemy = simulationEnemy('scout', 200, 200);
+  enemy.baseLight.visible = true;
+  const simulation = new EnemySimulation('harbor', {
+    fireWeapon: (_target, weapon) => fired.push(weapon),
+    launchBomberBomb: () => assert.fail('scout must not launch bomber bombs'),
+    launchSpectralWave: () => assert.fail('scout must not launch spectral waves'),
+    damagePlayer: () => assert.fail('distant scout must not damage the player'),
+    removeEnemy: () => assert.fail('on-screen scout must not be removed'),
+    shouldStop: () => false,
+  });
+
+  simulation.update([enemy], 2, 5, { x: 600, y: 1100 }, 600, 1100);
+
+  assert.equal(enemy.age, 2);
+  assert.equal(enemy.previousX, 200);
+  assert.equal(enemy.previousY, 200);
+  assert.ok(Math.abs(enemy.sprite.x - (200 + Math.sin(2 / 40) * 28)) < 1e-10);
+  assert.equal(enemy.sprite.y, 207);
+  assert.equal(enemy.paint.position.x, enemy.sprite.x);
+  assert.equal(enemy.paint.position.y, enemy.sprite.y);
+  assert.deepEqual(fired, ['laser']);
+  assert.equal(enemy.cooldown, hostileWeaponFor('laser').cooldown);
+  assert.ok(enemy.baseLight.alpha >= 0.2 && enemy.baseLight.alpha <= 0.36);
+});
+
+test('enemy simulation keeps boss chase and assault firing delta-time based', () => {
+  const fired: string[] = [];
+  const damages: number[] = [];
+  const boss = simulationEnemy('boss', 200, 400);
+  boss.health = 100;
+  boss.maxHealth = 200;
+  boss.radius = 65;
+  boss.weapon = 'bossFan';
+  boss.secondaryWeapon = 'bossCannon';
+  boss.cooldown = 1000;
+  boss.secondaryCooldown = 1000;
+  boss.assaultCooldown = 1;
+  const simulation = new EnemySimulation('harbor', {
+    fireWeapon: (_target, weapon) => fired.push(weapon),
+    launchBomberBomb: () => assert.fail('boss must not launch bomber bombs'),
+    launchSpectralWave: () => assert.fail('half-health boss must not launch spectral waves'),
+    damagePlayer: damage => damages.push(damage),
+    removeEnemy: () => assert.fail('boss must not be removed'),
+    shouldStop: () => false,
+  });
+
+  simulation.update([boss], 2, 10, { x: 300, y: 400 }, 300, 400);
+
+  assert.equal(boss.previousX, 200);
+  assert.equal(boss.previousY, 400);
+  assert.equal(boss.sprite.x, 206);
+  assert.equal(boss.sprite.y, 400);
+  assert.deepEqual(fired, ['bossAssault']);
+  assert.equal(boss.assaultCooldown, hostileWeaponFor('bossAssault').cooldown);
+  assert.deepEqual(damages, []);
+});
+
+test('enemy simulation preserves ordinary contact damage and nonlethal removal', () => {
+  const damages: number[] = [];
+  const removals: boolean[] = [];
+  const enemy = simulationEnemy('scout', 200, 200);
+  enemy.cooldown = 1000;
+  const simulation = new EnemySimulation('harbor', {
+    fireWeapon: () => assert.fail('cooldown must prevent firing'),
+    launchBomberBomb: () => assert.fail('scout must not launch bomber bombs'),
+    launchSpectralWave: () => assert.fail('scout must not launch spectral waves'),
+    damagePlayer: damage => damages.push(damage),
+    removeEnemy: (_target, killed) => removals.push(killed),
+    shouldStop: () => false,
+  });
+
+  simulation.update([enemy], 1, 1, { x: 200, y: 200 }, 200, 200);
+
+  assert.deepEqual(damages, [25]);
+  assert.deepEqual(removals, [false]);
+});
+
+test('enemy simulation applies boss contact damage for the swept frame duration', () => {
+  const damages: { amount: number; continuous: boolean | undefined }[] = [];
+  const boss = simulationEnemy('boss', 250, 400);
+  boss.health = 100;
+  boss.maxHealth = 200;
+  boss.radius = 65;
+  boss.cooldown = 1000;
+  boss.secondaryCooldown = 1000;
+  boss.assaultCooldown = 1000;
+  const simulation = new EnemySimulation('harbor', {
+    fireWeapon: () => assert.fail('cooldowns must prevent firing'),
+    launchBomberBomb: () => assert.fail('boss must not launch bomber bombs'),
+    launchSpectralWave: () => assert.fail('half-health boss must not launch spectral waves'),
+    damagePlayer: (amount, continuous) => damages.push({ amount, continuous }),
+    removeEnemy: () => assert.fail('boss must not be removed'),
+    shouldStop: () => false,
+  });
+
+  simulation.update([boss], 2, 10, { x: 300, y: 400 }, 300, 400);
+
+  assert.deepEqual(damages, [{ amount: 3, continuous: true }]);
+});
+
+test('enemy spawner reuses pooled visuals and initializes role-specific state', () => {
+  const level = levels[0]!;
+  const fleet = {
+    scout: Texture.WHITE,
+    fighter: Texture.WHITE,
+    heavy: Texture.WHITE,
+    bomber: Texture.WHITE,
+    boss: Texture.WHITE,
+    turret: Texture.WHITE,
+    turretHead: Texture.WHITE,
+    turretHeadMask: Texture.WHITE,
+    masks: {
+      scout: Texture.WHITE, fighter: Texture.WHITE, heavy: Texture.WHITE,
+      bomber: Texture.WHITE, turret: Texture.WHITE,
+    },
+    bossLight: Texture.WHITE,
+  };
+  const shipsLayer = new Container();
+  const shipLightLayer = new Container();
+  const groundLayer = new Container();
+  const effectLayer = new Container();
+  const player = { x: 360, y: 1000 };
+  const simulation = new EnemySimulation(level.fleet, {
+    fireWeapon: () => {},
+    launchBomberBomb: () => {},
+    launchSpectralWave: () => {},
+    damagePlayer: () => {},
+    removeEnemy: () => {},
+    shouldStop: () => false,
+  });
+  const spawner = new EnemySpawner({
+    level,
+    progress,
+    sprites: { fleet },
+    shipsLayer,
+    shipLightLayer,
+    groundLayer,
+    effectLayer,
+    getPlayer: () => player,
+    orientTurret: (enemy, _dt, target) => simulation.updateTurret(enemy, _dt, target),
+  });
+
+  try {
+    const scout = spawner.spawn('scout', 220, -60, 0);
+    assert.ok(scout);
+    assert.equal(scout.kind, 'scout');
+    assert.equal(scout.health, Math.ceil(enemyBaseHealth('scout', level.id)
+      * enemyScalingFor(progress, 0, level.duration, 'scout', level.id).healthMultiplier));
+    assert.equal(scout.weapon, enemyLoadoutFor('scout', level.fleet).primary);
+    assert.equal(scout.sprite.visible, true);
+
+    scout.active = false;
+    const turret = spawner.spawn('turret', 150, -60, 0);
+    assert.ok(turret);
+    assert.equal(turret, scout);
+    assert.equal(turret.spawnId, 2);
+    assert.equal(turret.kind, 'turret');
+    assert.equal(turret.head.visible, true);
+    assert.equal(turret.shadow.visible, true);
+    assert.equal(turret.baseLight.visible, true);
+    assert.equal(turret.sprite.parent, groundLayer);
+
+    turret.active = false;
+    const activeEnemies = Array.from({ length: MAX_ENEMY_POOL_SIZE }, () => spawner.spawn('scout', 220, -60, 0));
+    assert.ok(activeEnemies.every(Boolean));
+    const warnings: unknown[][] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => { warnings.push(args); };
+    try {
+      assert.equal(spawner.spawn('scout', 220, -60, 0), undefined);
+      assert.equal(warnings.length, 1);
+      assert.deepEqual(warnings[0]?.[1], { pool: 'enemies', capacity: MAX_ENEMY_POOL_SIZE, count: 1 });
+    } finally {
+      console.warn = originalWarn;
+    }
+    const boss = spawner.spawn('boss', 360, -100, 0);
+    assert.ok(boss);
+    assert.ok(!activeEnemies.includes(boss));
+    assert.ok(activeEnemies.every(enemy => enemy?.active));
+    assert.equal(boss.kind, 'boss');
+    assert.equal(boss.paint.visible, false);
+    assert.equal(boss.shield, boss.maxShield);
+    assert.ok(boss.maxShield > 0);
+    assert.equal(boss.sprite.parent, shipsLayer);
+    const released = activeEnemies[0]!;
+    released.active = false;
+    assert.equal(spawner.spawn('fighter', 220, -60, 0), released);
+    assert.equal(boss.active, true);
+  } finally {
+    shipsLayer.destroy({ children: true });
+    shipLightLayer.destroy({ children: true });
+    groundLayer.destroy({ children: true });
+    effectLayer.destroy({ children: true });
+  }
+});
+
+test('enemy combat drains shields first, flashes the hit layer, and reports lethal damage', () => {
+  const state = simulationEnemy('scout', 200, 200);
+  state.health = 10;
+  state.maxHealth = 10;
+  state.shield = 5;
+  state.maxShield = 5;
+  const flashes: number[] = [];
+  const target: EnemyDamageTarget = {
+    ...state,
+    sprite: { ...state.sprite, texture: Texture.WHITE },
+    hitGlow: { ...state.hitGlow, flash: (_texture, color) => flashes.push(color) },
+  };
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('scout is not a turret'),
+    explode: () => assert.fail('damage alone must not remove enemies'),
+    reward: () => assert.fail('damage alone must not award credits'),
+    bossDestroyed: () => assert.fail('scout is not a boss'),
+  });
+
+  assert.equal(combat.hit(target, 7), false);
+  assert.equal(target.shield, 0);
+  assert.equal(target.health, 8);
+  assert.equal(combat.hit(target, 8), true);
+  assert.equal(target.health, 0);
+  assert.deepEqual(flashes, [0x70edff, 0xffb05c]);
+});
+
+test('projectile system preserves swept targeting, gate precedence, and special-wave cleanup', () => {
+  const bulletLayer = new Container();
+  const glowLayer = new Container();
+  const hits: EnemyDamageTarget[] = [];
+  const playerDamage: number[] = [];
+  const gateTimes: number[] = [];
+  let gateBlocks = false;
+  const projectiles = new ProjectileSystem(projectileVisuals(), bulletLayer, glowLayer, {
+    damagePlayer: damage => playerDamage.push(damage),
+    hitEnemy: (enemy, _damage) => { hits.push(enemy); return false; },
+    killEnemy: () => assert.fail('nonlethal test targets must not be removed'),
+    hitGate: (_x1, _y1, _x2, _y2, _damage, maximumTime) => {
+      gateTimes.push(maximumTime);
+      return gateBlocks;
+    },
+    shouldStop: () => false,
+  });
+  const near = damageTarget('scout', 180, 100);
+  near.previousX = 180;
+  near.previousY = 100;
+  near.radius = 20;
+  const far = damageTarget('fighter', 260, 100);
+  far.previousX = 260;
+  far.previousY = 100;
+  far.radius = 20;
+
+  try {
+    projectiles.fire(100, 100, 20, 0, 'playerPlasma', 6);
+    const bullet = projectiles.pool.items[0]!;
+    projectiles.update(10, [near, far], { x: 700, y: 1100 });
+    assert.deepEqual(hits, [near]);
+    assert.equal(bullet.sprite.x, 300);
+    assert.equal(bullet.glow.x, 300);
+    assert.equal(bullet.active, false);
+    assert.ok(Math.abs(gateTimes[0]! - 0.3) < 1e-10);
+
+    gateBlocks = true;
+    projectiles.fire(100, 100, 20, 0, 'playerKinetic', 8);
+    projectiles.update(10, [near, far], { x: 700, y: 1100 });
+    assert.deepEqual(hits, [near]);
+    assert.ok(Math.abs(gateTimes[1]! - 0.3) < 1e-10);
+
+    projectiles.fire(50, 100, 0, 20, 'laser', 12);
+    projectiles.update(5, [], { x: 50, y: 200 });
+    assert.deepEqual(playerDamage, [12]);
+
+    projectiles.fire(250, 400, 0, 1, 'laser', 12);
+    const wave: PlayerSpecial = {
+      active: true, kind: 'energyWave', orientation: 'side', age: 0,
+      x: 100, y: 400, previousDistance: 55, distance: 320, hits: [],
+    };
+    const swept = projectiles.pool.items.find(item => item.active);
+    assert.ok(swept);
+    projectiles.sweepHostileProjectiles(wave);
+    assert.equal(swept.active, false);
+    assert.equal(swept.sprite.visible, false);
+    assert.equal(swept.glow.visible, false);
+  } finally {
+    projectiles.clear();
+    bulletLayer.destroy({ children: true });
+    glowLayer.destroy({ children: true });
+  }
+});
+
+test('shared projectile pool reports dropped shots and accepts new shots after recycling', () => {
+  const bulletLayer = new Container();
+  const glowLayer = new Container();
+  const projectiles = new ProjectileSystem(projectileVisuals(), bulletLayer, glowLayer, {
+    damagePlayer: () => assert.fail('no player collision expected'),
+    hitEnemy: () => assert.fail('no enemy collision expected'),
+    killEnemy: () => assert.fail('no enemy collision expected'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  const warnings: unknown[][] = [];
+  const originalWarn = console.warn;
+  console.warn = (...args: unknown[]) => { warnings.push(args); };
+  try {
+    for (let i = 0; i < projectiles.pool.items.length; i++) {
+      projectiles.fire(100, 100, 0, -1, 'playerPlasma', 6);
+    }
+    projectiles.fire(100, 100, 0, 1, 'laser', 12);
+    assert.equal(projectiles.pool.exhausted, 1);
+    assert.equal(projectiles.pool.items.filter(bullet => bullet.active).length, projectiles.pool.items.length);
+    assert.deepEqual(warnings[0]?.[1], { pool: 'projectiles', capacity: projectiles.pool.items.length, count: 1 });
+    projectiles.update(200, [], { x: 700, y: 1100 });
+    projectiles.fire(100, 100, 0, 1, 'laser', 12);
+    assert.equal(projectiles.pool.exhausted, 1);
+    assert.equal(projectiles.pool.items.filter(bullet => bullet.active).length, 1);
+  } finally {
+    console.warn = originalWarn;
+    projectiles.clear();
+    bulletLayer.destroy({ children: true });
+    glowLayer.destroy({ children: true });
+  }
+});
+
+test('enemy combat applies kill rewards by role and skips kill effects on escape', () => {
+  const events: string[] = [];
+  const combat = new EnemyCombat({
+    turretDestroyed: () => events.push('wreck'),
+    explode: enemy => events.push(`explode:${enemy.kind}`),
+    reward: credits => events.push(`reward:${credits}`),
+    bossDestroyed: () => events.push('boss-outro'),
+  });
+  const turret = simulationEnemy('turret', 150, 300);
+  let resets = 0;
+  turret.hitGlow.reset = () => { resets++; };
+
+  combat.remove(turret, true);
+
+  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35']);
+  assert.equal(turret.active, false);
+  assert.equal(turret.sprite.visible, false);
+  assert.equal(turret.paint.visible, false);
+  assert.equal(turret.head.visible, false);
+  assert.equal(resets, 1);
+
+  const boss = simulationEnemy('boss', 360, 250);
+  combat.remove(boss, true);
+  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35', 'reward:150', 'boss-outro']);
+
+  const escaped = simulationEnemy('fighter', 200, 1300);
+  combat.remove(escaped, false);
+  assert.equal(escaped.active, false);
+  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35', 'reward:150', 'boss-outro']);
+});
+
+test('pickup system respects scheduling phases and collects swept health pickups once', () => {
+  const collected: string[] = [];
+  const defense = { health: 80, maxHealth: 100, shield: 60, maxShield: 60 };
+  const pickups = new PickupSystem(
+    { energy: Texture.WHITE, shield: Texture.WHITE },
+    { collected: kind => collected.push(kind) },
+  );
+  try {
+    pickups.update(0, 12, 'outro', defense, 30, 100, 150, 100);
+    assert.equal(pickups.children[0]?.visible, false);
+    pickups.update(0, 11.99, 'waves', defense, 30, 100, 150, 100);
+    assert.equal(pickups.children[0]?.visible, false);
+    pickups.update(0, 12, 'waves', defense, 30, 100, 150, 100);
+    const sprite = pickups.children[0];
+    assert.ok(sprite instanceof Sprite);
+    assert.equal(sprite.visible, true);
+    assert.equal(sprite.x, 90);
+    assert.equal(sprite.y, -48);
+    sprite.position.set(90, 100);
+    pickups.update(1, 12, 'waves', defense, 30, 100, 150, 100);
+    assert.equal(defense.health, 100);
+    assert.deepEqual(collected, ['energy']);
+    assert.ok(Math.abs(sprite.y - 102.4) < 1e-10);
+    assert.equal(sprite.visible, false);
+    pickups.update(1, 12, 'waves', defense, 30, 100, 150, 100);
+    assert.deepEqual(collected, ['energy']);
+  } finally {
+    pickups.destroy({ children: true });
+  }
+});
+
+test('pickup system skips full defenses and clears active pickups', () => {
+  const collected: string[] = [];
+  const defense = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
+  const pickups = new PickupSystem(
+    { energy: Texture.WHITE, shield: Texture.WHITE },
+    { collected: kind => collected.push(kind) },
+  );
+  try {
+    pickups.update(0, 12, 'boss', defense, 436, 200, 436, 200);
+    assert.equal(pickups.children.some(child => child.visible), false);
+
+    defense.health = 80;
+    pickups.update(0, 30, 'boss', defense, 436, 200, 436, 200);
+    const sprite = pickups.children.find(child => child.visible);
+    assert.ok(sprite instanceof Sprite);
+    assert.equal(sprite.x, 436);
+    assert.equal(sprite.visible, true);
+    pickups.clear();
+    assert.equal(sprite.visible, false);
+    assert.deepEqual(collected, []);
+  } finally {
+    pickups.destroy({ children: true });
+  }
+});
 
 test('touch input keeps movement when a different finger lifts and reset clears queued actions', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
@@ -52,24 +955,44 @@ test('touch input keeps movement when a different finger lifts and reset clears 
   }
 });
 
-test('pickups restore health or shield up to their caps, while XP returns its award separately', () => {
+test('destroyed input does not accept events after a run is interrupted', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const target = new EventTarget();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: target });
+  const canvas = Object.assign(new EventTarget(), {
+    focus: () => {},
+    setPointerCapture: () => {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 720, height: 1280 }),
+  }) as HTMLCanvasElement;
+  const input = new Input(canvas);
+  try {
+    input.destroy();
+    canvas.dispatchEvent(Object.assign(new Event('pointerdown'), {
+      pointerId: 1, clientX: 120, clientY: 400,
+    }));
+    assert.equal(input.pointer, null);
+    assert.equal(input.keys.size, 0);
+  } finally {
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
+test('pickups restore health and shield only when below their caps', () => {
   const defense = { health: 80, maxHealth: 100, shield: 20, maxShield: 60 };
   assert.equal(isPickupUseful('energy', defense), true);
   assert.equal(isPickupUseful('shield', defense), true);
-  assert.equal(isPickupUseful('xp', defense), true);
-  assert.equal(applyPickup('energy', defense), 0);
+  assert.equal(applyPickup('energy', defense), true);
   assert.equal(defense.health, 100);
   assert.equal(defense.shield, 20);
   assert.equal(isPickupUseful('energy', defense), false);
-  assert.equal(applyPickup('energy', defense), null);
-  assert.equal(applyPickup('shield', defense), 0);
+  assert.equal(applyPickup('energy', defense), false);
+  assert.equal(applyPickup('shield', defense), true);
   assert.equal(defense.shield, 45);
-  assert.equal(applyPickup('xp', defense), 500);
   assert.equal(defense.health, 100);
   assert.equal(defense.shield, 45);
   assert.equal(text('en-US', 'pickupShield'), 'SHIELD RECOVERED');
   assert.equal(text('hu-HU', 'pickupHealth'), 'ÉLETERŐ VISSZATÖLTVE');
-  assert.equal(format('de-DE', 'pickupXp', { amount: 500 }), '+500 XP');
 });
 
 test('demo input does not control the ship', () => {
@@ -115,8 +1038,80 @@ test('level validation rejects malformed or unordered wave schedules', () => {
   assert.equal(isValidLevel({ ...level, gates: [{ at: 1, left: 32, right: 688, mode: 'constant' }] }), false);
 });
 
+test('campaign validation rejects overlapping waves that can exhaust the enemy pool', () => {
+  const level = structuredClone(levels[0]!);
+  level.waves = [
+    { at: 0, count: 40, kind: 'scout' },
+    { at: 1, count: 1, kind: 'fighter' },
+  ];
+  assert.ok(getLevelCatalogIssues([level]).some(issue =>
+    issue.path === 'levels[0].waves[1]' && issue.code === 'wave-capacity'));
+
+  level.waves[1]!.at = 8;
+  assert.ok(!getLevelCatalogIssues([level]).some(issue => issue.code === 'wave-capacity'));
+  level.waves = [
+    { at: 0, count: 20, kind: 'turret' },
+    { at: 8, count: 20, kind: 'scout' },
+    { at: 8, count: 1, kind: 'scout' },
+  ];
+  assert.ok(getLevelCatalogIssues([level]).some(issue =>
+    issue.path === 'levels[0].waves[2]' && issue.code === 'wave-capacity'));
+});
+
+test('wave capacity accounts for staggered rows and scheduling at the escape boundary', () => {
+  const level = structuredClone(levels[0]!);
+  const escapeSeconds = (HEIGHT + 80 - CORE_CONFIG.enemies.spawn.y + CORE_CONFIG.enemies.spawn.rowOffset)
+    / CORE_CONFIG.enemies.profiles.scout.speed / CORE_CONFIG.timing.framesPerSecond;
+  const margin = 2 * CORE_CONFIG.timing.maximumDeltaTime / CORE_CONFIG.timing.framesPerSecond;
+  level.waves = [
+    { at: 0, count: 40, kind: 'scout' },
+    { at: escapeSeconds + margin, count: 21, kind: 'fighter' },
+  ];
+  assert.ok(getLevelCatalogIssues([level]).some(issue => issue.code === 'wave-capacity'));
+  level.waves[1]!.at += 0.001;
+  assert.ok(!getLevelCatalogIssues([level]).some(issue => issue.code === 'wave-capacity'));
+});
+
+test('accepted wave spacing fits the pool during capped-frame enemy simulation', () => {
+  const level = structuredClone(levels[0]!);
+  const escapeSeconds = (HEIGHT + 80 - CORE_CONFIG.enemies.spawn.y + CORE_CONFIG.enemies.spawn.rowOffset)
+    / CORE_CONFIG.enemies.profiles.scout.speed / CORE_CONFIG.timing.framesPerSecond;
+  level.waves = [
+    { at: 0, count: 40, kind: 'scout' },
+    { at: escapeSeconds + 2 * CORE_CONFIG.timing.maximumDeltaTime / CORE_CONFIG.timing.framesPerSecond + 0.001,
+      count: 21, kind: 'fighter' },
+  ];
+  assert.ok(!getLevelCatalogIssues([level]).some(issue => issue.code === 'wave-capacity'));
+  const enemies: EnemyActor[] = [];
+  const scheduler = new WaveScheduler();
+  const simulation = new EnemySimulation(level.fleet, {
+    fireWeapon: () => {},
+    launchBomberBomb: () => {},
+    launchSpectralWave: () => {},
+    damagePlayer: () => assert.fail('distant player must not be hit'),
+    removeEnemy: enemy => { enemy.active = false; },
+    shouldStop: () => false,
+  });
+  let peak = 0;
+  const dt = CORE_CONFIG.timing.maximumDeltaTime;
+  const player = { x: -10000, y: -10000 };
+  for (let elapsed = dt / CORE_CONFIG.timing.framesPerSecond; elapsed < 9;
+    elapsed += dt / CORE_CONFIG.timing.framesPerSecond) {
+    scheduler.advance(level.waves, elapsed, wave => {
+      for (let i = 0; i < wave.count; i++) {
+        enemies.push(simulationEnemy(wave.kind, 100,
+          CORE_CONFIG.enemies.spawn.y - (i % 2) * CORE_CONFIG.enemies.spawn.rowOffset));
+      }
+      peak = Math.max(peak, enemies.filter(enemy => enemy.active).length);
+    });
+    simulation.update(enemies, dt, elapsed, player, player.x, player.y);
+  }
+  assert.equal(peak, MAX_ENEMY_POOL_SIZE);
+  assert.equal(enemies.length, 61);
+});
+
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [169, 233, 307, 367]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 233, 307, 367]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);
@@ -125,14 +1120,14 @@ test('combat budget uses current campaign baselines and rejects levels outside t
   atMinimum.bossHealth = 100;
   atMinimum.gates = [];
   atMinimum.waves = Array.from({ length: 4 }, (_, index) => ({
-    at: index, count: index === 3 ? 23 : 40, kind: 'scout' as const,
+    at: index * 8, count: index === 3 ? 23 : 40, kind: 'scout' as const,
   }));
   assert.equal(calculateLevelCombatPoints(atMinimum), 144);
   assert.equal(isValidLevel(atMinimum), true);
 
   const atMaximum = structuredClone(atMinimum);
   atMaximum.waves = Array.from({ length: 5 }, (_, index) => ({
-    at: index, count: index === 4 ? 33 : 40, kind: 'scout' as const,
+    at: index * 8, count: index === 4 ? 33 : 40, kind: 'scout' as const,
   }));
   assert.equal(calculateLevelCombatPoints(atMaximum), 194);
   assert.equal(isValidLevel(atMaximum), true);
@@ -361,6 +1356,46 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   for (const texture of textures) texture.destroy(false);
 });
 
+test('one special can hit the reserved boss and a gate pole independently', () => {
+  const gateTexture = { body: Texture.WHITE, mask: Texture.WHITE };
+  const gates = new EnergyGates({
+    gate: { left: gateTexture, right: gateTexture, beam: Texture.WHITE },
+  }, [{ at: 0, left: 100, right: 400, mode: 'constant' }], 1, 0xffffff, () => {});
+  try {
+    gates.update(1, 0);
+    const body = gates.children[0];
+    assert.ok(body instanceof Container);
+    const boss = damageTarget('boss', 100, body.y);
+    boss.spawnId = 1;
+    let bossHits = 0;
+    const hitSystem = new SpecialHitSystem(secondaryWeaponFor('bomb'), {
+      hitEnemy: () => { bossHits++; return false; },
+      killEnemy: () => assert.fail('boss must not be killed'),
+      hitGate: (effect, damage) => gates.hitSpecial(effect, damage),
+      clearHostileProjectiles: () => {},
+      shot: () => {},
+      shouldStop: () => false,
+    });
+    const enemies: (EnemyDamageTarget | undefined)[] = new Array(MAX_ENEMY_POOL_SIZE + 1);
+    enemies[MAX_ENEMY_POOL_SIZE] = boss;
+    const effect: PlayerSpecial = {
+      active: true, kind: 'bomb', orientation: 'side', age: 1, x: 100, y: body.y,
+      previousDistance: 55, distance: 55, hits: new Array(MAX_ENEMY_POOL_SIZE + 3).fill(0),
+    };
+    hitSystem.resolve(effect, enemies);
+    const leftPole = body.children[2];
+    assert.ok(leftPole instanceof Sprite);
+    assert.equal(bossHits, 1);
+    assert.ok(leftPole.alpha < 1);
+    const alpha = leftPole.alpha;
+    hitSystem.resolve(effect, enemies);
+    assert.equal(bossHits, 1);
+    assert.equal(leftPole.alpha, alpha);
+  } finally {
+    gates.destroy({ children: true });
+  }
+});
+
 test('either gate pole disables the gate once, while the other pole remains separately destructible', () => {
   for (const side of ['left', 'right'] as const) {
     const gate = { leftHealth: 150, rightHealth: 150, disabled: false };
@@ -384,10 +1419,24 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   const upgraded = purchase(progress, 'weapon');
   const completed = completedProgress(upgraded, 1, 2);
   assert.equal(completed.unlockedLevel, 2);
+  assert.deepEqual(completed.completedLevels, [1]);
   assert.equal(completed.weaponTiers.plasma, 1);
   assert.equal(completed.credits, 250);
   assert.deepEqual(completedProgress(completed, 1, 2), completed);
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
+});
+
+test('completed level replays award reduced whole credits without changing first attempts', () => {
+  const first = progress.completedLevels.includes(1);
+  assert.equal(creditsForRun(15, first), 15);
+  const won = completedProgress(progress, 1, 2);
+  assert.equal(creditsForRun(15, won.completedLevels.includes(1)), 7);
+  assert.equal(creditsForRun(35, won.completedLevels.includes(1)), 17);
+  assert.equal(creditsForRun(150, won.completedLevels.includes(1)), 75);
+  assert.equal(creditsForRun(15, won.completedLevels.includes(2)), 15);
+  const last = completedProgress(won, 2, 2);
+  assert.deepEqual(last.completedLevels, [1, 2]);
+  assert.equal(creditsForRun(150, last.completedLevels.includes(2)), 75);
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
@@ -396,7 +1445,7 @@ test('level 4 unlock grants combat calibration without changing credits or upgra
   assert.equal(unlocked.unlockedLevel, 4);
   assert.equal(unlocked.credits, thirdLevelProgress.credits);
   assert.deepEqual(completedProgress(unlocked, 3, 4), unlocked);
-  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3), thirdLevelProgress);
+  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3).completedLevels, [3]);
   assert.equal(frontlineCalibrationUnlocked(thirdLevelProgress), false);
   assert.equal(playerDamageMultiplier(thirdLevelProgress), 1);
   assert.equal(frontlineCalibrationUnlocked(unlocked), true);
@@ -617,6 +1666,18 @@ test('small enemies become stronger near the boss but their stage scaling is bou
   assert.deepEqual(enemyScalingFor(progress, 0, 90, 'boss'), enemyScalingFor(progress, 90, 90, 'boss'));
 });
 
+test('enemy health scaling includes the equipped secondary weapon firepower', () => {
+  const withoutSecondary = enemyScalingFor(progress, 0, 90, 'boss').healthMultiplier;
+  const withMaxWave = {
+    ...progress,
+    secondaryWeapon: 'energyWave' as const,
+    ownedWeapons: [...progress.ownedWeapons, 'energyWave' as const],
+    weaponTiers: { ...progress.weaponTiers, energyWave: 5 },
+  };
+  const withSecondary = enemyScalingFor(withMaxWave, 0, 90, 'boss').healthMultiplier;
+  assert.ok(withSecondary > withoutSecondary);
+});
+
 test('later-stage small ships have more armor and 15 percent more base damage per level', () => {
   for (const kind of ['scout', 'fighter'] as const) {
     const early = enemyScalingFor(progress, 0, 90, kind, 1);
@@ -655,14 +1716,25 @@ test('loadout scaling lengthens max-tier boss combat without canceling upgrade b
 });
 
 test('pool reuses released objects instead of allocating replacements', () => {
-  const pool = new Pool(2, () => ({ active: false, health: 0 }));
+  const pool = new Pool(2, () => ({ active: false, health: 0 }), 'test');
   const first = pool.acquire();
   const second = pool.acquire();
   assert.ok(first);
   assert.ok(second);
   assert.notEqual(first, second);
-  first.active = false;
-  assert.equal(pool.acquire(), first);
+  const originalWarn = console.warn;
+  const warnings: unknown[][] = [];
+  console.warn = (...args: unknown[]) => { warnings.push(args); };
+  try {
+    assert.equal(pool.acquire(), undefined);
+    assert.equal(pool.exhausted, 1);
+    assert.equal(warnings.length, 1);
+    assert.deepEqual(warnings[0]?.[1], { pool: 'test', capacity: 2, count: 1 });
+    first.active = false;
+    assert.equal(pool.acquire(), first);
+  } finally {
+    console.warn = originalWarn;
+  }
 });
 
 test('turret heads take the shortest turn across the angle boundary without overshooting', () => {
@@ -760,8 +1832,8 @@ test('German localization covers the HUD, formatted text and errors with matchin
   assert.equal(levelName('de-DE', reactor.name), 'Magmakern');
   assert.equal(text('de-DE', 'hull'), 'PANZERUNG');
   assert.equal(format('de-DE', 'skinLabel', { color: text('de-DE', 'violet') }), 'Lackierung: Violett');
-  assert.equal(format('de-DE', 'result', { score: '1.234', experience: '500', totalExperience: '1.500' }),
-    'Punktzahl: 1.234. +500 XP in diesem Einsatz, insgesamt 1.500 XP. Verdiente Credits bleiben erhalten.');
+  assert.equal(format('de-DE', 'result', { score: '1.234' }),
+    'Punktzahl: 1.234. Verdiente Credits bleiben erhalten.');
   const dictionaries = { hu, en, de };
   const source = new Map(Object.entries(hu));
   for (const [language, dictionary] of Object.entries(dictionaries)) {
@@ -798,17 +1870,15 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
     useGameStore.getState().reward(500);
-    useGameStore.getState().gainExperience(500);
-    assert.equal(useGameStore.getState().progress.experience, 500);
-    useGameStore.getState().finish({ won: false, level: 1, score: 1000, experienceEarned: 500 });
+    useGameStore.getState().finish({ won: false, level: 1, score: 1000 });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000, experienceEarned: 500 });
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000 });
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
     assert.deepEqual(JSON.parse(saved), {
-      credits: 250, experience: 500, unlockedLevel: 2, armor: 0, generator: 0,
+      credits: 250, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
       weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 1 },
@@ -819,12 +1889,19 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldStore = oldModule.useGameStore;
     assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
     assert.equal(oldStore.getState().saveBlocked, false);
-    oldStore.getState().finish({ won: true, level: 2, score: 2000, experienceEarned: 0 });
-    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3 };
+    data.set('zyrion.progress.v1', JSON.stringify({ ...JSON.parse(saved), experience: 11500 }));
+    const oldExperienceModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?legacy-experience-save', import.meta.url).href);
+    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, JSON.parse(saved));
+    assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
+    oldExperienceModule.useGameStore.getState().reward(0);
+    assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), JSON.parse(saved));
+    oldStore.getState().finish({ won: true, level: 2, score: 2000 });
+    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2] };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000, experienceEarned: 0 });
-    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length) };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000, experienceEarned: 0 });
+    oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
+    oldStore.getState().finish({ won: true, level: 1, score: 1000 });
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
@@ -835,13 +1912,21 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
       new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
     assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);
     assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
+    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, completedLevels: undefined }));
+    const oldCompletionModule: typeof import('../store.ts') = await import(
+      new URL('../store.ts?legacy-completion', import.meta.url).href);
+    assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.completedLevels, [1, 2, 3]);
+    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000 });
+    const completedLast: typeof import('../store.ts') = await import(
+      new URL('../store.ts?last-level-completed', import.meta.url).href);
+    assert.deepEqual(completedLast.useGameStore.getState().progress.completedLevels, [1, 2, 3, 4]);
     data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...thirdLevelProgress, experience: undefined, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
+      ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,
     }));
     const legacyModule: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-loadout', import.meta.url).href);
-    const legacyProgress = { ...thirdLevelProgress, experience: 0 };
+    const legacyProgress = { ...thirdLevelProgress };
     assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
     legacyModule.useGameStore.getState().reward(750);
@@ -888,6 +1973,8 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     console.error = (...args: unknown[]) => { errors.push(args); };
     try {
       const invalid = [
+        { credits: -1 }, { unlockedLevel: 0 }, { skins: [] },
+        { completedLevels: null }, { completedLevels: [0] }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
         { ownedWeapons: ['kinetic', 'energyWave'] },

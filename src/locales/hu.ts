@@ -71,7 +71,7 @@ const hu = {
   rulesEnemies: 'A hajók különböző mintákkal támadnak; a bombázók követő bombákat indítanak. A földi lövegek megsemmisíthetők, de tovább is göröghetnek. Az energiakapu aktív sugara sebzi a hajót: kerüld ki, vagy lődd szét valamelyik oszlopát. A főellenfél pajzsa a páncélja előtt fogy; sérülten új támadásokat és energiahullámokat indít. A hullámok résein át lehet kitérni.',
   rulesRewardsTitle: 'KREDIT, XP ÉS MEGSZAKÍTÁS',
   rulesNoFarming: 'Nincs korlátlan kreditfarmolás. XP-t viszont ismétléssel is gyűjthetsz.',
-  rulesRewards: 'Az első győzelem előtt minden ütemezett ellenség és kapu először teljes, másodszor 50%-os, lefelé kerekített kreditet ad; utána nem ad többet. Teljesített pálya ismétlése nem ad kreditet. Az eredeti jutalommal egyező XP ismétléskor is jár, de nem költhető el. Győzelem és vereség menti a futam jutalmait; megszakításkor elvesznek. A demó nem ad jutalmat.',
+  rulesRewards: 'Az első győzelem előtt minden ütemezett ellenség és kapu először teljes, másodszor 75%-os, lefelé kerekített kreditet ad; utána nem ad többet. Teljesített pálya ismétlése nem ad kreditet. Az eredeti jutalommal egyező XP ismétléskor is jár, de nem költhető el. Győzelem és vereség menti a futam jutalmait; megszakításkor elvesznek. A demó nem ad jutalmat.',
   rulesHangarTitle: 'HANGÁR ÉS FEJLŐDÉS',
   rulesHangar: 'A hangárban vásárolhatsz és válthatsz birtokolt fegyvert, fejlesztheted a kiválasztott fegyvert, a páncélt és a pajzsgenerátort, valamint festést választhatsz. A fegyverek külön MK.1–MK.6 szinttel rendelkeznek. Az előrehaladás ebben a böngészőben, helyben tárolódik.',
   sourceNotes: 'Az alkotók és források eredeti jegyzéke:', languageLabel: 'Nyelv',

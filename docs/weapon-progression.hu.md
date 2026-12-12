@@ -121,7 +121,7 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
-- Az első győzelem előtt minden ellenség és kapu egyszer teljes, másodszor 50%-os,
+- Az első győzelem előtt minden ellenség és kapu egyszer teljes, másodszor 75%-os,
   lefelé kerekített kreditjutalmat ad; többször nem jár kredit. Teljesített pálya
   ismétlése nem ad kreditet. A pontszám változatlan, XP minden megsemmisítésért az
   eredeti kreditérték szerint jár, ismétléskor is, és nem költhető el. Győzelem

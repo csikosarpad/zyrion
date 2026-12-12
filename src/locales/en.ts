@@ -73,7 +73,7 @@ const en: Translations = {
   rulesEnemies: 'Ships attack in distinct patterns; bombers launch homing bombs. Ground turrets can be destroyed or allowed to scroll past. An active energy gate beam damages your ship: avoid it or destroy either pole. The boss shield is depleted before armor; once damaged, the boss adds attacks and energy waves. Dodge through the gaps in the waves.',
   rulesRewardsTitle: 'CREDITS, XP AND ABORTING',
   rulesNoFarming: 'There is no unlimited credit farming. You can still earn XP by replaying levels.',
-  rulesRewards: 'Before the first victory, each scheduled enemy or gate awards full credits once, then 50% once, rounded down, and nothing thereafter. Completed-level replays award no credits. XP equal to the original reward is earned on replays too, but cannot be spent. Victory and defeat save the run’s rewards; aborting discards them. The demo awards nothing.',
+  rulesRewards: 'Before the first victory, each scheduled enemy or gate awards full credits once, then 75% once, rounded down, and nothing thereafter. Completed-level replays award no credits. XP equal to the original reward is earned on replays too, but cannot be spent. Victory and defeat save the run’s rewards; aborting discards them. The demo awards nothing.',
   rulesHangarTitle: 'HANGAR AND PROGRESSION',
   rulesHangar: 'In the hangar, buy and swap owned weapons, upgrade the selected weapons, armor and shield generator, and choose paint. Each weapon has its own MK.1–MK.6 tier. Progress is stored locally in this browser.',
   sourceNotes: 'Original creator and source notes:', languageLabel: 'Language',

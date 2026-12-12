@@ -1681,7 +1681,7 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   const second = new RunRewards(level.id, { ...progress, rewardClaims: { 1: first.earnings().claims } });
   second.award(waveRewardId(edited.waves.at(-1)!, 0), 15);
   second.award(gateRewardId(edited.gates.at(-1)), 35);
-  assert.equal(second.earnings().credits, 24);
+  assert.equal(second.earnings().credits, 37);
   assert.throws(() => waveRewardId({ at: 0, count: 1, kind: 'scout' }, 0), /Missing/);
 });
 
@@ -2075,7 +2075,7 @@ test('enemy and gate credits are limited across attempts while XP remains repeat
   second.award('enemy:0:0', 15);
   second.award('gate:0', 35);
   second.award('enemy:0:1', 10);
-  assert.equal(second.earnings().credits, 34);
+  assert.equal(second.earnings().credits, 47);
   assert.equal(second.earnings().xp, 60);
   const third = new RunRewards(1, { ...retried, rewardClaims: { 1: second.earnings().claims } });
   third.award('enemy:0:0', 15);
@@ -2091,6 +2091,13 @@ test('enemy and gate credits are limited across attempts while XP remains repeat
   const afterAbort = new RunRewards(1, progress);
   afterAbort.award('enemy:0:0', 15);
   assert.equal(afterAbort.earnings().credits, 15);
+});
+
+test('second credit reward rounds 75 percent down for existing claims', () => {
+  const saved = { ...progress, rewardClaims: { 1: { 'enemy:wave:0': 1 as const } } };
+  const rewards = new RunRewards(1, saved);
+  rewards.award('enemy:wave:0', 10);
+  assert.deepEqual(rewards.earnings(), { credits: 7, xp: 10, claims: { 'enemy:wave:0': 2 } });
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
@@ -2608,7 +2615,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const lossReload: typeof import('../store.ts') = await import(new URL('../store.ts?loss-rewards', import.meta.url).href);
     const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress);
     resumedRewards.award('enemy:w-a12b:0', 15);
-    assert.equal(resumedRewards.earnings().credits, 7);
+    assert.equal(resumedRewards.earnings().credits, 11);
     useGameStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');

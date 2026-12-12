@@ -25,7 +25,7 @@ earlier levels easier to replay without making later boss fights too short.
 ## Current behavior
 
 Before the first victory, each enemy or gate awards its full credit value once,
-then half once (rounded down), and no further credits. Completed-level replays
+then 75% once (rounded down), and no further credits. Completed-level replays
 award no credits. Score is unchanged; every destruction awards XP equal to the
 original credit value, including replays. XP cannot be spent. Victory and defeat
 save the run's credits and XP; aborting discards them. Older saves start at zero

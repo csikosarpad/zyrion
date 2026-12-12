@@ -29,7 +29,7 @@ export class RunRewards {
     if (this.completed) return;
     const previous = this.claims[id] ?? 0;
     if (previous === 2) return;
-    this.credits += previous === 0 ? value : Math.floor(value / 2);
+    this.credits += previous === 0 ? value : Math.floor(value * 0.75);
     this.claims[id] = previous === 0 ? 1 : 2;
   }
 

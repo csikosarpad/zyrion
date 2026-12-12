@@ -172,7 +172,7 @@ pnpm run test:deploy
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
 - A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
-  előtt az adott ellenség és kapu először teljes, másodszor 50%-os, lefelé
+  előtt az adott ellenség és kapu először teljes, másodszor 75%-os, lefelé
   kerekített jutalmat ad, azután több kreditet nem. A különböző hullámtagokat
   külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
   legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je

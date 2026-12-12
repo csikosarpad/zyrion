@@ -145,6 +145,7 @@ interface CoreConfig {
     poolSize: number;
     firstAt: number;
     interval: number;
+    firstLevelInterval: number;
     speed: number;
     radius: number;
     health: number;
@@ -154,6 +155,7 @@ interface CoreConfig {
     emergencyHealthThreshold: number;
     emergencyShieldThreshold: number;
     emergencyCooldown: number;
+    firstLevelEmergencyCooldown: number;
     emergencyOffset: number;
     threatHorizon: number;
   };
@@ -297,10 +299,10 @@ export const CORE_CONFIG = {
     steering: 0.09, maximumAge: 240, detonationRadius: 75,
   },
   pickups: {
-    poolSize: 8, firstAt: 12, interval: 18, speed: 2.4, radius: 40,
+    poolSize: 8, firstAt: 12, interval: 18, firstLevelInterval: 12, speed: 2.4, radius: 40,
     health: 25, shield: 25, edgeInset: 90, noticeDuration: 108,
     emergencyHealthThreshold: 0.3, emergencyShieldThreshold: 0.25,
-    emergencyCooldown: 30, emergencyOffset: 180, threatHorizon: 60,
+    emergencyCooldown: 30, firstLevelEmergencyCooldown: 20, emergencyOffset: 180, threatHorizon: 60,
   },
   visuals: {
     hitGlowDuration: 8, hitGlowAlpha: 0.72, hudRefresh: 6,

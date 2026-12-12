@@ -599,8 +599,8 @@
       },
       {
         "at": 36,
-        "left": 32,
-        "right": 688,
+        "left": 49,
+        "right": 682,
         "mode": "periodic",
         "id": "legacy-gate-1"
       },
@@ -613,7 +613,7 @@
       },
       {
         "at": 92,
-        "left": 32,
+        "left": 43,
         "right": 688,
         "mode": "periodic",
         "id": "legacy-gate-3"
@@ -647,9 +647,8 @@
       },
       {
         "at": 22,
-        "count": 2,
+        "count": 3,
         "kind": "bomber",
-        "zone": "full",
         "id": "legacy-wave-3"
       },
       {
@@ -668,7 +667,7 @@
       {
         "at": 44,
         "count": 3,
-        "kind": "heavy",
+        "kind": "bomber",
         "id": "legacy-wave-6"
       },
       {

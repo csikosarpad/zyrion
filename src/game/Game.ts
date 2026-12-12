@@ -246,7 +246,7 @@ export class Game {
       });
       this.effectLayer.addChild(this.hostileBombs);
     }
-    const pickupSystem = new PickupSystem(sprites.pickups, {
+    const pickupSystem = new PickupSystem(this.level.id, sprites.pickups, {
       collected: kind => {
         this.hudCooldown = 0;
         this.pickupNotice = kind;

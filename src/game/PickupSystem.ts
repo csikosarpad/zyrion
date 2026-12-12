@@ -24,6 +24,7 @@ export class PickupSystem extends Container {
   private nextEmergencyAt = 0;
 
   constructor(
+    private readonly level: number,
     private readonly textures: Record<PickupKind, Texture>,
     private readonly callbacks: PickupCallbacks,
   ) {
@@ -103,7 +104,7 @@ export class PickupSystem extends Container {
         this.pickupSequence += offset + 1;
         break;
       }
-      this.nextPickupAt += CORE_CONFIG.pickups.interval;
+      this.nextPickupAt += this.level === 1 ? CORE_CONFIG.pickups.firstLevelInterval : CORE_CONFIG.pickups.interval;
       if (!kind) {
         this.pickupSequence++;
         continue;
@@ -137,6 +138,7 @@ export class PickupSystem extends Container {
       Math.max(0, playerY - CORE_CONFIG.pickups.emergencyOffset),
     );
     pickup.sprite.visible = true;
-    this.nextEmergencyAt = elapsed + CORE_CONFIG.pickups.emergencyCooldown;
+    this.nextEmergencyAt = elapsed + (this.level === 1
+      ? CORE_CONFIG.pickups.firstLevelEmergencyCooldown : CORE_CONFIG.pickups.emergencyCooldown);
   }
 }

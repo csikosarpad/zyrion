@@ -77,6 +77,7 @@ felülírhatók a helyi beállítások. A cél `/public_html/zyrion`, az ellenő
 pnpm run deploy:ftp
 pnpm run deploy:ftp:only
 pnpm run deploy:ftp:only --dry-run
+pnpm run deploy:ftp:only --create-target
 pnpm run deploy:ftp --prune-assets
 pnpm run deploy:ftp --update-levels
 pnpm run deploy:api:ftp --dry-run
@@ -85,6 +86,16 @@ pnpm run deploy:api:ftp
 
 Az első parancs buildel is, a második a meglévő buildet tölti fel.
 A `--dry-run` kapcsolódik és listázza a szervert, de nem módosítja.
+Az elérhető célmappát és almappáit a script közvetlenül is ellenőrzi, ha a
+szülő listájában nem szerepelnek könyvtárként. Ha egy mappa nem ellenőrizhető,
+alapértelmezésben leáll. Első telepítéskor a `--create-target` engedélyezi
+a cél `zyrion` és hiányzó almappáinak létrehozását; a cél szülőmappáinak már
+létezniük és elérhetőnek kell lenniük. A szerver hibája jogosultsági hibát is
+jelenthet: a létrehozás sikere után a script újra listáz, és csak akkor tölt fel,
+ha a tartalom ellenőrizhető. Ha `--dry-run --create-target` esetén létrehozás
+lenne szükséges, a próba hibával leáll: módosítás nélkül nem tudja ellenőrizni
+a létrehozás sikerét és a mappa tartalmát.
+A kapcsoló nem használható a kizárólag API- vagy kampányfrissítő parancsokkal.
 Alapértelmezésben nincs törlés; a `--prune-assets` csak a cél `assets` mappájának
 elavult fájljait törli. A szokásos frontend-telepítés az `api`, `lib`,
 `config.php` és `.htaccess` fájlokat nem írja felül.
@@ -129,11 +140,11 @@ pnpm run test:deploy
   A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
 - Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
-- A csomagok a 12. másodperctől 18 másodpercenként jelennek meg, csak ha
+- A csomagok a 12. másodperctől az első pályán 12, később 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
   és a hasznos csomagok a boss-harc alatt is érkezhetnek. Felvételüket rövid,
   lokalizált HUD-jelzés erősíti meg. Külön XP-csomag jelenleg nincs.
-  Ezen felül legfeljebb 30 másodpercenként segélycsomag jelenik meg a hajó
+  Ezen felül az első pályán legfeljebb 20, később 30 másodpercenként segélycsomag jelenik meg a hajó
   fölött, ha a páncél legfeljebb 30%, a pajzs legfeljebb 25%, vagy egy
   ellenséges lövedék jelenlegi pályája egy másodpercen belül keresztezi a hajót.
   Kritikus páncélnál javító-, egyébként pajzscsomag érkezik. A lövedékbecslés
@@ -172,8 +183,9 @@ pnpm run test:deploy
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
 - A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
-  előtt az adott ellenség és kapu először teljes, másodszor 75%-os, lefelé
-  kerekített jutalmat ad, azután több kreditet nem. A különböző hullámtagokat
+  előtt az adott ellenség és kapu először teljes, utána minden alkalommal 50%-os,
+  lefelé kerekített jutalmat ad, így a győzelem előtt kredit farmolható.
+  Ez a korábbi mentésekben már kimerített jutalmakra is érvényes. A különböző hullámtagokat
   külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
   legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je
   mentődik; megszakításkor mindkettő elvész, és erről megerősítés figyelmeztet.

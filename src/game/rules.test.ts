@@ -1231,6 +1231,7 @@ test('pickup system respects scheduling phases and collects swept health pickups
   const collected: string[] = [];
   const defense = { health: 80, maxHealth: 100, shield: 60, maxShield: 60 };
   const pickups = new PickupSystem(
+    2,
     { energy: Texture.WHITE, shield: Texture.WHITE },
     { collected: kind => collected.push(kind) },
   );
@@ -1262,6 +1263,7 @@ test('pickup system skips full defenses and clears active pickups', () => {
   const collected: string[] = [];
   const defense = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
   const pickups = new PickupSystem(
+    2,
     { energy: Texture.WHITE, shield: Texture.WHITE },
     { collected: kind => collected.push(kind) },
   );
@@ -1287,6 +1289,7 @@ test('emergency aid prioritizes critical armor and obeys the 30-second cooldown'
   const defense = { health: 30, maxHealth: 100, shield: 10, maxShield: 60 };
   const collected: string[] = [];
   const pickups = new PickupSystem(
+    2,
     { energy: Texture.WHITE, shield: Texture.EMPTY },
     { collected: kind => collected.push(kind) },
   );
@@ -1322,6 +1325,7 @@ test('predicted-threat aid waits at full shield until it can be collected', () =
   const defense = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
   const collected: string[] = [];
   const pickups = new PickupSystem(
+    2,
     { energy: Texture.WHITE, shield: Texture.EMPTY },
     { collected: kind => collected.push(kind) },
   );
@@ -1345,6 +1349,38 @@ test('predicted-threat aid waits at full shield until it can be collected', () =
     assert.equal(pickups.children.some(child => child.visible), true);
   } finally {
     pickups.destroy({ children: true });
+  }
+});
+
+test('level one supplies and emergency aid arrive sooner without changing other levels', () => {
+  for (const [level, scheduledAt, emergencyAt] of [[1, 24, 20], [2, 30, 30]] as const) {
+    const defense = { health: 80, maxHealth: 100, shield: 60, maxShield: 60 };
+    const pickups = new PickupSystem(level, { energy: Texture.WHITE, shield: Texture.EMPTY }, { collected: () => {} });
+    try {
+      pickups.update(0, 12, 'waves', defense, 360, 700, 360, 700);
+      assert.equal(pickups.children.filter(child => child.visible).length, 1);
+      pickups.clear();
+      pickups.update(0, scheduledAt - 0.01, 'waves', defense, 360, 700, 360, 700);
+      assert.equal(pickups.children.some(child => child.visible), false);
+      pickups.update(0, scheduledAt, 'waves', defense, 360, 700, 360, 700);
+      assert.equal(pickups.children.filter(child => child.visible).length, 1);
+    } finally {
+      pickups.destroy({ children: true });
+    }
+
+    const emergency = new PickupSystem(level, { energy: Texture.WHITE, shield: Texture.EMPTY }, { collected: () => {} });
+    try {
+      defense.health = 30;
+      emergency.update(0, 0, 'waves', defense, 360, 700, 360, 700);
+      assert.equal(emergency.children.filter(child => child.visible).length, 1);
+      emergency.clear();
+      assert.equal(emergency.canSpawnEmergency(emergencyAt - 0.01, 'boss'), false);
+      assert.equal(emergency.canSpawnEmergency(emergencyAt, 'boss'), true);
+      emergency.update(0, emergencyAt, 'boss', defense, 360, 700, 360, 700);
+      assert.ok(emergency.children.some(child => child.visible && child.y === 520));
+    } finally {
+      emergency.destroy({ children: true });
+    }
   }
 });
 
@@ -1681,7 +1717,7 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   const second = new RunRewards(level.id, { ...progress, rewardClaims: { 1: first.earnings().claims } });
   second.award(waveRewardId(edited.waves.at(-1)!, 0), 15);
   second.award(gateRewardId(edited.gates.at(-1)), 35);
-  assert.equal(second.earnings().credits, 37);
+  assert.equal(second.earnings().credits, 24);
   assert.throws(() => waveRewardId({ at: 0, count: 1, kind: 'scout' }, 0), /Missing/);
 });
 
@@ -2064,7 +2100,7 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
 });
 
-test('enemy and gate credits are limited across attempts while XP remains repeatable', () => {
+test('enemy and gate credits repeat at half value until victory while XP remains repeatable', () => {
   const first = new RunRewards(1, progress);
   first.award('enemy:0:0', 15);
   first.award('gate:0', 35);
@@ -2075,17 +2111,21 @@ test('enemy and gate credits are limited across attempts while XP remains repeat
   second.award('enemy:0:0', 15);
   second.award('gate:0', 35);
   second.award('enemy:0:1', 10);
-  assert.equal(second.earnings().credits, 47);
+  assert.equal(second.earnings().credits, 34);
   assert.equal(second.earnings().xp, 60);
   const third = new RunRewards(1, { ...retried, rewardClaims: { 1: second.earnings().claims } });
   third.award('enemy:0:0', 15);
   third.award('gate:0', 35);
-  assert.equal(third.earnings().credits, 0);
+  assert.equal(third.earnings().credits, 24);
   assert.equal(third.earnings().xp, 50);
-  const replay = new RunRewards(1, completedProgress(progress, 1, 2));
+  const replay = new RunRewards(1, {
+    ...completedProgress(progress, 1, 2), rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } },
+  });
   replay.award('boss', 150);
+  replay.award('enemy:0:0', 15);
+  replay.award('gate:0', 35);
   assert.equal(replay.earnings().credits, 0);
-  assert.equal(replay.earnings().xp, 150);
+  assert.equal(replay.earnings().xp, 200);
   const aborted = new RunRewards(1, progress);
   aborted.award('enemy:0:0', 15);
   const afterAbort = new RunRewards(1, progress);
@@ -2093,11 +2133,16 @@ test('enemy and gate credits are limited across attempts while XP remains repeat
   assert.equal(afterAbort.earnings().credits, 15);
 });
 
-test('second credit reward rounds 75 percent down for existing claims', () => {
-  const saved = { ...progress, rewardClaims: { 1: { 'enemy:wave:0': 1 as const } } };
+test('existing claims at either old tier repeatedly earn half credits rounded down', () => {
+  const saved = { ...progress, rewardClaims: { 1: { 'enemy:wave:0': 1 as const, 'gate:old': 2 as const } } };
   const rewards = new RunRewards(1, saved);
-  rewards.award('enemy:wave:0', 10);
-  assert.deepEqual(rewards.earnings(), { credits: 7, xp: 10, claims: { 'enemy:wave:0': 2 } });
+  rewards.award('enemy:wave:0', 15);
+  rewards.award('gate:old', 35);
+  assert.deepEqual(rewards.earnings(), { credits: 24, xp: 50, claims: { 'enemy:wave:0': 1, 'gate:old': 2 } });
+  const again = new RunRewards(1, { ...saved, rewardClaims: { 1: rewards.earnings().claims } });
+  again.award('enemy:wave:0', 15);
+  again.award('gate:old', 35);
+  assert.equal(again.earnings().credits, 24);
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
@@ -2615,7 +2660,14 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const lossReload: typeof import('../store.ts') = await import(new URL('../store.ts?loss-rewards', import.meta.url).href);
     const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress);
     resumedRewards.award('enemy:w-a12b:0', 15);
-    assert.equal(resumedRewards.earnings().credits, 11);
+    resumedRewards.award('gate:g-a12b', 35);
+    assert.equal(resumedRewards.earnings().credits, 24);
+    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000 }, resumedRewards.earnings());
+    const repeatedReload: typeof import('../store.ts') = await import(new URL('../store.ts?repeated-rewards', import.meta.url).href);
+    const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress);
+    repeatedRewards.award('enemy:w-a12b:0', 15);
+    repeatedRewards.award('gate:g-a12b', 35);
+    assert.equal(repeatedRewards.earnings().credits, 24);
     useGameStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');

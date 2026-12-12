@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
+import { RunRewards } from '@/game/RunRewards';
 import { AudioManager, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
@@ -9,8 +10,7 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { creditsForRun, frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice, weaponAvailable } from '@/game/rules';
-import { CORE_CONFIG } from '@/game/config/config';
+import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 
@@ -38,10 +38,10 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!host.current) return;
+    const rewards = new RunRewards(level.id, loadout);
     const game = new Game(host.current, level, loadout, {
-      reward: demo ? () => {} : credits => useGameStore.getState().reward(
-        creditsForRun(credits, loadout.completedLevels.includes(level.id))),
-      finish: demo ? onDemoFinish : useGameStore.getState().finish,
+      reward: demo ? () => {} : (credits, id) => rewards.award(id, credits),
+      finish: demo ? onDemoFinish : result => useGameStore.getState().finish(result, rewards.earnings()),
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     }, language, demo);
     engine.current = game;
@@ -103,6 +103,8 @@ export function App() {
   const audio = useRef<AudioManager | null>(null);
   const creditsDialog = useRef<HTMLDialogElement>(null);
   const demoDialog = useRef<HTMLDialogElement>(null);
+  const abortDialog = useRef<HTMLDialogElement>(null);
+  const wasPausedBeforeAbort = useRef(false);
   const game = useRef<Game | null>(null);
   const [demoPrompt, setDemoPrompt] = useState(false);
   const demoPromptPending = useRef(false);
@@ -258,6 +260,18 @@ export function App() {
     setDemoPrompt(false);
   }
 
+  function requestAbort(): void {
+    if (!run || run.demo || result || engineError) { backToHangar(); return; }
+    wasPausedBeforeAbort.current = paused;
+    game.current?.setPaused(true);
+    abortDialog.current?.showModal();
+  }
+
+  function cancelAbort(): void {
+    abortDialog.current?.close();
+    if (!wasPausedBeforeAbort.current && !document.hidden && document.hasFocus()) game.current?.setPaused(false);
+  }
+
   return (
     <main className="app">
       <aside className="sidebar">
@@ -274,6 +288,8 @@ export function App() {
         <div className="wallet">
           <div className="wallet-row"><span>{t('credits')}</span>
             <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
+          <div className="wallet-row"><span>{t('experience')}</span>
+            <strong>{progress.xp.toLocaleString(language)} <small>XP</small></strong></div>
         </div>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
@@ -283,9 +299,7 @@ export function App() {
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
-                {progress.completedLevels.includes(level.id) && <small>{format(language, 'replayCredits', {
-                  percent: CORE_CONFIG.progression.replayCreditPercent,
-                })}</small>}</span>
+                {progress.completedLevels.includes(level.id) && <small>{t('replayCredits')}</small>}</span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
             </button>;
           })}
@@ -384,8 +398,18 @@ export function App() {
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>
-        <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={backToHangar}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
+        <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={requestAbort}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
       </section>
+      <dialog className="demo-dialog" ref={abortDialog} aria-labelledby="abort-heading"
+        onCancel={event => { event.preventDefault(); cancelAbort(); }}
+        onKeyDown={event => event.stopPropagation()}>
+        <h2 id="abort-heading">{t('abortQuestion')}</h2>
+        <p>{t('abortWarning')}</p>
+        <div>
+          <button className="primary" onClick={() => { abortDialog.current?.close(); backToHangar(); }}>{t('abortConfirm')}</button>
+          <button className="demo-button" autoFocus onClick={cancelAbort}>{t('abortContinue')}</button>
+        </div>
+      </dialog>
       <dialog className="demo-dialog" ref={demoDialog} aria-labelledby="demo-heading"
         onCancel={event => { event.preventDefault(); continueDemo(); }}
         onKeyDown={event => {

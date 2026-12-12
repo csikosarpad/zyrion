@@ -63,8 +63,12 @@ or execute permission.
 
 To restore locally, copy the root `levels.json.bak` over `public/levels.json`.
 On the server, download `levels.json.bak` and upload it again as `levels.json`.
-The FTP deploy preserves PHP files in `api/`; to update the PHP API, manually
-replace only `save-levels.php` and keep the secret in `config.php`.
+The regular FTP deploy preserves `api/`. To update an existing PHP endpoint,
+run `pnpm run deploy:api:ftp`; preview with `pnpm run deploy:api:ftp --dry-run`.
+Only the existing `api/save-levels.php` is overwritten; `config.php`, `.htaccess`
+and the campaign remain untouched. No backup is created: first download the
+remote PHP file to a secure location. The command stops if the endpoint is
+missing; initial setup still requires the manual steps above.
 
 The level ID is read-only. A new level is copied from the selection and appended
 to the list; only the last level can be removed. Existing IDs are not renumbered.

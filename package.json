@@ -17,7 +17,8 @@
     "verify": "pnpm run build && pnpm test && pnpm run validate:levels && pnpm run test:deploy && pnpm run test:sprites",
     "deploy:ftp": "pnpm run build && node scripts/deploy-ftp.mjs",
     "deploy:ftp:only": "node scripts/deploy-ftp.mjs",
-    "deploy:ftp:levels": "pnpm run validate:levels && node scripts/deploy-ftp.mjs --levels-only --update-levels"
+    "deploy:ftp:levels": "pnpm run validate:levels && node scripts/deploy-ftp.mjs --levels-only --update-levels",
+    "deploy:api:ftp": "node scripts/deploy-ftp.mjs --api-only"
   },
   "dependencies": {
     "howler": "^2.2.4",

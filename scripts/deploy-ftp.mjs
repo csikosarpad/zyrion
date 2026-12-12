@@ -4,6 +4,7 @@
 //   pnpm run deploy:ftp              build + feltöltés
 //   pnpm run deploy:ftp:only         feltöltés a meglévő dist/-ből
 //   pnpm run deploy:ftp:levels       csak a levels.json feltöltése, távoli biztonsági másolattal
+//   pnpm run deploy:api:ftp          csak a meglévő API-végpont frissítése
 //   ... -- --dry-run                 csak kiírja, mit töltene fel / törölne
 //   ... -- --prune-assets            a feltöltés után törli a régi assets/ fájlokat
 //   ... -- --update-levels           a meglévő szerveres pályalistát is felülírja
@@ -30,11 +31,14 @@ const dryRun = args.has("--dry-run");
 const pruneAssets = args.has("--prune-assets");
 const updateLevels = args.has("--update-levels");
 const levelsOnly = args.has("--levels-only");
+const apiOnly = args.has("--api-only");
 for (const arg of args) {
-  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels" && arg !== "--levels-only")
+  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels" && arg !== "--levels-only" && arg !== "--api-only")
     fail(`Ismeretlen kapcsoló: ${arg}`);
 }
 if (levelsOnly && !updateLevels) fail("--levels-only csak --update-levels kapcsolóval használható.");
+if (apiOnly && (levelsOnly || updateLevels || pruneAssets))
+  fail("--api-only nem kombinálható kampányfrissítéssel vagy assets-törléssel.");
 
 function fail(message) {
   console.error(`\n✖ ${message}`);
@@ -109,6 +113,11 @@ function readConfig() {
 }
 
 function localPlan() {
+  if (apiOnly) {
+    const path = join(ROOT, "api", "save-levels.php");
+    if (!existsSync(path)) fail("Nem található az api/save-levels.php fájl.");
+    return [{ path, rel: "api/save-levels.php", dir: "api", name: "save-levels.php", size: statSync(path).size }];
+  }
   if (levelsOnly) {
     const path = join(ROOT, "public", "levels.json");
     if (!existsSync(path)) fail("Nem található a public/levels.json kampányfájl.");
@@ -192,6 +201,9 @@ async function main() {
     if (levelsOnly && !existing.get("")?.has("levels.json")) {
       throw new Error(`Nem található távoli levels.json a megadott FTP_REMOTE_DIR-ben (${target}); feltöltés leállt.`);
     }
+    if (apiOnly && !existing.get("api")?.has("save-levels.php")) {
+      throw new Error(`Nem található távoli api/save-levels.php a megadott FTP_REMOTE_DIR-ben (${target}); feltöltés leállt.`);
+    }
 
     let uploaded = 0;
     let skipped = 0;
@@ -242,7 +254,7 @@ async function main() {
     client.close();
   }
 
-  if (config.publicUrl && !dryRun) {
+  if (config.publicUrl && !dryRun && !apiOnly) {
     let response;
     try {
       response = await fetch(config.publicUrl, { cache: "no-store" });

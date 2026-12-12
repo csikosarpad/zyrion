@@ -27,130 +27,154 @@
         "at": 7,
         "left": 65,
         "right": 425,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-0"
       },
       {
         "at": 19,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-1"
       },
       {
         "at": 29,
         "left": 295,
         "right": 655,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-2"
       },
       {
         "at": 36,
         "left": 100,
         "right": 500,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-3"
       },
       {
         "at": 52,
         "left": 90,
         "right": 600,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-4"
       }
     ],
     "waves": [
       {
         "at": 1,
         "count": 5,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-0"
       },
       {
         "at": 5,
         "count": 5,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-1"
       },
       {
         "at": 10,
         "count": 3,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-2"
       },
       {
         "at": 13,
         "count": 1,
         "kind": "bomber",
-        "zone": "left"
+        "zone": "left",
+        "id": "legacy-wave-3"
       },
       {
         "at": 15,
         "count": 6,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-4"
       },
       {
         "at": 19,
         "count": 2,
         "kind": "turret",
-        "zone": "full"
+        "zone": "full",
+        "id": "legacy-wave-5"
       },
       {
         "at": 23,
         "count": 3,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-6"
       },
       {
         "at": 25,
         "count": 2,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-7"
       },
       {
         "at": 27,
         "count": 6,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-8"
       },
       {
         "at": 32,
         "count": 5,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-9"
       },
       {
         "at": 34,
         "count": 2,
-        "kind": "bomber"
+        "kind": "bomber",
+        "id": "legacy-wave-10"
       },
       {
         "at": 37,
         "count": 5,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-11"
       },
       {
         "at": 41,
         "count": 3,
-        "kind": "turret"
+        "kind": "turret",
+        "id": "legacy-wave-12"
       },
       {
         "at": 45,
         "count": 3,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-13"
       },
       {
         "at": 48,
         "count": 2,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-14"
       },
       {
         "at": 50,
         "count": 6,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-15"
       },
       {
         "at": 55,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-16"
       },
       {
         "at": 57,
         "count": 2,
-        "kind": "bomber"
+        "kind": "bomber",
+        "id": "legacy-wave-17"
       },
       {
         "at": 57,
         "count": 5,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-18"
       }
     ]
   },
@@ -182,129 +206,153 @@
         "at": 11,
         "left": 295,
         "right": 655,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-0"
       },
       {
         "at": 30,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-1"
       },
       {
         "at": 52,
         "left": 65,
         "right": 425,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-2"
       },
       {
         "at": 71,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-3"
       }
     ],
     "waves": [
       {
         "at": 1,
         "count": 5,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-0"
       },
       {
         "at": 6,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-1"
       },
       {
         "at": 11,
         "count": 5,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-2"
       },
       {
         "at": 16,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-3"
       },
       {
         "at": 20,
         "count": 1,
         "kind": "bomber",
-        "zone": "right"
+        "zone": "right",
+        "id": "legacy-wave-4"
       },
       {
         "at": 22,
         "count": 2,
         "kind": "turret",
-        "zone": "full"
+        "zone": "full",
+        "id": "legacy-wave-5"
       },
       {
         "at": 27,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-6"
       },
       {
         "at": 33,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-7"
       },
       {
         "at": 36,
         "count": 2,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-8"
       },
       {
         "at": 39,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-9"
       },
       {
         "at": 45,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-10"
       },
       {
         "at": 51,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-11"
       },
       {
         "at": 57,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-12"
       },
       {
         "at": 60,
         "count": 1,
-        "kind": "bomber"
+        "kind": "bomber",
+        "id": "legacy-wave-13"
       },
       {
         "at": 63,
         "count": 2,
-        "kind": "turret"
+        "kind": "turret",
+        "id": "legacy-wave-14"
       },
       {
         "at": 68,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-15"
       },
       {
         "at": 74,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-16"
       },
       {
         "at": 80,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-17"
       },
       {
         "at": 82,
         "count": 2,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-18"
       },
       {
         "at": 86,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-19"
       }
     ]
   },
@@ -349,31 +397,36 @@
         "at": 10,
         "left": 65,
         "right": 425,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-0"
       },
       {
         "at": 30,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-1"
       },
       {
         "at": 52,
         "left": 295,
         "right": 655,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-2"
       },
       {
         "at": 72,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-3"
       },
       {
         "at": 96,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-4"
       }
     ],
     "waves": [
@@ -381,98 +434,117 @@
         "at": 1,
         "count": 6,
         "kind": "scout",
-        "zone": "full"
+        "zone": "full",
+        "id": "legacy-wave-0"
       },
       {
         "at": 6,
         "count": 6,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-1"
       },
       {
         "at": 13,
         "count": 8,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-2"
       },
       {
         "at": 19,
         "count": 7,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-3"
       },
       {
         "at": 26,
         "count": 2,
         "kind": "turret",
-        "zone": "full"
+        "zone": "full",
+        "id": "legacy-wave-4"
       },
       {
         "at": 31,
         "count": 7,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-5"
       },
       {
         "at": 37,
         "count": 8,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-6"
       },
       {
         "at": 43,
         "count": 7,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-7"
       },
       {
         "at": 50,
         "count": 9,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-8"
       },
       {
         "at": 56,
         "count": 2,
-        "kind": "turret"
+        "kind": "turret",
+        "id": "legacy-wave-9"
       },
       {
         "at": 62,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-10"
       },
       {
         "at": 69,
         "count": 9,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-11"
       },
       {
         "at": 75,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-12"
       },
       {
         "at": 82,
         "count": 9,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-13"
       },
       {
         "at": 88,
         "count": 2,
-        "kind": "turret"
+        "kind": "turret",
+        "id": "legacy-wave-14"
       },
       {
         "at": 94,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-15"
       },
       {
         "at": 101,
         "count": 9,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-16"
       },
       {
         "at": 107,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-17"
       },
       {
         "at": 114,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-18"
       }
     ]
   },
@@ -522,140 +594,166 @@
         "at": 12,
         "left": 295,
         "right": 655,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-0"
       },
       {
         "at": 36,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-1"
       },
       {
         "at": 65,
         "left": 65,
         "right": 425,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-2"
       },
       {
         "at": 92,
         "left": 32,
         "right": 688,
-        "mode": "periodic"
+        "mode": "periodic",
+        "id": "legacy-gate-3"
       },
       {
         "at": 123,
         "left": 295,
         "right": 655,
-        "mode": "constant"
+        "mode": "constant",
+        "id": "legacy-gate-4"
       }
     ],
     "waves": [
       {
         "at": 1,
         "count": 7,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-0"
       },
       {
         "at": 8,
         "count": 7,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-1"
       },
       {
         "at": 15,
         "count": 9,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-2"
       },
       {
         "at": 22,
         "count": 2,
         "kind": "bomber",
-        "zone": "full"
+        "zone": "full",
+        "id": "legacy-wave-3"
       },
       {
         "at": 29,
         "count": 3,
         "kind": "turret",
-        "zone": "full"
+        "zone": "full",
+        "id": "legacy-wave-4"
       },
       {
         "at": 37,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-5"
       },
       {
         "at": 44,
         "count": 3,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-6"
       },
       {
         "at": 52,
         "count": 10,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-7"
       },
       {
         "at": 59,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-8"
       },
       {
         "at": 67,
         "count": 2,
-        "kind": "bomber"
+        "kind": "bomber",
+        "id": "legacy-wave-9"
       },
       {
         "at": 74,
         "count": 3,
-        "kind": "turret"
+        "kind": "turret",
+        "id": "legacy-wave-10"
       },
       {
         "at": 82,
         "count": 10,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-11"
       },
       {
         "at": 89,
         "count": 9,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-12"
       },
       {
         "at": 97,
         "count": 4,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-13"
       },
       {
         "at": 104,
         "count": 10,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-14"
       },
       {
         "at": 112,
         "count": 8,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-15"
       },
       {
         "at": 119,
         "count": 2,
-        "kind": "bomber"
+        "kind": "bomber",
+        "id": "legacy-wave-16"
       },
       {
         "at": 127,
         "count": 3,
-        "kind": "turret"
+        "kind": "turret",
+        "id": "legacy-wave-17"
       },
       {
         "at": 134,
         "count": 10,
-        "kind": "scout"
+        "kind": "scout",
+        "id": "legacy-wave-18"
       },
       {
         "at": 142,
         "count": 9,
-        "kind": "fighter"
+        "kind": "fighter",
+        "id": "legacy-wave-19"
       },
       {
         "at": 147,
         "count": 3,
-        "kind": "heavy"
+        "kind": "heavy",
+        "id": "legacy-wave-20"
       }
     ]
   }

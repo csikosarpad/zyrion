@@ -24,12 +24,17 @@ earlier levels easier to replay without making later boss fights too short.
 
 ## Current behavior
 
-Attempts before the first victory award full credits. Replays of a completed
-level award 50% per credit reward, rounded down, without changing score.
-`CORE_CONFIG.progression.replayCreditPercent` controls the rate as a percentage
-from 0 to 100. For older
-saves, the last unlocked level is treated as incomplete until its next win.
-Farming before the first win remains possible.
+Before the first victory, each enemy or gate awards its full credit value once,
+then half once (rounded down), and no further credits. Completed-level replays
+award no credits. Score is unchanged; every destruction awards XP equal to the
+original credit value, including replays. XP cannot be spent. Victory and defeat
+save the run's credits and XP; aborting discards them. Older saves start at zero
+XP and cannot recover earlier per-enemy claims; their last unlocked level is
+treated as incomplete until its next win.
+Claims use persistent wave IDs plus member positions and gate IDs. Legacy
+campaigns must be saved once in the editor before playing; automatic FTP
+deployment preserves the server campaign and does not update the PHP API.
+Local storage is not tamper-proof and cannot establish a trusted leaderboard.
 
 - All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
 - Plasma is owned initially; kinetic can be purchased after unlocking level 2

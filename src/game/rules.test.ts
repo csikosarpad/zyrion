@@ -8,6 +8,7 @@ import { EnemyCombat, type EnemyDamageTarget } from '@/game/EnemyCombat';
 import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
+import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
@@ -16,7 +17,7 @@ import { OutroPresentation } from '@/game/OutroPresentation';
 import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/SpectralWaves';
-import { creditsForRun, damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
+import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
 import { weaponAvailable } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
@@ -34,11 +35,11 @@ import hu from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
+import { campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 
 levels.push(...validateLevelCatalog(levelData));
 
-const progress: Progress = { credits: 400, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const progress: Progress = { credits: 400, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 
 function simulationDisplay(x: number, y: number): EnemyActor['sprite'] {
   const position: EnemyActor['sprite']['position'] = {
@@ -244,14 +245,15 @@ test('wave scheduler emits due events once, in order, and catches up after a lon
   ] as const;
   const scheduler = new WaveScheduler();
   const emitted: Wave[] = [];
-  scheduler.advance(waves, 0, wave => emitted.push(wave));
+  const capture = (wave: Wave): void => { emitted.push(wave); };
+  scheduler.advance(waves, 0, capture);
   assert.deepEqual(emitted, [waves[0]]);
-  scheduler.advance(waves, 0.5, wave => emitted.push(wave));
+  scheduler.advance(waves, 0.5, capture);
   assert.deepEqual(emitted, [waves[0], waves[1]]);
-  scheduler.advance(waves, 0.99, wave => emitted.push(wave));
+  scheduler.advance(waves, 0.99, capture);
   assert.deepEqual(emitted, [waves[0], waves[1]]);
-  scheduler.advance(waves, 2, wave => emitted.push(wave));
-  scheduler.advance(waves, 2, wave => emitted.push(wave));
+  scheduler.advance(waves, 2, capture);
+  scheduler.advance(waves, 2, capture);
   assert.deepEqual(emitted, [...waves]);
 });
 
@@ -1089,7 +1091,7 @@ test('enemy combat applies kill rewards by role and skips kill effects on escape
   const combat = new EnemyCombat({
     turretDestroyed: () => events.push('wreck'),
     explode: enemy => events.push(`explode:${enemy.kind}`),
-    reward: credits => events.push(`reward:${credits}`),
+    reward: (credits, enemy) => events.push(`reward:${credits}:${enemy.kind}`),
     bossDestroyed: () => events.push('boss-outro'),
   });
   const turret = simulationEnemy('turret', 150, 300);
@@ -1098,7 +1100,7 @@ test('enemy combat applies kill rewards by role and skips kill effects on escape
 
   combat.remove(turret, true);
 
-  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35']);
+  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35:turret']);
   assert.equal(turret.active, false);
   assert.equal(turret.sprite.visible, false);
   assert.equal(turret.paint.visible, false);
@@ -1107,12 +1109,12 @@ test('enemy combat applies kill rewards by role and skips kill effects on escape
 
   const boss = simulationEnemy('boss', 360, 250);
   combat.remove(boss, true);
-  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35', 'reward:150', 'boss-outro']);
+  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35:turret', 'reward:150:boss', 'boss-outro']);
 
   const escaped = simulationEnemy('fighter', 200, 1300);
   combat.remove(escaped, false);
   assert.equal(escaped.active, false);
-  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35', 'reward:150', 'boss-outro']);
+  assert.deepEqual(events, ['wreck', 'explode:turret', 'reward:35:turret', 'reward:150:boss', 'boss-outro']);
 });
 
 test('pickup system respects scheduling phases and collects swept health pickups once', () => {
@@ -1457,11 +1459,50 @@ test('external campaigns validate atomically before replacing the shared level l
     request.mock.mockImplementation(async () => new Response('<html>'));
     await assert.rejects(loadLevelCatalog('./levels.json'), SyntaxError);
     assert.equal(levels.length, 5);
+    const legacy = structuredClone(previous);
+    delete legacy[0]!.waves[0]!.id;
+    delete legacy[0]!.gates[0]!.id;
+    assert.equal(campaignNeedsEventIds(legacy), true);
+    const migrated = validateLevelCatalog(legacy);
+    assert.equal(migrated[0]!.waves[0]!.id, 'legacy-wave-0');
+    assert.equal(migrated[0]!.gates[0]!.id, 'legacy-gate-0');
+    assert.equal(campaignNeedsEventIds(migrated), false);
+    assert.equal(legacy[0]!.waves[0]!.id, undefined);
+    request.mock.mockImplementation(async () => new Response(JSON.stringify(legacy)));
+    await assert.rejects(loadLevelCatalog('./levels.json'), /event identities/);
+    assert.equal(levels.length, 5);
     assert.throws(() => validateLevelCatalog([]), /non-empty/);
     assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
     levels.splice(0, levels.length, ...previous);
   }
+});
+
+test('reward identities survive event edits, insertion, deletion and reordering', () => {
+  const level = structuredClone(levels[0]!);
+  const wave = level.waves[1]!;
+  const gate = level.gates[1]!;
+  const waveId = waveRewardId(wave, 0);
+  const gateId = gateRewardId(gate);
+  const first = new RunRewards(level.id, progress);
+  first.award(waveId, 15);
+  first.award(gateId, 35);
+
+  level.waves.splice(0, 1, { ...level.waves[0]!, id: 'w-new', at: 0 });
+  level.waves.splice(1, 1);
+  level.waves.push({ ...wave, at: level.duration - 1 });
+  level.gates.splice(0, 1, { ...level.gates[0]!, id: 'g-new', at: 0 });
+  level.gates.splice(1, 1);
+  level.gates.push({ ...gate, at: level.duration - 1 });
+  const edited = validateLevelCatalog([level])[0]!;
+  assert.equal(waveRewardId(edited.waves.at(-1)!, 0), waveId);
+  assert.equal(gateRewardId(edited.gates.at(-1)), gateId);
+  assert.notEqual(waveRewardId(edited.waves[0]!, 0), waveId);
+  const second = new RunRewards(level.id, { ...progress, rewardClaims: { 1: first.earnings().claims } });
+  second.award(waveRewardId(edited.waves.at(-1)!, 0), 15);
+  second.award(gateRewardId(edited.gates.at(-1)), 35);
+  assert.equal(second.earnings().credits, 24);
+  assert.throws(() => waveRewardId({ at: 0, count: 1, kind: 'scout' }, 0), /Missing/);
 });
 
 function testSpectralWaves(...args: ConstructorParameters<typeof SpectralWaves>): SpectralWaves {
@@ -1740,12 +1781,13 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   const textures = Array.from({ length: 5 }, () => new Texture({ source: Texture.EMPTY.source }));
   const [leftBody, leftMask, rightBody, rightMask, beam] = textures;
   assert.ok(leftBody && leftMask && rightBody && rightMask && beam);
+  const rewardIndexes: number[] = [];
   const gates = new EnergyGates({
     gate: { left: { body: leftBody, mask: leftMask }, right: { body: rightBody, mask: rightMask }, beam },
   }, [
     { at: 0, left: 100, right: 400, mode: 'constant' },
     { at: 2, left: 120, right: 420, mode: 'constant' },
-  ], 1, 0x36d9ea, () => {});
+  ], 1, 0x36d9ea, (_x, _y, disabled, _side, index) => { if (disabled) rewardIndexes.push(index); });
   gates.update(1, 0);
   const body = gates.children[0];
   assert.ok(body instanceof Container);
@@ -1766,6 +1808,8 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   assert.equal(leftPaint.tint, 0x36d9ea);
   assert.equal(leftPaint.x, 120);
   assert.equal(rightPaint.tint, 0x36d9ea);
+  assert.equal(gates.hitProjectile(120, body.y, 120, body.y, 150), true);
+  assert.deepEqual(rewardIndexes, [0, 1]);
   gates.destroy({ children: true });
   for (const texture of textures) texture.destroy(false);
 });
@@ -1840,17 +1884,33 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
 });
 
-test('completed level replays award reduced whole credits without changing first attempts', () => {
-  const first = progress.completedLevels.includes(1);
-  assert.equal(creditsForRun(15, first), 15);
-  const won = completedProgress(progress, 1, 2);
-  assert.equal(creditsForRun(15, won.completedLevels.includes(1)), 7);
-  assert.equal(creditsForRun(35, won.completedLevels.includes(1)), 17);
-  assert.equal(creditsForRun(150, won.completedLevels.includes(1)), 75);
-  assert.equal(creditsForRun(15, won.completedLevels.includes(2)), 15);
-  const last = completedProgress(won, 2, 2);
-  assert.deepEqual(last.completedLevels, [1, 2]);
-  assert.equal(creditsForRun(150, last.completedLevels.includes(2)), 75);
+test('enemy and gate credits are limited across attempts while XP remains repeatable', () => {
+  const first = new RunRewards(1, progress);
+  first.award('enemy:0:0', 15);
+  first.award('gate:0', 35);
+  assert.throws(() => first.award('enemy:0:0', 15), /Duplicate/);
+  assert.deepEqual(first.earnings(), { credits: 50, xp: 50, claims: { 'enemy:0:0': 1, 'gate:0': 1 } });
+  const retried = { ...progress, rewardClaims: { 1: first.earnings().claims } };
+  const second = new RunRewards(1, retried);
+  second.award('enemy:0:0', 15);
+  second.award('gate:0', 35);
+  second.award('enemy:0:1', 10);
+  assert.equal(second.earnings().credits, 34);
+  assert.equal(second.earnings().xp, 60);
+  const third = new RunRewards(1, { ...retried, rewardClaims: { 1: second.earnings().claims } });
+  third.award('enemy:0:0', 15);
+  third.award('gate:0', 35);
+  assert.equal(third.earnings().credits, 0);
+  assert.equal(third.earnings().xp, 50);
+  const replay = new RunRewards(1, completedProgress(progress, 1, 2));
+  replay.award('boss', 150);
+  assert.equal(replay.earnings().credits, 0);
+  assert.equal(replay.earnings().xp, 150);
+  const aborted = new RunRewards(1, progress);
+  aborted.award('enemy:0:0', 15);
+  const afterAbort = new RunRewards(1, progress);
+  afterAbort.award('enemy:0:0', 15);
+  assert.equal(afterAbort.earnings().credits, 15);
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
@@ -2320,18 +2380,25 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
   });
   try {
     const { useGameStore } = await import('../store.ts');
+    const empty = { credits: 0, xp: 0, claims: {} };
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
-    useGameStore.getState().reward(500);
-    useGameStore.getState().finish({ won: false, level: 1, score: 1000 });
+    useGameStore.getState().finish({ won: false, level: 1, score: 1000 },
+      { credits: 500, xp: 50, claims: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000 });
+    assert.equal(useGameStore.getState().progress.xp, 50);
+    assert.deepEqual(useGameStore.getState().progress.rewardClaims, { 1: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
+    const lossReload: typeof import('../store.ts') = await import(new URL('../store.ts?loss-rewards', import.meta.url).href);
+    const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress);
+    resumedRewards.award('enemy:w-a12b:0', 15);
+    assert.equal(resumedRewards.earnings().credits, 7);
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
     assert.deepEqual(JSON.parse(saved), {
-      credits: 250, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
+      credits: 250, xp: 50, rewardClaims: {}, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
       weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 1 },
@@ -2342,19 +2409,19 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldStore = oldModule.useGameStore;
     assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
     assert.equal(oldStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...JSON.parse(saved), experience: 11500 }));
+    data.set('zyrion.progress.v1', JSON.stringify({ ...JSON.parse(saved), xp: undefined, experience: 11500 }));
     const oldExperienceModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-experience-save', import.meta.url).href);
-    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, JSON.parse(saved));
+    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...JSON.parse(saved), xp: 0 });
     assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
-    oldExperienceModule.useGameStore.getState().reward(0);
-    assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), JSON.parse(saved));
-    oldStore.getState().finish({ won: true, level: 2, score: 2000 });
+    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0 }, empty);
+    assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), { ...JSON.parse(saved), xp: 0 });
+    oldStore.getState().finish({ won: true, level: 2, score: 2000 }, empty);
     const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2] };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000 });
+    oldStore.getState().finish({ won: true, level: 3, score: 3000 }, empty);
     const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000 });
+    oldStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
@@ -2369,7 +2436,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldCompletionModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-completion', import.meta.url).href);
     assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.completedLevels, [1, 2, 3]);
-    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000 });
+    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000 }, empty);
     const completedLast: typeof import('../store.ts') = await import(
       new URL('../store.ts?last-level-completed', import.meta.url).href);
     assert.deepEqual(completedLast.useGameStore.getState().progress.completedLevels, [1, 2, 3, 4]);
@@ -2382,7 +2449,8 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const legacyProgress = { ...thirdLevelProgress };
     assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
-    legacyModule.useGameStore.getState().reward(750);
+    legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0 },
+      { credits: 750, xp: 0, claims: {} });
     legacyModule.useGameStore.getState().buyWeapon('kinetic');
     legacyModule.useGameStore.getState().buyWeapon('energyWave');
     legacyModule.useGameStore.getState().selectWeapon('plasma');
@@ -2435,7 +2503,9 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     console.error = (...args: unknown[]) => { errors.push(args); };
     try {
       const invalid = [
-        { credits: -1 }, { unlockedLevel: 0 }, { skins: [] },
+        { credits: -1 }, { xp: -1 }, { xp: 1.5 }, { rewardClaims: null },
+        { rewardClaims: { 1: { 'enemy:0:0': 3 } } }, { rewardClaims: { 1: { invalid: 1 } } },
+        { unlockedLevel: 0 }, { skins: [] },
         { completedLevels: null }, { completedLevels: [0] }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
@@ -2453,7 +2523,8 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         const module: typeof import('../store.ts') = await import(new URL(`../store.ts?invalid-loadout-${i}`, import.meta.url).href);
         assert.equal(module.useGameStore.getState().saveBlocked, true);
         assert.equal(module.useGameStore.getState().error, 'saveLoadError');
-        module.useGameStore.getState().reward(10);
+        module.useGameStore.getState().finish({ won: false, level: 1, score: 0 },
+          { credits: 10, xp: 10, claims: {} });
         assert.equal(data.get('zyrion.progress.v1'), raw);
       }
       assert.equal(errors.length, invalid.length);

@@ -68,9 +68,13 @@ nem szükséges, a webszervernek/PHP-nak olvasnia kell tudni.
 
 Visszaállításhoz helyben a `levels.json.bak` fájlt másold a
 `public/levels.json` helyére. Szerveren töltsd le a `levels.json.bak` fájlt,
-majd töltsd fel `levels.json` néven. Az FTP telepítő a PHP `api/` fájlokat
-megőrzi; PHP API-frissítéskor csak a `save-levels.php` fájlt kell kézzel
-frissíteni, a `config.php` titkot nem.
+majd töltsd fel `levels.json` néven. A normál FTP telepítő megőrzi az `api/`
+fájlokat. A már telepített PHP API frissítésére használd a
+`pnpm run deploy:api:ftp` parancsot; előnézet: `pnpm run deploy:api:ftp --dry-run`.
+Csak a meglévő `api/save-levels.php` íródik felül; a `config.php`, `.htaccess`
+és a kampány érintetlen. A parancs nem készít másolatot: előtte töltsd le
+a szerveres PHP-fájlt biztonságos helyre. Hiányzó API esetén a parancs leáll;
+az első telepítés a fenti kézi lépéseket igényli.
 
 A pályaazonosító csak olvasható. Új pálya a kiválasztott másolatából, a lista
 végén jön létre; törölni csak az utolsó pályát lehet. Így a meglévő azonosítók

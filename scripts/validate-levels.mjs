@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { getLevelCatalogIssues } from '../src/game/levels.ts';
+import { campaignNeedsEventIds, getLevelCatalogIssues } from '../src/game/levels.ts';
 
 const paths = process.argv.slice(2);
 if (paths.length > 1) {
@@ -13,6 +13,9 @@ if (paths.length > 1) {
     if (issues.length > 0) {
       console.error(`Invalid campaign (${path}):`);
       for (const issue of issues) console.error(`  ${issue.path}: ${issue.code}`);
+      process.exitCode = 1;
+    } else if (campaignNeedsEventIds(data)) {
+      console.error(`Invalid campaign (${path}): event IDs must be migrated and saved in the level editor.`);
       process.exitCode = 1;
     } else {
       console.log(`Valid campaign: ${data.length} levels (${path}).`);

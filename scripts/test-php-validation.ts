@@ -8,7 +8,7 @@ import { zonedWaveBounds } from '@/game/WaveSpawns';
 import { spawnZones, type Level, type Wave } from '@/types/game-state';
 
 const campaign: Level[] = validateLevelCatalog(JSON.parse(readFileSync('public/levels.json', 'utf8')));
-const cases: { name: string; campaign: Level[]; valid: boolean; error?: RegExp }[] = [
+const cases: { name: string; campaign: Level[]; valid: boolean; serverValid?: boolean; error?: RegExp }[] = [
   { name: 'existing campaign', campaign, valid: true },
 ];
 const weights: Record<Wave['kind'], number> = { scout: 1, fighter: 2, heavy: 4, bomber: 3, turret: 8 };
@@ -23,11 +23,24 @@ for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const) {
     level.gates = [];
     level.bossHealth = Math.max(1, 350 - 40 * weights[kind] - 42) * 100;
     level.waves = [
-      { at: 0, count: 40, kind },
-      { at: boundary + offset, count: 21, kind: 'fighter' },
+      { id: 'first', at: 0, count: 40, kind },
+      { id: 'second', at: boundary + offset, count: 21, kind: 'fighter' },
     ];
     cases.push({ name: `${kind} ${valid ? 'after' : 'at'} boundary`, campaign: fixture, valid });
   }
+}
+
+for (const kind of ['waves', 'gates'] as const) {
+  const missing = structuredClone(campaign);
+  delete missing[0]![kind][0]!.id;
+  cases.push({ name: `${kind} legacy ID needs migration`, campaign: missing, valid: true,
+    serverValid: false, error: /\.id: event ID is required/ });
+  const duplicate = structuredClone(campaign);
+  duplicate[0]![kind][1]!.id = duplicate[0]![kind][0]!.id;
+  cases.push({ name: `${kind} duplicate ID`, campaign: duplicate, valid: false, error: /\.id: duplicate/ });
+  const invalid = structuredClone(campaign);
+  invalid[0]![kind][0]!.id = 'bad:id';
+  cases.push({ name: `${kind} invalid ID`, campaign: invalid, valid: false, error: /\.id: invalid/ });
 }
 
 for (const [name, kind, count, zone, valid] of [
@@ -77,7 +90,7 @@ assert.ok(Array.isArray(results));
 assert.equal(results.length, cases.length);
 for (const [index, item] of cases.entries()) {
   const result: unknown = results[index];
-  if (item.valid) assert.equal(result, null, `${item.name}: PHP`);
+  if (item.serverValid ?? item.valid) assert.equal(result, null, `${item.name}: PHP`);
   else assert.match(String(result), item.error ?? /levels\[3\]\.waves\[1\]: overlapping waves/, `${item.name}: PHP`);
   console.log(`PASS: ${item.name}`);
 }

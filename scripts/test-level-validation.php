@@ -10,7 +10,7 @@ $campaigns = json_decode($input, true, 512, JSON_THROW_ON_ERROR);
 $results = [];
 foreach ($campaigns as $campaign) {
     try {
-        validate_campaign($campaign);
+        validate_campaign($campaign, true);
         $results[] = null;
     } catch (RuntimeException $error) {
         $results[] = $error->getMessage();

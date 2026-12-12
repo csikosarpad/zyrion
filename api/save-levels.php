@@ -117,7 +117,22 @@ function combat_budget_range(int $level_id): array
     ];
 }
 
-function validate_campaign($campaign): void
+function validate_event_id(array $event, string $path, string $legacy_id, array &$ids, bool $require_ids): void
+{
+    if ($require_ids && !array_key_exists('id', $event)) {
+        throw new RuntimeException("$path.id: event ID is required.");
+    }
+    $id = array_key_exists('id', $event) ? $event['id'] : $legacy_id;
+    if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,48}$/D', $id)) {
+        throw new RuntimeException("$path.id: invalid event ID.");
+    }
+    if (isset($ids[$id])) {
+        throw new RuntimeException("$path.id: duplicate event ID.");
+    }
+    $ids[$id] = true;
+}
+
+function validate_campaign($campaign, bool $require_ids = false): void
 {
     if (!is_array($campaign) || !is_list_value($campaign)) {
         throw new RuntimeException('levels: campaign must be a JSON array.');
@@ -211,9 +226,11 @@ function validate_campaign($campaign): void
 
         $waves = require_list($level['waves'] ?? null, "$path.waves");
         $previous_wave_at = -INF;
+        $wave_ids = [];
         foreach ($waves as $wave_index => $raw_wave) {
             $wave_path = "$path.waves[$wave_index]";
             $wave = require_record($raw_wave, $wave_path);
+            validate_event_id($wave, $wave_path, "legacy-wave-$wave_index", $wave_ids, $require_ids);
             validate_event_time($wave['at'] ?? null, "$wave_path.at", (float)$duration, true, $previous_wave_at);
             if (!isset($wave['count']) || !is_integer_number($wave['count'])
                 || $wave['count'] < 1 || $wave['count'] > MAX_WAVE_COUNT) {
@@ -269,9 +286,11 @@ function validate_campaign($campaign): void
 
         $gates = require_list($level['gates'] ?? null, "$path.gates");
         $previous_gate_at = -INF;
+        $gate_ids = [];
         foreach ($gates as $gate_index => $raw_gate) {
             $gate_path = "$path.gates[$gate_index]";
             $gate = require_record($raw_gate, $gate_path);
+            validate_event_id($gate, $gate_path, "legacy-gate-$gate_index", $gate_ids, $require_ids);
             validate_event_time($gate['at'] ?? null, "$gate_path.at", (float)$duration, true, $previous_gate_at);
             if (!isset($gate['mode']) || !in_array($gate['mode'], ['constant', 'periodic'], true)) {
                 throw new RuntimeException("$gate_path.mode: expected constant or periodic.");
@@ -402,7 +421,7 @@ try {
 }
 
 try {
-    validate_campaign($campaign);
+    validate_campaign($campaign, true);
 } catch (RuntimeException $error) {
     respond(422, $error->getMessage());
 }

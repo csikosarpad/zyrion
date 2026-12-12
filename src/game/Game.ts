@@ -28,10 +28,11 @@ import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
 import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
+import { gateRewardId, waveRewardId } from '@/game/RunRewards';
 
 type Foe = EnemyInstance;
 interface GameCallbacks {
-  reward: (credits: number) => void;
+  reward: (credits: number, id: string) => void;
   finish: (result: RunResult) => void;
   phase?: (phase: RunPhase) => void;
   pause?: (paused: boolean) => void;
@@ -92,8 +93,9 @@ export class Game {
   private get secondaryCooldown(): number { return this.playerSimulation.secondaryCooldown; }
   private readonly waveScheduler = new WaveScheduler();
   private readonly waveSpawns = new WaveSpawns();
+  private readonly rewardIds = new Map<EnemyActor, string>();
   private readonly spawnScheduledWave = (wave: Wave): void => {
-    this.waveSpawns.forEach(wave, (x, i) => this.spawn(wave.kind, x, enemySpawnY(i)));
+    this.waveSpawns.forEach(wave, (x, i) => this.spawn(wave.kind, x, enemySpawnY(i), waveRewardId(wave, i)));
   };
   private pickupNotice: PickupKind | null = null;
   private pickupNoticeTimer = 0;
@@ -129,7 +131,11 @@ export class Game {
       },
       explode: enemy => this.explosions?.spawn(enemy.sprite.x, enemy.sprite.y, 1,
         enemy.kind === 'turret' ? 'terrain' : 'ship', enemy.kind === 'turret'),
-      reward: credits => this.awardCredits(credits),
+      reward: (credits, enemy) => {
+        const id = this.rewardIds.get(enemy);
+        if (id === undefined) throw new Error('Missing enemy reward identity');
+        this.awardCredits(credits, id);
+      },
       bossDestroyed: enemy => this.beginOutro(enemy.sprite.x, enemy.sprite.y, true),
     });
     this.enemySimulation = new EnemySimulation(level.fleet, {
@@ -176,10 +182,12 @@ export class Game {
     const wreckCapacity = this.level.gates.length * 2
       + this.level.waves.reduce((total, wave) => total + (wave.kind === 'turret' ? wave.count : 0), 0);
     this.wrecks = new WreckSystem(wreckCapacity, sprites.wrecks.cannon, this.level.accent, this.wreckLayer);
-    this.gates = new EnergyGates(sprites, this.level.gates, loadoutHealthMultiplier(this.progress), this.level.accent, (x, y, disabled, side) => {
+    this.gates = new EnergyGates(sprites, this.level.gates, loadoutHealthMultiplier(this.progress), this.level.accent, (x, y, disabled, side, index) => {
       this.wrecks?.spawn(x, y, side === 'left' ? sprites.wrecks.gateLeft : sprites.wrecks.gateRight, 64, 105);
       this.explosions?.spawn(x, y, 1, 'electric', true);
-      if (disabled) this.awardCredits(GATE_REWARD);
+      if (disabled) {
+        this.awardCredits(GATE_REWARD, gateRewardId(this.level.gates[index]));
+      }
     }, this.callbacks.gate);
     this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet, this.level.accent, first => {
       this.spectralShake = 12;
@@ -401,7 +409,7 @@ export class Game {
     }
     this.waveScheduler.advance(this.level.waves, this.elapsed, this.spawnScheduledWave);
     if (this.elapsed >= this.level.duration && this.lifecycle.beginBoss()) {
-      this.spawn('boss', WIDTH / 2, -100);
+      this.spawn('boss', WIDTH / 2, -100, 'boss');
       this.callbacks.phase?.('boss');
     }
     this.enemySimulation.update(this.enemies, dt, this.elapsed, this.ship, previousX, previousY);
@@ -488,8 +496,9 @@ export class Game {
     }, this.language);
   }
 
-  private spawn(kind: Foe['kind'], x: number, y: number): void {
-    this.enemySpawner?.spawn(kind, x, y, this.elapsed);
+  private spawn(kind: Foe['kind'], x: number, y: number, id: string): void {
+    const enemy = this.enemySpawner?.spawn(kind, x, y, this.elapsed);
+    if (enemy) this.rewardIds.set(enemy, id);
   }
 
   private fireEnemyWeapon(enemy: EnemyActor, kind: HostileWeaponKind): void {
@@ -504,9 +513,9 @@ export class Game {
     if (!this.isEnded() && !this.isOutro()) this.playerSpecials?.update(dt, this.resolveSpecialHits);
   };
 
-  private awardCredits(credits: number): void {
+  private awardCredits(credits: number, id: string): void {
     this.score += credits * 10;
-    this.callbacks.reward(credits);
+    this.callbacks.reward(credits, id);
   }
 
   private damagePlayer(damage: number, continuous = false): void {
@@ -521,6 +530,7 @@ export class Game {
 
   private removeEnemy(enemy: EnemyActor, killed: boolean): void {
     this.enemyCombat.remove(enemy, killed);
+    this.rewardIds.delete(enemy);
   }
 
   private end(won: boolean): void {

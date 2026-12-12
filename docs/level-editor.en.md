@@ -156,6 +156,12 @@ the permitted 144–194 range.
    asset loading as part of this migration.
 5. **Playtest and deployment:** add a test-run button for the selected campaign;
    run `pnpm validate:levels`, `pnpm test` and `pnpm build` before publishing.
+6. **Important – editable campaign and CI:** current tests also depend on
+   specific campaign scores and other level data, so valid edits made locally or
+   downloaded after an online save can fail CI. Test behavior using stable
+   fixtures and validate the current campaign against general rules while
+   continuing to reject invalid data. The [quality roadmap](./senior-readiness-roadmap.hu.md)
+   records the task and acceptance criteria.
 
 ## Invariants
 

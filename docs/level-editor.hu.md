@@ -166,6 +166,13 @@ az első pálya 193 pontja a megengedett 144–194 pontos sávon belül van.
 5. **Próbajáték és telepítés:** külön gombbal indítható tesztmenet a kiválasztott
    kampánnyal; publikálás előtt fusson a `pnpm validate:levels`, a `pnpm test`
    és a `pnpm build`.
+6. **Fontos – szerkeszthető kampány és CI:** a jelenlegi tesztek konkrét
+   kampánypontszámokra és más pályaadatokra is támaszkodnak, ezért helyi
+   szerkesztés vagy az online mentés letöltése után érvényes módosítás is
+   elbuktathatja őket. A viselkedést stabil tesztadatokkal, az aktuális
+   kampányt pedig általános validációval kell ellenőrizni, a hibás adatok
+   elutasításának megtartásával. A feladat részletei és elfogadási feltételei
+   a [minőségi ütemtervben](./senior-readiness-roadmap.hu.md) szerepelnek.
 
 ## Fontos szabályok
 

@@ -84,6 +84,21 @@ a kampányvalidáció és a tesztek hibamentesek.
 
 ### P1 — Megbízható minőségi kapuk
 
+- [ ] **Fontos: a kampánytesztek függetlenítése a szerkeszthető adatoktól.**
+  A [játékszabály-teszt](../src/game/rules.test.ts) jelenleg a
+  `public/levels.json` konkrét harcipontértékeit és más tartalmi
+  feltételezéseket is használja. Ez helyi szerkesztés vagy az online szerkesztett
+  kampány letöltése után érvényes módosítás esetén is elbuktathatja a CI-t;
+  a 2026-12-12-i pályamódosítás már okozott ilyen hibát. A pontos működést
+  ellenőrző tesztek használjanak önálló, stabil tesztadatokat, az aktuális
+  kampányt pedig általános szabályai szerint ellenőrizzük, ne rögzített
+  hullámokhoz vagy pontszámokhoz kötve. Maradjon meg az ID-k, a hullám- és
+  poolkapacitás, a harci keret és a teljes kampányséma validálása, a PHP- és
+  TypeScript-szabályok összhangjával.
+  **Elfogadás:** érvényes, eltérő pontszámú és opcionális zónákat használó
+  kampányok átmennek a teszteken; a hibás kampányok továbbra is megbuknak.
+  Helyi mentés és online mentésből letöltött kampány esetén is ellenőrizendő a
+  `pnpm verify`, szükség esetén a külön PHP-paritásteszt is.
 - [x] Pull requestenként futó CI-folyamat készült a
   [quality-gates workflow-ban](../.github/workflows/quality-gates.yml).
   Node.js 22.18.0 és pnpm 12.21.0 mellett a buildet, `pnpm test`-et,

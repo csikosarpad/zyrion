@@ -79,6 +79,7 @@ export class Game {
   private effectLayer = new Container();
   private danger = new Graphics().rect(0, 0, WIDTH, HEIGHT).fill(0xb51f32);
   private dangerPhase = 0;
+  private spectralShake = 0;
   private hud: GameHud | null = null;
   private outroPresentation: OutroPresentation | null = null;
   private readonly lifecycle = new RunLifecycle();
@@ -135,7 +136,8 @@ export class Game {
       fireWeapon: (enemy, weapon) => this.fireEnemyWeapon(enemy, weapon),
       launchBomberBomb: enemy => this.hostileBombs?.launch(
         enemy.sprite.x, enemy.sprite.y, enemy.damageMultiplier, this.ship),
-      launchSpectralWave: (x, y, damageMultiplier) => this.spectralWaves?.launch(x, y, damageMultiplier),
+      launchSpectralWave: enemy => this.spectralWaves?.launch(
+        enemy.sprite.x, enemy.sprite.y, enemy.damageMultiplier, enemy),
       damagePlayer: (damage, continuous) => this.damagePlayer(damage, continuous),
       removeEnemy: (enemy, killed) => this.removeEnemy(enemy, killed),
       shouldStop: () => this.isOutro() || this.isEnded(),
@@ -179,7 +181,10 @@ export class Game {
       this.explosions?.spawn(x, y, 1, 'electric', true);
       if (disabled) this.awardCredits(GATE_REWARD);
     }, this.callbacks.gate);
-    this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet);
+    this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet, this.level.accent, first => {
+      this.spectralShake = 12;
+      if (first) this.callbacks.shot?.('sentinelWave');
+    });
     this.playerSpecials = new PlayerSpecials(this.app.renderer,
       ENEMY_TARGET_CAPACITY + this.level.gates.length * 2, this.progress.weaponTiers.energyWave);
     this.hud = new GameHud(this.host, skinColors[this.progress.skin], {
@@ -411,6 +416,12 @@ export class Game {
     const waveDamage = this.spectralWaves?.update(dt, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (waveDamage > 0) this.damagePlayer(waveDamage, true);
     if (this.isEnded() || this.isOutro()) return;
+    if (this.spectralShake > 0) {
+      this.spectralShake = Math.max(0, this.spectralShake - dt);
+      const strength = 1.5 * this.spectralShake / 12;
+      this.world.position.set(Math.sin(this.spectralShake * 1.7) * strength,
+        Math.cos(this.spectralShake * 1.3) * strength);
+    }
     this.projectileSystem.update(dt, this.enemies, this.ship);
     if (this.isEnded() || this.isOutro()) return;
     const gateDamage = this.gates?.contactDamage(previousX, previousY, this.ship.x, this.ship.y) ?? 0;

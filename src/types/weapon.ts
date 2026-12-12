@@ -1,4 +1,4 @@
-export type ShotSound = 'plasma' | 'triplePlasma' | 'enemyLaser' | 'enemyPlasma' | 'bossLaser' | 'bossCannon' | 'turretCannon';
+export type ShotSound = 'plasma' | 'triplePlasma' | 'enemyLaser' | 'enemyPlasma' | 'bossLaser' | 'bossCannon' | 'turretCannon' | 'sentinelWave';
 export const primaryWeaponKinds = ['plasma', 'kinetic', 'laser'] as const;
 export const secondaryWeaponKinds = ['energyWave', 'bomb'] as const;
 export const playerWeaponKinds = [...primaryWeaponKinds, ...secondaryWeaponKinds] as const;

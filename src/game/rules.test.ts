@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Container, Graphics, Sprite, Texture } from 'pixi.js';
+import { Container, DOMAdapter, Graphics, Sprite, Texture, TextureSource, type Renderer } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
 import { EnemySpawner } from '@/game/EnemySpawner';
@@ -10,10 +10,12 @@ import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
+import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
 import { OutroPresentation } from '@/game/OutroPresentation';
 import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { WreckSystem } from '@/game/WreckSystem';
+import { SpectralWaves } from '@/game/SpectralWaves';
 import { creditsForRun, damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
 import { weaponAvailable } from '@/game/rules';
 import { Pool } from '@/game/Pool';
@@ -570,6 +572,49 @@ test('energy waves neutralize the bomb during its warning, not its target marker
   } finally {
     system.clear();
     system.destroy({ children: true, context: true });
+  }
+});
+
+test('player wave visuals follow both firing directions without changing attack timing or bomb reuse', () => {
+  const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 256, height: 256 }) }) };
+  const specials = new PlayerSpecials(renderer);
+  const distances: number[] = [];
+  try {
+    for (const orientation of ['side', 'forward'] as const) {
+      specials.launch('energyWave', 100, 200, orientation);
+      const body = specials.children[0];
+      assert.ok(body instanceof Container);
+      const left = body.children[0], right = body.children[1], flash = body.children[3];
+      specials.update(5, effect => distances.push(effect.distance));
+      assert.equal(distances.at(-1), 95);
+      assert.equal(flash.visible, true);
+      const offset = orientation === 'side' ? 40 : 40 * Math.SQRT1_2;
+      assert.equal(left.x, -offset);
+      assert.equal(right.x, offset);
+      assert.equal(left.y, orientation === 'side' ? 0 : -offset);
+      assert.equal(body.children.slice(4).filter(child => child.visible).length, 2);
+      specials.update(8, effect => distances.push(effect.distance));
+      assert.equal(flash.visible, false);
+      specials.update(100, effect => distances.push(effect.distance));
+      assert.equal(distances.at(-1), secondaryWeaponFor('energyWave').range);
+      assert.equal(body.visible, false);
+    }
+
+    specials.launch('bomb', 100, 200);
+    const body = specials.children[0];
+    assert.ok(body instanceof Container);
+    assert.equal(body.children[3].visible, false);
+    assert.equal(body.children.slice(4).some(child => child.visible), false);
+    let detonations = 0;
+    specials.update(secondaryWeaponFor('bomb').delay, () => { detonations++; });
+    assert.equal(detonations, 1);
+    assert.equal(body.children[2].visible, true);
+    specials.clear();
+    assert.equal(body.visible, false);
+  } finally {
+    specials.clear();
+    specials.destroy({ children: true });
+    specials.dispose();
   }
 });
 
@@ -1416,6 +1461,170 @@ test('external campaigns validate atomically before replacing the shared level l
     assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
     levels.splice(0, levels.length, ...previous);
+  }
+});
+
+function testSpectralWaves(...args: ConstructorParameters<typeof SpectralWaves>): SpectralWaves {
+  const adapter = DOMAdapter.get();
+  DOMAdapter.set({ ...adapter, createCanvas: () => ({ getContext: () => null } as HTMLCanvasElement) });
+  try {
+    return new SpectralWaves(...args);
+  } finally {
+    DOMAdapter.set(adapter);
+  }
+}
+
+test('spectral ring blur is baked once and pooled waves use unfiltered sprites', () => {
+  let generated = 0;
+  const renderer: Pick<Renderer, 'generateTexture'> = {
+    generateTexture(options) {
+      generated++;
+      assert.ok(!(options instanceof Container));
+      assert.equal(options.target.children[0].filters?.length, 1);
+      assert.equal(options.target.children[1].filters?.length ?? 0, 0);
+      return new Texture({ source: new TextureSource({ width: 1280, height: 1280 }) });
+    },
+  };
+  const waves = testSpectralWaves(renderer, 'reactor', 0xee6644);
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      waves.launch(360, 255, 1);
+      waves.update(108, 1000, 1000, 1000, 1000);
+      assert.ok(waves.children.every(child => (child.filters?.length ?? 0) === 0));
+      waves.clear();
+    }
+    assert.equal(generated, 1);
+  } finally {
+    waves.clear();
+    waves.destroy({ children: true });
+    waves.dispose();
+  }
+});
+
+test('Sentinel wave charges on its moving source, eases its damaging front and resets pooled visuals', () => {
+  let blasts = 0;
+  const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 1280, height: 1280 }) }) };
+  const waves = testSpectralWaves(renderer, 'harbor', 0x8eeaf5, () => { blasts++; });
+  const boss = simulationEnemy('boss', 360, 255);
+  boss.sprite.scale.x = 0.5;
+  boss.sprite.scale.y = 0.75;
+  boss.baseLight.scale.x = 0.5;
+  boss.baseLight.scale.y = 0.75;
+  boss.baseLight.alpha = 0.2;
+  const ring = waves.children[0], front = waves.children[1], core = waves.children[2], charge = waves.children[3];
+  assert.ok(ring instanceof Sprite);
+  try {
+    waves.launch(360, 255, 1, boss);
+    boss.sprite.x = 390;
+    assert.equal(waves.update(47, 1000, 1000, 1000, 1000), 0);
+    assert.equal(blasts, 0);
+    assert.equal(charge.visible, true);
+    assert.equal(charge.x, 390);
+    assert.equal(ring.x, 360);
+    assert.ok(boss.baseLight.alpha > 0.2);
+    waves.update(1, 1000, 1000, 1000, 1000);
+    assert.equal(blasts, 1);
+    assert.equal(front.visible, true);
+    assert.equal(core.visible, true);
+    assert.equal(waves.update(9, 460, 255, 460, 255), 35);
+    const maximum = CORE_CONFIG.boss.spectral.maximumRadius;
+    const expectedRadius = maximum * (1 - (1 - 9 * CORE_CONFIG.boss.spectral.speed / maximum) ** 3);
+    assert.ok(Math.abs(ring.scale.x * 256 - expectedRadius) < 1e-10);
+    assert.ok(Math.abs(boss.sprite.scale.x - 0.54) < 1e-10);
+    const spark = waves.children[102];
+    assert.equal(spark.visible, true);
+    assert.ok(Math.abs(Math.hypot(spark.x - 360, spark.y - 255) - expectedRadius) < 1e-10);
+    const sparkX = spark.x, sparkY = spark.y;
+    assert.equal(waves.update(1, 460, 255, 460, 255), 0);
+    assert.ok(Math.hypot(spark.x - 360, spark.y - 255) > Math.hypot(sparkX - 360, sparkY - 255));
+    assert.ok(spark.alpha < 0.75);
+    waves.clear();
+    assert.equal(boss.sprite.scale.x, 0.5);
+    assert.equal(boss.sprite.scale.y, 0.75);
+    assert.equal(boss.baseLight.scale.x, 0.5);
+    assert.equal(boss.baseLight.alpha, 0.2);
+    assert.equal(waves.children.some(child => child.visible), false);
+
+    waves.launch(360, 255, 1, boss);
+    waves.update(48, 1000, 1000, 1000, 1000);
+    waves.update(18, 1000, 1000, 1000, 1000);
+    assert.equal(blasts, 2);
+    assert.equal(boss.sprite.scale.x, 0.5);
+  } finally {
+    waves.clear();
+    waves.destroy({ children: true });
+    waves.dispose();
+  }
+});
+
+test('other boss waves retain their patterns and gain accent-colored effects for each blast', () => {
+  const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 1280, height: 1280 }) }) };
+  for (const fleet of ['fortress', 'reactor', 'antarctic'] as const) {
+    const blasts: boolean[] = [];
+    const accent = 0xf08030;
+    const waves = testSpectralWaves(renderer, fleet, accent, first => blasts.push(first));
+    const boss = simulationEnemy('boss', 360, 255);
+    try {
+      waves.launch(360, 255, 1, boss);
+      waves.update(58, 1000, 1000, 1000, 1000);
+      const ring = waves.children[0], front = waves.children[1], core = waves.children[2];
+      assert.ok(ring instanceof Sprite);
+      assert.ok(front instanceof Sprite);
+      assert.ok(core instanceof Sprite);
+      assert.equal(ring.scale.x * 256, 60);
+      assert.equal(ring.tint, accent);
+      assert.equal(front.tint, accent);
+      assert.equal(core.tint, 0xffffff);
+      assert.equal(front.visible, true);
+      assert.deepEqual(blasts, [true]);
+      assert.ok(boss.sprite.scale.x > 1);
+      assert.ok(Math.abs(ring.rotation - (Math.PI / 2 + 10 * spectralPatternsFor(fleet)[0].rotationSpeed)) < 1e-10);
+      const detached = waves.children[101];
+      assert.equal(detached.visible, true);
+      waves.update(3, 1000, 1000, 1000, 1000);
+      const pattern = spectralPatternsFor(fleet)[0];
+      const period = 2 * Math.PI / pattern.gapCount;
+      const angle = Math.atan2(detached.y - 255, detached.x - 360) - ring.rotation;
+      const sectorAngle = ((angle % period) + period) % period;
+      assert.ok(sectorAngle >= pattern.gapWidth / 2 && sectorAngle <= period - pattern.gapWidth / 2);
+      waves.update(23, 1000, 1000, 1000, 1000);
+      assert.deepEqual(blasts, fleet === 'fortress' ? [true] : [true, false]);
+      if (fleet !== 'fortress') {
+        const second = waves.children[133];
+        assert.ok(second instanceof Sprite);
+        assert.equal(second.visible, true);
+        assert.equal(second.texture.frame.x, 0);
+        assert.equal(second.texture.frame.y, 640);
+        waves.update(9, 1000, 1000, 1000, 1000);
+        assert.ok(boss.sprite.scale.x > 1);
+      }
+    } finally {
+      waves.clear();
+      assert.equal(boss.sprite.scale.x, 1);
+      waves.destroy({ children: true });
+      waves.dispose();
+    }
+  }
+});
+
+test('reactor waves independently damage once and reset their pooled hit state', () => {
+  const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 1280, height: 1280 }) }) };
+  const waves = testSpectralWaves(renderer, 'reactor', 0xee6644);
+  const x = 360 + Math.cos(Math.PI / 8) * 180;
+  const y = 255 + Math.sin(Math.PI / 8) * 180;
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      waves.launch(360, 255, 1);
+      assert.equal(waves.update(78, x, y, x, y), 35);
+      assert.equal(waves.update(30, x, y, x, y), 0);
+      assert.equal(waves.update(6, x, y, x, y), 35);
+      assert.equal(waves.update(1, x, y, x, y), 0);
+      waves.clear();
+    }
+  } finally {
+    waves.clear();
+    waves.destroy({ children: true });
+    waves.dispose();
   }
 });
 

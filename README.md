@@ -206,6 +206,8 @@ pnpm run test:deploy
   mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
+  A folyamatos cián-fehér energiafrontot indítási villanás és rövid életű,
+  poolozott részecskék kísérik; a látvány nem késlelteti a fegyvert.
   A bomber célkövető bombáját már az előjelzés alatt is semlegesíti, ha magát
   a bombát találja el; a célkereszt eltalálása nem elegendő. A semlegesített
   bomba nem robban és nem sebez. Ez oldalirányú és előre döntött hullámra is igaz.
@@ -640,9 +642,21 @@ irányból, nem teljes képkockát számlázva. Szünetben a követés és az ex
 menekülőrésekkel megszakított energiagyűrű kerül. Saját újratöltése 3 másodperc; minden
 hullám előtt 0,8 másodperces, fokozatosan erősödő előjelzés látszik.
 A középpont az előjelzés kezdetekor rögzül, nem követi utólag a hajót.
-A löket egy pontból, fényes központi robbanással, fehér maggal és kék-cián additív fénnyel indul, majd a
+A löket egy pontból, fényes központi robbanással, fehér maggal és a pálya
+kiemelőszínét követő additív fénnyel indul, majd a
 középponttól távolodva finoman szétszóródó energiarészecskékké porlasztódik.
 A porlasztódás vizuális; nem szünteti meg a gyűrű sebzését.
+A boss magja minden pályán a kiemelőszínnel pulzál, majd a hajó középpontjában
+fehér villanás, rövid méret- és fénypulzus, valamint enyhe képernyőrázás kíséri
+a háromrétegű hullámot. A hullám pereméről rövid életű részecskék válnak le.
+A szaggatott hullám puha élei egyszer, a közös textúra előállításakor készülnek,
+így a játék közben nem fut rajta külön elmosó szűrő. A PixiJS Canvas
+megjelenítője nem támogatja ezt a szűrőt, ezért ott az élek élesek maradnak.
+Az 1. pályán a sugár és a sebző ütközés együtt, köbös
+ease-out görbével tágul: kezdetben gyorsabban, majd fokozatosan lassabban, az
+eddigi maximális sugár elérésének idejét megtartva. A többi boss sebessége nem változik.
+A támadás kilövését a Braam hangeffekt rövidített, 5,9 másodperces változata
+kíséri, kettős hullámnál egyszer; az eredeti hangfájl a `plan/music/` könyvtárban marad.
 
 - 1. pálya: hat fix, egyenként 20°-os menekülőrés.
 - 2. pálya: hat 20°-os rés, a gyűrűvel együtt 30°/másodperc sebességgel forogva.
@@ -660,7 +674,8 @@ A harmadik és negyedik pálya két-két robbanása külön-külön okozhat sebz
 A mozgó játékos és a táguló gyűrű képkockák közötti keresztezését is ellenőrizzük;
 a forgó szektorok köztes érintkezése sem marad ki. Négy újrahasznált gyűrű közös,
 egyszer generált energiaatlaszt, központi robbanás-sprite-ot és gyűrűnként 96 előre létrehozott, közös
-fehér textúrát használó részecskét használ, képkockánkénti
+fehér textúrát használó részecskét használ; minden gyűrű további 32
+poolozott részecskét kap, képkockánkénti
 grafika-/filterlétrehozás nélkül. A részecskék csak a veszélyes szektorokban mozognak.
 Szünetben az előjelzés, a központi robbanás, a gyűrű,
 a részecskék és az újratöltés is áll; levezetéskor

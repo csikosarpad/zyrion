@@ -1,4 +1,5 @@
 export type RunPhase = 'waves' | 'boss' | 'outro' | 'won' | 'lost';
+export type DemoSkill = 'beginner' | 'advanced' | 'expert';
 export type PickupKind = 'energy' | 'shield';
 export type Skin = 'cyan' | 'violet' | 'gold';
 export type Upgrade = 'weapon' | 'secondaryWeapon' | 'armor' | 'generator';

@@ -27,6 +27,7 @@ const de: Translations = {
   ready1: 'Bereit zum Start,', ready2: 'Pilot?', chooseMission: 'Wähle eine Mission und fliege zur Frontlinie.',
   startMission: 'MISSION STARTEN', endlessNote: 'Der Hintergrund ist endlos. Besiege den Boss, um die Mission abzuschließen.',
   startDemo: 'DEMO STARTEN', demoLabel: 'DEMO', demoPaused: 'DEMO PAUSIERT',
+  demoBeginner: 'ANFÄNGERPILOT', demoAdvanced: 'FORTGESCHRITTENER PILOT', demoExpert: 'PROFIPILOT',
   demoExitQuestion: 'Demo verlassen?', demoExitHint: 'Die Demo ist pausiert. Dein Spielstand bleibt unverändert.',
   demoExit: 'ZUM HANGAR', demoContinue: 'DEMO FORTSETZEN',
   systemError: 'SYSTEMFEHLER', sectorCleared: 'SEKTOR GESICHERT', disconnected: 'VERBINDUNG VERLOREN',

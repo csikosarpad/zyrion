@@ -11,6 +11,7 @@ import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
+import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
 import { HostileBombSystem } from '@/game/HostileBombSystem';
 import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
@@ -465,17 +466,91 @@ test('outro presentation clears run entities and completes the visual sequence a
 test('player simulation preserves normalized keyboard and capped pointer movement', () => {
   const player = new PlayerSimulation(progress);
   const position = { x: 200, y: 300 };
-  player.move(position, 1, 0, { demo: false, pointer: null, horizontal: 1, vertical: 1 });
+  player.move(position, 1, { pointer: null, horizontal: 1, vertical: 1 });
   assert.ok(Math.abs(position.x - (200 + 7 / Math.sqrt(2))) < 1e-9);
   assert.ok(Math.abs(position.y - (300 + 7 / Math.sqrt(2))) < 1e-9);
 
   const beforePointer = { ...position };
-  player.move(position, 1, 0, { demo: false, pointer: { x: 500, y: 700 }, horizontal: 0, vertical: 0 });
+  player.move(position, 1, { pointer: { x: 500, y: 700 }, horizontal: 0, vertical: 0 });
   assert.ok(Math.abs(Math.hypot(position.x - beforePointer.x, position.y - beforePointer.y) - 8) < 1e-9);
 
   const edge = { x: 70, y: 165 };
-  player.move(edge, 1, 0, { demo: false, pointer: null, horizontal: -1, vertical: -1 });
+  player.move(edge, 1, { pointer: null, horizontal: -1, vertical: -1 });
   assert.deepEqual(edge, { x: 70, y: 165 });
+});
+
+test('demo pilots choose their skill and use a separate showcase loadout', () => {
+  assert.deepEqual([0, 0.4, 0.9].map(value => chooseDemoSkill(() => value)), ['beginner', 'advanced', 'expert']);
+  const loadout = demoLoadout('violet');
+  assert.equal(loadout.skin, 'violet');
+  assert.equal(loadout.primaryWeapon, 'plasma');
+  assert.equal(loadout.secondaryWeapon, 'energyWave');
+  assert.ok(loadout.ownedWeapons.includes('energyWave'));
+  assert.notEqual(loadout.weaponTiers, progress.weaponTiers);
+  assert.equal(progress.weaponTiers.plasma, 0);
+});
+
+test('expert demo pilot aims at enemies, dodges incoming shots and seeks useful supplies', () => {
+  const defense = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
+  const world: DemoWorld = {
+    enemies: [{ active: true, kind: 'fighter', radius: 28, sprite: { x: 540, y: 400 } }],
+    projectiles: [], gates: [], bombs: [], pickups: [], defense,
+  };
+  const player = { x: 360, y: 1010 };
+  const aim = new DemoPilot('expert').update(1, player, world);
+  assert.ok(aim.x > player.x);
+
+  const danger: DemoWorld = {
+    ...world, enemies: [],
+    projectiles: [{ active: true, hostile: true, vx: 0, vy: 5, sprite: { x: 360, y: 820 } }],
+  };
+  const dodge = new DemoPilot('expert').update(1, player, danger);
+  assert.notEqual(dodge.x, player.x);
+
+  const aid: DemoWorld = {
+    ...world, enemies: [], defense: { ...defense, health: 30 },
+    pickups: [{ active: true, kind: 'energy', sprite: { x: 540, y: 920 } }],
+  };
+  const recover = new DemoPilot('expert').update(1, player, aid);
+  assert.ok(recover.x > player.x);
+});
+
+test('demo pilot skill changes anticipation and decisions respect simulated delta time', () => {
+  const world: DemoWorld = {
+    enemies: [], gates: [], bombs: [], pickups: [],
+    projectiles: [{ active: true, hostile: true, vx: 0, vy: 5, sprite: { x: 360, y: 700 } }],
+    defense: { health: 100, maxHealth: 100, shield: 60, maxShield: 60 },
+  };
+  const player = { x: 360, y: 1010 };
+  assert.equal(new DemoPilot('beginner').update(1, player, world).x, 360);
+  assert.notEqual(new DemoPilot('expert').update(1, player, world).x, 360);
+
+  const pilot = new DemoPilot('expert');
+  const first = { ...pilot.update(1, player, { ...world, projectiles: [] }) };
+  assert.deepEqual(pilot.update(3, player, world), first);
+  assert.notEqual(pilot.update(2, player, world).x, first.x);
+});
+
+test('expert demo pilot avoids active gates and approaching bombs', () => {
+  const world: DemoWorld = {
+    enemies: [], projectiles: [], pickups: [],
+    gates: [{ active: true, disabled: false, age: 0, mode: 'constant',
+      body: { x: 0, y: 900 }, beam: { x: 0, y: -21 },
+      left: { x: 200, y: 0 }, right: { x: 520, y: 0 } }],
+    bombs: [],
+    defense: { health: 100, maxHealth: 100, shield: 60, maxShield: 60 },
+  };
+  const player = { x: 360, y: 1010 };
+  const safe = new DemoPilot('expert').update(1, player, world);
+  assert.ok(safe.x < 200 || safe.x > 520 || safe.y > player.y);
+  const disabled = new DemoPilot('expert').update(1, player, {
+    ...world, gates: [{ ...world.gates[0]!, disabled: true }],
+  });
+  assert.deepEqual(disabled, player);
+  const bomb = new DemoPilot('expert').update(1, player, {
+    ...world, gates: [], bombs: [{ active: true, warning: 0, velocityX: 0, velocityY: 4, sprite: { x: 360, y: 800 } }],
+  });
+  assert.notDeepEqual(bomb, player);
 });
 
 test('player simulation owns cooldowns, shield-first damage, and continuous-damage bypass', () => {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
 import { RunRewards } from '@/game/RunRewards';
+import { demoLoadout } from '@/game/DemoPilot';
 import { AudioManager, DEFAULT_MUSIC_VOLUME, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
@@ -176,8 +177,8 @@ export function App() {
     setPaused(false);
     demoPromptPending.current = false;
     setDemoPrompt(false);
-    setRun({ level, loadout: { ...progress }, demo: true, id: 0 });
-  }, [progress]);
+    setRun({ level, loadout: demoLoadout(progress.skin), demo: true, id: 0 });
+  }, [progress.skin]);
 
   const restartDemo = useCallback(() => {
     setPhase('waves');

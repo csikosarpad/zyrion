@@ -195,8 +195,11 @@ pnpm run test:deploy
   állapíthatók meg. Az utolsó feloldott pálya régi mentésnél a következő
   győzelemig nem teljesítettnek számít. A helyi mentés nem csalásbiztos.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
-  elindul az első pályán. A hajót automata vezérli; a demó nem ad kreditet vagy XP-t és
-  nem módosítja a mentést. Egérmozgás, érintés vagy billentyűnyomás szünetelteti,
+  elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
+  irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták
+  céloznak, kitérnek és szükség esetén segélycsomagot keresnek, de veszíthetnek is.
+  A demó nem ad kreditet vagy XP-t és nem módosítja a mentést.
+  Egérmozgás, érintés vagy billentyűnyomás szünetelteti,
   és a kérdésnél a hangárba lehet visszatérni vagy folytatni a demót.
 - Sikeres pályateljesítés után a hangár „KÜLDETÉS INDÍTÁSA” gombja a következő
   pályát indítja, az utolsó pálya után pedig az utolsót ismétli. Ez korábbi pálya

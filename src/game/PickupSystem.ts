@@ -23,6 +23,8 @@ export class PickupSystem extends Container {
   private nextPickupAt = CORE_CONFIG.pickups.firstAt;
   private nextEmergencyAt = 0;
 
+  get items(): readonly Pickup[] { return this.pool.items; }
+
   constructor(
     private readonly level: number,
     private readonly textures: Record<PickupKind, Texture>,

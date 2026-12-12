@@ -25,6 +25,7 @@ const hu = {
   ready1: 'Indulhatunk,', ready2: 'pilóta?', chooseMission: 'Válassz egy küldetést, és lépj a frontvonalra.',
   startMission: 'KÜLDETÉS INDÍTÁSA', endlessNote: 'A háttér végtelen. A küldetés a főellenfél legyőzésével ér véget.',
   startDemo: 'DEMÓ INDÍTÁSA', demoLabel: 'DEMÓ', demoPaused: 'DEMÓ SZÜNETEL',
+  demoBeginner: 'KEZDŐ PILÓTA', demoAdvanced: 'HALADÓ PILÓTA', demoExpert: 'PROFI PILÓTA',
   demoExitQuestion: 'Kilépsz a demóból?', demoExitHint: 'A demó szünetel. A mentett előrehaladásod nem változik.',
   demoExit: 'KILÉPÉS A HANGÁRBA', demoContinue: 'DEMÓ FOLYTATÁSA',
   systemError: 'RENDSZERHIBA', sectorCleared: 'SZEKTOR MEGTISZTÍTVA', disconnected: 'KAPCSOLAT MEGSZAKADT',

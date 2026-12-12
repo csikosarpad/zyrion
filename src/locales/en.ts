@@ -27,6 +27,7 @@ const en: Translations = {
   ready1: 'Ready to fly,', ready2: 'pilot?', chooseMission: 'Choose a mission and join the frontline.',
   startMission: 'START MISSION', endlessNote: 'The background is endless. Defeat the boss to complete the mission.',
   startDemo: 'START DEMO', demoLabel: 'DEMO', demoPaused: 'DEMO PAUSED',
+  demoBeginner: 'BEGINNER PILOT', demoAdvanced: 'ADVANCED PILOT', demoExpert: 'EXPERT PILOT',
   demoExitQuestion: 'Exit the demo?', demoExitHint: 'The demo is paused. Your saved progress will not change.',
   demoExit: 'EXIT TO HANGAR', demoContinue: 'CONTINUE DEMO',
   systemError: 'SYSTEM ERROR', sectorCleared: 'SECTOR CLEARED', disconnected: 'CONNECTION LOST',

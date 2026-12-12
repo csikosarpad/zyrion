@@ -2,6 +2,9 @@
 
 Hungarian version: [Sprite-atlasz optimalizálási terv](./sprite-atlas-optimization-plan.hu.md)
 
+**Type:** implementation status, dated measurements and open proposals.
+[Documentation index](./README.en.md)
+
 ## Goal
 
 Reduce the runtime memory and download cost of PixiJS sprites while preserving:
@@ -109,8 +112,9 @@ Base commit: `69a841cf5dfc63052eeac81932692a4d6a33396b`
 
 The status includes changes currently present in the working tree and not yet committed.
 This three-level measurement is a historical snapshot, not a complete asset or
-visual verification of the current four-level campaign; the fourth level still
-needs separate measurement and verification.
+visual verification of the current four-level campaign. A later file-size
+inventory and RGBA8 estimate include the fourth level; its visual verification
+and physical-device measurement remain outstanding.
 
 The historical figures below count atlas files and compressed file sizes from
 that snapshot; RGBA8 values are estimates from PNG dimensions. No physical-device
@@ -169,12 +173,11 @@ level transitions.
 
 After each stage:
 
-1. `pnpm run build`
-2. `pnpm test`
-3. `python -m unittest discover -s scripts -p "test_prepare_sprites.py"`
-4. Historical scope: the hangar and three levels available at the 2026-11-30
-   snapshot were visually checked; the later Polar Front level was not included.
-5. Re-measure build output and estimated RGBA8 usage.
+1. `pnpm verify`
+2. Visually check the hangar and all four levels. The historical check covered
+   only the three levels available on 2026-11-30.
+3. Re-measure build output and estimated RGBA8 usage; physical-device
+   measurement is a separate task.
 
 ## Recommended next steps
 

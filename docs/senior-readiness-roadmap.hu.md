@@ -1,5 +1,8 @@
 # Senior-readiness fejlesztési terv
 
+**Típus:** aktív minőségfejlesztési ütemterv; az alapállapot történeti pillanatfelvétel.
+[Dokumentáció áttekintése](./README.hu.md)
+
 ## Cél és értelmezés
 
 Ez a dokumentum a Zyrion kódbázisának mérhető, fokozatos fejlesztési tervét
@@ -47,8 +50,9 @@ Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
 - A hullámok `variant` mezője korábban szerkeszthető volt, de a runtime
   figyelmen kívül hagyta; a szerkesztőmezőt a döntés alapján elrejtettük.
 - A `Game.ts` körülbelül 1120 soros, és több játékrendszerért felel.
-- A sprite-optimalizálási státusz 2026-11-30-i, három pályás állapotot ír le;
-  ezt az új kampányhoz és assetkészlethez újra kell mérni.
+- Az audit idején a sprite-optimalizálási státusz 2026-11-30-i, három pályás
+  állapotot írt le. Azóta készült 2026-12-11-i négypályás fájlméret-leltár
+  és RGBA8-becslés; a valós eszközös GPU-mérés továbbra is nyitott.
 
 Az alapállapot csak tájékoztató pillanatfelvétel. Minden feladat megkezdésekor
 ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.

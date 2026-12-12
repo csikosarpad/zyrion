@@ -2,12 +2,15 @@
 
 Angol változat: [Sprite atlas optimization plan](./sprite-atlas-optimization-plan.en.md)
 
+**Típus:** megvalósítási státusz, dátumozott mérések és nyitott javaslatok.
+[Dokumentáció áttekintése](./README.hu.md)
+
 ## Cél
 
 Csökkenteni a PixiJS sprite-ok futásidejű memória- és letöltési igényét úgy, hogy:
 
 - a hangar ne töltse be a gameplayhez szükséges teljes spritekészletet,
-- egy játékmenet csak az aktuális pálya, flotta, terep és effektusok atlaszait tartsa memóriában,
+- egy játékmenet csak az aktuális pálya, flotta, terep és effektusok atlaszait kérje be; a megosztott Assets-cache korábbi forrásokat is megtarthat,
 - az atlaszforrások betöltési hibája továbbra is látható legyen,
 - a forrásművek, a poolozás és a sprite-generálási folyamat determinisztikusan megmaradjon.
 
@@ -133,8 +136,9 @@ Alapcommit: `69a841cf5dfc63052eeac81932692a4d6a33396b`
 
 A státusz a táblázatban nem commitolt munkakönyvtár-módosításokat is tartalmaz.
 Ez a hárompályás mérés történeti pillanatfelvétel, nem a jelenlegi négypályás
-kampány teljes asset- vagy vizuális ellenőrzése; a negyedik pálya külön mérése
-és ellenőrzése még szükséges.
+kampány teljes asset- vagy vizuális ellenőrzése. A negyedik pályáról később
+fájlméret-leltár és RGBA8-becslés készült; a vizuális ellenőrzés és a valós
+eszközös mérés továbbra is szükséges.
 
 | Mérés | Kiindulás | 2026-11-30-i állapot | Eredmény |
 | --- | ---: | ---: | --- |
@@ -195,9 +199,8 @@ forrás-textúrák miatt az átmenetek utáni memóriahasználatot sem reprezent
 
 Minden szakasz után:
 
-1. `pnpm run build`
-2. `pnpm test`
-3. `python -m unittest scripts/test_prepare_sprites.py`
-4. a 2026-11-30-i állapot három pályájának vizuális ellenőrzése; a későbbi
-   Sarkvidéki Front külön ellenőrzést és újramérést igényel,
-5. build-output és becsült RGBA8 memória újramérése.
+1. `pnpm verify`
+2. A hangár és mind a négy pálya vizuális ellenőrzése. A történeti ellenőrzés
+   csak a 2026-11-30-án elérhető három pályára terjedt ki.
+3. Build-output és becsült RGBA8 memória újramérése; a valós eszközös mérés
+   ettől külön feladat.

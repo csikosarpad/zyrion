@@ -7,6 +7,9 @@ Az eredeti [favicon.jpg](./plan/images/favicon.jpg) alapján készült többmér
 
 ## Tervezés / Planning
 
+- [Dokumentáció áttekintése](./docs/README.hu.md) ·
+  [Documentation index](./docs/README.en.md): útmutatók, aktív tervek és
+  felülvizsgálatra megőrzött archív anyagok.
 - [Fegyverfejlesztés és kampányskálázás](./docs/weapon-progression.hu.md):
   magyar tervezési javaslat a fejlesztési maximum, a tüzelési ütem,
   az ellenfelek és a gazdaság hosszabb kampányhoz igazításáról.

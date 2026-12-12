@@ -1,5 +1,11 @@
 # Fejlesztői pályaszerkesztő / Timeline előnézet a `levels.json` gyorsabb építéséhez
 
+> **Archív, részben meghaladott terv:** a pályaszerkesztő már fejlesztői és
+> éles buildben is elérhető, de nem az itt javasolt játékmeneti időugrással.
+> A kód és a 2 másodperces előszimuláció csak ötlet, nem bizonyítottan pontos
+> előnézet vagy megvalósítási specifikáció. Az aktuális állapot és folytatás:
+> [pályaszerkesztő](../level-editor.hu.md).
+
 A **Zyrion** meglévő architektúrájához egy külön `import.meta.env.DEV` alatt betöltődő React Timeline-sávot és egy `Game` osztályba épített `seekToTime(targetSeconds)` metódust ajánlok, mert ez nulla hatással van az éles build méretére, mégis azonnal vizuálissá teszi a 90–150 másodperces pályákat.
 
 Mivel a Zyrionban a pályaóra vezérli a hullámokat (`waves`), a kapukat (`gates`) és a talajgörgetést is, egy tiszta „időutazó” előnézet felépítése nagyon kézenfekvő.

@@ -59,7 +59,7 @@ export class ProjectileSystem {
     }, 'projectiles');
   }
 
-  fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number): void {
+  fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number, width = 1): void {
     const bullet = this.pool.acquire();
     if (!bullet) return;
     const visual = this.visuals[kind];
@@ -72,7 +72,8 @@ export class ProjectileSystem {
     bullet.glow.texture = visual.glow;
     bullet.sprite.position.set(x, y);
     bullet.glow.position.set(x, y);
-    bullet.sprite.scale.set(1);
+    bullet.sprite.scale.set(width, 1);
+    bullet.glow.scale.set(width, 1);
     bullet.sprite.tint = 0xffffff;
     bullet.glow.tint = visual.color;
     bullet.sprite.rotation = Math.atan2(vx, -vy);

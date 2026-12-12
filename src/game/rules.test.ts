@@ -19,7 +19,7 @@ import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/SpectralWaves';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
-import { weaponAvailable } from '@/game/rules';
+import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, weaponAvailable } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
@@ -1141,6 +1141,32 @@ test('shared projectile pool reports dropped shots and accepts new shots after r
   }
 });
 
+test('pooled laser width scales its core and glow and resets for the next projectile', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const system = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: () => assert.fail('unexpected enemy hit'),
+    killEnemy: () => assert.fail('unexpected kill'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(100, 100, 0, -1, 'playerLaser', 10, primaryShotWidth('laser', 5));
+    const projectile = system.pool.items[0]!;
+    assert.equal(projectile.sprite.scale.x, 1.6);
+    assert.equal(projectile.glow.scale.x, 1.6);
+    system.clear();
+    system.fire(100, 100, 0, -1, 'playerKinetic', 8);
+    assert.equal(projectile.sprite.scale.x, 1);
+    assert.equal(projectile.glow.scale.x, 1);
+  } finally {
+    system.clear();
+    bullets.destroy({ children: true });
+    glows.destroy({ children: true });
+  }
+});
+
 test('enemy combat applies kill rewards by role and skips kill effects on escape', () => {
   const events: string[] = [];
   const combat = new EnemyCombat({
@@ -1481,8 +1507,13 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
   assert.deepEqual(enemyProfileFor('bomber'), {
     health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30,
   });
-  assert.equal(enemyBaseHealth('heavy', 3), 48);
-  assert.equal(enemyBaseHealth('bomber', 3), 36);
+  assert.equal(enemyBaseHealth('heavy', 3), 60);
+  assert.equal(enemyBaseHealth('bomber', 3), 48);
+  for (const kind of ['scout', 'fighter', 'heavy', 'bomber'] as const) {
+    for (const levelId of [2, 3, 4]) {
+      assert.equal(enemyBaseHealth(kind, levelId) - enemyBaseHealth(kind, levelId - 1), 6);
+    }
+  }
   const approach = enemyScalingFor(progress, 75, 150, 'bomber', 3);
   assert.equal(approach.healthMultiplier, 1.6);
   assert.equal(approach.cooldownMultiplier, 1 / 1.125);
@@ -1999,7 +2030,7 @@ test('purchases cannot overspend or exceed the upgrade cap', () => {
   assert.throws(() => purchase(progress, 'secondaryWeapon'), /fegyvert/);
 });
 
-test('primary weapon purchases unlock with campaign progress without restricting owned weapons', () => {
+test('campaign unlocks grant primary weapons without spending credits or changing the equipped loadout', () => {
   const first: Progress = { ...progress, credits: 2000 };
   assert.equal(weaponAvailable(first, 'plasma'), true);
   assert.equal(weaponAvailable(first, 'kinetic'), false);
@@ -2016,15 +2047,20 @@ test('primary weapon purchases unlock with campaign progress without restricting
   const second = completedProgress(first, 1, 4);
   assert.equal(weaponAvailable(second, 'kinetic'), true);
   assert.equal(weaponAvailable(second, 'laser'), false);
-  const kinetic = purchaseWeapon(second, 'kinetic');
+  assert.deepEqual(second.ownedWeapons, ['plasma', 'kinetic']);
+  assert.equal(second.credits, 2000);
+  assert.equal(second.primaryWeapon, 'plasma');
+  assert.throws(() => purchaseWeapon(second, 'kinetic'), /már a tiéd/);
+  const kinetic = equipWeapon(second, 'kinetic');
   assert.equal(kinetic.primaryWeapon, 'kinetic');
-  assert.equal(kinetic.credits, 1700);
+  assert.equal(kinetic.credits, 2000);
   assert.throws(() => purchaseWeapon(second, 'laser'), /szükséges pályát/);
   const third = completedProgress(kinetic, 2, 4);
   assert.equal(weaponAvailable(third, 'laser'), true);
-  const laser = purchaseWeapon(third, 'laser');
+  assert.deepEqual(third.ownedWeapons, ['plasma', 'kinetic', 'laser']);
+  const laser = equipWeapon(third, 'laser');
   assert.equal(laser.primaryWeapon, 'laser');
-  assert.equal(laser.credits, 1250);
+  assert.equal(laser.credits, 2000);
   assert.equal(completedProgress(laser, 1, 4).primaryWeapon, 'laser');
 
   const legacy: Progress = {
@@ -2036,6 +2072,38 @@ test('primary weapon purchases unlock with campaign progress without restricting
   assert.equal(reequip.primaryWeapon, 'laser');
   assert.equal(purchase(reequip, 'weapon').weaponTiers.laser, 3);
   assert.equal(legacy.weaponTiers.laser, 2);
+  assert.deepEqual(grantCampaignWeapons({ ...first, unlockedLevel: 3, credits: 0 }).ownedWeapons, ['plasma', 'kinetic', 'laser']);
+  assert.equal(grantCampaignWeapons(laser), laser);
+});
+
+test('level resistance and firing patterns encourage campaign weapons while preserving replays', () => {
+  for (const [level, plasma, kinetic] of [[1, 1, 1], [2, 0.3, 1], [3, 0.15, 0.3], [4, 0.15, 0.3]] as const) {
+    assert.equal(primaryDamageMultiplier('plasma', level), plasma);
+    assert.equal(primaryDamageMultiplier('kinetic', level), kinetic);
+    assert.equal(primaryDamageMultiplier('laser', level), 1);
+  }
+  const bossArmor = levels[1]!.bossHealth * 1.25;
+  const maxPlasma = { ...progress, unlockedLevel: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
+  const baseKinetic: Progress = { ...progress, unlockedLevel: 2, primaryWeapon: 'kinetic', ownedWeapons: ['plasma', 'kinetic'] };
+  const plasmaTime = bossArmor * enemyScalingFor(maxPlasma, 0, 90, 'boss').healthMultiplier
+    / (loadoutDps(maxPlasma).primary * primaryDamageMultiplier('plasma', 2));
+  const kineticTime = bossArmor * enemyScalingFor(baseKinetic, 0, 90, 'boss').healthMultiplier
+    / loadoutDps(baseKinetic).primary;
+  assert.ok(kineticTime < plasmaTime);
+  const maxKinetic: Progress = { ...baseKinetic, unlockedLevel: 3, weaponTiers: { ...baseKinetic.weaponTiers, kinetic: 5 } };
+  const baseLaser: Progress = { ...progress, unlockedLevel: 3, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'] };
+  const kineticBossTime = enemyScalingFor(maxKinetic, 0, 120, 'boss').healthMultiplier
+    / (loadoutDps(maxKinetic).primary * primaryDamageMultiplier('kinetic', 3));
+  const laserBossTime = enemyScalingFor(baseLaser, 0, 120, 'boss').healthMultiplier
+    / loadoutDps(baseLaser).primary;
+  assert.ok(laserBossTime < kineticBossTime);
+  assert.ok(primaryShotAngle('plasma', -1) < 0);
+  assert.equal(primaryShotAngle('plasma', 0), 0);
+  assert.equal(primaryShotAngle('plasma', 1), -primaryShotAngle('plasma', -1));
+  assert.equal(primaryShotAngle('kinetic', 1), 0);
+  assert.equal(primaryShotAngle('laser', -1), 0);
+  assert.ok(primaryShotWidth('laser', 5) > primaryShotWidth('laser', 0));
+  assert.equal(primaryShotWidth('kinetic', 5), 1);
 });
 
 test('upgrades follow the selected weapon and never raise another weapon or a new purchase', () => {
@@ -2456,6 +2524,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
       credits: 250, xp: 50, rewardClaims: {}, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
+      ownedWeapons: ['plasma', 'kinetic'],
       weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 1 },
     });
     assert.equal(useGameStore.getState().error, null);
@@ -2472,7 +2541,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0 }, empty);
     assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), { ...JSON.parse(saved), xp: 0 });
     oldStore.getState().finish({ won: true, level: 2, score: 2000 }, empty);
-    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2] };
+    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2], ownedWeapons: ['plasma', 'kinetic', 'laser'] };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
     oldStore.getState().finish({ won: true, level: 3, score: 3000 }, empty);
     const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
@@ -2506,11 +2575,10 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
     legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0 },
       { credits: 750, xp: 0, claims: {} });
-    legacyModule.useGameStore.getState().buyWeapon('kinetic');
     legacyModule.useGameStore.getState().buyWeapon('energyWave');
     legacyModule.useGameStore.getState().selectWeapon('plasma');
     const purchased = legacyModule.useGameStore.getState().progress;
-    assert.equal(purchased.credits, 200);
+    assert.equal(purchased.credits, 500);
     assert.equal(purchased.weaponTiers.plasma, 1);
     assert.equal(purchased.secondaryWeapon, 'energyWave');
     const equippedModule: typeof import('../store.ts') = await import(new URL('../store.ts?equipped-loadout', import.meta.url).href);

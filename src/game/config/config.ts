@@ -50,6 +50,7 @@ interface CoreConfig {
       stageDamageGrowth: number;
       stageCooldownGrowth: number;
       scoutFighterLevelHealth: number;
+      heavyBomberLevelHealth: number;
       scoutFighterLevelDamage: number;
       turretLevelHealth: number;
     };
@@ -75,6 +76,8 @@ interface CoreConfig {
       doubleBarrels: number;
       tripleBarrels: number;
       tripleBarrelTier: number;
+      plasmaSpreadAngle: number;
+      laserWidthPerTier: number;
     };
     secondary: Record<SecondaryWeaponKind, SecondaryWeapon>;
     secondaryDamagePerTier: number;
@@ -226,7 +229,7 @@ export const CORE_CONFIG = {
     scaling: {
       baselineCapacity: 160, healthCap: 2.25, damageCap: 1.5,
       stageHealthGrowth: 1.2, stageDamageGrowth: 0.4, stageCooldownGrowth: 0.25,
-      scoutFighterLevelHealth: 6, scoutFighterLevelDamage: 0.15, turretLevelHealth: 30,
+      scoutFighterLevelHealth: 6, heavyBomberLevelHealth: 6, scoutFighterLevelDamage: 0.15, turretLevelHealth: 30,
     },
     movement: {
       heavyPeriod: 58, heavyAmplitude: 18, bomberPeriod: 52, bomberAmplitude: 10,
@@ -234,12 +237,13 @@ export const CORE_CONFIG = {
     },
   },
   weapons: {
-    prices: { plasma: 0, kinetic: 300, laser: 450, energyWave: 500, bomb: 750 },
+    prices: { plasma: 0, kinetic: 0, laser: 0, energyWave: 500, bomb: 750 },
     primary: {
       baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
       speed: { plasma: 17, kinetic: 20, laser: 24 },
       damagePerTier: 2, baseCooldown: 12, cooldownReductionPerTier: 1,
       doubleBarrels: 2, tripleBarrels: 3, tripleBarrelTier: 2,
+      plasmaSpreadAngle: 0.06, laserWidthPerTier: 0.12,
     },
     secondary: {
       energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },

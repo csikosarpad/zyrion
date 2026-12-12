@@ -129,7 +129,7 @@ export class GameHud {
     this.power.textContent = format(language, 'hudPower', {
       power: state.weaponPower.toLocaleString(language, { maximumFractionDigits: 1 }),
     });
-    this.power.title = text(language, 'firepowerHint');
+    this.power.title = text(language, 'hudFirepowerHint');
     const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready')
       : `${(state.secondaryCooldown / CORE_CONFIG.timing.framesPerSecond).toFixed(1)}s`;
     this.secondary.textContent = state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Progress, RunEarnings, RunResult, Skin, Upgrade } from '@/types/game-state';
-import { completedProgress, defaultWeapons, equipWeapon, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
+import { completedProgress, defaultWeapons, equipWeapon, grantCampaignWeapons, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
 import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
 import { levels } from '@/game/levels';
@@ -91,14 +91,14 @@ function load(): { progress: Progress; error: TextKey | null } {
     if (playerWeaponKinds.some(kind => !restored.ownedWeapons.includes(kind) && weaponTiers[kind] !== 0)) {
       throw new Error('Saved upgrades belong to an unowned weapon.');
     }
-    return { progress: {
+    return { progress: grantCampaignWeapons({
       credits: restored.credits, xp: restored.xp ?? 0, rewardClaims: restored.rewardClaims ?? {},
       unlockedLevel: Math.min(restored.unlockedLevel, levels.length),
       completedLevels: restored.completedLevels ?? levels.filter(level => level.id < restored.unlockedLevel).map(level => level.id),
       armor: restored.armor, generator: restored.generator,
       skins: restored.skins, skin: restored.skin, primaryWeapon: restored.primaryWeapon,
       secondaryWeapon: restored.secondaryWeapon, ownedWeapons: restored.ownedWeapons, weaponTiers,
-    }, error: null };
+    }), error: null };
   } catch (error) {
     console.error('Zyrion save loading failed', error);
     return { progress: initial, error: 'saveLoadError' };

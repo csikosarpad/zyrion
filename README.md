@@ -192,12 +192,12 @@ pnpm run test:deploy
   A FESTÉS sorban látható 100 CR az új festés vásárlási ára; a már megvett
   festés újbóli kiválasztása ingyenes.
 - Legfeljebb két fegyver szerelhető fel: egy főfegyver és egy opcionális
-  másodlagos. Csere csak a hangárban, a megvásárolt fegyverek között ingyenes;
+  másodlagos. Csere csak a hangárban, a birtokolt fegyverek között ingyenes;
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
-  A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
-  az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
-  A lövedékes fegyver a 2., a lézer a 3. pálya feloldásától vásárolható;
-  az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
+  A plazma alapból megvan, a lövedékes fegyver a 2., az impulzuslézer a 3.
+  pálya feloldásakor ingyen jár, de nem szerelődik fel automatikusan.
+  Az energiahullám 500 CR, a bomba 750 CR; vásárláskor a saját helyére kerül.
+  Az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
   már megvásárolt fegyverek minden mentésben használhatók és fejleszthetők,
   a feloldott felszerelés pedig a korábbi pályák újrajátszásakor is megmarad.
   A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
@@ -205,7 +205,13 @@ pnpm run test:deploy
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
   A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
   három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
-  A lézer impulzuslövedék, nem folyamatos sugár.
+  A plazma szárnylövései kissé széttartanak, a lövedék és a lézer egyenesen halad;
+  a lézer impulzusa fejlesztésenként látványban szélesedik, nem folyamatos sugár.
+  Az ellenállás a 2. pályán a plazma sebzését 30%-ra, a 3. pályától a plazmáét
+  15%-ra, a lövedékét 30%-ra csökkenti. Ez minden ellenségre és kapuoszlopra
+  hat, de a másodlagos fegyverekre nem. A korábbi pályák újrajátszásakor
+  azok saját ellenállása érvényes; a régi fegyverrel a győzelem nem kizárt.
+  A küldetéslista jelzi a választott főfegyverre érvényes csökkentést.
 - A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
   üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
   csere és újrajátszás után is megmaradnak. Az öt fejlesztés ára fegyverenként
@@ -219,7 +225,9 @@ pnpm run test:deploy
   A gombok fölött a kiválasztott fő- és másodlagos fegyver elméleti, egy célpontra
   számolt sebzése/mp külön látszik. A másodlagos érték a sebzés/aktiválás osztva
   az újratöltés másodperceivel; üres hely esetén 0. A HUD e két érték összegét
-  mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
+  mutatja a menet elején rögzített fegyverzetből, az adott pálya ellenállásával,
+  újratöltés közben változatlanul. A hangár értékei ellenállás nélküliek;
+  mindkettő elméleti érték, és minden cső folyamatos találatát feltételezi.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
   A folyamatos cián-fehér energiafrontot indítási villanás és rövid életű,
@@ -242,6 +250,8 @@ pnpm run test:deploy
   a másodlagosak és a még meg nem vásárolt fegyverek MK.1-ről indulnak.
   A mentés következő írásakor a fegyverenkénti `weaponTiers` váltja fel a régi `weapon` mezőt.
   Hiányos vagy érvénytelen új készletnél a meglévő mentést nem írjuk felül.
+  A már feloldott pályák ingyenes fegyvereit régi mentés is megkapja; korábbi
+  vásárlásért nem jár visszatérítés, a meglévő fejlesztések megmaradnak.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;

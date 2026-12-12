@@ -80,9 +80,18 @@ The editor uses the same [validator](../src/game/levels.ts) as the game.
 - Edit localized level and biome names, duration, boss base armor, fleet, floor,
   decoration mode, and both colors.
 - Select terrain props with checkboxes and the six structures with dropdowns.
-- Edit wave time, count and role, plus gate time, edges and mode.
+- Edit wave time, count, role and optional spawn zone, plus gate time, edges
+  and mode.
+- **Original** preserves the previous placement. Left, center, right and full
+  zones place the whole wave at a seeded random position per run. Sprites start
+  with at least 12 px of horizontal separation and retain their staggered
+  spawn rows. Validation requires room for the formation and random movement;
+  reduce the count or choose another zone when it does not fit. The zone only
+  applies at spawn; subsequent movement can carry ships outside it. The seed
+  cannot be set in the UI.
 - A schematic 720×1280 preview shows the relative time and playfield position of
-  waves and gates. It is not yet a sprite-based gameplay preview.
+  waves and gates, but not randomized spawn positions. It is not yet a
+  sprite-based gameplay preview.
 - The editor UI can switch between Hungarian, English and German.
 
 ### Combat budget calculation

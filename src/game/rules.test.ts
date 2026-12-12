@@ -18,10 +18,11 @@ import { creditsForRun, damageGatePole, segmentCircleEntry, frontlineCalibration
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
+import { WaveSpawns } from '@/game/WaveSpawns';
 import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
 import { CORE_CONFIG } from '@/game/config/config';
-import type { Progress, Wave } from '@/types/game-state';
+import { spawnZones, type Progress, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
 import type { ProjectileVisual } from '@/game/visuals';
 import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
@@ -249,6 +250,68 @@ test('wave scheduler emits due events once, in order, and catches up after a lon
   scheduler.advance(waves, 2, wave => emitted.push(wave));
   scheduler.advance(waves, 2, wave => emitted.push(wave));
   assert.deepEqual(emitted, [...waves]);
+});
+
+test('seeded zones keep complete formations in bounds and preserve the original spawn pattern', () => {
+  const positions = (spawns: WaveSpawns, wave: Wave): number[] => {
+    const result: number[] = [];
+    spawns.forEach(wave, x => result.push(x));
+    return result;
+  };
+  for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const) {
+    for (const zone of spawnZones) {
+      const wave: Wave = { at: 1, count: 1, kind, zone };
+      const first = positions(new WaveSpawns(1), wave);
+      assert.deepEqual(first, positions(new WaveSpawns(1), wave));
+      assert.notDeepEqual(first, positions(new WaveSpawns(2), wave));
+      const width = enemyProfileFor(kind).width;
+      const left = zone === 'center' ? 240 : zone === 'right' ? 480 : 0;
+      const right = zone === 'left' ? 240 : zone === 'center' ? 480 : 720;
+      assert.ok(first[0]! - width / 2 >= left && first[0]! + width / 2 <= right);
+    }
+  }
+  const grouped: Wave = { at: 1, count: 3, kind: 'scout', zone: 'center' };
+  for (let seed = 0; seed < 32; seed++) {
+    const group = positions(new WaveSpawns(seed), grouped);
+    assert.ok(group[0]! - 28 >= 240 && group[2]! + 28 <= 480);
+    assert.equal(group[1]! - group[0]!, 68);
+    assert.equal(group[2]! - group[1]!, 68);
+  }
+
+  const legacy: Wave = { at: 1, count: 3, kind: 'turret' };
+  const spawns = new WaveSpawns(42);
+  assert.deepEqual(positions(spawns, legacy), [150, 360, 570]);
+  assert.deepEqual(positions(spawns, grouped), positions(new WaveSpawns(42), grouped));
+  assert.deepEqual(positions(new WaveSpawns(42), { at: 1, count: 1, kind: 'scout' }), [70]);
+});
+
+test('every campaign opts in to seeded air and turret spawn variation', () => {
+  for (const level of levels) {
+    assert.ok(level.waves.some(wave => wave.zone && wave.kind !== 'turret'));
+    assert.ok(level.waves.some(wave => wave.zone && wave.kind === 'turret'));
+    const first = new WaveSpawns(1);
+    const second = new WaveSpawns(2);
+    for (const wave of level.waves.filter(item => item.zone)) {
+      const a: number[] = [];
+      const b: number[] = [];
+      first.forEach(wave, x => a.push(x));
+      second.forEach(wave, x => b.push(x));
+      assert.notDeepEqual(a, b);
+    }
+  }
+});
+
+test('campaign validation rejects invalid zones and formations that cannot move within a zone', () => {
+  const campaign = structuredClone(levels);
+  const wave = campaign[0]!.waves[0]!;
+  Object.assign(wave, { zone: 'unknown' });
+  assert.ok(getLevelCatalogIssues(campaign).some(issue => issue.code === 'wave-zone'));
+  Object.assign(wave, { zone: null });
+  assert.ok(getLevelCatalogIssues(campaign).some(issue => issue.code === 'wave-zone'));
+  Object.assign(wave, { zone: 'left' });
+  assert.ok(getLevelCatalogIssues(campaign).some(issue => issue.code === 'wave-zone-capacity'));
+  wave.count = 2;
+  assert.ok(!getLevelCatalogIssues(campaign).some(issue => issue.code === 'wave-zone-capacity'));
 });
 
 test('run lifecycle gates phase transitions, freezes elapsed time on pause, and completes outro once', () => {

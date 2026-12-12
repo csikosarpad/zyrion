@@ -306,6 +306,15 @@ jelenik meg, a mentés érintetlen marad.
 - `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
   `fighter`, `heavy`, `bomber` vagy `turret`. Az idő nemnegatív és kisebb a
   `duration` értékénél. A bomber külön célkövető bombamechanikát használ.
+  Az opcionális `zone` értéke `left`, `center`, `right` vagy `full`: a teljes
+  hullám véletlen kezdőpozíciót kap a bal, középső, jobb harmadban vagy a
+  teljes szélességben. A hullám tagjai egy alakzatként mozognak, sprite-szélességük
+  között 12 px kezdőréssel; a validátor elutasítja, ha nincs hely az alakzatnak
+  és a véletlen eltolásnak. A mozgás később kivetheti őket a zónából.
+  A zóna nélküli hullámok régi elosztása változatlan. A játék futamonként
+  új seedet használ a spawnokhoz; azonos seed és hullámsorrend ugyanazokat a
+  spawnokat adja, de a seedet a játékos nem állíthatja be, és ez nem teszi
+  a teljes játékot determinisztikussá.
   A normál ellenfelek közös poolja legfeljebb 40 aktív entitást tartalmaz;
   a validátor a hullámok lehetséges átfedését konzervatívan, lelövés nélküli
   képernyőelhagyással és időzítési ráhagyással ellenőrzi. Ez biztonságosan

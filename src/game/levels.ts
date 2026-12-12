@@ -1,8 +1,9 @@
-import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level, type Wave } from '@/types/game-state';
+import { spawnZones, terrainFloorKinds, terrainPropKinds, terrainStructureKinds, type Level, type Wave } from '@/types/game-state';
 import { ENEMY_ESCAPE_Y, enemyProfileFor, enemySpawnY, MAX_ENEMY_POOL_SIZE, WIDTH } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { enemyFleetKinds, enemyVariantKinds } from '@/types/enemy';
+import { zonedWaveBounds } from '@/game/WaveSpawns';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -16,7 +17,7 @@ export type LevelValidationIssueCode =
   | 'positive-number' | 'floor-invalid' | 'decoration-invalid' | 'array-required'
   | 'terrain-kind-invalid' | 'clouds-empty' | 'props-required' | 'structure-count'
   | 'event-object' | 'event-time-number' | 'event-time-negative' | 'event-time-range' | 'event-order'
-  | 'wave-count' | 'wave-kind' | 'wave-variant' | 'wave-capacity' | 'gate-mode' | 'gate-left'
+  | 'wave-count' | 'wave-kind' | 'wave-variant' | 'wave-capacity' | 'wave-zone' | 'wave-zone-capacity' | 'gate-mode' | 'gate-left'
   | 'gate-right' | 'constant-gate-width' | 'combat-budget-low' | 'combat-budget-high';
 
 export interface LevelValidationIssue {
@@ -172,6 +173,21 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
           && enemyVariantKinds.some(kind => kind === wave.variant)
           && wave.kind === (wave.variant === 'dart' ? 'scout' : 'fighter');
         if (!validVariant) issues.push({ path: `${wavePath}.variant`, code: 'wave-variant' });
+      }
+
+      if (wave.zone !== undefined) {
+        const zone = spawnZones.find(item => item === wave.zone);
+        if (!zone) {
+          issues.push({ path: `${wavePath}.zone`, code: 'wave-zone' });
+        } else if (isFiniteNumber(wave.count) && Number.isInteger(wave.count)
+          && wave.count >= 1 && wave.count <= MAX_ENEMY_POOL_SIZE
+          && (wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'heavy'
+            || wave.kind === 'bomber' || wave.kind === 'turret')) {
+          const bounds = zonedWaveBounds(wave.kind, wave.count, zone);
+          if (bounds.max <= bounds.min) {
+            issues.push({ path: `${wavePath}.zone`, code: 'wave-zone-capacity' });
+          }
+        }
       }
 
       if (isFiniteNumber(wave.at) && isFiniteNumber(wave.count)

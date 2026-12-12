@@ -10,6 +10,7 @@ import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { GameHud } from '@/game/GameHud';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
+import { WaveSpawns } from '@/game/WaveSpawns';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
 import { EnemySpawner, type EnemyInstance } from '@/game/EnemySpawner';
 import { EnemyCombat } from '@/game/EnemyCombat';
@@ -89,12 +90,9 @@ export class Game {
   private get defense(): DefenseState { return this.playerSimulation.defense; }
   private get secondaryCooldown(): number { return this.playerSimulation.secondaryCooldown; }
   private readonly waveScheduler = new WaveScheduler();
+  private readonly waveSpawns = new WaveSpawns();
   private readonly spawnScheduledWave = (wave: Wave): void => {
-    const margin = wave.kind === 'turret' ? CORE_CONFIG.enemies.spawn.turretMargin
-      : CORE_CONFIG.enemies.spawn.normalMargin;
-    for (let i = 0; i < wave.count; i++) this.spawn(wave.kind,
-      margin + i * (WIDTH - margin * 2) / Math.max(1, wave.count - 1),
-      enemySpawnY(i));
+    this.waveSpawns.forEach(wave, (x, i) => this.spawn(wave.kind, x, enemySpawnY(i)));
   };
   private pickupNotice: PickupKind | null = null;
   private pickupNoticeTimer = 0;

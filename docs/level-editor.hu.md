@@ -88,10 +88,18 @@ nem számozódnak át. A pályalistát továbbra is a játékban használt
   a flotta, a padló, a díszítési mód és a két szín.
 - A tereptárgyak jelölőnégyzetekkel, a hat struktúra külön legördülő listával
   választható ki.
-- Az ellenséghullámok ideje, darabszáma és szerepe, valamint a kapuk
-  ideje, szélei és működési módja szerkeszthető.
+- Az ellenséghullámok ideje, darabszáma, szerepe és opcionális spawn-zónája,
+  valamint a kapuk ideje, szélei és működési módja szerkeszthető.
+- Az **Eredeti** spawn-kiosztás változatlan; a bal, középső, jobb vagy teljes
+  zónát választva a hullám egésze futamonként seedelt véletlen helyre kerül.
+  A sprite-ok vízszintesen legalább 12 px távolságra indulnak, a kétsoros
+  indulási magasság megmarad. A validátor helyet követel a teljes alakzatnak
+  és a véletlen eltolásnak; túl nagy hullámnál csökkentsd a darabszámot vagy
+  válassz más zónát. A zóna csak az indulást határozza meg, később a mozgás
+  kiviheti belőle a hajót. A seed nem állítható be a felületen.
 - A jobb oldali sematikus 720×1280 előnézet a hullámok és kapuk időbeli /
-  képernyőbeli helyét mutatja. Ez még nem sprite-alapú játékmenet-előnézet.
+  képernyőbeli helyét mutatja, de a véletlen spawn-pozíciókat nem jeleníti meg.
+  Ez még nem sprite-alapú játékmenet-előnézet.
 - A felület magyar, angol és német nyelvre váltható.
 
 ### A harci keret számítása

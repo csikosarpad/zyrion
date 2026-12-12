@@ -6,7 +6,7 @@ import {
 } from '@/game/levels';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { format, languageLabels, languages, text, type Language, type TextKey } from '@/i18n';
-import { terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
+import { spawnZones, terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
 import './level-editor.css';
 
 function NumberField({ label, value, min, max, step = 1, onChange }: {
@@ -89,6 +89,8 @@ const validationMessageKeys: Record<LevelValidationIssueCode, TextKey> = {
   'wave-capacity': 'editorIssueWaveCapacity',
   'wave-kind': 'editorIssueWaveKind',
   'wave-variant': 'editorIssueWaveVariant',
+  'wave-zone': 'editorIssueWaveZone',
+  'wave-zone-capacity': 'editorIssueWaveZoneCapacity',
   'gate-mode': 'editorIssueGateMode',
   'gate-left': 'editorIssueGateLeft',
   'gate-right': 'editorIssueGateRight',
@@ -457,6 +459,24 @@ export function LevelEditor() {
               }}>
                 {(['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const).map(kind =>
                   <option key={kind} value={kind}>{kind}</option>)}
+              </select>
+            </label>
+            <label className="level-editor-field">
+              <span>{t('editorSpawnZone')}</span>
+              <select value={wave.zone ?? ''} onChange={event => {
+                const zone = spawnZones.find(item => item === event.currentTarget.value);
+                updateWave(index, current => {
+                  const next = { ...current };
+                  if (zone) next.zone = zone;
+                  else delete next.zone;
+                  return next;
+                });
+              }}>
+                <option value="">{t('editorSpawnDefault')}</option>
+                <option value="left">{t('editorSpawnLeft')}</option>
+                <option value="center">{t('editorSpawnCenter')}</option>
+                <option value="right">{t('editorSpawnRight')}</option>
+                <option value="full">{t('editorSpawnFull')}</option>
               </select>
             </label>
             <button className="level-editor-remove" aria-label={t('editorRemove')}

@@ -10,6 +10,7 @@ import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { GameHud } from '@/game/GameHud';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
+import { WaveSpawns } from '@/game/WaveSpawns';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
 import { EnemySpawner, type EnemyInstance } from '@/game/EnemySpawner';
 import { EnemyCombat } from '@/game/EnemyCombat';
@@ -89,12 +90,9 @@ export class Game {
   private get defense(): DefenseState { return this.playerSimulation.defense; }
   private get secondaryCooldown(): number { return this.playerSimulation.secondaryCooldown; }
   private readonly waveScheduler = new WaveScheduler();
+  private readonly waveSpawns = new WaveSpawns();
   private readonly spawnScheduledWave = (wave: Wave): void => {
-    const margin = wave.kind === 'turret' ? CORE_CONFIG.enemies.spawn.turretMargin
-      : CORE_CONFIG.enemies.spawn.normalMargin;
-    for (let i = 0; i < wave.count; i++) this.spawn(wave.kind,
-      margin + i * (WIDTH - margin * 2) / Math.max(1, wave.count - 1),
-      enemySpawnY(i));
+    this.waveSpawns.forEach(wave, (x, i) => this.spawn(wave.kind, x, enemySpawnY(i)));
   };
   private pickupNotice: PickupKind | null = null;
   private pickupNoticeTimer = 0;
@@ -146,7 +144,10 @@ export class Game {
       hitEnemy: (enemy, damage) => this.enemyCombat.hit(enemy, damage),
       killEnemy: enemy => this.removeEnemy(enemy, true),
       hitGate: (effect, damage) => this.gates?.hitSpecial(effect, damage),
-      clearHostileProjectiles: effect => this.projectileSystem?.sweepHostileProjectiles(effect),
+      clearHostileProjectiles: effect => {
+        this.projectileSystem?.sweepHostileProjectiles(effect);
+        this.hostileBombs?.sweepEnergyWave(effect);
+      },
       shot: sound => this.callbacks.shot?.(sound),
       shouldStop: () => this.isEnded() || this.isOutro(),
     });
@@ -399,9 +400,13 @@ export class Game {
       this.callbacks.phase?.('boss');
     }
     this.enemySimulation.update(this.enemies, dt, this.elapsed, this.ship, previousX, previousY);
-    this.hostileBombs?.update(dt, this.ship);
-    if (this.isEnded() || this.isOutro()) return;
-    this.playerSpecials?.update(dt, this.resolveSpecialHits);
+    if (this.hostileBombs && secondary === 'energyWave') {
+      this.hostileBombs.update(dt, this.ship, this.updatePlayerSpecials);
+    } else {
+      this.hostileBombs?.update(dt, this.ship);
+      if (this.isEnded() || this.isOutro()) return;
+      this.updatePlayerSpecials(dt);
+    }
     if (this.isEnded() || this.isOutro()) return;
     const waveDamage = this.spectralWaves?.update(dt, previousX, previousY, this.ship.x, this.ship.y) ?? 0;
     if (waveDamage > 0) this.damagePlayer(waveDamage, true);
@@ -483,6 +488,10 @@ export class Game {
 
   private resolveSpecialHits = (effect: PlayerSpecial): void =>
     this.specialHitSystem.resolve(effect, this.enemies);
+
+  private updatePlayerSpecials = (dt: number): void => {
+    if (!this.isEnded() && !this.isOutro()) this.playerSpecials?.update(dt, this.resolveSpecialHits);
+  };
 
   private awardCredits(credits: number): void {
     this.score += credits * 10;

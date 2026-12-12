@@ -8,6 +8,7 @@ const ENEMY_SPAWN_Y = -60;
 const ENEMY_ROW_OFFSET = 65;
 const FRAMES_PER_SECOND = 60;
 const MAX_FRAME_DELTA = 3;
+const SPAWN_GAP = 12;
 
 function respond(int $status, string $message): void
 {
@@ -137,6 +138,9 @@ function validate_campaign($campaign): void
     $structures = ['platform', 'ventRound', 'ventSquare', 'panel', 'arrows'];
     $wave_kinds = ['scout', 'fighter', 'heavy', 'bomber', 'turret'];
     $variants = ['dart', 'winged', 'gunship'];
+    $spawn_zones = ['left', 'center', 'right', 'full'];
+    // Keep profile widths, margins and gap in sync with the game spawn rules.
+    $enemy_widths = ['scout' => 56, 'fighter' => 72, 'heavy' => 92, 'bomber' => 96, 'turret' => 76];
 
     foreach ($campaign as $level_index => $raw_level) {
         $path = "levels[$level_index]";
@@ -226,6 +230,22 @@ function validate_campaign($campaign): void
                             && $wave['kind'] === 'fighter'));
                 if (!$valid_variant) {
                     throw new RuntimeException("$wave_path.variant: variant does not match this fleet and enemy kind.");
+                }
+            }
+            if (array_key_exists('zone', $wave)) {
+                if (!in_array($wave['zone'], $spawn_zones, true)) {
+                    throw new RuntimeException("$wave_path.zone: unknown spawn zone.");
+                }
+                $zone = $wave['zone'];
+                $width = $enemy_widths[$wave['kind']];
+                $spawn_margin = $wave['kind'] === 'turret' ? 150 : 70;
+                $start = $zone === 'center' ? PLAYFIELD_WIDTH / 3 : ($zone === 'right' ? 2 * PLAYFIELD_WIDTH / 3 : 0);
+                $end = $zone === 'left' ? PLAYFIELD_WIDTH / 3 : ($zone === 'center' ? 2 * PLAYFIELD_WIDTH / 3 : PLAYFIELD_WIDTH);
+                $span = ($wave['count'] - 1) * ($width + SPAWN_GAP);
+                $min = max($start + $width / 2, $spawn_margin);
+                $max = min($end - $width / 2 - $span, PLAYFIELD_WIDTH - $spawn_margin - $span);
+                if ($max <= $min) {
+                    throw new RuntimeException("$wave_path.zone: wave does not fit the spawn zone with room for random placement.");
                 }
             }
         }

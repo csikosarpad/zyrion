@@ -180,6 +180,11 @@ pnpm run test:deploy
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
   A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
   az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
+  A lövedékes fegyver a 2., a lézer a 3. pálya feloldásától vásárolható;
+  az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
+  már megvásárolt fegyverek minden mentésben használhatók és fejleszthetők,
+  a feloldott felszerelés pedig a korábbi pályák újrajátszásakor is megmarad.
+  A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
   Mind az öt fegyver külön MK.1–MK.6 szinttel rendelkezik. A plazma/lövedék/lézer
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
   A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
@@ -201,6 +206,9 @@ pnpm run test:deploy
   mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
+  A bomber célkövető bombáját már az előjelzés alatt is semlegesíti, ha magát
+  a bombát találja el; a célkereszt eltalálása nem elegendő. A semlegesített
+  bomba nem robban és nem sebez. Ez oldalirányú és előre döntött hullámra is igaz.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
   robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
   Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;
@@ -306,6 +314,15 @@ jelenik meg, a mentés érintetlen marad.
 - `waves`: időrendben `at` másodperc, `count` 1–40, `kind` pedig `scout`,
   `fighter`, `heavy`, `bomber` vagy `turret`. Az idő nemnegatív és kisebb a
   `duration` értékénél. A bomber külön célkövető bombamechanikát használ.
+  Az opcionális `zone` értéke `left`, `center`, `right` vagy `full`: a teljes
+  hullám véletlen kezdőpozíciót kap a bal, középső, jobb harmadban vagy a
+  teljes szélességben. A hullám tagjai egy alakzatként mozognak, sprite-szélességük
+  között 12 px kezdőréssel; a validátor elutasítja, ha nincs hely az alakzatnak
+  és a véletlen eltolásnak. A mozgás később kivetheti őket a zónából.
+  A zóna nélküli hullámok régi elosztása változatlan. A játék futamonként
+  új seedet használ a spawnokhoz; azonos seed és hullámsorrend ugyanazokat a
+  spawnokat adja, de a seedet a játékos nem állíthatja be, és ez nem teszi
+  a teljes játékot determinisztikussá.
   A normál ellenfelek közös poolja legfeljebb 40 aktív entitást tartalmaz;
   a validátor a hullámok lehetséges átfedését konzervatívan, lelövés nélküli
   képernyőelhagyással és időzítési ráhagyással ellenőrzi. Ez biztonságosan

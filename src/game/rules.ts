@@ -311,6 +311,10 @@ export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' 
 };
 export const playerWeaponPrices: Record<PlayerWeaponKind, number> = CORE_CONFIG.weapons.prices;
 
+export function weaponAvailable(progress: Progress, kind: PlayerWeaponKind): boolean {
+  return progress.ownedWeapons.includes(kind) || progress.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind];
+}
+
 export function equipWeapon(progress: Progress, kind: PlayerWeaponKind | null): Progress {
   if (kind === null) return { ...progress, secondaryWeapon: null };
   if (!progress.ownedWeapons.includes(kind)) throw new GameRuleError('weaponNotOwned');
@@ -320,6 +324,7 @@ export function equipWeapon(progress: Progress, kind: PlayerWeaponKind | null): 
 export function purchaseWeapon(progress: Progress, kind: PlayerWeaponKind): Progress {
   if (!isPlayerWeapon(kind)) throw new GameRuleError('weaponNotOwned');
   if (progress.ownedWeapons.includes(kind)) throw new GameRuleError('weaponOwned');
+  if (!weaponAvailable(progress, kind)) throw new GameRuleError('weaponLevelLocked');
   const price = playerWeaponPrices[kind];
   if (progress.credits < price) throw new GameRuleError('insufficientCredits');
   return equipWeapon({ ...progress, credits: progress.credits - price, ownedWeapons: [...progress.ownedWeapons, kind] }, kind);

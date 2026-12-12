@@ -35,11 +35,15 @@ export interface RunResult {
   score: number;
 }
 
+export const spawnZones = ['left', 'center', 'right', 'full'] as const;
+export type SpawnZone = (typeof spawnZones)[number];
+
 export interface Wave {
   at: number;
   count: number;
   kind: 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret';
   variant?: EnemyVariant;
+  zone?: SpawnZone;
 }
 
 export interface EnergyGateWave {

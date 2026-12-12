@@ -90,6 +90,7 @@ interface CoreConfig {
   upgrades: { defenseLimit: number; weaponLimit: number; basePrice: number };
   progression: {
     replayCreditPercent: number;
+    weaponUnlockLevels: Record<PlayerWeaponKind, number>;
     calibrationUnlockLevel: number;
     calibrationDamageMultiplier: number;
     calibrationDefenseMultiplier: number;
@@ -255,6 +256,7 @@ export const CORE_CONFIG = {
   upgrades: { defenseLimit: 4, weaponLimit: 5, basePrice: 150 },
   progression: {
     replayCreditPercent: 50,
+    weaponUnlockLevels: { plasma: 1, kinetic: 2, laser: 3, energyWave: 1, bomb: 1 },
     calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,
   },
   gates: {

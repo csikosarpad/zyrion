@@ -12,6 +12,7 @@ import gateUrl from '@/assets/audio/rayon-plasma-laser-fulgurant_se_b4hm5titeabf
 import sentinelWaveUrl from '@/assets/audio/freesound_community-braam-6150.mp3?url';
 
 export type AudioScene = 'hangar' | 'gameplay' | 'boss' | 'outro' | 'silent';
+export const DEFAULT_MUSIC_VOLUME = 0.15;
 const shotIndices: Record<Exclude<ShotSound, 'sentinelWave'>, number> = {
   plasma: 0, triplePlasma: 1, enemyLaser: 3, enemyPlasma: 1,
   bossLaser: 4, bossCannon: 2, turretCannon: 5,
@@ -30,7 +31,7 @@ export class AudioManager {
   private enabled = false;
   private paused = false;
   private hidden = document.hidden;
-  private musicVolume = 0.3;
+  private musicVolume = DEFAULT_MUSIC_VOLUME;
   private effectsVolume = 0.25;
   private onError: () => void;
   private onBlocked: (blocked: boolean) => void;

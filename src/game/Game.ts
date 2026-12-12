@@ -383,7 +383,9 @@ export class Game {
         - Number(keys.has('KeyW') || keys.has('ArrowUp')),
     });
     this.pickups?.update(dt, this.elapsed, this.phase, this.defense,
-      previousX, previousY, this.ship.x, this.ship.y);
+      previousX, previousY, this.ship.x, this.ship.y,
+      this.pickups.canSpawnEmergency(this.elapsed, this.phase)
+        && this.projectileSystem.hasImminentThreat(this.ship.x, this.ship.y));
     this.playerHitGlow?.position.copyFrom(this.ship.position);
     this.playerHitGlow?.update(dt);
     this.playerSimulation.advanceDefenses(dt, this.progress.generator);

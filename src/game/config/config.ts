@@ -151,6 +151,11 @@ interface CoreConfig {
     shield: number;
     edgeInset: number;
     noticeDuration: number;
+    emergencyHealthThreshold: number;
+    emergencyShieldThreshold: number;
+    emergencyCooldown: number;
+    emergencyOffset: number;
+    threatHorizon: number;
   };
   visuals: {
     hitGlowDuration: number;
@@ -294,6 +299,8 @@ export const CORE_CONFIG = {
   pickups: {
     poolSize: 8, firstAt: 12, interval: 18, speed: 2.4, radius: 40,
     health: 25, shield: 25, edgeInset: 90, noticeDuration: 108,
+    emergencyHealthThreshold: 0.3, emergencyShieldThreshold: 0.25,
+    emergencyCooldown: 30, emergencyOffset: 180, threatHorizon: 60,
   },
   visuals: {
     hitGlowDuration: 8, hitGlowAlpha: 0.72, hudRefresh: 6,

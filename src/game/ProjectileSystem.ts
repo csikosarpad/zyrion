@@ -82,6 +82,17 @@ export class ProjectileSystem {
     bullet.glow.visible = true;
   }
 
+  hasImminentThreat(playerX: number, playerY: number): boolean {
+    const horizon = CORE_CONFIG.pickups.threatHorizon;
+    for (const bullet of this.pool.items) {
+      if (!bullet.active || !bullet.hostile) continue;
+      if (segmentHitsCircle(bullet.sprite.x, bullet.sprite.y,
+        bullet.sprite.x + bullet.vx * horizon, bullet.sprite.y + bullet.vy * horizon,
+        playerX, playerY, CORE_CONFIG.player.collisionRadius)) return true;
+    }
+    return false;
+  }
+
   update(
     dt: number,
     enemies: readonly EnemyDamageTarget[],

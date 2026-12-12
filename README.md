@@ -133,6 +133,13 @@ pnpm run test:deploy
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
   és a hasznos csomagok a boss-harc alatt is érkezhetnek. Felvételüket rövid,
   lokalizált HUD-jelzés erősíti meg. Külön XP-csomag jelenleg nincs.
+  Ezen felül legfeljebb 30 másodpercenként segélycsomag jelenik meg a hajó
+  fölött, ha a páncél legfeljebb 30%, a pajzs legfeljebb 25%, vagy egy
+  ellenséges lövedék jelenlegi pályája egy másodpercen belül keresztezi a hajót.
+  Kritikus páncélnál javító-, egyébként pajzscsomag érkezik. A lövedékbecslés
+  álló játékost feltételez, nem jósolja a mozgást, bombát vagy energiasugarat.
+  A segélyt is fel kell venni; ha a megfelelő védelem még teljes, a csomag
+  tovább sodródik a pályán, amíg hasznossá nem válik vagy el nem hagyja azt.
 - Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.

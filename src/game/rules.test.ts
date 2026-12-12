@@ -1167,6 +1167,35 @@ test('pooled laser width scales its core and glow and resets for the next projec
   }
 });
 
+test('incoming hostile projectiles are predicted only when their path reaches the player within one second', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const system = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: () => assert.fail('unexpected enemy hit'),
+    killEnemy: () => assert.fail('unexpected kill'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(100, 100, 0, 1, 'playerPlasma', 6);
+    assert.equal(system.hasImminentThreat(100, 160), false);
+    system.clear();
+    system.fire(100, 100, 0, -1, 'laser', 12);
+    assert.equal(system.hasImminentThreat(100, 160), false);
+    system.clear();
+    system.fire(100, 100, 0, 1, 'laser', 12);
+    assert.equal(system.hasImminentThreat(100, 181), false);
+    assert.equal(system.hasImminentThreat(121, 160), false);
+    assert.equal(system.hasImminentThreat(100, 180), true);
+    system.clear();
+    assert.equal(system.hasImminentThreat(100, 160), false);
+  } finally {
+    bullets.destroy({ children: true });
+    glows.destroy({ children: true });
+  }
+});
+
 test('enemy combat applies kill rewards by role and skips kill effects on escape', () => {
   const events: string[] = [];
   const combat = new EnemyCombat({
@@ -1249,6 +1278,71 @@ test('pickup system skips full defenses and clears active pickups', () => {
     pickups.clear();
     assert.equal(sprite.visible, false);
     assert.deepEqual(collected, []);
+  } finally {
+    pickups.destroy({ children: true });
+  }
+});
+
+test('emergency aid prioritizes critical armor and obeys the 30-second cooldown', () => {
+  const defense = { health: 30, maxHealth: 100, shield: 10, maxShield: 60 };
+  const collected: string[] = [];
+  const pickups = new PickupSystem(
+    { energy: Texture.WHITE, shield: Texture.EMPTY },
+    { collected: kind => collected.push(kind) },
+  );
+  try {
+    pickups.update(0, 0, 'outro', defense, 360, 700, 360, 700, true);
+    assert.equal(pickups.children.some(child => child.visible), false);
+    pickups.update(0, 0, 'waves', defense, 360, 700, 360, 700);
+    const first = pickups.children[0];
+    assert.ok(first instanceof Sprite);
+    assert.equal(first.texture, Texture.WHITE);
+    assert.deepEqual([first.x, first.y], [360, 520]);
+    first.position.set(360, 700);
+    pickups.update(0, 0, 'waves', defense, 360, 700, 360, 700);
+    assert.equal(defense.health, 55);
+    assert.deepEqual(collected, ['energy']);
+    pickups.update(0, 29.99, 'boss', defense, 360, 700, 360, 700);
+    assert.equal(pickups.children.some(child => child.visible), true);
+    pickups.clear();
+    assert.equal(pickups.canSpawnEmergency(29.99, 'boss'), false);
+    pickups.update(0, 30, 'boss', defense, 360, 700, 360, 700);
+    const second = pickups.children.find(child => child.visible && child.y === 520);
+    assert.ok(second instanceof Sprite);
+    assert.equal(second.texture, Texture.EMPTY);
+    assert.deepEqual([second.x, second.y], [360, 520]);
+    assert.equal(pickups.canSpawnEmergency(59.99, 'boss'), false);
+    assert.equal(pickups.canSpawnEmergency(60, 'boss'), true);
+  } finally {
+    pickups.destroy({ children: true });
+  }
+});
+
+test('predicted-threat aid waits at full shield until it can be collected', () => {
+  const defense = { health: 100, maxHealth: 100, shield: 60, maxShield: 60 };
+  const collected: string[] = [];
+  const pickups = new PickupSystem(
+    { energy: Texture.WHITE, shield: Texture.EMPTY },
+    { collected: kind => collected.push(kind) },
+  );
+  try {
+    pickups.update(0, 0, 'waves', defense, 360, 700, 360, 700, true);
+    const aid = pickups.children[0];
+    assert.ok(aid instanceof Sprite);
+    assert.equal(aid.texture, Texture.EMPTY);
+    aid.position.set(360, 700);
+    pickups.update(0, 1, 'waves', defense, 360, 700, 360, 700, true);
+    assert.equal(aid.visible, true);
+    assert.deepEqual(collected, []);
+    defense.shield = 40;
+    pickups.update(0, 2, 'waves', defense, 360, 700, 360, 700, true);
+    assert.equal(defense.shield, 60);
+    assert.equal(aid.visible, false);
+    assert.deepEqual(collected, ['shield']);
+    pickups.update(0, 29.99, 'waves', defense, 360, 700, 360, 700, true);
+    assert.equal(pickups.children.some(child => child.visible), false);
+    pickups.update(0, 30, 'waves', defense, 360, 700, 360, 700, true);
+    assert.equal(pickups.children.some(child => child.visible), true);
   } finally {
     pickups.destroy({ children: true });
   }

@@ -16,30 +16,62 @@ function run(args = [], overrides = {}) {
   const mock = `
     const emit = (action, path) => console.log('FTP_TEST ' + JSON.stringify({ action, path }));
     export class Client {
+      constructor() { this.created = new Set(); this.cwd = '/'; }
       async access() { emit('access'); }
       async list(path) {
         emit('list', path);
         if (process.env.TEST_LIST_ERROR === 'true' && path.endsWith('/zyrion'))
           throw new Error('Listing denied');
-        if (path === '/') return [{ name: 'public_html', isDirectory: true }];
-        if (path === '/public_html') return process.env.TEST_NEW_TARGET === 'true'
+        if (process.env.TEST_CREATED_LIST_ERROR === 'true' && this.created.has(path))
+          throw new Error('Created directory listing denied');
+        if (path === '/') return [{ name: 'public_html',
+          isDirectory: process.env.TEST_SYMLINK_PARENT !== 'true',
+          isSymbolicLink: process.env.TEST_SYMLINK_PARENT === 'true' }];
+        if (path === '/public_html') return process.env.TEST_NEW_TARGET === 'true' || process.env.TEST_HIDDEN_TARGET === 'true'
           ? [] : [{ name: 'zyrion', isDirectory: true }];
+        if (path === '/public_html/zyrion' && process.env.TEST_NEW_TARGET === 'true')
+          return this.created.has(path + '/assets') ? [{ name: 'assets', isDirectory: true }] : [];
         if (path === '/public_html/zyrion')
           return [{ name: 'assets', isDirectory: true },
             ...(process.env.TEST_MISSING_API === 'true' ? [] : [{ name: 'api', isDirectory: true }]),
             { name: 'index.html', isFile: true, size: 1 },
-            { name: 'levels.json', isFile: true, size: 20 }];
+            ...(process.env.TEST_MISSING_LEVELS === 'true' ? [] : [{ name: 'levels.json', isFile: true, size: 20 }])];
         if (path === '/public_html/zyrion/api') {
           if (process.env.TEST_API_LIST_ERROR === 'true') throw new Error('API listing denied');
           return [{ name: 'config.php', isFile: true, size: 40 }, { name: '.htaccess', isFile: true, size: 20 },
             ...(process.env.TEST_MISSING_API_ENDPOINT === 'true' ? [] : [{ name: 'save-levels.php', isFile: true, size: 50 }])];
         }
+        if (path === '/public_html/zyrion/assets' && process.env.TEST_NEW_TARGET === 'true') return [];
         if (path === '/public_html/zyrion/assets')
           return [{ name: ${JSON.stringify(unchanged)}, isFile: true, size: ${size} },
             { name: 'old-build.js', isFile: true, size: 1 }];
         throw new Error('Unexpected remote path: ' + path);
       }
-      async ensureDir(path) { emit('mkdir', path); }
+      async pwd() { emit('pwd', this.cwd); return this.cwd; }
+      async cd(path) {
+        emit('cd', path);
+        const missing = (process.env.TEST_NEW_TARGET === 'true'
+          && (path === '/public_html/zyrion' || path === '/public_html/zyrion/assets')
+          && !this.created.has(path))
+          || (process.env.TEST_MISSING_API === 'true' && path === '/public_html/zyrion/api');
+        if (missing || (process.env.TEST_CWD_ERROR === 'true' && path === '/public_html/zyrion')
+          || (process.env.TEST_PARENT_CWD_ERROR === 'true' && path === '/public_html')) {
+          const error = new Error('Directory unavailable');
+          error.code = 550;
+          throw error;
+        }
+        if (process.env.TEST_RESTORE_ERROR === 'true' && path === '/')
+          throw new Error('Restore failed');
+        this.cwd = path;
+      }
+      async send(command) {
+        const path = command.slice(4);
+        emit('mkdir', path);
+        if (process.env.TEST_MKDIR_ERROR === 'true' || process.env.TEST_HIDDEN_TARGET === 'true')
+          throw new Error('Cannot create existing or inaccessible directory');
+        this.created.add(path);
+        return { code: process.env.TEST_MKD_WRONG_RESPONSE === 'true' ? 250 : 257 };
+      }
       async downloadTo(local, path) {
         emit('download', path);
         if (process.env.TEST_BACKUP_ERROR === 'true') throw new Error('Backup download denied');
@@ -69,6 +101,9 @@ function run(args = [], overrides = {}) {
       FTP_REMOTE_DIR: '/public_html/zyrion', FTP_SECURE: 'true', FTP_PORT: '21',
       DEPLOY_PUBLIC_URL: '', TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', TEST_BACKUP_ERROR: 'false',
       TEST_MISSING_API: 'false', TEST_MISSING_API_ENDPOINT: 'false', TEST_API_LIST_ERROR: 'false',
+      TEST_MISSING_LEVELS: 'false', TEST_SYMLINK_PARENT: 'false', TEST_HIDDEN_TARGET: 'false',
+      TEST_CWD_ERROR: 'false', TEST_MKDIR_ERROR: 'false', TEST_RESTORE_ERROR: 'false',
+      TEST_CREATED_LIST_ERROR: 'false', TEST_PARENT_CWD_ERROR: 'false', TEST_MKD_WRONG_RESPONSE: 'false',
       ...overrides,
     },
   });
@@ -123,7 +158,7 @@ test('preserves a server-edited campaign unless explicitly requested', () => {
   assert.ok(downloadIndex >= 0);
   assert.ok(backupIndex > downloadIndex);
   assert.ok(campaignIndex > backupIndex);
-  const fresh = run([], { TEST_NEW_TARGET: 'true' });
+  const fresh = run(['--create-target'], { TEST_NEW_TARGET: 'true' });
   assert.equal(fresh.status, 0, fresh.stderr);
   assert.ok(fresh.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
 });
@@ -143,7 +178,7 @@ test('uploads only the campaign and backs up the remote version first', () => {
   assert.equal(missingConfirmation.status, 1);
   assert.equal(missingConfirmation.operations.length, 0);
 
-  const missingRemoteCampaign = run(['--levels-only', '--update-levels'], { TEST_NEW_TARGET: 'true' });
+  const missingRemoteCampaign = run(['--levels-only', '--update-levels'], { TEST_MISSING_LEVELS: 'true' });
   assert.equal(missingRemoteCampaign.status, 1);
   assert.match(missingRemoteCampaign.stderr, /Nem található távoli levels\.json/);
   assert.ok(!missingRemoteCampaign.operations.some(op => op.action === 'upload'));
@@ -170,7 +205,8 @@ test('API deployment uploads only the PHP endpoint without touching configuratio
 
 test('API deployment rejects unsafe flags, missing endpoints and listing failures', () => {
   for (const flags of [['--api-only', '--prune-assets'], ['--api-only', '--update-levels'],
-    ['--api-only', '--levels-only', '--update-levels']]) {
+    ['--api-only', '--levels-only', '--update-levels'], ['--api-only', '--create-target'],
+    ['--levels-only', '--update-levels', '--create-target']]) {
     const result = run(flags);
     assert.equal(result.status, 1);
     assert.equal(result.operations.length, 0);
@@ -205,11 +241,52 @@ test('listing failures abort instead of silently treating existing directories a
   assert.equal(result.operations.at(-1).action, 'close');
 });
 
-test('a new target can be created without deleting files by default', () => {
+test('a new target requires explicit permission and is listed before uploads', () => {
   const result = run([], { TEST_NEW_TARGET: 'true' });
-  assert.equal(result.status, 0, result.stderr);
-  assert.ok(result.operations.some(op => op.action === 'mkdir' && op.path === '/public_html/zyrion'));
-  assert.ok(!result.operations.some(op => op.action === 'remove'));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /--create-target/);
+  assert.ok(!result.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
+  const created = run(['--create-target'], { TEST_NEW_TARGET: 'true' });
+  assert.equal(created.status, 0, created.stderr);
+  const mkdir = created.operations.findIndex(op => op.action === 'mkdir' && op.path === '/public_html/zyrion');
+  const list = created.operations.findIndex((op, i) => i > mkdir && op.action === 'list' && op.path === '/public_html/zyrion');
+  const upload = created.operations.findIndex(op => op.action === 'upload');
+  assert.ok(mkdir >= 0 && list > mkdir && upload > list);
+  assert.ok(!created.operations.some(op => op.action === 'remove'));
+  const dryRun = run(['--dry-run', '--create-target'], { TEST_NEW_TARGET: 'true' });
+  assert.equal(dryRun.status, 1);
+  assert.match(dryRun.stdout, /Létrehozási kísérlet/);
+  assert.match(dryRun.stderr, /Próbafutásban nem igazolható/);
+  assert.doesNotMatch(dryRun.stdout, /↑ levels\.json/);
+  assert.ok(!dryRun.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
+});
+
+test('directly checks symlinked and unlisted directories and preserves existing campaigns', () => {
+  for (const override of [{ TEST_SYMLINK_PARENT: 'true' }, { TEST_HIDDEN_TARGET: 'true' }]) {
+    const result = run(['--create-target'], override);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(result.operations.some(op => op.action === 'cd' && op.path !== '/'));
+    assert.ok(result.operations.some(op => op.action === 'cd' && op.path === '/'));
+    assert.match(result.stdout, /levels\.json megtartva/);
+    assert.ok(!result.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
+  }
+});
+
+test('unverifiable directories and failed listings stop before uploads, even with creation enabled', () => {
+  for (const [args, override, message] of [
+    [[], { TEST_HIDDEN_TARGET: 'true', TEST_CWD_ERROR: 'true' }, /Nem ellenőrizhető/],
+    [['--create-target'], { TEST_HIDDEN_TARGET: 'true', TEST_CWD_ERROR: 'true' }, /Cannot create/],
+    [['--create-target'], { TEST_NEW_TARGET: 'true', TEST_MKDIR_ERROR: 'true' }, /Cannot create/],
+    [['--create-target'], { TEST_NEW_TARGET: 'true', TEST_MKD_WRONG_RESPONSE: 'true' }, /nem igazolta/],
+    [['--create-target'], { TEST_NEW_TARGET: 'true', TEST_CREATED_LIST_ERROR: 'true' }, /listing denied/],
+    [['--create-target'], { TEST_SYMLINK_PARENT: 'true', TEST_PARENT_CWD_ERROR: 'true' }, /Nem ellenőrizhető/],
+    [[], { TEST_HIDDEN_TARGET: 'true', TEST_RESTORE_ERROR: 'true' }, /Restore failed/],
+  ]) {
+    const result = run(args, override);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, message);
+    assert.ok(!result.operations.some(op => ['upload', 'remove'].includes(op.action)));
+  }
 });
 
 test('built HTML uses relative asset paths for deployment below /zyrion/', () => {

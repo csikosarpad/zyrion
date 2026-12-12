@@ -59,7 +59,7 @@ export class ProjectileSystem {
     }, 'projectiles');
   }
 
-  fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number): void {
+  fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number, width = 1): void {
     const bullet = this.pool.acquire();
     if (!bullet) return;
     const visual = this.visuals[kind];
@@ -72,13 +72,25 @@ export class ProjectileSystem {
     bullet.glow.texture = visual.glow;
     bullet.sprite.position.set(x, y);
     bullet.glow.position.set(x, y);
-    bullet.sprite.scale.set(1);
+    bullet.sprite.scale.set(width, 1);
+    bullet.glow.scale.set(width, 1);
     bullet.sprite.tint = 0xffffff;
     bullet.glow.tint = visual.color;
     bullet.sprite.rotation = Math.atan2(vx, -vy);
     bullet.glow.rotation = bullet.sprite.rotation;
     bullet.sprite.visible = true;
     bullet.glow.visible = true;
+  }
+
+  hasImminentThreat(playerX: number, playerY: number): boolean {
+    const horizon = CORE_CONFIG.pickups.threatHorizon;
+    for (const bullet of this.pool.items) {
+      if (!bullet.active || !bullet.hostile) continue;
+      if (segmentHitsCircle(bullet.sprite.x, bullet.sprite.y,
+        bullet.sprite.x + bullet.vx * horizon, bullet.sprite.y + bullet.vy * horizon,
+        playerX, playerY, CORE_CONFIG.player.collisionRadius)) return true;
+    }
+    return false;
   }
 
   update(

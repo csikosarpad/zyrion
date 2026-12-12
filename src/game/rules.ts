@@ -311,6 +311,16 @@ export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' 
 };
 export const playerWeaponPrices: Record<PlayerWeaponKind, number> = CORE_CONFIG.weapons.prices;
 
+export function grantCampaignWeapons(progress: Progress): Progress {
+  const ownedWeapons = [...progress.ownedWeapons];
+  for (const kind of ['kinetic', 'laser'] as const) {
+    if (progress.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind] && !ownedWeapons.includes(kind)) {
+      ownedWeapons.push(kind);
+    }
+  }
+  return ownedWeapons.length === progress.ownedWeapons.length ? progress : { ...progress, ownedWeapons };
+}
+
 export function weaponAvailable(progress: Progress, kind: PlayerWeaponKind): boolean {
   return progress.ownedWeapons.includes(kind) || progress.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind];
 }
@@ -366,6 +376,19 @@ export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Wea
     barrels: tier >= config.tripleBarrelTier ? config.tripleBarrels : config.doubleBarrels,
     sound: kind === 'laser' ? 'enemyLaser' : tier >= config.tripleBarrelTier ? 'triplePlasma' : 'plasma',
   };
+}
+
+export function primaryDamageMultiplier(kind: PrimaryWeaponKind, level: number): number {
+  if (level >= 3) return kind === 'plasma' ? 0.15 : kind === 'kinetic' ? 0.3 : 1;
+  return level === 2 && kind === 'plasma' ? 0.3 : 1;
+}
+
+export function primaryShotAngle(kind: PrimaryWeaponKind, side: -1 | 0 | 1): number {
+  return kind === 'plasma' ? side * CORE_CONFIG.weapons.primary.plasmaSpreadAngle : 0;
+}
+
+export function primaryShotWidth(kind: PrimaryWeaponKind, tier: number): number {
+  return kind === 'laser' ? 1 + tier * CORE_CONFIG.weapons.primary.laserWidthPerTier : 1;
 }
 
 export function frontlineCalibrationUnlocked(progress: Progress): boolean {
@@ -424,8 +447,8 @@ export function loadoutDps(progress: Progress): LoadoutDps {
 export function enemyBaseHealth(kind: Exclude<EnemyKind, 'boss'>, level: number): number {
   return enemyProfiles[kind].health
     + (kind === 'turret' ? (level - 1) * CORE_CONFIG.enemies.scaling.turretLevelHealth
-      : kind === 'scout' || kind === 'fighter'
-        ? (level - 1) * CORE_CONFIG.enemies.scaling.scoutFighterLevelHealth : 0);
+      : (level - 1) * (kind === 'scout' || kind === 'fighter'
+        ? CORE_CONFIG.enemies.scaling.scoutFighterLevelHealth : CORE_CONFIG.enemies.scaling.heavyBomberLevelHealth));
 }
 
 export function enemyScalingFor(progress: Progress, elapsed: number, duration: number, kind: EnemyKind, level = 1): EnemyScaling {
@@ -472,12 +495,12 @@ export function completedProgress(progress: Progress, level: number, totalLevels
   if (level > progress.unlockedLevel || level < 1 || level > totalLevels) {
     throw new GameRuleError('invalidLevel');
   }
-  return {
+  return grantCampaignWeapons({
     ...progress,
     unlockedLevel: Math.max(progress.unlockedLevel, Math.min(totalLevels, level + 1)),
     completedLevels: progress.completedLevels.includes(level)
       ? progress.completedLevels : [...progress.completedLevels, level],
-  };
+  });
 }
 
 export function clamp(value: number, min: number, max: number): number {

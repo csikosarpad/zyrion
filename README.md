@@ -77,6 +77,7 @@ felülírhatók a helyi beállítások. A cél `/public_html/zyrion`, az ellenő
 pnpm run deploy:ftp
 pnpm run deploy:ftp:only
 pnpm run deploy:ftp:only --dry-run
+pnpm run deploy:ftp:only --create-target
 pnpm run deploy:ftp --prune-assets
 pnpm run deploy:ftp --update-levels
 pnpm run deploy:api:ftp --dry-run
@@ -85,6 +86,16 @@ pnpm run deploy:api:ftp
 
 Az első parancs buildel is, a második a meglévő buildet tölti fel.
 A `--dry-run` kapcsolódik és listázza a szervert, de nem módosítja.
+Az elérhető célmappát és almappáit a script közvetlenül is ellenőrzi, ha a
+szülő listájában nem szerepelnek könyvtárként. Ha egy mappa nem ellenőrizhető,
+alapértelmezésben leáll. Első telepítéskor a `--create-target` engedélyezi
+a cél `zyrion` és hiányzó almappáinak létrehozását; a cél szülőmappáinak már
+létezniük és elérhetőnek kell lenniük. A szerver hibája jogosultsági hibát is
+jelenthet: a létrehozás sikere után a script újra listáz, és csak akkor tölt fel,
+ha a tartalom ellenőrizhető. Ha `--dry-run --create-target` esetén létrehozás
+lenne szükséges, a próba hibával leáll: módosítás nélkül nem tudja ellenőrizni
+a létrehozás sikerét és a mappa tartalmát.
+A kapcsoló nem használható a kizárólag API- vagy kampányfrissítő parancsokkal.
 Alapértelmezésben nincs törlés; a `--prune-assets` csak a cél `assets` mappájának
 elavult fájljait törli. A szokásos frontend-telepítés az `api`, `lib`,
 `config.php` és `.htaccess` fájlokat nem írja felül.
@@ -129,10 +140,17 @@ pnpm run test:deploy
   A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
 - Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
-- A csomagok a 12. másodperctől 18 másodpercenként jelennek meg, csak ha
+- A csomagok a 12. másodperctől az első pályán 12, később 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
   és a hasznos csomagok a boss-harc alatt is érkezhetnek. Felvételüket rövid,
   lokalizált HUD-jelzés erősíti meg. Külön XP-csomag jelenleg nincs.
+  Ezen felül az első pályán legfeljebb 20, később 30 másodpercenként segélycsomag jelenik meg a hajó
+  fölött, ha a páncél legfeljebb 30%, a pajzs legfeljebb 25%, vagy egy
+  ellenséges lövedék jelenlegi pályája egy másodpercen belül keresztezi a hajót.
+  Kritikus páncélnál javító-, egyébként pajzscsomag érkezik. A lövedékbecslés
+  álló játékost feltételez, nem jósolja a mozgást, bombát vagy energiasugarat.
+  A segélyt is fel kell venni; ha a megfelelő védelem még teljes, a csomag
+  tovább sodródik a pályán, amíg hasznossá nem válik vagy el nem hagyja azt.
 - Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
@@ -165,8 +183,9 @@ pnpm run test:deploy
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
 - A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
-  előtt az adott ellenség és kapu először teljes, másodszor 50%-os, lefelé
-  kerekített jutalmat ad, azután több kreditet nem. A különböző hullámtagokat
+  előtt az adott ellenség és kapu először teljes, utána minden alkalommal 50%-os,
+  lefelé kerekített jutalmat ad, így a győzelem előtt kredit farmolható.
+  Ez a korábbi mentésekben már kimerített jutalmakra is érvényes. A különböző hullámtagokat
   külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
   legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je
   mentődik; megszakításkor mindkettő elvész, és erről megerősítés figyelmeztet.
@@ -192,12 +211,12 @@ pnpm run test:deploy
   A FESTÉS sorban látható 100 CR az új festés vásárlási ára; a már megvett
   festés újbóli kiválasztása ingyenes.
 - Legfeljebb két fegyver szerelhető fel: egy főfegyver és egy opcionális
-  másodlagos. Csere csak a hangárban, a megvásárolt fegyverek között ingyenes;
+  másodlagos. Csere csak a hangárban, a birtokolt fegyverek között ingyenes;
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
-  A plazma alapból megvan, a lövedékes fegyver 300 CR, az impulzuslézer 450 CR,
-  az energiahullám 500 CR, a bomba 750 CR. Vásárláskor a fegyver saját helyére kerül.
-  A lövedékes fegyver a 2., a lézer a 3. pálya feloldásától vásárolható;
-  az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
+  A plazma alapból megvan, a lövedékes fegyver a 2., az impulzuslézer a 3.
+  pálya feloldásakor ingyen jár, de nem szerelődik fel automatikusan.
+  Az energiahullám 500 CR, a bomba 750 CR; vásárláskor a saját helyére kerül.
+  Az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
   már megvásárolt fegyverek minden mentésben használhatók és fejleszthetők,
   a feloldott felszerelés pedig a korábbi pályák újrajátszásakor is megmarad.
   A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
@@ -205,7 +224,13 @@ pnpm run test:deploy
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
   A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
   három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
-  A lézer impulzuslövedék, nem folyamatos sugár.
+  A plazma szárnylövései kissé széttartanak, a lövedék és a lézer egyenesen halad;
+  a lézer impulzusa fejlesztésenként látványban szélesedik, nem folyamatos sugár.
+  Az ellenállás a 2. pályán a plazma sebzését 30%-ra, a 3. pályától a plazmáét
+  15%-ra, a lövedékét 30%-ra csökkenti. Ez minden ellenségre és kapuoszlopra
+  hat, de a másodlagos fegyverekre nem. A korábbi pályák újrajátszásakor
+  azok saját ellenállása érvényes; a régi fegyverrel a győzelem nem kizárt.
+  A küldetéslista jelzi a választott főfegyverre érvényes csökkentést.
 - A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
   üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
   csere és újrajátszás után is megmaradnak. Az öt fejlesztés ára fegyverenként
@@ -219,7 +244,9 @@ pnpm run test:deploy
   A gombok fölött a kiválasztott fő- és másodlagos fegyver elméleti, egy célpontra
   számolt sebzése/mp külön látszik. A másodlagos érték a sebzés/aktiválás osztva
   az újratöltés másodperceivel; üres hely esetén 0. A HUD e két érték összegét
-  mutatja a menet elején rögzített fegyverzetből, újratöltés közben változatlanul.
+  mutatja a menet elején rögzített fegyverzetből, az adott pálya ellenállásával,
+  újratöltés közben változatlanul. A hangár értékei ellenállás nélküliek;
+  mindkettő elméleti érték, és minden cső folyamatos találatát feltételezi.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
   A folyamatos cián-fehér energiafrontot indítási villanás és rövid életű,
@@ -242,6 +269,8 @@ pnpm run test:deploy
   a másodlagosak és a még meg nem vásárolt fegyverek MK.1-ről indulnak.
   A mentés következő írásakor a fegyverenkénti `weaponTiers` váltja fel a régi `weapon` mezőt.
   Hiányos vagy érvénytelen új készletnél a meglévő mentést nem írjuk felül.
+  A már feloldott pályák ingyenes fegyvereit régi mentés is megkapja; korábbi
+  vásárlásért nem jár visszatérítés, a meglévő fejlesztések megmaradnak.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;

@@ -8,6 +8,7 @@
 //   ... -- --dry-run                 csak kiírja, mit töltene fel / törölne
 //   ... -- --prune-assets            a feltöltés után törli a régi assets/ fájlokat
 //   ... -- --update-levels           a meglévő szerveres pályalistát is felülírja
+//   ... -- --create-target           engedélyezi a hiányzó célmappák létrehozását
 //
 // Beállítások: .env.deploy.local (minta: .env.deploy.example) vagy környezeti változók.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -32,13 +33,17 @@ const pruneAssets = args.has("--prune-assets");
 const updateLevels = args.has("--update-levels");
 const levelsOnly = args.has("--levels-only");
 const apiOnly = args.has("--api-only");
+const createTarget = args.has("--create-target");
 for (const arg of args) {
-  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels" && arg !== "--levels-only" && arg !== "--api-only")
+  if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels"
+    && arg !== "--levels-only" && arg !== "--api-only" && arg !== "--create-target")
     fail(`Ismeretlen kapcsoló: ${arg}`);
 }
 if (levelsOnly && !updateLevels) fail("--levels-only csak --update-levels kapcsolóval használható.");
 if (apiOnly && (levelsOnly || updateLevels || pruneAssets))
   fail("--api-only nem kombinálható kampányfrissítéssel vagy assets-törléssel.");
+if (createTarget && (apiOnly || levelsOnly))
+  fail("--create-target csak frontend-telepítéssel használható.");
 
 function fail(message) {
   console.error(`\n✖ ${message}`);
@@ -144,15 +149,39 @@ function localPlan() {
   );
 }
 
-async function remoteSizes(client, dir, listings) {
+async function remoteSizes(client, dir, target, listings) {
   async function entries(path) {
     if (listings.has(path)) return listings.get(path);
     if (path !== "/" && path !== ".") {
-      const parent = await entries(posix.dirname(path));
-      if (!parent.some((entry) => entry.isDirectory && entry.name === posix.basename(path))) {
-        console.log(`Még nem létező távoli mappa: ${path}`);
-        listings.set(path, []);
-        return [];
+      const parentPath = posix.dirname(path);
+      const parent = await entries(parentPath);
+      const entry = parent.find((item) => item.name === posix.basename(path));
+      if (!entry?.isDirectory) {
+        const original = await client.pwd();
+        let accessible = false;
+        let error;
+        try {
+          await client.cd(path);
+          accessible = true;
+        } catch (caught) {
+          error = caught;
+        }
+        if (accessible) {
+          await client.cd(original);
+        } else {
+          const withinTarget = path === target || path.startsWith(`${target}/`);
+          if (entry || error?.code !== 550 || !createTarget || !withinTarget) {
+            throw new Error(`Nem ellenőrizhető a távoli mappa (${path}): ${error?.message ?? String(error)}. `
+              + (!entry && error?.code === 550 && withinTarget
+                ? "Új célmappa létrehozásához használd a --create-target kapcsolót." : "A telepítés leállt."));
+          }
+          console.log(`${dryRun ? "[próba] " : ""}Létrehozási kísérlet a nem ellenőrizhető távoli mappánál: ${path}`);
+          if (dryRun) {
+            throw new Error("Próbafutásban nem igazolható a létrehozás és a mappa tartalma; a telepítés leállt.");
+          }
+          const response = await client.send(`MKD ${path}`);
+          if (response.code !== 257) throw new Error(`A szerver nem igazolta a mappa létrehozását: ${path}`);
+        }
       }
     }
     const result = await client.list(path);
@@ -197,7 +226,9 @@ async function main() {
     const dirs = [...new Set(files.map((file) => file.dir))];
     const existing = new Map();
     const listings = new Map();
-    for (const dir of dirs) existing.set(dir, await remoteSizes(client, dir ? `${target}/${dir}` : target, listings));
+    for (const dir of dirs) {
+      existing.set(dir, await remoteSizes(client, dir ? `${target}/${dir}` : target, target, listings));
+    }
     if (levelsOnly && !existing.get("")?.has("levels.json")) {
       throw new Error(`Nem található távoli levels.json a megadott FTP_REMOTE_DIR-ben (${target}); feltöltés leállt.`);
     }
@@ -231,7 +262,6 @@ async function main() {
       const remoteFolder = file.dir ? `${target}/${file.dir}` : target;
       console.log(`${dryRun ? "[próba] " : ""}↑ ${file.rel} (${formatSize(file.size)})`);
       if (!dryRun) {
-        await client.ensureDir(remoteFolder);
         await client.uploadFrom(file.path, `${remoteFolder}/${file.name}`);
       }
       uploaded += 1;

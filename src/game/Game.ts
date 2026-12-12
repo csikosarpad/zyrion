@@ -25,7 +25,7 @@ import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { WreckSystem } from '@/game/WreckSystem';
 import { loadSpriteAssets, type SpriteAssets } from '@/game/SpriteAssets';
 import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
-import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
+import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 import { gateRewardId, waveRewardId } from '@/game/RunRewards';
@@ -102,6 +102,8 @@ export class Game {
   private waveOrientation: WaveOrientation = 'side';
   private score = 0;
   private weapon: Weapon;
+  private readonly primaryDamage: number;
+  private readonly primaryWidth: number;
   private secondary: SecondaryWeapon | null;
   private weaponPower: number;
   private hudCooldown = 0;
@@ -117,8 +119,11 @@ export class Game {
     this.demo = demo;
     this.playerSimulation = new PlayerSimulation(progress);
     this.weapon = primaryWeaponForProgress(progress);
+    this.primaryDamage = this.weapon.damage * primaryDamageMultiplier(progress.primaryWeapon, level.id);
+    this.primaryWidth = primaryShotWidth(progress.primaryWeapon, progress.weaponTiers[progress.primaryWeapon]);
     this.secondary = secondaryWeaponForProgress(progress);
-    this.weaponPower = loadoutDps(this.progress).total;
+    const power = loadoutDps(this.progress);
+    this.weaponPower = power.primary * primaryDamageMultiplier(progress.primaryWeapon, level.id) + power.secondary;
     this.enemyFire = new EnemyFire({
       projectile: (x, y, vx, vy, kind, damage) => this.projectileSystem?.fire(x, y, vx, vy, kind, damage),
       shot: sound => this.callbacks.shot?.(sound),
@@ -241,7 +246,7 @@ export class Game {
       });
       this.effectLayer.addChild(this.hostileBombs);
     }
-    const pickupSystem = new PickupSystem(sprites.pickups, {
+    const pickupSystem = new PickupSystem(this.level.id, sprites.pickups, {
       collected: kind => {
         this.hudCooldown = 0;
         this.pickupNotice = kind;
@@ -378,7 +383,9 @@ export class Game {
         - Number(keys.has('KeyW') || keys.has('ArrowUp')),
     });
     this.pickups?.update(dt, this.elapsed, this.phase, this.defense,
-      previousX, previousY, this.ship.x, this.ship.y);
+      previousX, previousY, this.ship.x, this.ship.y,
+      this.pickups.canSpawnEmergency(this.elapsed, this.phase)
+        && this.projectileSystem.hasImminentThreat(this.ship.x, this.ship.y));
     this.playerHitGlow?.position.copyFrom(this.ship.position);
     this.playerHitGlow?.update(dt);
     this.playerSimulation.advanceDefenses(dt, this.progress.generator);
@@ -391,10 +398,14 @@ export class Game {
     if (this.input.keys.has('KeyT')) this.waveOrientation = 'side';
     if (this.input.keys.has('KeyV')) this.waveOrientation = 'forward';
     if (firing && this.playerSimulation.primaryReady) {
-      for (const point of [this.ship.leftWing, this.ship.rightWing]) {
-        this.projectileSystem.fire(this.ship.x + point.x, this.ship.y + point.y, 0, -this.weapon.speed, this.weapon.projectile, this.weapon.damage);
+      for (const [point, side] of [[this.ship.leftWing, -1], [this.ship.rightWing, 1]] as const) {
+        const angle = primaryShotAngle(this.progress.primaryWeapon, side);
+        this.projectileSystem.fire(this.ship.x + point.x, this.ship.y + point.y,
+          Math.sin(angle) * this.weapon.speed, -Math.cos(angle) * this.weapon.speed,
+          this.weapon.projectile, this.primaryDamage, this.primaryWidth);
       }
-      if (this.weapon.barrels === 3) this.projectileSystem.fire(this.ship.x, this.ship.y - 45, 0, -this.weapon.speed, this.weapon.projectile, this.weapon.damage);
+      if (this.weapon.barrels === 3) this.projectileSystem.fire(this.ship.x, this.ship.y - 45, 0, -this.weapon.speed,
+        this.weapon.projectile, this.primaryDamage, this.primaryWidth);
       this.playerSimulation.startPrimaryCooldown(this.weapon.cooldown);
       this.callbacks.shot?.(this.weapon.sound);
     }

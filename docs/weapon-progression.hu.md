@@ -14,7 +14,7 @@ nem játékpróbák vagy valós eszközön végzett mérések.
 
 ## Állapot és cél
 
-Az MK.6 maximum és a főfegyverek pályák szerinti vásárlási feloldása megvalósult.
+Az MK.6 maximum és a főfegyverek pályák szerinti ingyenes feloldása megvalósult.
 Az MK.10, a magasabb MK-szintek fokozatos feloldása és a tüzelési időköz
 korlátozása továbbra is tervezési javaslat, nem implementáció.
 
@@ -26,7 +26,8 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 
 - Mind az öt fegyver saját MK.1–MK.6 szintet tárol a `weaponTiers` mezőben.
 - A plazma alapból megvan; a lövedékes fegyver a 2., a lézer a 3. pálya
-  feloldásától vásárolható. Az energia-hullám és a bomba változatlanul az
+  feloldásakor ingyen jár, régi mentésekben is. Korábbi vásárlásért nem jár
+  visszatérítés. Az energia-hullám és a bomba változatlanul az
   1. pályától elérhető, elegendő kreditért. A régi mentésekben már birtokolt
   fegyverek korlátozás nélkül felszerelhetők és fejleszthetők; a korábbi pályák
   újrajátszása sem korlátozza a felszerelést. A még fel nem oldott, nem birtokolt
@@ -36,6 +37,14 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 - Főfegyverek alapsebzése: plazma 6, lövedék 8, lézer 10.
 - Szintenként +2 sebzés; két cső helyett MK.3-tól három cső.
 - Tüzelési időköz: `12 - tier` deltaegység, ahol `tier = MK - 1`.
+- A plazma szélső csövei 0,06 radiánnal széttartanak, a lövedék és a lézer
+  egyenes. A lézerimpulzus látható szélessége szintenként 12%-kal nő; az
+  ütközésvizsgálat továbbra is a lövedék középvonalát használja.
+- A 2. pályán a plazma 30%, a 3. pályától a plazma 15%, a lövedék 30%
+  sebzést okoz minden ellenségnek és kapuoszlopnak. A lézer és a másodlagos
+  fegyverek nem kapnak ilyen csökkentést. Ez ösztönzés, nem tiltás.
+- A heavy és bomber alappáncélja pályánként 6-tal nő, a scout és fighter
+  meglévő növekedéséhez hasonlóan; a boss alapértékei változatlanok.
 - A másodlagos fegyverek szintenként az alapsebzés további 25%-át kapják.
   Az energiahullám alapsebzése 30, újratöltése 3 mp; a bombáé 80 és 8 mp.
   Az energiahullám a bomber célkövető bombáját az előjelzés alatt és repülés
@@ -46,6 +55,8 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 - A hangár és a HUD elméleti, egy célpontra számolt sebzés/mp értéket jelez.
   A főfegyver összes csövének tűzerejét és a másodlagos sebzés/újratöltés értékét
   adjuk össze; az újratöltés pillanatnyi állapota nem csökkenti ezt a kijelzést.
+  A hangár a pályaellenállás előtti, a HUD az aktuális pályára korrigált értéket
+  mutatja; a széttartó csövek tényleges találatait egyik sem garantálja.
 
 Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
 [pályák](../public/levels.json), [előrehaladás típusa](../src/types/game-state.ts).
@@ -99,9 +110,9 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - Az új pályák alapéleterejét, pajzsát, sebzését és támadási mintáit együtt kell
   hangolni az adott kampányrészben elérhető fegyverszintekkel.
 - A jelenlegi árképlettel MK.10-ig 6750 CR kell fegyverenként.
-  A 2026-12-11-i, négypályás kampány minden hullámában szereplő ellenség és boss
+  A 2026-12-12-i, négypályás kampány minden hullámában szereplő ellenség és boss
   megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
-  1455 / 1680 / 2120 / 2365 CR szerezhető, összesen 7620 CR. Ez a jelenlegi
+  1455 / 1680 / 2165 / 2410 CR szerezhető, összesen 7710 CR. Ez a jelenlegi
   négy pályára vonatkozó, teljes kreditjutalmú első teljesítés; a kampány bővíthető, ezért nem végleges
   kampányszintű maximum. A számítás a `public/levels.json` hullámszámait és a
   `src/game/config/config.ts` jutalmait összegzi; feltételezi, hogy minden
@@ -110,8 +121,9 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
-- Az első győzelem előtt minden ellenség és kapu egyszer teljes, másodszor 50%-os,
-  lefelé kerekített kreditjutalmat ad; többször nem jár kredit. Teljesített pálya
+- Az első győzelem előtt minden ellenség és kapu egyszer teljes, utána mindig 50%-os,
+  lefelé kerekített kreditjutalmat ad, a korábbi szabállyal kimerített jutalmaknál is.
+  A győzelem előtt így kredit farmolható. Teljesített pálya
   ismétlése nem ad kreditet. A pontszám változatlan, XP minden megsemmisítésért az
   eredeti kreditérték szerint jár, ismétléskor is, és nem költhető el. Győzelem
   és vereség menti a futam kreditjét és XP-jét, megszakításkor mindkettő elvész.

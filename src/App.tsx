@@ -10,7 +10,7 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, upgradePrice, weaponAvailable } from '@/game/rules';
+import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { InfoDialog } from '@/InfoDialog';
@@ -308,7 +308,9 @@ export function App() {
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
-                {progress.completedLevels.includes(level.id) && <small>{t('replayCredits')}</small>}</span>
+                {progress.completedLevels.includes(level.id) && <small>{t('replayCredits')}</small>}
+                {primaryDamageMultiplier(progress.primaryWeapon, level.id) < 1 &&
+                  <small>{format(language, 'missionResistance', { percent: Math.round(primaryDamageMultiplier(progress.primaryWeapon, level.id) * 100) })}</small>}</span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
             </button>;
           })}

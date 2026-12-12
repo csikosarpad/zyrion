@@ -25,7 +25,8 @@ earlier levels easier to replay without making later boss fights too short.
 ## Current behavior
 
 Before the first victory, each enemy or gate awards its full credit value once,
-then half once (rounded down), and no further credits. Completed-level replays
+then 50% on every subsequent attempt (rounded down), including claims exhausted
+under the previous rule. This permits credit farming before victory. Completed-level replays
 award no credits. Score is unchanged; every destruction awards XP equal to the
 original credit value, including replays. XP cannot be spent. Victory and defeat
 save the run's credits and XP; aborting discards them. Older saves start at zero
@@ -37,8 +38,9 @@ deployment preserves the server campaign and does not update the PHP API.
 Local storage is not tamper-proof and cannot establish a trusted leaderboard.
 
 - All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
-- Plasma is owned initially; kinetic can be purchased after unlocking level 2
-  and laser after unlocking level 3. Energy wave and bomb remain available from
+- Plasma is owned initially; kinetic is granted free on unlocking level 2
+  and laser on unlocking level 3, including existing saves. Previous purchases
+  are not refunded. Energy wave and bomb remain available from
   level 1 for their usual prices. Weapons already owned in older saves can
   still be equipped and upgraded; replaying earlier levels does not restrict
   the loadout. Locked weapons not already owned are hidden in the hangar.
@@ -47,6 +49,13 @@ Local storage is not tamper-proof and cannot establish a trusted leaderboard.
 - Primary base damage: plasma 6, kinetic 8, laser 10.
 - Each tier adds 2 damage; MK.3 replaces two barrels with three.
 - Firing interval: `12 - tier` delta units, where `tier = MK - 1`.
+- Plasma wing shots diverge by 0.06 radians, while kinetic and laser fire straight.
+  The laser pulse visually widens by 12% per tier; collision still uses its centerline.
+- On level 2 plasma deals 30% damage; from level 3 plasma deals 15% and kinetic
+  30% to all enemies and gate poles. Laser and secondaries are unaffected. This
+  encourages switching but does not prohibit winning with older weapons.
+- Heavy and bomber base armor increases by 6 per level, like the existing scout
+  and fighter progression; boss base stats remain unchanged.
 - Secondary weapons gain another 25% of base damage per tier.
   Energy wave base damage is 30 with a 3-second cooldown; bomb values are 80 and 8 seconds.
   Energy waves neutralize the bomber's homing bomb during its warning or flight
@@ -56,7 +65,9 @@ Local storage is not tamper-proof and cannot establish a trusted leaderboard.
   not the base health designed for later levels.
 - Hangar and HUD values represent theoretical single-target damage per second.
   They combine all primary barrels with secondary damage divided by cooldown;
-  the current reload state does not reduce the displayed rating.
+  the current reload state does not reduce the displayed rating. The hangar
+  shows damage before resistance; the HUD applies the current level's resistance.
+  Neither value guarantees that diverging shots actually hit the target.
 
 Sources: [weapon and scaling rules](../src/game/rules.ts),
 [levels](../public/levels.json), [progress type](../src/types/game-state.ts).
@@ -111,8 +122,8 @@ the loadout-based health multiplier has already reached its cap.
   with the weapon tiers available in that campaign portion.
 - With the current price formula, reaching MK.10 costs 6750 CR per weapon.
   Destroying every enemy and boss scheduled in the campaign and disabling each
-  gate once yields a theoretical 1455 / 1680 / 2120 / 2365 CR across the
-  four-level campaign as of 2026-12-11, or 7620 CR combined. This covers the
+  gate once yields a theoretical 1455 / 1680 / 2165 / 2410 CR across the
+  four-level campaign as of 2026-12-12, or 7710 CR combined. This covers the
   current four levels, not a final campaign-wide maximum; the campaign can grow.
   The calculation sums wave counts from `public/levels.json` and rewards from
   `src/game/config/config.ts`; it assumes every reward-bearing target is

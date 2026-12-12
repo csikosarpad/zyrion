@@ -105,12 +105,12 @@ a kampányvalidáció és a tesztek hibamentesek.
 - [x] A meglévő és új tesztek megfigyelhető eredményeket és határokat
   ellenőriznek, például a kampány atomikus cseréjét és a pool kimerülésének
   diagnosztikáját.
-- [ ] A GitHub repository szabályaiban tedd kötelezővé a `verify` státuszt.
-  Ezt a workflow-fájl nem tudja engedélyezni; repository-admin beállítás kell.
+- [x] A GitHub repository szabályaiban kötelezővé vált a `verify` státusz.
+  Beállítva 2026-12-12-én; a [PR #9 minőségi kapuja](https://github.com/csikosarpad/zyrion/actions/runs/48995342511/job/150699085147?pr=9)
+  sikeresen lefutott 58 másodperc alatt.
 
-**Elfogadás:** a helyi `pnpm verify` ellenőrzés sikeres. A PR workflow a
-repositoryban szerepel, de merge-blokkoló hatása csak a `verify` státusz
-branch protectionben történő kötelezővé tétele után igazolható.
+**Elfogadás:** a helyi `pnpm verify` ellenőrzés sikeres, a PR workflow
+kötelező státuszellenőrzésként van beállítva, és a PR-en sikeresen lefut.
 
 ### P2 — Moduláris, tesztelhető játékmotor
 

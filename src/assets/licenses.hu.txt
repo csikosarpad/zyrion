@@ -59,4 +59,11 @@ Környezeti effektek (Energiakapu)
 - Fájl: rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — időszakos és állandó energiakapu
 - Licenc: Royalty-Free (SFX Engine License)
 
+Sentinel energiahullám
+- Hang: Braam
+- Szerző: freesound_community
+- Forrás: https://pixabay.com/sound-effects/film-special-effects-braam-6150/
+- Fájl: freesound_community-braam-6150.mp3 — rövidített, lecsengéssel
+- Licenc: Pixabay Content License
+
 ====================================================================

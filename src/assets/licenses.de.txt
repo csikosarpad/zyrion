@@ -59,4 +59,11 @@ Umgebungseffekte (Energietor)
 - Datei: rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — intermittierendes und permanentes Energietor
 - Lizenz: Royalty-Free (SFX Engine License)
 
+Sentinel-Energiewelle
+- Klang: Braam
+- Künstler: freesound_community
+- Quelle: https://pixabay.com/sound-effects/film-special-effects-braam-6150/
+- Datei: freesound_community-braam-6150.mp3 — gekürzt und ausgeblendet
+- Lizenz: Pixabay Content License
+
 ====================================================================

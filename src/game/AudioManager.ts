@@ -9,9 +9,10 @@ import scoutLaser from '@/assets/audio/se_clk3xsdraix4lnbc.mp3?url';
 import bossLaser from '@/assets/audio/se_dleihc4yp4c5gylp.mp3?url';
 import turretShot from '@/assets/audio/se_jhnsyquhtpwmeoo2.mp3?url';
 import gateUrl from '@/assets/audio/rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.mp3?url';
+import sentinelWaveUrl from '@/assets/audio/freesound_community-braam-6150.mp3?url';
 
 export type AudioScene = 'hangar' | 'gameplay' | 'boss' | 'outro' | 'silent';
-const shotIndices: Record<ShotSound, number> = {
+const shotIndices: Record<Exclude<ShotSound, 'sentinelWave'>, number> = {
   plasma: 0, triplePlasma: 1, enemyLaser: 3, enemyPlasma: 1,
   bossLaser: 4, bossCannon: 2, turretCannon: 5,
 };
@@ -21,6 +22,7 @@ export class AudioManager {
   private shots: Howl[] = [];
   private voices: { sound: Howl; id: number }[] = [];
   private gate: Howl | null = null;
+  private sentinelWave: Howl | null = null;
   private gateVoice: number | null = null;
   private gateActive = false;
   private scene: AudioScene = 'hangar';
@@ -58,6 +60,7 @@ export class AudioManager {
     this.enabled = enabled;
     if (enabled && !this.music) this.createSounds();
     if (enabled) for (const shot of this.shots) if (shot.state() === 'unloaded') shot.load();
+    if (enabled && this.sentinelWave?.state() === 'unloaded') this.sentinelWave.load();
     if (enabled) this.resumeContext();
     else this.onBlocked(false);
     this.sync();
@@ -90,10 +93,18 @@ export class AudioManager {
     }
     for (const shot of this.shots) shot.volume(effects);
     this.gate?.volume(effects * 0.55);
+    this.sentinelWave?.volume(Math.min(1, effects * 1.5));
   }
 
   playShot(kind: ShotSound): void {
     if (!this.enabled || this.paused || this.hidden || this.scene === 'hangar' || this.scene === 'outro' || this.scene === 'silent') return;
+    if (kind === 'sentinelWave') {
+      if (this.sentinelWave?.state() === 'loaded') {
+        this.sentinelWave.stop();
+        this.sentinelWave.play();
+      }
+      return;
+    }
     const sound = this.shots[shotIndices[kind]];
     if (!sound || sound.state() !== 'loaded') return;
     this.voices = this.voices.filter(voice => voice.sound.playing(voice.id));
@@ -153,7 +164,12 @@ export class AudioManager {
       onplay: () => { if (!this.disposed) this.onBlocked(false); },
       onunlock: () => { if (!this.disposed) { this.onBlocked(false); this.syncGate(); } },
     });
+    this.sentinelWave = new Howl({
+      src: [sentinelWaveUrl], preload: false, volume: Math.min(1, this.effectsVolume * 1.5), pool: 2,
+      onloaderror: report, onplayerror: blocked,
+    });
     for (const shot of this.shots) shot.load();
+    this.sentinelWave.load();
   }
 
   private syncGate(): void {
@@ -193,6 +209,7 @@ export class AudioManager {
     if (quiet || this.scene === 'hangar' || this.scene === 'outro') {
       for (const voice of this.voices) voice.sound.stop(voice.id);
       this.voices = [];
+      this.sentinelWave?.stop();
     }
     this.syncGate();
   }
@@ -203,11 +220,13 @@ export class AudioManager {
     this.music?.ambient.unload();
     this.music?.boss.unload();
     this.gate?.unload();
+    this.sentinelWave?.unload();
     for (const sound of this.shots) sound.unload();
     this.voices = [];
     this.music = null;
     this.shots = [];
     this.gate = null;
+    this.sentinelWave = null;
     this.gateVoice = null;
     this.gateActive = false;
   }

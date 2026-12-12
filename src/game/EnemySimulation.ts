@@ -51,7 +51,7 @@ export interface EnemyActor extends Enemy {
 export interface EnemySimulationCallbacks {
   fireWeapon: (enemy: EnemyActor, weapon: HostileWeaponKind) => void;
   launchBomberBomb: (enemy: EnemyActor) => void;
-  launchSpectralWave: (x: number, y: number, damageMultiplier: number) => void;
+  launchSpectralWave: (enemy: EnemyActor) => void;
   damagePlayer: (damage: number, continuous?: boolean) => void;
   removeEnemy: (enemy: EnemyActor, killed: boolean) => void;
   shouldStop: () => boolean;
@@ -135,7 +135,7 @@ export class EnemySimulation {
         if (bossCombatPhase(enemy.health, enemy.maxHealth) === 2) {
           enemy.spectrumCooldown -= dt;
           if (enemy.spectrumCooldown <= 0 && enemy.sprite.y > 100 && enemy.sprite.y < HEIGHT - 80) {
-            this.callbacks.launchSpectralWave(enemy.sprite.x, enemy.sprite.y, enemy.damageMultiplier);
+            this.callbacks.launchSpectralWave(enemy);
             enemy.spectrumCooldown = SPECTRAL_COOLDOWN;
           }
         }

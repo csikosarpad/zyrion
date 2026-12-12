@@ -1,4 +1,4 @@
-import { Container, Graphics, Rectangle, Sprite, type Renderer, type Texture } from 'pixi.js';
+import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { PlayerSpecial, SecondaryWeaponKind, WaveOrientation } from '@/types/weapon';
 import { Pool } from '@/game/Pool';
 import { ENEMY_TARGET_CAPACITY, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
@@ -9,13 +9,24 @@ interface SpecialVisual extends PlayerSpecial {
   left: Sprite;
   right: Sprite;
   blast: Sprite;
+  flash: Sprite;
+  sparks: WaveSpark[];
+  sparkTimer: number;
+}
+
+interface WaveSpark {
+  sprite: Sprite;
+  age: number;
+  lifetime: number;
+  velocityX: number;
+  velocityY: number;
 }
 
 export class PlayerSpecials extends Container {
   private pool: Pool<SpecialVisual>;
-  private textures: [Texture, Texture, Texture];
+  private textures: [Texture, Texture, Texture, Texture];
 
-  constructor(renderer: Renderer, targetCapacity: number = ENEMY_TARGET_CAPACITY, waveTier = 0) {
+  constructor(renderer: Pick<Renderer, 'generateTexture'>, targetCapacity: number = ENEMY_TARGET_CAPACITY, waveTier = 0) {
     super();
     // Higher energy-wave tiers render a stronger, deeper blue arc.
     const intensity = Math.min(1, waveTier / CORE_CONFIG.upgrades.weaponLimit);
@@ -23,9 +34,10 @@ export class PlayerSpecials extends Container {
     const waveColor = (mix(0x83, 0x46) << 16) | (mix(0xdd, 0xb4) << 8) | 0xff;
     const wave = new Graphics();
     for (const [width, alpha, color] of [
-      [24 + 8 * intensity, 0.15 + 0.12 * intensity, waveColor],
-      [9 + 3 * intensity, 0.8, waveColor],
-      [2 + intensity, 1, 0xffffff],
+      [40 + 8 * intensity, 0.12 + 0.08 * intensity, waveColor],
+      [24 + 6 * intensity, 0.35, waveColor],
+      [10 + 3 * intensity, 0.85, waveColor],
+      [4 + intensity, 1, 0xffffff],
     ] as const) {
       wave.moveTo(0, -55).arc(0, 0, 55, -Math.PI / 2, Math.PI / 2)
         .stroke({ width, alpha, color });
@@ -35,27 +47,42 @@ export class PlayerSpecials extends Container {
     const blast = new Graphics().circle(0, 0, 100).fill({ color: 0xffb26b, alpha: 0.1 })
       .circle(0, 0, 100).stroke({ color: 0xffd495, width: 4, alpha: 0.8 })
       .circle(0, 0, 75).stroke({ color: 0xffaa68, width: 12, alpha: 0.2 });
-    const waveTexture = renderer.generateTexture({ target: wave, frame: new Rectangle(-75, -75, 150, 150) });
+    const flash = new Graphics();
+    for (let i = 7; i >= 1; i--) {
+      flash.circle(0, 0, 8 + i * 7).fill({ color: i > 3 ? waveColor : 0xffffff, alpha: i > 3 ? 0.08 : 0.25 });
+    }
+    const waveTexture = renderer.generateTexture({ target: wave, frame: new Rectangle(-85, -85, 170, 170) });
     const bombTexture = renderer.generateTexture({ target: bomb });
     const blastTexture = renderer.generateTexture({ target: blast, frame: new Rectangle(-110, -110, 220, 220) });
-    wave.destroy(); bomb.destroy(); blast.destroy();
-    this.textures = [waveTexture, bombTexture, blastTexture];
+    const flashTexture = renderer.generateTexture({ target: flash, frame: new Rectangle(-60, -60, 120, 120) });
+    wave.destroy(); bomb.destroy(); blast.destroy(); flash.destroy();
+    this.textures = [waveTexture, bombTexture, blastTexture, flashTexture];
     this.pool = new Pool(CORE_CONFIG.pools.playerSpecials, () => {
       const body = new Container();
       const left = new Sprite(waveTexture);
       const right = new Sprite(waveTexture);
       const explosion = new Sprite(blastTexture);
-      for (const sprite of [left, right, explosion]) {
+      const flare = new Sprite(flashTexture);
+      for (const sprite of [left, right, explosion, flare]) {
         sprite.anchor.set(0.5);
         sprite.blendMode = 'add';
       }
-      body.addChild(left, right, explosion);
+      body.addChild(left, right, explosion, flare);
+      const sparks = Array.from({ length: 24 }, () => {
+        const sprite = new Sprite(Texture.WHITE);
+        sprite.anchor.set(0.5);
+        sprite.blendMode = 'add';
+        sprite.tint = waveColor;
+        sprite.visible = false;
+        body.addChild(sprite);
+        return { sprite, age: 0, lifetime: 0, velocityX: 0, velocityY: 0 };
+      });
       body.visible = false;
       this.addChild(body);
       const startRadius = CORE_CONFIG.weapons.playerSpecial.waveStartRadius;
       return { active: false, kind: 'energyWave', orientation: 'side', age: 0, x: 0, y: 0,
         previousDistance: startRadius, distance: startRadius, hits: new Array<number>(targetCapacity).fill(0),
-        body, left, right, blast: explosion };
+        body, left, right, blast: explosion, flash: flare, sparks, sparkTimer: 0 };
     }, 'playerSpecials');
   }
 
@@ -83,6 +110,11 @@ export class PlayerSpecials extends Container {
     effect.left.visible = true;
     effect.right.visible = kind === 'energyWave';
     effect.blast.visible = false;
+    effect.flash.visible = kind === 'energyWave';
+    effect.flash.alpha = 1;
+    effect.flash.scale.set(0.7);
+    effect.sparkTimer = 0;
+    for (const spark of effect.sparks) spark.sprite.visible = false;
   }
 
   update(dt: number, attack: (effect: PlayerSpecial) => void): void {
@@ -105,6 +137,10 @@ export class PlayerSpecials extends Container {
           effect.left.position.set(-offset, 0);
           effect.right.position.set(offset, 0);
         }
+        effect.flash.scale.set(0.7 + Math.min(effect.age, 12) * 0.05);
+        effect.flash.alpha = Math.max(0, 1 - effect.age / 12);
+        effect.flash.visible = effect.flash.alpha > 0;
+        this.updateSparks(effect, dt);
         attack(effect);
         if (!effect.active) continue;
         if (effect.distance >= config.range) effect.active = false;
@@ -125,6 +161,47 @@ export class PlayerSpecials extends Container {
         if (effect.age >= config.delay + CORE_CONFIG.weapons.playerSpecial.blastVisualDuration) effect.active = false;
       }
       effect.body.visible = effect.active;
+    }
+  }
+
+  private updateSparks(effect: SpecialVisual, dt: number): void {
+    for (const spark of effect.sparks) {
+      if (!spark.sprite.visible) continue;
+      spark.age += dt;
+      if (spark.age >= spark.lifetime) {
+        spark.sprite.visible = false;
+        continue;
+      }
+      spark.sprite.x += spark.velocityX * dt;
+      spark.sprite.y += spark.velocityY * dt;
+      spark.sprite.alpha = 0.75 * (1 - spark.age / spark.lifetime);
+    }
+    effect.sparkTimer -= dt;
+    if (effect.sparkTimer > 0) return;
+    effect.sparkTimer = 3;
+    for (let side = -1; side <= 1; side += 2) {
+      let spark: WaveSpark | undefined;
+      for (const item of effect.sparks) {
+        if (!item.sprite.visible) { spark = item; break; }
+      }
+      if (!spark) break;
+      const angle = (Math.random() - 0.5) * Math.PI;
+      const tilt = effect.orientation === 'forward' ? Math.PI / 4 : 0;
+      const direction = side === 1 ? angle - tilt : Math.PI - angle + tilt;
+      const dx = Math.cos(direction), dy = Math.sin(direction);
+      const front = side === 1 ? effect.right : effect.left;
+      const speed = 1 + Math.random() * 2;
+      spark.age = 0;
+      spark.lifetime = 8 + Math.random() * 8;
+      spark.velocityX = dx * speed;
+      spark.velocityY = dy * speed;
+      spark.sprite.position.set(front.x + dx * CORE_CONFIG.weapons.playerSpecial.waveStartRadius,
+        front.y + dy * CORE_CONFIG.weapons.playerSpecial.waveStartRadius);
+      spark.sprite.rotation = direction;
+      spark.sprite.width = 3 + Math.random() * 4;
+      spark.sprite.height = 2;
+      spark.sprite.alpha = 0.75;
+      spark.sprite.visible = true;
     }
   }
 

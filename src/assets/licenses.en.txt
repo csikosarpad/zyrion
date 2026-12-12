@@ -59,4 +59,11 @@ Environmental Effects (Energy Gate)
 - File: rayon-plasma-laser-fulgurant_se_b4hm5titeabf2diw.wav — intermittent and permanent energy gate
 - License: Royalty-Free (SFX Engine License)
 
+Sentinel Energy Wave
+- Sound: Braam
+- Artist: freesound_community
+- Source: https://pixabay.com/sound-effects/film-special-effects-braam-6150/
+- File: freesound_community-braam-6150.mp3 — shortened and faded out
+- License: Pixabay Content License
+
 ====================================================================

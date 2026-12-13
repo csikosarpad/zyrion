@@ -36,6 +36,8 @@ interface HostileBombCallbacks {
 export class HostileBombSystem extends Container {
   private readonly pool: Pool<HostileBomb>;
 
+  get items(): readonly HostileBomb[] { return this.pool.items; }
+
   constructor(texture: Texture, private readonly callbacks: HostileBombCallbacks) {
     super();
     this.pool = new Pool(CORE_CONFIG.pools.hostileBombs, () => {

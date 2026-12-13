@@ -33,6 +33,7 @@ async function start(): Promise<void> {
       <h1>{text(language, 'systemError')}</h1>
       <p>{text(language, error instanceof LegacyCampaignError ? 'levelMigrationRequired'
         : loadingLevels ? 'levelLoadError' : 'appLoadError')}</p>
+      {loadingLevels && !(error instanceof LegacyCampaignError) && error instanceof Error && <pre>{error.message}</pre>}
       {error instanceof LegacyCampaignError && <p>
         <a href={`${import.meta.env.BASE_URL}?editor=levels`}>{text(language, 'levelMigrationEditor')}</a>
       </p>}

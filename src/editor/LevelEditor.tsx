@@ -2,8 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Level, LocalizedText, TerrainPropKind, TerrainStructureKind, Wave } from '@/types/game-state';
 import { enemyFleetKinds } from '@/types/enemy';
 import {
-  campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
+  getLevelCatalogIssues, isValidLevel, validateLevelCatalog, type LevelValidationIssueCode,
 } from '@/game/levels';
+import { createCampaign, serializeCampaign, sha256Bytes, validateCampaign } from '@/shared/campaignValidation';
+import { version as editorVersion } from '../../package.json';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { format, languageLabels, languages, text, type Language, type TextKey } from '@/i18n';
 import { spawnZones, terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
@@ -111,6 +113,9 @@ export function LevelEditor() {
   const [operationError, setOperationError] = useState<string | null>(null);
   const [editorToken, setEditorToken] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const sourceHash = useRef<string | null>(null);
+  const currentLevels = useRef(levels);
+  currentLevels.current = levels;
   const t = (key: Parameters<typeof text>[1]) => text(language, key);
 
   useEffect(() => {
@@ -118,12 +123,16 @@ export function LevelEditor() {
     void fetch(`${import.meta.env.BASE_URL}levels.json`, { cache: 'no-store' })
       .then(async response => {
         if (!response.ok) throw new Error(`Campaign request failed: HTTP ${response.status}.`);
-        const data: unknown = await response.json();
-        const campaign = validateLevelCatalog(data);
-        return { campaign, migration: campaignNeedsEventIds(data) };
+        const bytes = await response.arrayBuffer();
+        const baseHash = await sha256Bytes(bytes);
+        const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+        if (Array.isArray(data)) return { campaign: validateLevelCatalog(data), migration: true, baseHash };
+        const campaign = await validateCampaign(data);
+        return { campaign: campaign.levels, migration: false, baseHash };
       })
-      .then(({ campaign, migration }) => {
+      .then(({ campaign, migration, baseHash }) => {
         if (!active) return;
+        sourceHash.current = baseHash;
         setLevels(campaign);
         setMigrationPending(migration);
         setSaved(!migration);
@@ -193,9 +202,10 @@ export function LevelEditor() {
     if (!file) return;
     try {
       const parsed: unknown = JSON.parse(await file.text());
-      const campaign = validateLevelCatalog(parsed);
+      const legacy = Array.isArray(parsed);
+      const campaign = legacy ? validateLevelCatalog(parsed) : (await validateCampaign(parsed)).levels;
       setLevels(campaign);
-      setMigrationPending(campaignNeedsEventIds(parsed));
+      setMigrationPending(legacy);
       setSelectedIndex(0);
       setSaved(false);
       setOperationError(null);
@@ -209,13 +219,18 @@ export function LevelEditor() {
 
   async function saveCampaign(): Promise<void> {
     if (!levels || campaignError) return;
-    const output = `${JSON.stringify(levels, null, 2)}\n`;
     try {
+      if (!sourceHash.current) throw new Error('Cannot save without a loaded campaign revision.');
+      const campaign = await createCampaign(levels, editorVersion);
+      const output = serializeCampaign(campaign);
+      const savedHash = await sha256Bytes(new TextEncoder().encode(output));
       const localSave = import.meta.env.DEV;
       const url = localSave
         ? '/__level-editor/save'
         : new URL(`${import.meta.env.BASE_URL}api/save-levels.php`, window.location.href).toString();
-      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      const headers: Record<string, string> = {
+        'content-type': 'application/json', 'X-Campaign-Base': sourceHash.current,
+      };
       if (!localSave) headers.Authorization = `Bearer ${editorToken.trim()}`;
       const response = await fetch(url, {
         method: 'POST',
@@ -223,8 +238,10 @@ export function LevelEditor() {
         body: output,
       });
       const message = await response.text();
+      if (response.status === 409) throw new Error(t('editorConflict'));
       if (!response.ok) throw new Error(message || `Save failed: HTTP ${response.status}.`);
-      setSaved(true);
+      sourceHash.current = savedHash;
+      setSaved(currentLevels.current === levels);
       setSavedOnce(true);
       setMigrationPending(false);
       setOperationError(null);

@@ -514,6 +514,11 @@
   line-height: 1.6;
 }
 
+.level-editor-error {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 1100px) {
   .level-editor-layout {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 380px);

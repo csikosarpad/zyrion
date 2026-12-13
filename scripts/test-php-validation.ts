@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { CORE_CONFIG } from '@/game/config/config';
-import { validateLevelCatalog, getLevelCatalogIssues } from '@/game/levels';
+import { getLevelCatalogIssues } from '@/game/levels';
+import { validateCampaign } from '@/shared/campaignValidation';
 import { ENEMY_ESCAPE_Y, enemyProfileFor, enemySpawnY } from '@/game/rules';
 import { zonedWaveBounds } from '@/game/WaveSpawns';
 import { spawnZones, type Level, type Wave } from '@/types/game-state';
 
-const campaign: Level[] = validateLevelCatalog(JSON.parse(readFileSync('public/levels.json', 'utf8')));
+const campaign: Level[] = (await validateCampaign(JSON.parse(readFileSync('public/levels.json', 'utf8')))).levels;
 const cases: { name: string; campaign: Level[]; valid: boolean; serverValid?: boolean; error?: RegExp }[] = [
   { name: 'existing campaign', campaign, valid: true },
 ];

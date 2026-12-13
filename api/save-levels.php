@@ -326,6 +326,218 @@ function validate_campaign($campaign, bool $require_ids = false): void
     }
 }
 
+// The JSON is decoded first; this scanner only locates values in a valid object.
+function json_string_end(string $json, int $start): int
+{
+    $length = strlen($json);
+    for ($i = $start + 1; $i < $length; $i++) {
+        if ($json[$i] === '\\') {
+            $i++;
+        } elseif ($json[$i] === '"') {
+            return $i + 1;
+        }
+    }
+    throw new RuntimeException('Invalid JSON string.');
+}
+
+function json_value_end(string $json, int $start): int
+{
+    $first = $json[$start];
+    if ($first === '"') {
+        return json_string_end($json, $start);
+    }
+    $length = strlen($json);
+    if ($first === '{' || $first === '[') {
+        $depth = 1;
+        for ($i = $start + 1; $i < $length; $i++) {
+            $char = $json[$i];
+            if ($char === '"') {
+                $i = json_string_end($json, $i) - 1;
+            } elseif ($char === '{' || $char === '[') {
+                $depth++;
+            } elseif ($char === '}' || $char === ']') {
+                if (--$depth === 0) {
+                    return $i + 1;
+                }
+            }
+        }
+        throw new RuntimeException('Invalid JSON value.');
+    }
+    for ($i = $start; $i < $length; $i++) {
+        if (strpos(",}] \t\r\n", $json[$i]) !== false) {
+            return $i;
+        }
+    }
+    return $length;
+}
+
+function json_object_values(string $json): array
+{
+    $length = strlen($json);
+    $i = 1;
+    $values = [];
+    while ($i < $length) {
+        while ($i < $length && strpos(" \t\r\n", $json[$i]) !== false) {
+            $i++;
+        }
+        if ($json[$i] === '}') {
+            break;
+        }
+        $key_end = json_string_end($json, $i);
+        $key = json_decode(substr($json, $i, $key_end - $i), true, 512, JSON_THROW_ON_ERROR);
+        $indexed_key = ':' . $key;
+        if (array_key_exists($indexed_key, $values)) {
+            throw new RuntimeException("Duplicate JSON object key: $key.");
+        }
+        $i = $key_end;
+        while (strpos(" \t\r\n", $json[$i]) !== false) {
+            $i++;
+        }
+        $i++; // colon
+        while (strpos(" \t\r\n", $json[$i]) !== false) {
+            $i++;
+        }
+        $end = json_value_end($json, $i);
+        $values[$indexed_key] = substr($json, $i, $end - $i);
+        $i = $end;
+        while (strpos(" \t\r\n", $json[$i]) !== false) {
+            $i++;
+        }
+        if ($json[$i] === ',') {
+            $i++;
+        }
+    }
+    return $values;
+}
+
+function validate_versioned_campaign(string $body): void
+{
+    $envelope = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+    $json = ltrim($body, " \t\r\n");
+    if ($json === '' || $json[0] !== '{') {
+        throw new RuntimeException('Campaign envelope must be an object.');
+    }
+    $values = json_object_values($json);
+    if (count(array_diff(array_keys($values), [':meta', ':levels'])) > 0) {
+        throw new RuntimeException('campaign: unexpected property.');
+    }
+    if (!isset($values[':meta']) || $values[':meta'][0] !== '{') {
+        throw new RuntimeException('meta: an object is required.');
+    }
+    // Reject ambiguous metadata, including keys that are equivalent after JSON unescaping.
+    $meta_values = json_object_values($values[':meta']);
+    if (count(array_diff(array_keys($meta_values), [
+        ':schemaVersion', ':editorVersion', ':generatedBy', ':validatedAt', ':contentHash',
+    ])) > 0) {
+        throw new RuntimeException('meta: unexpected property.');
+    }
+    $meta = $envelope['meta'];
+    if (!isset($meta['schemaVersion']) || !is_integer_number($meta['schemaVersion'])
+        || (int)$meta['schemaVersion'] !== 1) {
+        throw new RuntimeException('meta.schemaVersion: expected 1.');
+    }
+    if (!isset($meta['editorVersion']) || !is_string($meta['editorVersion'])
+        || preg_match('/(*UCP)^[\s\x{FEFF}]*$/uD', $meta['editorVersion'])) {
+        throw new RuntimeException('meta.editorVersion: non-empty text is required.');
+    }
+    if (($meta['generatedBy'] ?? null) !== 'Zyrion Level Editor') {
+        throw new RuntimeException('meta.generatedBy: expected Zyrion Level Editor.');
+    }
+    $date = $meta['validatedAt'] ?? null;
+    if (!is_string($date)
+        || !preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?Z$/D', $date, $parts)
+        || !checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1])
+        || (int)$parts[4] > 23 || (int)$parts[5] > 59 || (int)$parts[6] > 59) {
+        throw new RuntimeException('meta.validatedAt: a valid ISO8601 UTC timestamp is required.');
+    }
+    $hash = $meta['contentHash'] ?? null;
+    if (!is_string($hash) || !preg_match('/^sha256:[0-9a-f]{64}$/D', $hash)) {
+        throw new RuntimeException('meta.contentHash: expected a lowercase SHA-256 digest.');
+    }
+    if (!isset($values[':levels']) || $values[':levels'][0] !== '[') {
+        throw new RuntimeException('levels: campaign must be a JSON array.');
+    }
+    if (!hash_equals($hash, 'sha256:' . hash('sha256', $values[':levels']))) {
+        throw new RuntimeException('meta.contentHash: digest does not match levels.');
+    }
+    validate_campaign($envelope['levels'], true);
+}
+
+class CampaignConflict extends RuntimeException
+{
+}
+
+function validate_campaign_base($base): string
+{
+    if (!is_string($base) || !preg_match('/^sha256:[0-9a-f]{64}$/D', $base)) {
+        throw new RuntimeException('X-Campaign-Base: expected a lowercase SHA-256 digest.');
+    }
+    return $base;
+}
+
+function save_campaign_body(string $levels_file, string $body, string $base): void
+{
+    $lock = fopen($levels_file . '.lock', 'c');
+    if ($lock === false) {
+        throw new RuntimeException('Could not open the campaign lock file.');
+    }
+    try {
+        if (!flock($lock, LOCK_EX)) {
+            throw new RuntimeException('Could not lock the campaign file.');
+        }
+        try {
+            if (!is_file($levels_file) || !is_writable($levels_file)) {
+                throw new RuntimeException('The campaign file is missing or not writable.');
+            }
+            $current_hash = hash_file('sha256', $levels_file);
+            if ($current_hash === false) {
+                throw new RuntimeException('Could not read the current campaign file.');
+            }
+            if (!hash_equals($base, 'sha256:' . $current_hash)) {
+                throw new CampaignConflict('Campaign changed since it was loaded. Reload before saving.');
+            }
+
+            $backup_file = $levels_file . '.bak';
+            $permissions = fileperms($levels_file);
+            $mode = $permissions === false ? 0644 : ($permissions & 0777);
+            $backup_temp = tempnam(dirname($levels_file), '.levels-backup-');
+            if ($backup_temp === false) {
+                throw new RuntimeException('Could not create a temporary backup file.');
+            }
+            if (!copy($levels_file, $backup_temp)) {
+                unlink($backup_temp);
+                throw new RuntimeException('Could not create the campaign backup.');
+            }
+            chmod($backup_temp, $mode);
+            if (!rename($backup_temp, $backup_file)) {
+                unlink($backup_temp);
+                throw new RuntimeException('Could not install the campaign backup.');
+            }
+
+            $campaign_temp = tempnam(dirname($levels_file), '.levels-save-');
+            if ($campaign_temp === false) {
+                throw new RuntimeException('Could not create a temporary campaign file.');
+            }
+            $written = file_put_contents($campaign_temp, $body, LOCK_EX);
+            if ($written !== strlen($body)) {
+                unlink($campaign_temp);
+                throw new RuntimeException('Could not write the complete campaign file.');
+            }
+            chmod($campaign_temp, $mode);
+            if (!rename($campaign_temp, $levels_file)) {
+                unlink($campaign_temp);
+                throw new RuntimeException('Could not replace the campaign file.');
+            }
+        } finally {
+            if (!flock($lock, LOCK_UN)) {
+                throw new RuntimeException('Could not release the campaign lock.');
+            }
+        }
+    } finally {
+        fclose($lock);
+    }
+}
+
 function request_authorization_header(): string
 {
     if (isset($_SERVER['HTTP_AUTHORIZATION'])) {
@@ -406,6 +618,12 @@ if (!preg_match('/^Bearer\s+(.+)$/i', trim($authorization), $matches)
     respond(401, 'A valid editor token is required.');
 }
 
+try {
+    $base = validate_campaign_base($_SERVER['HTTP_X_CAMPAIGN_BASE'] ?? null);
+} catch (RuntimeException $error) {
+    respond(400, $error->getMessage());
+}
+
 $body = file_get_contents('php://input');
 if ($body === false) {
     respond(400, 'Could not read the request body.');
@@ -415,58 +633,17 @@ if (strlen($body) > MAX_CAMPAIGN_BYTES) {
 }
 
 try {
-    $campaign = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+    validate_versioned_campaign($body);
 } catch (JsonException $error) {
     respond(400, 'Invalid JSON: ' . $error->getMessage());
-}
-
-try {
-    validate_campaign($campaign, true);
 } catch (RuntimeException $error) {
     respond(422, $error->getMessage());
 }
 
 try {
-    $levels_file = dirname(__DIR__) . '/levels.json';
-    $backup_file = $levels_file . '.bak';
-    if (!is_file($levels_file) || !is_writable($levels_file)) {
-        respond(500, 'The campaign file is missing or not writable.');
-    }
-
-    $permissions = fileperms($levels_file);
-    $mode = $permissions === false ? 0644 : ($permissions & 0777);
-    $backup_temp = tempnam(dirname($levels_file), '.levels-backup-');
-    if ($backup_temp === false) {
-        respond(500, 'Could not create a temporary backup file.');
-    }
-    if (!copy($levels_file, $backup_temp)) {
-        unlink($backup_temp);
-        respond(500, 'Could not create the campaign backup.');
-    }
-    chmod($backup_temp, $mode);
-    if (!rename($backup_temp, $backup_file)) {
-        unlink($backup_temp);
-        respond(500, 'Could not install the campaign backup.');
-    }
-
-    $output = json_encode(
-        $campaign,
-        JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
-    ) . "\n";
-    $campaign_temp = tempnam(dirname($levels_file), '.levels-save-');
-    if ($campaign_temp === false) {
-        respond(500, 'Could not create a temporary campaign file.');
-    }
-    $written = file_put_contents($campaign_temp, $output, LOCK_EX);
-    if ($written !== strlen($output)) {
-        unlink($campaign_temp);
-        respond(500, 'Could not write the complete campaign file.');
-    }
-    chmod($campaign_temp, $mode);
-    if (!rename($campaign_temp, $levels_file)) {
-        unlink($campaign_temp);
-        respond(500, 'Could not replace the campaign file.');
-    }
+    save_campaign_body(dirname(__DIR__) . '/levels.json', $body, $base);
+} catch (CampaignConflict $error) {
+    respond(409, $error->getMessage());
 } catch (Throwable $error) {
     error_log('Zyrion campaign save failed: ' . $error->getMessage());
     respond(500, 'Campaign save failed. Check the PHP server log.');

@@ -29,6 +29,7 @@ import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHea
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 import { gateRewardId, waveRewardId } from '@/game/RunRewards';
+import { chooseDemoSkill, DemoPilot, type DemoWorld } from '@/game/DemoPilot';
 
 type Foe = EnemyInstance;
 interface GameCallbacks {
@@ -48,6 +49,9 @@ export class Game {
   private callbacks: GameCallbacks;
   private language: Language;
   private demo: boolean;
+  private readonly demoPilot: DemoPilot | null;
+  private demoWorld: DemoWorld | null = null;
+  private demoNoticeTimer = 0;
   private initialized = false;
   private disposed = false;
   private input: Input | null = null;
@@ -117,6 +121,9 @@ export class Game {
     this.callbacks = callbacks;
     this.language = language;
     this.demo = demo;
+    this.demoPilot = demo ? new DemoPilot(chooseDemoSkill()) : null;
+    this.demoNoticeTimer = demo ? 3 * CORE_CONFIG.timing.framesPerSecond : 0;
+    if (demo) this.waveOrientation = 'forward';
     this.playerSimulation = new PlayerSimulation(progress);
     this.weapon = primaryWeaponForProgress(progress);
     this.primaryDamage = this.weapon.damage * primaryDamageMultiplier(progress.primaryWeapon, level.id);
@@ -288,6 +295,13 @@ export class Game {
       || !playerHitGlow || !projectiles || !enemies || !hud) {
       throw new Error('Game systems must be initialized before the outro presentation.');
     }
+    if (this.demoPilot) {
+      this.demoWorld = {
+        enemies, projectiles: projectiles.pool.items, gates: gates.items,
+        bombs: this.hostileBombs?.items ?? [], pickups: pickups.items, defense: this.defense,
+      };
+      hud.showDemoPilot(this.demoPilot.skill, this.language);
+    }
     this.outroPresentation = new OutroPresentation({
       world: this.world, effectLayer: this.effectLayer, stage: this.app.stage, ship,
       playerHitGlow, input, hud, gates, spectralWaves, playerSpecials, pickups,
@@ -341,6 +355,7 @@ export class Game {
     if (this.initialized && !this.disposed) this.app.canvas.setAttribute('aria-label', text(language, 'canvasLabel'));
     this.hud?.showMessage(this.paused ? text(language, this.demo ? 'demoPaused' : 'paused') : this.phase === 'outro' ? text(language, this.outroWon ? 'bossDestroyed' : 'shipDestroyed') : '');
     if (this.pickupNotice) this.hud?.showPickupNotice(this.pickupNotice, language);
+    if (this.demoPilot && this.demoNoticeTimer > 0) this.hud?.showDemoPilot(this.demoPilot.skill, language);
     this.hudCooldown = 0;
     this.updateHud();
   }
@@ -363,6 +378,10 @@ export class Game {
     this.input.bombPressed = false;
     if (this.paused || this.isEnded()) return;
     const dt = Math.min(ticker.deltaTime, CORE_CONFIG.timing.maximumDeltaTime);
+    if (this.demoNoticeTimer > 0) {
+      this.demoNoticeTimer = Math.max(0, this.demoNoticeTimer - dt);
+      if (this.demoNoticeTimer === 0) this.hud?.clearDemoPilot();
+    }
     this.updatePickupNotice(dt);
     this.lifecycle.advance(dt / CORE_CONFIG.timing.framesPerSecond);
     this.background.update(dt);
@@ -374,9 +393,11 @@ export class Game {
     const previousX = this.ship.x;
     const previousY = this.ship.y;
     const keys = this.input.keys;
-    this.playerSimulation.move(this.ship, dt, this.elapsed, {
-      demo: this.demo,
-      pointer: this.input.pointer,
+    if (this.demoPilot && !this.demoWorld) throw new Error('Demo pilot world is not initialized.');
+    const pointer = this.demoPilot && this.demoWorld
+      ? this.demoPilot.update(dt, this.ship, this.demoWorld) : this.input.pointer;
+    this.playerSimulation.move(this.ship, dt, {
+      pointer,
       horizontal: Number(keys.has('KeyD') || keys.has('ArrowRight'))
         - Number(keys.has('KeyA') || keys.has('ArrowLeft')),
       vertical: Number(keys.has('KeyS') || keys.has('ArrowDown'))

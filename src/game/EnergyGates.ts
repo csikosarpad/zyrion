@@ -37,6 +37,8 @@ export class EnergyGates extends Container {
   private health: number;
   private onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide, index: number) => void;
 
+  get items(): readonly Gate[] { return this.pool.items; }
+
   constructor(sprites: Pick<SpriteAssets, 'gate'>, waves: EnergyGateWave[], healthMultiplier: number, private readonly accent: number,
     onPoleDestroyed: (x: number, y: number, disabled: boolean, side: GateSide, index: number) => void,
     onSoundChange: (active: boolean) => void = () => {}) {

@@ -140,6 +140,10 @@ pnpm run test:deploy
   A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
 - Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
+- A frissített kampány pályánkénti szerkezete: 1. 19 hullám és 5 kapu, 2200 boss-páncél;
+  2. 21 hullám és 4 kapu, 3600 boss-páncél; 3. 19 hullám és 5 kapu, 5000 boss-páncél;
+  4. 21 hullám és 5 kapu, 6500 boss-páncél. A hullámok és kapuk pontos időpontját,
+  összeállítását és azonosítóit a [levels.json](./public/levels.json) tartalmazza.
 - A csomagok a 12. másodperctől az első pályán 12, később 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
   és a hasznos csomagok a boss-harc alatt is érkezhetnek. Felvételüket rövid,
@@ -195,8 +199,11 @@ pnpm run test:deploy
   állapíthatók meg. Az utolsó feloldott pálya régi mentésnél a következő
   győzelemig nem teljesítettnek számít. A helyi mentés nem csalásbiztos.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
-  elindul az első pályán. A hajót automata vezérli; a demó nem ad kreditet vagy XP-t és
-  nem módosítja a mentést. Egérmozgás, érintés vagy billentyűnyomás szünetelteti,
+  elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
+  irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták
+  céloznak, kitérnek és szükség esetén segélycsomagot keresnek, de veszíthetnek is.
+  A demó nem ad kreditet vagy XP-t és nem módosítja a mentést.
+  Egérmozgás, érintés vagy billentyűnyomás szünetelteti,
   és a kérdésnél a hangárba lehet visszatérni vagy folytatni a demót.
 - Sikeres pályateljesítés után a hangár „KÜLDETÉS INDÍTÁSA” gombja a következő
   pályát indítja, az utolsó pálya után pedig az utolsót ismétli. Ez korábbi pálya
@@ -304,29 +311,36 @@ Az önálló nyelvi szótárak a [hu.ts](./src/locales/hu.ts), [en.ts](./src/loc
 [i18n.ts](./src/i18n.ts) fájlban maradnak. A magyar szótár kulcsai adják a
 típusbiztos fordítási szerződést; az angol és német szótárnak minden kulcsot tartalmaznia kell.
 Az ellenséghullámokat a [levels.json](./public/levels.json) definiálja.
-A [levels.ts](./src/game/levels.ts) közösen ellenőrzi és exportálja a pályalistát;
+A [campaignValidation.ts](./src/shared/campaignValidation.ts) közösen ellenőrzi,
+a [levels.ts](./src/game/levels.ts) betölti és exportálja a pályalistát;
 a menü, a mentés és a továbbjutás ennek elemszámát használja.
 A pályanevek és biomnevek pályánként tartalmazzák a magyar, angol és német szöveget,
 ezért új pálya felvétele nem igényel azonosítóhoz kötött fordítási táblát.
 
 ## Pályák szerkesztése build nélkül
 
-A kampány egyetlen, a szerverről indításkor letöltött `levels.json` tömb.
+A kampány egyetlen, a szerverről indításkor letöltött `levels.json` objektum:
+`meta` fejlécet és `levels` pályatömböt tartalmaz.
 A build a [helyi példányt](./public/levels.json) a `dist/levels.json` fájlba másolja;
 éles üzemben a játék `index.html` fájlja melletti szerveres példányt használja.
-A fájlt az üzemeltető feltöltheti, vagy a hitelesített pályaszerkesztővel mentheti. A betöltés
+A pályákat a beépített pályaszerkesztővel mentsd; az FTP a már szerkesztővel
+mentett fájlt telepítheti. A betöltés
 `no-store` kéréssel történik; futó játék nem változik, az új adat oldalfrissítéskor
 érvényes. Ügyelj arra is, hogy a szerver/CDN ne szolgáljon ki régi fájlt.
 
-Az új jutalomnyilvántartáshoz minden hullám és kapu tartós `id` mezőt igényel.
-Régi szerveres kampánynál a játék indítása helyett megjelenő hivatkozással
-nyisd meg a szerkesztőt, majd az éles szerkesztő tokenjével mentsd a felajánlott
-migrációt. A szerkesztő először csak az azonosítókat adja hozzá, a többi adatot
-megőrzi; mentés előtt nem enged további szerkesztést. A korábbi fájl
-`levels.json.bak` néven megmarad. Mentés után frissítsd a játékot. A migráció
-nem történik meg automatikusan, a normál FTP deploy nem írja felül a kampányt.
-Előbb az új PHP API-t telepítsd a `pnpm run deploy:api:ftp` paranccsal;
-a helyi fejlesztői szerkesztő is támogatja a mentést.
+Az 1-es sémaverzióban a `meta` mező a szerkesztő verzióját, az ellenőrzés
+UTC-időpontját, a generátor nevét és a `levels` RFC 8785 kanonikus JSON-jából
+számolt SHA-256 hash-t tartalmazza. A játék, az editor és a CLI ugyanazzal a
+Zod- és üzleti validációval ellenőriz. A hash nem hitelesítés: a PHP tokenes
+mentési jogosultsága ettől független.
+
+Régi, tömbformátumú szerveres kampánynál készíts külön biztonsági másolatot,
+telepítsd az új PHP API-t és frontendet, majd a szerkesztőben mentsd a felajánlott
+migrációt. A meglévő pálya- és eseményazonosítók, valamint a kampányadatok
+megmaradnak; csak hiányzó régi eseményazonosítók pótlódnak. Mentés előtt nincs
+további szerkesztés; az előző fájl `levels.json.bak` néven megmarad.
+Az átállás alatt a régi frontend és az új API nem kompatibilis. A migráció nem
+automatikus, a normál FTP deploy megőrzi a szerveres kampányt.
 
 Az esemény-ID-k pályánként és eseménytípusonként egyediek, 1–48 ASCII betűből,
 számjegyből, kötőjelből vagy aláhúzásból állnak. A szerkesztő új eseménynél
@@ -335,26 +349,19 @@ is meg kell őrizni. Törölt esemény ID-jét ne használd újra. Hullámtagonk
 a hullám ID-je és a tag helye azonosítja a jutalmat, ezért a darabszám vagy a
 tagok jelentésének módosítása befolyásolhatja a korábbi igényeket.
 
-1. Töltsd le a jelenlegi szerveres `levels.json` fájlt, és őrizz meg róla
-   külön biztonsági másolatot. Szerkeszd a másolatot UTF-8 JSON-ként.
-2. Új, negyedik pályához másold le a harmadik teljes objektumot a tömb végére,
-   állítsd az `id` értékét 4-re, és módosítsd a `name` és `biome` mindhárom
-   (`hu`, `en`, `de`) szövegét, majd a kívánt mezőket. Az első három ID
-   maradjon változatlan; minden ID 1-től folyamatos és sorrendezett legyen.
-3. A projekt könyvtárában ellenőrizd a szerkesztett fájlt:
+1. A szerkesztőben módosítsd és mentsd a kampányt; új pályát a beépített
+   másolás gombbal vegyél fel. Ne írd át kézzel a hash-elt adatokat.
+2. Szükség esetén ellenőrizd a mentett fájlt:
 
    ```sh
-   pnpm run validate:levels "C:\utvonal\levels.json"
+   npm run validate-levels -- "C:\utvonal\levels.json"
    ```
 
    Paraméter nélkül a helyi `public/levels.json` ellenőrződik. A parancs ugyanazt
    a validátort használja, mint a játék; hibán nem nulla kilépési kódot ad.
    A sorszám és az elvárt ID segít megkeresni a hibás pályát.
-4. Csak sikeres ellenőrzés után töltsd fel a fájlt az éles `index.html` mellé,
-   lehetőleg előbb ideiglenes néven, majd atomi átnevezéssel. Frissítsd az oldalt,
-   és ellenőrizd a listát és a pályát. Hibánál állítsd vissza a mentett példányt.
-   A deploy alapból nem írja felül a szerveren szerkesztett kampányt; a
-   `--update-levels` csak szándékos felülíráshoz való.
+3. Az online editor közvetlenül a szerverre ment. Helyben mentett kampányt csak
+   szándékos felülíráskor telepíts FTP-vel, a szerveres példány mentése után.
 
 Meglévő pályát is így módosíthatsz, de a mentések numerikus pályaazonosítót
 tárolnak: meglévő ID-t ne számozz át, ne használj új pályához, és ne törölj.
@@ -365,6 +372,7 @@ jelenik meg, a mentés érintetlen marad.
 
 ### A JSON mezői
 
+- Gyökér: `meta` és `levels`; a pályamezők a `levels` tömb elemeiben vannak.
 - `name`, `biome`: nem üres magyar, angol és német szöveg; `accent`:
   egész RGB-szín 0 és 16777215 között; `backgroundColor`: `#RRGGBB`.
 - `fleet`: `harbor`, `fortress`, `reactor` vagy `antarctic`; az adott készlet a kis

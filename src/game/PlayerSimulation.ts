@@ -8,7 +8,6 @@ export interface PlayerPosition {
 }
 
 export interface PlayerMovementInput {
-  demo: boolean;
   pointer: PlayerPosition | null;
   horizontal: number;
   vertical: number;
@@ -35,10 +34,10 @@ export class PlayerSimulation {
   get primaryReady(): boolean { return this.primaryCooldown <= 0; }
   get secondaryReady(): boolean { return this._secondaryCooldown === 0; }
 
-  move(position: PlayerPosition, deltaTime: number, elapsed: number, input: PlayerMovementInput): void {
-    if (input.demo || input.pointer) {
-      const targetX = input.demo ? WIDTH / 2 + Math.sin(elapsed * 0.8) * (WIDTH * 0.32) : input.pointer!.x;
-      const targetY = input.demo ? HEIGHT - 220 + Math.sin(elapsed * 0.45) * 90 : input.pointer!.y;
+  move(position: PlayerPosition, deltaTime: number, input: PlayerMovementInput): void {
+    if (input.pointer) {
+      const targetX = input.pointer.x;
+      const targetY = input.pointer.y;
       const dx = targetX - position.x;
       const dy = targetY - position.y;
       const length = Math.hypot(dx, dy);

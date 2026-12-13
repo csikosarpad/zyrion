@@ -10,6 +10,7 @@ import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { RunDefeats } from '@/game/RunDefeats';
+import { newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
@@ -29,7 +30,7 @@ import { WaveSpawns } from '@/game/WaveSpawns';
 import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
 import { CORE_CONFIG } from '@/game/config/config';
-import { spawnZones, type Progress, type Wave } from '@/types/game-state';
+import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
 import type { ProjectileVisual } from '@/game/visuals';
 import { biomeName, format, formatDefeats, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
@@ -43,7 +44,19 @@ import { canonicalCampaignData, campaignContentHash, createCampaign, serializeCa
 
 levels.push(...(await validateCampaign(levelData)).levels);
 
-const progress: Progress = { credits: 400, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const progress: Progress = { credits: 400, xp: 0, campaignProgress: newCampaignProgress(), armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const easyRun: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id) };
+const easyRunFor = (count: number): RunCampaign => ({ ...easyRun, levelIds: easyRun.levelIds.slice(0, count) });
+function withEasy(value: Progress, changes: Partial<DifficultyProgress>): Progress {
+  const campaign = value.campaignProgress;
+  return { ...value, campaignProgress: { ...campaign, difficulties: {
+    ...campaign.difficulties, easy: { ...campaign.difficulties.easy, ...changes },
+  } } };
+}
+function asLegacy(value: Progress) {
+  const { campaignProgress, ...shared } = value;
+  return { ...shared, ...campaignProgress.difficulties.easy };
+}
 
 test('information auto-scroll waits, moves slowly and stops on manual input or cleanup', () => {
   const originalRequest = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
@@ -1832,7 +1845,7 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   const gate = level.gates[1]!;
   const waveId = waveRewardId(wave, 0);
   const gateId = gateRewardId(gate);
-  const first = new RunRewards(level.id, progress);
+  const first = new RunRewards(level.id, progress, easyRun);
   first.award(waveId, 15);
   first.award(gateId, 35);
 
@@ -1846,7 +1859,7 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   assert.equal(waveRewardId(edited.waves.at(-1)!, 0), waveId);
   assert.equal(gateRewardId(edited.gates.at(-1)), gateId);
   assert.notEqual(waveRewardId(edited.waves[0]!, 0), waveId);
-  const second = new RunRewards(level.id, { ...progress, rewardClaims: { 1: first.earnings().claims } });
+  const second = new RunRewards(level.id, withEasy(progress, { rewardClaims: { 1: first.earnings().claims } }), easyRun);
   second.award(waveRewardId(edited.waves.at(-1)!, 0), 15);
   second.award(gateRewardId(edited.gates.at(-1)), 35);
   assert.equal(second.earnings().credits, 17);
@@ -2272,70 +2285,92 @@ test('either gate pole disables the gate once, while the other pole remains sepa
 
 test('completion unlocks the next level and replay preserves upgrades', () => {
   const upgraded = purchase(progress, 'weapon');
-  const completed = completedProgress(upgraded, 1, 2);
-  assert.equal(completed.unlockedLevel, 2);
-  assert.deepEqual(completed.completedLevels, [1]);
+  const completed = completedProgress(upgraded, 1, easyRunFor(2));
+  assert.equal(completed.campaignProgress.difficulties.easy.unlockedLevel, 2);
+  assert.deepEqual(completed.campaignProgress.difficulties.easy.completedLevels, [1]);
   assert.equal(completed.weaponTiers.plasma, 1);
   assert.equal(completed.credits, 250);
-  assert.deepEqual(completedProgress(completed, 1, 2), completed);
-  assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
+  assert.deepEqual(completedProgress(completed, 1, easyRunFor(2)), completed);
+  assert.throws(() => completedProgress(progress, 2, easyRunFor(2)), /Zárolt/);
+});
+
+test('difficulty unlocks require every snapshotted level and remain unlocked after expansion', () => {
+  const missing = withEasy(progress, { unlockedLevel: 4, completedLevels: [1, 3] });
+  const finalFirst = completedProgress(missing, 4, easyRun);
+  assert.deepEqual(finalFirst.campaignProgress.unlockedDifficulties, ['easy']);
+  const full = completedProgress(finalFirst, 2, easyRun);
+  assert.deepEqual(full.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
+  assert.deepEqual(full.campaignProgress.difficulties.normal.completedLevels, []);
+
+  const expanded: RunCampaign = { difficulty: 'easy', levelIds: [...easyRun.levelIds, 5] };
+  const replay = completedProgress(full, 1, expanded);
+  assert.deepEqual(replay.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
+  assert.throws(() => completedProgress(full, 5, expanded), /Zárolt/);
+  assert.throws(() => completedProgress(progress, 1, { ...easyRun, difficulty: 'normal' }), /Zárolt/);
+
+  let campaign = full;
+  for (const difficulty of ['normal', 'hard', 'nightmare'] as const) {
+    const run: RunCampaign = { difficulty, levelIds: [1, 2] };
+    campaign = completedProgress(campaign, 1, run);
+    campaign = completedProgress(campaign, 2, run);
+  }
+  assert.deepEqual(campaign.campaignProgress.unlockedDifficulties, ['easy', 'normal', 'hard', 'nightmare']);
 });
 
 test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {
-  const first = new RunRewards(1, progress);
+  const first = new RunRewards(1, progress, easyRun);
   assert.deepEqual(first.award('enemy:0:0', 15), { credits: 15, xp: 15 });
   assert.deepEqual(first.award('gate:0', 35), { credits: 50, xp: 50 });
   assert.throws(() => first.award('enemy:0:0', 15), /Duplicate/);
   assert.deepEqual(first.earnings(), { credits: 50, xp: 50, claims: { 'enemy:0:0': 1, 'gate:0': 1 } });
-  const retried = { ...progress, rewardClaims: { 1: first.earnings().claims } };
-  const second = new RunRewards(1, retried);
+  const retried = withEasy(progress, { rewardClaims: { 1: first.earnings().claims } });
+  const second = new RunRewards(1, retried, easyRun);
   assert.deepEqual(second.award('enemy:0:0', 15), { credits: 5, xp: 5 });
   assert.deepEqual(second.award('gate:0', 35), { credits: 17, xp: 17 });
   second.award('enemy:0:1', 10);
   assert.equal(second.earnings().credits, 27);
   assert.equal(second.earnings().xp, 27);
-  const third = new RunRewards(1, { ...retried, rewardClaims: { 1: second.earnings().claims } });
+  const third = new RunRewards(1, withEasy(retried, { rewardClaims: { 1: second.earnings().claims } }), easyRun);
   third.award('enemy:0:0', 15);
   third.award('gate:0', 35);
   assert.equal(third.earnings().credits, 17);
   assert.equal(third.earnings().xp, 17);
-  const replay = new RunRewards(1, {
-    ...completedProgress(progress, 1, 2), rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } },
-  });
+  const replay = new RunRewards(1, withEasy(completedProgress(progress, 1, easyRunFor(2)),
+    { rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } } }), easyRun);
   assert.deepEqual(replay.award('boss', 150), { credits: 0, xp: 0 });
   replay.award('enemy:0:0', 15);
   replay.award('gate:0', 35);
   assert.equal(replay.earnings().credits, 0);
   assert.equal(replay.earnings().xp, 0);
-  const aborted = new RunRewards(1, progress);
+  const aborted = new RunRewards(1, progress, easyRun);
   aborted.award('enemy:0:0', 15);
-  const afterAbort = new RunRewards(1, progress);
+  const afterAbort = new RunRewards(1, progress, easyRun);
   afterAbort.award('enemy:0:0', 15);
   assert.equal(afterAbort.earnings().credits, 15);
 });
 
 test('existing claims at either old tier repeatedly earn reduced rewards rounded down', () => {
-  const saved = { ...progress, rewardClaims: { 1: { 'enemy:wave:0': 1 as const, 'gate:old': 2 as const } } };
-  const rewards = new RunRewards(1, saved);
+  const saved = withEasy(progress, { rewardClaims: { 1: { 'enemy:wave:0': 1, 'gate:old': 2 } } });
+  const rewards = new RunRewards(1, saved, easyRun);
   rewards.award('enemy:wave:0', 15);
   rewards.award('gate:old', 35);
   assert.deepEqual(rewards.earnings(), { credits: 17, xp: 17, claims: { 'enemy:wave:0': 1, 'gate:old': 2 } });
-  const again = new RunRewards(1, { ...saved, rewardClaims: { 1: rewards.earnings().claims } });
+  const again = new RunRewards(1, withEasy(saved, { rewardClaims: { 1: rewards.earnings().claims } }), easyRun);
   again.award('enemy:wave:0', 15);
   again.award('gate:old', 35);
   assert.equal(again.earnings().credits, 17);
   assert.equal(again.earnings().xp, 17);
-  const rounding = new RunRewards(1, { ...progress, rewardClaims: { 1: { boss: 1 } } });
+  const rounding = new RunRewards(1, withEasy(progress, { rewardClaims: { 1: { boss: 1 } } }), easyRun);
   assert.deepEqual(rounding.award('boss', 180), { credits: 63, xp: 63 });
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
-  const thirdLevelProgress = { ...progress, unlockedLevel: 3 };
-  const unlocked = completedProgress(thirdLevelProgress, 3, 4);
-  assert.equal(unlocked.unlockedLevel, 4);
+  const thirdLevelProgress = withEasy(progress, { unlockedLevel: 3 });
+  const unlocked = completedProgress(thirdLevelProgress, 3, easyRunFor(4));
+  assert.equal(unlocked.campaignProgress.difficulties.easy.unlockedLevel, 4);
   assert.equal(unlocked.credits, thirdLevelProgress.credits);
-  assert.deepEqual(completedProgress(unlocked, 3, 4), unlocked);
-  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3).completedLevels, [3]);
+  assert.deepEqual(completedProgress(unlocked, 3, easyRunFor(4)), unlocked);
+  assert.deepEqual(completedProgress(thirdLevelProgress, 3, easyRunFor(3)).campaignProgress.difficulties.easy.completedLevels, [3]);
   assert.equal(frontlineCalibrationUnlocked(thirdLevelProgress), false);
   assert.equal(playerDamageMultiplier(thirdLevelProgress), 1);
   assert.equal(frontlineCalibrationUnlocked(unlocked), true);
@@ -2374,7 +2409,7 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(purchaseWeapon(first, 'energyWave').secondaryWeapon, 'energyWave');
   assert.equal(purchaseWeapon(first, 'bomb').secondaryWeapon, 'bomb');
 
-  const second = completedProgress(first, 1, 4);
+  const second = completedProgress(first, 1, easyRunFor(4));
   assert.equal(weaponAvailable(second, 'kinetic'), true);
   assert.equal(weaponAvailable(second, 'laser'), false);
   assert.deepEqual(second.ownedWeapons, ['plasma', 'kinetic']);
@@ -2385,13 +2420,13 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(kinetic.primaryWeapon, 'kinetic');
   assert.equal(kinetic.credits, 2000);
   assert.throws(() => purchaseWeapon(second, 'laser'), /szükséges pályát/);
-  const third = completedProgress(kinetic, 2, 4);
+  const third = completedProgress(kinetic, 2, easyRunFor(4));
   assert.equal(weaponAvailable(third, 'laser'), true);
   assert.deepEqual(third.ownedWeapons, ['plasma', 'kinetic', 'laser']);
   const laser = equipWeapon(third, 'laser');
   assert.equal(laser.primaryWeapon, 'laser');
   assert.equal(laser.credits, 2000);
-  assert.equal(completedProgress(laser, 1, 4).primaryWeapon, 'laser');
+  assert.equal(completedProgress(laser, 1, easyRunFor(4)).primaryWeapon, 'laser');
 
   const legacy: Progress = {
     ...first, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'],
@@ -2402,7 +2437,7 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(reequip.primaryWeapon, 'laser');
   assert.equal(purchase(reequip, 'weapon').weaponTiers.laser, 3);
   assert.equal(legacy.weaponTiers.laser, 2);
-  assert.deepEqual(grantCampaignWeapons({ ...first, unlockedLevel: 3, credits: 0 }).ownedWeapons, ['plasma', 'kinetic', 'laser']);
+  assert.deepEqual(grantCampaignWeapons(withEasy({ ...first, credits: 0 }, { unlockedLevel: 3 })).ownedWeapons, ['plasma', 'kinetic', 'laser']);
   assert.equal(grantCampaignWeapons(laser), laser);
 });
 
@@ -2413,15 +2448,15 @@ test('level resistance and firing patterns encourage campaign weapons while pres
     assert.equal(primaryDamageMultiplier('laser', level), 1);
   }
   const bossArmor = levels[1]!.bossHealth * 1.25;
-  const maxPlasma = { ...progress, unlockedLevel: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
-  const baseKinetic: Progress = { ...progress, unlockedLevel: 2, primaryWeapon: 'kinetic', ownedWeapons: ['plasma', 'kinetic'] };
+  const maxPlasma = withEasy({ ...progress, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, { unlockedLevel: 2 });
+  const baseKinetic = withEasy({ ...progress, primaryWeapon: 'kinetic', ownedWeapons: ['plasma', 'kinetic'] }, { unlockedLevel: 2 });
   const plasmaTime = bossArmor * enemyScalingFor(maxPlasma, 0, 90, 'boss').healthMultiplier
     / (loadoutDps(maxPlasma).primary * primaryDamageMultiplier('plasma', 2));
   const kineticTime = bossArmor * enemyScalingFor(baseKinetic, 0, 90, 'boss').healthMultiplier
     / loadoutDps(baseKinetic).primary;
   assert.ok(kineticTime < plasmaTime);
-  const maxKinetic: Progress = { ...baseKinetic, unlockedLevel: 3, weaponTiers: { ...baseKinetic.weaponTiers, kinetic: 5 } };
-  const baseLaser: Progress = { ...progress, unlockedLevel: 3, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'] };
+  const maxKinetic = withEasy({ ...baseKinetic, weaponTiers: { ...baseKinetic.weaponTiers, kinetic: 5 } }, { unlockedLevel: 3 });
+  const baseLaser = withEasy({ ...progress, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3 });
   const kineticBossTime = enemyScalingFor(maxKinetic, 0, 120, 'boss').healthMultiplier
     / (loadoutDps(maxKinetic).primary * primaryDamageMultiplier('kinetic', 3));
   const laserBossTime = enemyScalingFor(baseLaser, 0, 120, 'boss').healthMultiplier
@@ -2446,7 +2481,7 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   assert.deepEqual(loadout.weaponTiers, { plasma: 2, kinetic: 1, laser: 0, energyWave: 1, bomb: 1 });
   assert.equal(loadout.credits, 9100);
   assert.deepEqual(progress.weaponTiers, defaultWeapons.weaponTiers);
-  const newlyPurchased = purchaseWeapon({ ...progress, unlockedLevel: 3, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, 'laser');
+  const newlyPurchased = purchaseWeapon(withEasy({ ...progress, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, { unlockedLevel: 3 }), 'laser');
   assert.equal(newlyPurchased.weaponTiers.laser, 0);
   assert.equal(newlyPurchased.weaponTiers.plasma, 4);
   assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /maximális/);
@@ -2822,6 +2857,97 @@ test('locale tags are canonical BCP 47 values with explicit casing', () => {
   assert.equal(normalizeLanguage('invalid_locale'), null);
 });
 
+test('rewards, claims and completion are isolated by difficulty and survive reload', async () => {
+  const easy = withEasy(progress, { unlockedLevel: 4, completedLevels: [1, 2, 3, 4] });
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(asLegacy(easy))]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards', import.meta.url).href);
+    const store = module.useGameStore;
+    const normalRun: RunCampaign = { ...easyRun, difficulty: 'normal' };
+    assert.deepEqual(store.getState().progress.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
+    const raw = data.get('zyrion.progress.v1');
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      store.getState().finish(
+        { won: true, level: 1, score: 0, defeats: { defeated: 1, total: 10 } },
+        { credits: 15, xp: 15, claims: {} }, { ...easyRun, difficulty: 'hard' },
+      );
+    } finally { console.error = originalError; }
+    assert.equal(store.getState().error, 'invalidLevel');
+    assert.equal(store.getState().result, null);
+    assert.equal(data.get('zyrion.progress.v1'), raw);
+    const first = new RunRewards(1, store.getState().progress, normalRun);
+    assert.deepEqual(first.award('enemy:w-a12b:0', 15), { credits: 15, xp: 15 });
+    const defeats = { defeated: 1, total: 10 };
+    store.getState().finish({ won: false, level: 1, score: 0, defeats }, first.earnings(), normalRun);
+    assert.deepEqual(store.getState().progress.campaignProgress.difficulties.easy, easy.campaignProgress.difficulties.easy);
+
+    const reloaded: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards-reload', import.meta.url).href);
+    const retry = new RunRewards(1, reloaded.useGameStore.getState().progress, normalRun);
+    assert.deepEqual(retry.award('enemy:w-a12b:0', 15), { credits: 5, xp: 5 });
+    assert.deepEqual(retry.award('gate:g-a12b', 35), { credits: 40, xp: 40 });
+    reloaded.useGameStore.getState().finish({ won: true, level: 1, score: 100, defeats }, retry.earnings(), normalRun);
+    const finalReload: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards-win', import.meta.url).href);
+    const finalProgress = finalReload.useGameStore.getState().progress;
+    assert.deepEqual(finalProgress.campaignProgress.difficulties.normal.completedLevels, [1]);
+    assert.deepEqual(finalProgress.campaignProgress.difficulties.normal.rewardClaims, {});
+    assert.deepEqual(finalProgress.campaignProgress.difficulties.easy, easy.campaignProgress.difficulties.easy);
+    assert.deepEqual(new RunRewards(1, finalProgress, normalRun).award('boss', 150), { credits: 0, xp: 0 });
+    assert.throws(() => new RunRewards(1, finalProgress, { ...easyRun, difficulty: 'hard' }), /Zárolt/);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('legacy campaign progress migrates to Easy without losing claims or overwriting the save on load', async () => {
+  const legacy = { ...asLegacy(progress), credits: 800, xp: 240, unlockedLevel: 3,
+    completedLevels: [1, 2], rewardClaims: { 3: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } } };
+  const raw = JSON.stringify(legacy);
+  const data = new Map<string, string>([['zyrion.progress.v1', raw]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const migrated: typeof import('../store.ts') = await import(new URL('../store.ts?campaign-migration', import.meta.url).href);
+    const state = migrated.useGameStore.getState();
+    assert.equal(state.saveBlocked, false);
+    assert.equal(data.get('zyrion.progress.v1'), raw);
+    assert.deepEqual(state.progress.campaignProgress, newCampaignProgress({
+      unlockedLevel: 3, completedLevels: [1, 2], rewardClaims: legacy.rewardClaims,
+    }));
+    assert.equal(state.progress.credits, 800);
+    assert.equal(state.progress.xp, 240);
+    state.buy('armor');
+    const saved = JSON.parse(data.get('zyrion.progress.v1')!);
+    assert.equal('unlockedLevel' in saved, false);
+    assert.equal('rewardClaims' in saved, false);
+    assert.deepEqual(saved.campaignProgress, state.progress.campaignProgress);
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?campaign-migration-reload', import.meta.url).href);
+    assert.deepEqual(reload.useGameStore.getState().progress, migrated.useGameStore.getState().progress);
+
+    const campaign = saved.campaignProgress;
+    campaign.unlockedDifficulties = ['easy', 'normal'];
+    campaign.difficulties.normal = { unlockedLevel: 2, completedLevels: [1], rewardClaims: { 2: { boss: 1 } } };
+    data.set('zyrion.progress.v1', JSON.stringify(saved));
+    const later: typeof import('../store.ts') = await import(new URL('../store.ts?campaign-preserve-other', import.meta.url).href);
+    later.useGameStore.getState().finish(
+      { won: false, level: 3, score: 0, defeats: { defeated: 1, total: 10 } },
+      { credits: 5, xp: 5, claims: { 'enemy:w-a12b:0': 1 } }, easyRun,
+    );
+    const updatedCampaign = JSON.parse(data.get('zyrion.progress.v1')!).campaignProgress;
+    assert.deepEqual(updatedCampaign.unlockedDifficulties, campaign.unlockedDifficulties);
+    assert.deepEqual(updatedCampaign.difficulties.normal, campaign.difficulties.normal);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
 test('store saves rewards, boss completion, upgrades, and selected skins', async () => {
   const data = new Map<string, string>([['zyrion.language', 'de']]);
   Object.defineProperty(globalThis, 'localStorage', {
@@ -2838,30 +2964,30 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
     useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats },
-      { credits: 500, xp: 50, claims: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
-    assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
+      { credits: 500, xp: 50, claims: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } }, easyRun);
+    assert.equal(useGameStore.getState().progress.campaignProgress.difficulties.easy.unlockedLevel, 1);
     assert.equal(useGameStore.getState().progress.xp, 50);
-    assert.deepEqual(useGameStore.getState().progress.rewardClaims, { 1: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
+    assert.deepEqual(useGameStore.getState().progress.campaignProgress.difficulties.easy.rewardClaims, { 1: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
     const lossReload: typeof import('../store.ts') = await import(new URL('../store.ts?loss-rewards', import.meta.url).href);
-    const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress);
+    const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress, easyRun);
     resumedRewards.award('enemy:w-a12b:0', 15);
     resumedRewards.award('gate:g-a12b', 35);
     assert.equal(resumedRewards.earnings().credits, 17);
     assert.equal(resumedRewards.earnings().xp, 17);
-    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats }, resumedRewards.earnings());
+    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats }, resumedRewards.earnings(), easyRun);
     const repeatedReload: typeof import('../store.ts') = await import(new URL('../store.ts?repeated-rewards', import.meta.url).href);
-    const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress);
+    const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress, easyRun);
     repeatedRewards.award('enemy:w-a12b:0', 15);
     repeatedRewards.award('gate:g-a12b', 35);
     assert.equal(repeatedRewards.earnings().credits, 17);
     assert.equal(repeatedRewards.earnings().xp, 17);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty);
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty, easyRun);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
     assert.deepEqual(JSON.parse(saved), {
-      credits: 250, xp: 50, rewardClaims: {}, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
+      credits: 250, xp: 50, campaignProgress: newCampaignProgress({ rewardClaims: {}, unlockedLevel: 2, completedLevels: [1] }), armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
       ownedWeapons: ['plasma', 'kinetic'],
@@ -2873,40 +2999,41 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldStore = oldModule.useGameStore;
     assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
     assert.equal(oldStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...JSON.parse(saved), xp: undefined, experience: 11500 }));
+    data.set('zyrion.progress.v1', JSON.stringify({ ...asLegacy(JSON.parse(saved)), xp: undefined, experience: 11500 }));
     const oldExperienceModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-experience-save', import.meta.url).href);
     assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...JSON.parse(saved), xp: 0 });
     assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
-    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0, defeats }, empty);
+    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0, defeats }, empty, easyRun);
     assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), { ...JSON.parse(saved), xp: 0 });
-    oldStore.getState().finish({ won: true, level: 2, score: 2000, defeats }, empty);
-    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2], ownedWeapons: ['plasma', 'kinetic', 'laser'] };
+    oldStore.getState().finish({ won: true, level: 2, score: 2000, defeats }, empty, easyRun);
+    const thirdLevelProgress = withEasy({ ...JSON.parse(saved), ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3, completedLevels: [1, 2] });
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000, defeats }, empty);
-    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty);
+    oldStore.getState().finish({ won: true, level: 3, score: 3000, defeats }, empty, easyRun);
+    const fourthLevelProgress = withEasy(thirdLevelProgress, { unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] });
+    oldStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty, easyRun);
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
     assert.deepEqual(newModule.useGameStore.getState().progress, fourthLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, unlockedLevel: 5 }));
+    data.set('zyrion.progress.v1', JSON.stringify(withEasy(fourthLevelProgress, { unlockedLevel: 5 })));
     const shorterCampaignModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
-    assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);
+    assert.equal(shorterCampaignModule.useGameStore.getState().progress.campaignProgress.difficulties.easy.unlockedLevel, 5);
     assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, completedLevels: undefined }));
+    const { campaignProgress: _, ...legacyCommon } = fourthLevelProgress;
+    data.set('zyrion.progress.v1', JSON.stringify({ ...legacyCommon, unlockedLevel: 4 }));
     const oldCompletionModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-completion', import.meta.url).href);
-    assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.completedLevels, [1, 2, 3]);
-    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000, defeats }, empty);
+    assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.campaignProgress.difficulties.easy.completedLevels, [1, 2, 3]);
+    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000, defeats }, empty, easyRun);
     const completedLast: typeof import('../store.ts') = await import(
       new URL('../store.ts?last-level-completed', import.meta.url).href);
-    assert.deepEqual(completedLast.useGameStore.getState().progress.completedLevels, [1, 2, 3, 4]);
+    assert.deepEqual(completedLast.useGameStore.getState().progress.campaignProgress.difficulties.easy.completedLevels, [1, 2, 3, 4]);
     data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
+      ...asLegacy(thirdLevelProgress), primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,
     }));
     const legacyModule: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-loadout', import.meta.url).href);
@@ -2914,7 +3041,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
     legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0, defeats },
-      { credits: 750, xp: 0, claims: {} });
+      { credits: 750, xp: 0, claims: {} }, easyRun);
     legacyModule.useGameStore.getState().buyWeapon('energyWave');
     legacyModule.useGameStore.getState().selectWeapon('plasma');
     const purchased = legacyModule.useGameStore.getState().progress;
@@ -2924,7 +3051,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const equippedModule: typeof import('../store.ts') = await import(new URL('../store.ts?equipped-loadout', import.meta.url).href);
     assert.deepEqual(equippedModule.useGameStore.getState().progress, purchased);
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...purchased, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser', 'energyWave'],
+      ...asLegacy(purchased), primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser', 'energyWave'],
       weaponTiers: undefined, weapon: 3,
     }));
     const migrated: typeof import('../store.ts') = await import(new URL('../store.ts?individual-weapon-migration', import.meta.url).href);
@@ -2952,7 +3079,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const mk6Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk6-reload', import.meta.url).href);
     assert.deepEqual(mk6Reload.useGameStore.getState().progress, mk6);
     assert.equal(mk6Reload.useGameStore.getState().saveBlocked, false);
-    const earlyLegacy = { ...mk6, credits: 1000, unlockedLevel: 1, completedLevels: [] };
+    const earlyLegacy = withEasy({ ...mk6, credits: 1000 }, { unlockedLevel: 1, completedLevels: [] });
     data.set('zyrion.progress.v1', JSON.stringify(earlyLegacy));
     const earlyLegacyModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?early-owned-laser', import.meta.url).href);
@@ -2966,10 +3093,15 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     console.error = (...args: unknown[]) => { errors.push(args); };
     try {
       const invalid = [
-        { credits: -1 }, { xp: -1 }, { xp: 1.5 }, { rewardClaims: null },
-        { rewardClaims: { 1: { 'enemy:0:0': 3 } } }, { rewardClaims: { 1: { invalid: 1 } } },
+        { credits: -1 }, { xp: -1 }, { xp: 1.5 }, { xp: undefined }, { campaignProgress: null },
+        { campaignProgress: { ...purchased.campaignProgress, version: 2 } },
+        { campaignProgress: { ...purchased.campaignProgress, unlockedDifficulties: ['easy', 'hard'] } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { easy: purchased.campaignProgress.difficulties.easy } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, extra: purchased.campaignProgress.difficulties.easy } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, normal: { ...purchased.campaignProgress.difficulties.normal, completedLevels: [1, 1] } } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, easy: null } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, easy: { ...purchased.campaignProgress.difficulties.easy, rewardClaims: { 1: { invalid: 1 } } } } } },
         { unlockedLevel: 0 }, { skins: [] },
-        { completedLevels: null }, { completedLevels: [0] }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
         { ownedWeapons: ['kinetic', 'energyWave'] },
@@ -2987,10 +3119,23 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         assert.equal(module.useGameStore.getState().saveBlocked, true);
         assert.equal(module.useGameStore.getState().error, 'saveLoadError');
         module.useGameStore.getState().finish({ won: false, level: 1, score: 0, defeats },
-          { credits: 10, xp: 10, claims: {} });
+          { credits: 10, xp: 10, claims: {} }, easyRun);
         assert.equal(data.get('zyrion.progress.v1'), raw);
       }
-      assert.equal(errors.length, invalid.length);
+      const invalidLegacy = [
+        { rewardClaims: null }, { rewardClaims: { 1: { 'enemy:0:0': 3 } } },
+        { unlockedLevel: 0 }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
+      ];
+      for (let i = 0; i < invalidLegacy.length; i++) {
+        const raw = JSON.stringify({ ...asLegacy(purchased), ...invalidLegacy[i] });
+        data.set('zyrion.progress.v1', raw);
+        const module: typeof import('../store.ts') = await import(new URL(`../store.ts?invalid-legacy-progress-${i}`, import.meta.url).href);
+        assert.equal(module.useGameStore.getState().saveBlocked, true);
+        module.useGameStore.getState().finish({ won: false, level: 1, score: 0, defeats },
+          { credits: 10, xp: 10, claims: {} }, easyRun);
+        assert.equal(data.get('zyrion.progress.v1'), raw);
+      }
+      assert.equal(errors.length, invalid.length + invalidLegacy.length);
     } finally { console.error = originalError; }
     useGameStore.getState().setLanguage('en-US');
     assert.equal(data.get('zyrion.language'), 'en-US');

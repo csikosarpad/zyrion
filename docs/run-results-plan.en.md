@@ -126,7 +126,7 @@ A trusted public leaderboard needs a separate verification approach.
 
 1. Decide save mode, account/guest, aborted runs and history, offline
    conflicts, time fields and retention. Mapping legacy saves to Easy is
-   approved but not yet implemented.
+   implemented in the local difficulty save model.
 2. Design difficulty and result models together with
    [campaign steps 3–4](./scalable-replay-plan.en.md), preserving old credits,
    XP, equipment, unlocks and claims. Do not invent unknown historical

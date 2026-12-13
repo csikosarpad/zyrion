@@ -18,12 +18,30 @@ export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
 
 export type RewardClaimSet = Partial<Record<string, 1 | 2>>;
 
-export interface Progress {
-  credits: number;
-  xp: number;
+export const difficultyIds = ['easy', 'normal', 'hard', 'nightmare'] as const;
+export type Difficulty = (typeof difficultyIds)[number];
+
+export interface DifficultyProgress {
   rewardClaims: Partial<Record<string, RewardClaimSet>>;
   unlockedLevel: number;
   completedLevels: number[];
+}
+
+export interface CampaignProgress {
+  version: 1;
+  unlockedDifficulties: Difficulty[];
+  difficulties: Record<Difficulty, DifficultyProgress>;
+}
+
+export interface RunCampaign {
+  difficulty: Difficulty;
+  levelIds: readonly number[];
+}
+
+export interface Progress {
+  credits: number;
+  xp: number;
+  campaignProgress: CampaignProgress;
   weaponTiers: WeaponTiers;
   armor: number;
   generator: number;

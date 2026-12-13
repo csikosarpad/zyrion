@@ -1,8 +1,9 @@
-import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, PickupKind, Progress, SpectralPattern, Upgrade } from '@/types/game-state';
+import type { DefenseState, EnergyGateDefense, EnergyGateWave, GateSide, PickupKind, Progress, RunCampaign, SpectralPattern, Upgrade } from '@/types/game-state';
 import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, type EnemyLoadout, type HostileWeapon, type HostileWeaponKind, type PlayerWeaponKind, type PrimaryWeaponKind, type SecondaryWeapon, type SecondaryWeaponKind, type Weapon } from '@/types/weapon';
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '@/types/enemy';
 import { GameRuleError } from '@/i18n';
 import { CORE_CONFIG, type EnemyProfile } from '@/game/config/config';
+import { assertPlayable, unlockCompletedDifficulties } from '@/game/CampaignProgress';
 
 export type { EnemyProfile } from '@/game/config/config';
 
@@ -314,7 +315,7 @@ export const playerWeaponPrices: Record<PlayerWeaponKind, number> = CORE_CONFIG.
 export function grantCampaignWeapons(progress: Progress): Progress {
   const ownedWeapons = [...progress.ownedWeapons];
   for (const kind of ['kinetic', 'laser'] as const) {
-    if (progress.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind] && !ownedWeapons.includes(kind)) {
+    if (progress.campaignProgress.difficulties.easy.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind] && !ownedWeapons.includes(kind)) {
       ownedWeapons.push(kind);
     }
   }
@@ -322,7 +323,7 @@ export function grantCampaignWeapons(progress: Progress): Progress {
 }
 
 export function weaponAvailable(progress: Progress, kind: PlayerWeaponKind): boolean {
-  return progress.ownedWeapons.includes(kind) || progress.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind];
+  return progress.ownedWeapons.includes(kind) || progress.campaignProgress.difficulties.easy.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind];
 }
 
 export function equipWeapon(progress: Progress, kind: PlayerWeaponKind | null): Progress {
@@ -392,7 +393,7 @@ export function primaryShotWidth(kind: PrimaryWeaponKind, tier: number): number 
 }
 
 export function frontlineCalibrationUnlocked(progress: Progress): boolean {
-  return progress.unlockedLevel >= CORE_CONFIG.progression.calibrationUnlockLevel;
+  return progress.campaignProgress.difficulties.easy.unlockedLevel >= CORE_CONFIG.progression.calibrationUnlockLevel;
 }
 
 export function playerDamageMultiplier(progress: Progress): number {
@@ -491,15 +492,20 @@ export function purchase(progress: Progress, upgrade: Upgrade): Progress {
   return { ...progress, credits: progress.credits - price, [upgrade]: tier + 1 };
 }
 
-export function completedProgress(progress: Progress, level: number, totalLevels: number): Progress {
-  if (level > progress.unlockedLevel || level < 1 || level > totalLevels) {
-    throw new GameRuleError('invalidLevel');
-  }
+export function completedProgress(progress: Progress, level: number, run: RunCampaign): Progress {
+  const campaign = progress.campaignProgress;
+  assertPlayable(campaign, run, level);
+  const difficulty = campaign.difficulties[run.difficulty];
+  const nextLevel = run.levelIds[run.levelIds.indexOf(level) + 1] ?? level;
+  const updated = { ...campaign, difficulties: { ...campaign.difficulties, [run.difficulty]: {
+    ...difficulty,
+    unlockedLevel: Math.max(difficulty.unlockedLevel, nextLevel),
+    completedLevels: difficulty.completedLevels.includes(level)
+      ? difficulty.completedLevels : [...difficulty.completedLevels, level],
+  } } };
   return grantCampaignWeapons({
     ...progress,
-    unlockedLevel: Math.max(progress.unlockedLevel, Math.min(totalLevels, level + 1)),
-    completedLevels: progress.completedLevels.includes(level)
-      ? progress.completedLevels : [...progress.completedLevels, level],
+    campaignProgress: unlockCompletedDifficulties(updated, run.levelIds),
   });
 }
 

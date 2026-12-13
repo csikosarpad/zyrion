@@ -3,7 +3,8 @@
 [Magyar](./scalable-replay-plan.hu.md) · [Documentation index](./README.en.md)
 
 **Status:** live rewards, defeated percentage and the new reward rule for the
-current single difficulty are implemented; the difficulty model remains planned.
+current single difficulty, the difficulty save model and the foundations for
+per-difficulty rewards/unlocks are implemented; selection remains planned.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -17,7 +18,9 @@ rules remain active until changed.
   rewards. Gameplay HUD is imperative HTML; per-frame simulation is not React state.
 - Before the first victory, a target's first claim gives full credits and XP,
   later claims give 35% of each rounded down. Completed-level replays give
-  neither. Difficulty selection and per-difficulty ledgers do not yet exist.
+  neither. The save model and rewards separate difficulty ledgers, and completing
+  the campaign unlocks the next difficulty. Gameplay still uses only Easy
+  because no selector is available.
 - Enemy claims use wave ID and member position; gates use gate ID. The first
   destroyed gate pole disables and rewards the gate once. Escaped enemies are
   not destroyed.
@@ -94,7 +97,15 @@ rules remain active until changed.
   replay, demo, identities and pool reuse, 99%/100% boundary and fixed
   denominator. No bonus or persistent 100% bonus ledger is implemented yet.
 
-### 3. Difficulty model and save migration
+### 3. Difficulty model and save migration — foundation implemented
+
+- Versioned `campaignProgress` stores unlocked difficulties and separate level
+  progress and claims for all four. Old saves are mapped to Easy in memory
+  on load and written in the new format on the next successful save. Invalid
+  or partial new data blocks writing. Runs snapshot their difficulty and level
+  IDs; a complete campaign unlocks the next difficulty. Previously completed
+  campaigns also unlock it in memory on load, persisted on the next successful
+  save. A selector is not yet available.
 
 - Add typed, stable difficulty IDs and level–difficulty completion, unlock
   and necessary claim records. Snapshot difficulty, campaign and loadout at
@@ -114,7 +125,7 @@ rules remain active until changed.
 - Test old and malformed saves, each unlock boundary, out-of-order completion,
   final boss, completed-level replay, campaign expansion and reload.
 
-### 4. Per-difficulty rewards — currently single-difficulty only
+### 4. Per-difficulty rewards — foundation implemented
 
 - Key eligibility by `(difficulty, level)` while preserving wave-member and
   gate IDs. After the first victory of a pair, both credits **and XP** are
@@ -165,8 +176,7 @@ rules remain active until changed.
 ## Decisions required before implementation
 
 1. Aborted runs continue to discard rewards and claims.
-2. Old completions and partial claims will be mapped to Easy; migration is not
-   implemented yet.
+2. Old completions and partial claims are mapped to Easy.
 3. Defense/evasion initial values, level growth, caps, reaction/cooldown and
    visual cue; which player weapons can be affected?
 4. Difficulty multipliers and rewards, the unlock order for added campaign levels,
@@ -187,15 +197,13 @@ rules remain active until changed.
   rewards. Completed-level replays award neither credits nor XP.
 - [x] Approved direction: map old completions and claims to Easy; keep already
   unlocked difficulties unlocked when the campaign expands.
+- [x] Versioned difficulty save model, Easy migration, invalid-save write
+  protection and migration/reload regression tests.
+- [x] Run-start difficulty and level-list snapshot, per-difficulty rewards and
+  campaign-completion unlocks, with regression tests.
 
 ### Remaining steps, in implementation order
 
-- [ ] Difficulty save model and migration: Easy/Normal/Hard/Nightmare,
-  per-level completions and claims, preservation of old data, protection against
-  overwriting invalid saves, and migration tests.
-- [ ] Per-difficulty rewards and unlocks: separate accounting for each
-  level–difficulty pair; winning the entire current campaign unlocks the next
-  difficulty. Test campaign expansion and unlock boundaries.
 - [ ] Hangar difficulty selector and reward eligibility in HU/EN/DE; expose
   only with the completed model and rewards and approved balance values.
 - [ ] Shot blocking for turrets and bombers; actual evasion for scouts and

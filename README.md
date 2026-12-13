@@ -203,6 +203,13 @@ pnpm run test:deploy
   A korábbi mentésekben az XP nulláról indul, a régi megsemmisítések nem
   állapíthatók meg. Az utolsó feloldott pálya régi mentésnél a következő
   győzelemig nem teljesítettnek számít. A helyi mentés nem csalásbiztos.
+- A helyi mentés külön tárolja az Easy, Normal, Hard és Nightmare nehézség
+  pályahaladását és igényeit. A régi haladás Easy-re kerül, először
+  memóriában, majd a következő sikeres mentéskor az új formátumban.
+  A teljes kampány győzelme feloldja a következő nehézséget; a már teljes
+  régi kampány feloldása betöltéskor rendeződik, majd a következő mentéskor
+  rögzül. A nehézségválasztó még nem érhető el, a játék jelenleg Easy-n fut.
+  Hibás vagy részleges új mentést a játék nem ír felül.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták

@@ -1,5 +1,6 @@
-import type { EnergyGateWave, Progress, RewardClaimSet, RunEarnings, Wave } from '@/types/game-state';
+import type { EnergyGateWave, Progress, RewardClaimSet, RunCampaign, RunEarnings, Wave } from '@/types/game-state';
 import { CORE_CONFIG } from '@/game/config/config';
+import { assertPlayable } from '@/game/CampaignProgress';
 
 export function waveRewardId(wave: Wave, slot: number): string {
   if (!wave.id) throw new Error('Missing wave reward identity');
@@ -18,9 +19,11 @@ export class RunRewards {
   private credits = 0;
   private xp = 0;
 
-  constructor(level: number, progress: Progress) {
-    this.completed = progress.completedLevels.includes(level);
-    this.claims = { ...progress.rewardClaims[level] };
+  constructor(level: number, progress: Progress, run: RunCampaign) {
+    assertPlayable(progress.campaignProgress, run, level);
+    const difficulty = progress.campaignProgress.difficulties[run.difficulty];
+    this.completed = difficulty.completedLevels.includes(level);
+    this.claims = { ...difficulty.rewardClaims[level] };
   }
 
   award(id: string, value: number): Pick<RunEarnings, 'credits' | 'xp'> {

@@ -134,7 +134,7 @@ külön hitelesítési/ellenőrzési megoldás szükséges.
 
 1. Döntések: mentési mód, fiók/vendég, megszakítások és előzmények, offline
    konfliktusok, időadatok és adatmegőrzés. A régi mentések Easy besorolása
-   jóváhagyott, de még nincs megvalósítva.
+   megvalósult a helyi nehézségi mentésmodellben.
 2. A nehézségi és eredménymodell közös megtervezése a
    [kampányterv 3–4. lépésével](./scalable-replay-plan.hu.md), a régi
    kreditek, XP, felszerelés, feloldások és igények megőrzésével. Régi mentés

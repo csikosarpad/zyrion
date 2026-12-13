@@ -3,7 +3,8 @@
 [English](./scalable-replay-plan.en.md) · [Dokumentáció áttekintése](./README.hu.md)
 
 **Állapot:** az élő jutalomkijelzés, a legyőzési arány és a jelenlegi egyetlen
-nehézségre alkalmazott új jutalomszabály megvalósult; a nehézségi modell még terv.
+nehézségre alkalmazott új jutalomszabály, a nehézségi mentési modell és a
+nehézségenkénti elszámolás/feloldás alapja megvalósult; a választó még terv.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -18,7 +19,9 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   a frame-enkénti szimuláció nem React.
 - Az első győzelem előtt egy célpont első igénye teljes, később mindig 35%
   lefelé kerekített kreditet és XP-t ad. Teljesített pályán egyik sem jár.
-  Nehézségválasztás és nehézségenkénti nyilvántartás még nincs.
+  A mentési modell és a jutalomelszámolás nehézségenként elkülönül, és a
+  teljes kampány feloldja a következő nehézséget. Választó még nincs, így a
+  játék jelenleg csak Easy-n fut.
 - A megsemmisített hullámtag azonosítója hullám-ID és pozíció, a kapué kapu-ID;
   az első elpusztított kapuoszlop egyszer kapcsolja ki és jutalmazza a kaput.
   Az elszökött ellenfél nem számít megsemmisítettnek.
@@ -104,7 +107,16 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   határ és stabil nevező. Pluszjutalom és tartós 100%-os bónusznyilvántartás
   ebben a lépésben **nincs**.
 
-### 3. Nehézségi modell és mentésmigráció
+### 3. Nehézségi modell és mentésmigráció — alap megvalósítva
+
+- A verziózott `campaignProgress` mind a négy nehézség feloldását és külön
+  pályahaladását/igényeit tárolja. A régi mentést betöltéskor Easy-re
+  alakítjuk, az eredeti csak a következő sikeres mentéskor cserélődik le.
+  Hibás vagy részleges új adat blokkolja az írást. A futam induláskor
+  pillanatképet kap a nehézségről és pályaazonosítókról; a következő nehézség
+  a teljes kampány után feloldódik. Betöltéskor a korábban már teljesített
+  kampány is feloldja a következő nehézséget a memóriában; ez a következő
+  sikeres mentéskor rögzül. Választó még nincs.
 
 - Vezessünk be típusos, rögzített nehézségazonosítókat és pálya–nehézség
   szerinti teljesítést, feloldást és szükséges igénynyilvántartást. A futam
@@ -129,13 +141,13 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - Teszt: régi és hibás mentések, minden feloldási határ, nem sorrendben
   teljesített pályák, utolsó boss, lezárt pálya, kampánybővítés és újratöltés.
 
-### 4. Nehézségenkénti jutalomelszámolás — jelenleg csak egyetlen nehézségen
+### 4. Nehézségenkénti jutalomelszámolás — alap megvalósítva
 
 - A jutalom jogosultságát a `(nehézség, pálya)` párhoz kössük, a hullámtag- és
   kapuazonosítókat megőrizve. Első győzelem után ugyanazon a páron a kredit
   **és az XP is nulla**; másik feloldott nehézségen külön elszámolás indul.
 - Az első győzelmet megelőző, vereség utáni ismétlésnél külön konfigurált
-  külön konfigurált 35% kredit- és XP-szorzó érvényes, lefelé kerekítve.
+  35% kredit- és XP-szorzó érvényes, lefelé kerekítve.
   Az addig még sosem megsemmisített célpont teljes jutalmat ad.
   A 35%-os ismétlés önmagában — amíg nincs győzelem — további jutalmat
   jelenthet; ez nem ugyanaz, mint a már teljesített pálya farmtilalma.
@@ -183,8 +195,7 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 ## Nyitott döntések implementálás előtt
 
 1. Az abortált futam továbbra sem ment jutalmat vagy igényt.
-2. A meglévő teljesítések és részleges igények majd Easy besorolást kapnak;
-   a migráció még nincs megvalósítva.
+2. A meglévő teljesítések és részleges igények Easy besorolást kapnak.
 3. A védekezés/kitérés konkrét esélye, pályánkénti növekedése, maximuma,
    reakcióideje, újratöltése és vizuális jelzése; mely játékosfegyverekre hat?
 4. A nehézségi szorzók és jutalmak, az új pályák feloldási sorrendje,
@@ -205,15 +216,13 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   teljes jutalmat ad. Teljesített pálya ismétlése nem ad kreditet vagy XP-t.
 - [x] Jóváhagyott irány: a régi teljesítések és igények Easy besorolást kapnak,
   a már feloldott nehézség kampánybővítéskor is feloldva marad.
+- [x] Verziózott nehézségi mentési modell, Easy migráció, hibás mentések
+  írásvédelme és migrációs/újratöltési regressziós tesztek.
+- [x] Futamindítási nehézség- és pályalista-pillanatkép, nehézségenkénti
+  jutalomelszámolás és kampánygyőzelemhez kötött feloldás, regressziós tesztekkel.
 
 ### Hátralévő lépések, megvalósítási sorrendben
 
-- [ ] Nehézségi mentési modell és migráció: Easy/Normal/Hard/Nightmare,
-  pályánkénti teljesítés és igények, régi adatok megőrzése, hibás mentés
-  felülírásának megakadályozása és migrációs tesztek.
-- [ ] Nehézségenkénti jutalmazás és feloldás: külön elszámolás minden
-  pálya–nehézség párhoz; a teljes aktuális kampány győzelme oldja fel a
-  következő nehézséget. A kampánybővítés és a feloldási határok tesztelendők.
 - [ ] Nehézségválasztó és jutalomjogosultság a hangárban, HU/EN/DE nyelven;
   csak a kész modelllel és jutalmazással, jóváhagyott egyensúlyi értékekkel.
 - [ ] Turret és bomber lövéskivédése; scout és fighter tényleges kitérése.

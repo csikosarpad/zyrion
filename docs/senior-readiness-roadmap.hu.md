@@ -19,6 +19,9 @@ létezik — ugyanabban a változtatásban kell frissíteni.
 Az élő jutalmak, az ellenfélvédelem és a nehézségenként újrajátszható kampány
 függőségeit és nyitott szabályait a
 [külön megvalósítási terv](./scalable-replay-plan.hu.md) követi.
+Az egyszeri hivatalos pályaeredmények és a lehetséges fiókos mentés
+adatkonzisztencia- és biztonsági kérdései a
+[futameredmények tervében](./run-results-plan.hu.md) szerepelnek.
 
 ## Követési pontozás
 

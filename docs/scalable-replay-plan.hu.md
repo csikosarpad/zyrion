@@ -44,6 +44,10 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 7. Jelenjen meg a teljes pályára ütemezett ellenségek, boss és kapuk legyőzési
    aránya. **Megvalósult**; az eredmény csak az adott futamban él. A 100%-os
    eredményhez később járhat extra jutalom, de ennek szabálya még nincs eldöntve.
+8. A későbbi tartós nyilvántartásban játékosonként, pályánként és
+   nehézségenként az első győztes futam eredménye legyen hivatalos; egy
+   későbbi, akár 100%-os ismétlés nem írhatja felül. A futamelőzmény és
+   fiókos mentés külön terv: [futameredmények](./run-results-plan.hu.md).
 
 ## Megvalósítási sorrend
 
@@ -109,6 +113,9 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   csak jóváhagyott migrációs szabály szerint történhet. Hibás vagy részleges
   új formátum ne írja felül az eredeti mentést. Az utolsó feloldott régi pálya
   jelenleg nem számít automatikusan teljesítettnek.
+- A nehézségi sémát a [futameredmények és fiókok tervével](./run-results-plan.hu.md)
+  együtt kell megtervezni; a régi mentések ismeretlen pontszáma és százaléka
+  nem állítható elő utólag.
 - A következő nehézség csak akkor nyíljon meg, ha az aktuálison **minden,
   az ellenőrzött kampányban szereplő pálya** teljesült. A pályalistát ne
   helyettesítse fix darabszám. A kampány bővítésének hatását a korábban
@@ -181,6 +188,6 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
    reakcióideje, újratöltése és vizuális jelzése; mely játékosfegyverekre hat?
 4. A nehézségi szorzók és jutalmak, a kampány új pályával bővítésének hatása,
    illetve a Nightmare utáni további ciklus szükségessége.
-5. A százalék eredménye megmaradjon-e tartósan, és ha igen, futamonkénti vagy
-   pálya–nehézség szerinti legjobb eredményként? A 100%-os bónusz sem értékben,
-   sem megszerzési szabályban nincs meghatározva.
+5. A 100%-os bónusz sem értékben, sem megszerzési szabályban nincs
+   meghatározva. A mentési mód, futamelőzmények, fiókok és offline ütközések
+   további nyitott kérdései a [külön tervben](./run-results-plan.hu.md) szerepelnek.

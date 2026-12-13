@@ -41,6 +41,10 @@ rules remain active until changed.
 7. Show the defeated percentage for all scheduled enemies, the boss and
    gates. **Implemented** for the current run only. A future 100% bonus is
    possible, but neither its value nor its rules are decided.
+8. Future persistent records must use the first winning run as the official
+   result per player, level and difficulty; a later replay, even at 100%, must
+   not replace it. Run history and account-based saving have a
+   [separate plan](./run-results-plan.en.md).
 
 ## Implementation order
 
@@ -97,6 +101,9 @@ rules remain active until changed.
   Migrate `completedLevels` and `rewardClaims` only under an approved mapping.
   Invalid or partial new-format data must not overwrite the original save.
   The last unlocked legacy level is not currently automatically completed.
+- Design the difficulty schema together with the
+  [results and accounts plan](./run-results-plan.en.md); unknown historical
+  scores and percentages cannot be reconstructed from old saves.
 - Unlock the next difficulty only after every level in the validated campaign
   is completed at the current difficulty; do not hardcode the level count.
   Decide how adding campaign levels affects already unlocked difficulties.
@@ -165,5 +172,6 @@ rules remain active until changed.
    visual cue; which player weapons can be affected?
 4. Difficulty multipliers and rewards, the effect of adding campaign levels,
    and whether another cycle is needed after Nightmare.
-5. Should percentage persist, and if so per run or as a level–difficulty
-   best? The value and eligibility rules for a 100% bonus remain undecided.
+5. The value and eligibility rules for a 100% bonus remain undecided. Save
+   mode, run history, accounts and offline conflicts are covered in the
+   [separate plan](./run-results-plan.en.md).

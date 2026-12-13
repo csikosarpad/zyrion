@@ -15,6 +15,7 @@ az aktuális kód, kampány vagy tesztek ellenőrzését.
 | [Sprite-atlasz optimalizálás](./sprite-atlas-optimization-plan.hu.md) · [EN](./sprite-atlas-optimization-plan.en.md) | Megvalósított munka, történeti mérések és további mérési feladatok. |
 | [Fegyverfejlesztés és kampányskálázás](./weapon-progression.hu.md) · [EN](./weapon-progression.en.md) | Jelenlegi működés és jóváhagyásra váró hosszabb távú elképzelések. |
 | [Élő jutalmak és újrajátszható kampány](./scalable-replay-plan.hu.md) · [EN](./scalable-replay-plan.en.md) | Megvalósítási sorrend, kért szabályok és nyitott játékegyensúlyi döntések. |
+| [Futameredmények és játékosfiókok](./run-results-plan.hu.md) · [EN](./run-results-plan.en.md) | Egyszeri hivatalos teljesítés, futamelőzmény és tervezett PHP/MySQL mentés. |
 | [Interaktív terepelemek](./zyrion_interaktiv_terepelemek.md) | Nem megvalósított generátor- és nehézüteg-javaslat; a játékszabályok és értékek egyeztetendők. |
 | [Sablonalapú pályagenerátor](./zyrion_sablonalapu_palyagenerator.md) | Nem megvalósított editorötlet; a példakód nem kész megoldás. |
 

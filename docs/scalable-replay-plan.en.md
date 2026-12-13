@@ -274,6 +274,11 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 - On 2026-12-13 the user reported manually testing Easy on a desktop and
   finding combat and reward balance acceptable. This feedback does not
   cover the higher difficulties.
+- In a 2026-12-14 Normal/Neon Forge playtest the user found an MK.6 laser and
+  MK.4 wave loadout disproportionately strong. Formula analysis and
+  the agreed direction of retaining the full loadout in new difficulty cycles
+  are in the
+  [weapon progression plan](./weapon-progression.en.md).
 
 ## Established rules and open decisions
 
@@ -320,6 +325,9 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 - [ ] Complete representative device performance measurements for the new
   defenses; rebalance if necessary. Automated demo
   samples and a synthetic microbenchmark are recorded above.
+- [ ] Design weapon/loadout progression balance across levels and difficulty
+  cycles in light of the Normal playtest: keep the acquired loadout and
+  tune the challenge on the enemy side.
 - [ ] Playtest, adjust if necessary, and give final approval to higher-difficulty
   combat and economy balance.
 - [ ] Enable higher difficulties after combat balance approval and playtesting.

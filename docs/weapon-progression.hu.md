@@ -12,6 +12,49 @@ Az implementált értékeket 2026-12-11-én ellenőriztem a
 boss-idő- és gazdasági táblázatok forrásadatokból számolt elméleti becslések;
 nem játékpróbák vagy valós eszközön végzett mérések.
 
+## Új egyensúlyi visszajelzés — 2026-12-14
+
+- A felhasználó Normal nehézségen a Neonkohót próbálta MK.6 lézerrel,
+  MK.4 energiahullámmal és maximális páncél-/generátorfejlesztéssel. A
+  fejlett felszerelést a pálya ellenfeleihez képest aránytalanul erősnek
+  találta. Ez egy konkrét játékpróba, nem a többi pálya vagy nehézség
+  jóváhagyása.
+- Az elkülönített tesztindítóban aktív a frontkalibráció. Ennél a
+  felszerelésnél a lézer 25 sebzést ad lövedékenként, három csővel és
+  7 deltaegységes időközzel: kb. 643 elméleti sebzés/mp. Az energiahullám
+  65,625 sebzésű és három másodpercenként használható; egyszerűen összeadva
+  a kijelzett elméleti össztűzerő kb. 665 sebzés/mp. A hullám több célpontot
+  is érinthet, a csövek találata viszont nem garantált.
+- A felszereléses ellenfél-életerő már eléri a 2,25× korlátot; a Normal
+  további 1,25×. Az első scout-hullám ütemezett idején, egy másodpercnél
+  a pályán belüli növekedéssel kb. 35 páncél adódik: két lézertalálat
+  vagy egy energiahullám elegendő. Az első fighter-hullám ütemezett
+  idején, 10 másodpercnél 81 páncél adódik, ami négy lézertalálatnak
+  felel meg. A pontos spawnidő és találati helyzet eltérhet. A maximális
+  tesztvédelem kalibrációval 264 páncél és 192 pajzs.
+- Összehasonlításként az ugyanebben a tesztindítóban választott kalibrált
+  MK.1 plazma másodlagos fegyver nélkül 75 elméleti sebzés/mp és 1,118×
+  felszereléses életerőszorzó. A két összeállítás különböző fegyvert és
+  felszerelést használ; ez nem kontrollált játékpróba. A kb. 8,9× tűzerővel
+  szemben a felszereléses életerőszorzó csak kb. 2,0×-esére nő.
+- **Elfogadott tervezési irány:** a nehézségi ciklus váltásakor a teljes,
+  megszerzett felszerelés és az összes fejlesztési szint használható marad;
+  a kihívást az ellenfelek oldalán kell hangolni. Nincs újrakezdett
+  fegyverprofil vagy ideiglenes fegyverkorlát. A pályaváltás nem nullázza
+  a fejlesztéseket. A megszerzett előnynek és az adott nehézségen a korábbi
+  pályák könnyebb újrajátszásának továbbra is érvényesülnie kell.
+- **Következő tervezési lépés:** először a Normalt vizsgáljuk különböző,
+  Easy után reálisan megmaradó és a tesztben szabadon összeállítható
+  felszerelésekkel; a Hard és Nightmare kalibrálása ezt követi. A célzott
+  ellenfél-skálázásnál külön értékelendők a scout/fighter találatszámok,
+  heavy/bomber szerepek, tornyok és kapuk, valamint a boss páncélja,
+  pajzsa és tényleges harcideje. Mérni kell a túlélést és az elérhető
+  krediteket is, figyelembe véve a kalibrációt és a hullám területi hatását.
+  Egy globális életerőplafon-emelés önmagában nem tekinthető megoldásnak.
+- Az elméleti számításokat játékpróbával kell kiegészíteni. Az elfogadott
+  Easy-egyensúly megőrzendő; a magasabb nehézségek maradnak zárolva.
+  Új szorzók, célértékek vagy konkrét mechanika még nincsenek jóváhagyva.
+
 ## Állapot és cél
 
 Az MK.6 maximum és a főfegyverek pályák szerinti ingyenes feloldása megvalósult.
@@ -112,7 +155,7 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A jelenlegi árképlettel MK.10-ig 6750 CR kell fegyverenként.
   A 2026-12-13-i, négypályás kampány minden hullámában szereplő ellenség és boss
   megsemmisítésével, valamint minden kapu egyszeri letiltásával elméletileg
-  1455 / 1925 / 2555 / 2775 CR szerezhető, összesen 8710 CR. Ez a jelenlegi
+  Easy nehézségen 1455 / 1925 / 2455 / 2675 CR szerezhető, összesen 8510 CR. Ez a jelenlegi
   négy pályára vonatkozó, teljes kreditjutalmú első teljesítés; a kampány bővíthető, ezért nem végleges
   kampányszintű maximum. A számítás a `public/levels.json` hullámszámait és a
   `src/game/config/config.ts` jutalmait összegzi; feltételezi, hogy minden

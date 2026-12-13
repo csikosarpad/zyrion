@@ -12,6 +12,45 @@ Implemented values were checked on 2026-12-11 against
 economy tables are theoretical calculations from source data, not playtests or
 measurements on a physical device.
 
+## New balance feedback — 2026-12-14
+
+- The user tested Neon Forge on Normal with an MK.6 laser, MK.4 energy wave
+  and maximum armor/generator upgrades, and found the loadout disproportionately
+  strong against its enemies. This is one specific playtest, not approval of
+  the other levels or difficulties.
+- Frontline calibration is active in the isolated launcher. This laser deals
+  25 damage per projectile with three barrels and a 7-delta cooldown: about
+  643 theoretical damage/s. The energy wave deals 65.625 damage every three
+  seconds; simply adding its average gives about 665 theoretical damage/s.
+  The wave can hit multiple targets, but barrel hits are not guaranteed.
+- Loadout-based enemy health already reaches its 2.25× cap; Normal adds
+  another 1.25×. At the first scout wave's scheduled time of one second,
+  within-stage growth yields about 35 armor: two laser hits or one energy
+  wave suffice. At the first fighter wave's scheduled time of 10 seconds,
+  the result is 81 armor, or four laser hits. Exact spawn timing and hits may
+  vary. Maximum test defenses with calibration are 264 armor and 192 shield.
+- For comparison, the same launcher's calibrated MK.1 plasma without a
+  secondary yields 75 theoretical damage/s and a 1.118× loadout health
+  multiplier. The two loadouts differ in weapon and equipment, so this is not
+  a controlled playtest. Roughly 8.9× firepower corresponds to only about
+  2.0× loadout-based enemy health.
+- **Agreed design direction:** the entire acquired loadout and every upgrade
+  tier remain usable when starting a new difficulty cycle; balance the
+  challenge on the enemy side. There is no restarted weapon profile or
+  temporary weapon cap. Level transitions do not reset upgrades. Acquired
+  upgrades must remain advantageous and earlier levels should still become
+  easier to replay within the same difficulty.
+- **Next design step:** first evaluate Normal with different loadouts that
+  could realistically carry over from Easy and with freely configured
+  playtest loadouts; calibrate Hard and Nightmare afterward. Assess targeted
+  enemy scaling separately for scout/fighter hit counts, heavy/bomber roles,
+  turrets and gates, and boss armor, shield and actual encounter duration.
+  Also measure survival and available credits, accounting for calibration and
+  the wave's area effect. A global health-cap increase alone is not a solution.
+- Supplement theoretical calculations with playtesting. Preserve the accepted
+  Easy balance; higher difficulties remain locked. No new multipliers, target
+  values or specific mechanics have been approved.
+
 ## Status and objective
 
 The MK.6 maximum and level-based primary weapon purchase unlocks are implemented.
@@ -125,8 +164,8 @@ the loadout-based health multiplier has already reached its cap.
   with the weapon tiers available in that campaign portion.
 - With the current price formula, reaching MK.10 costs 6750 CR per weapon.
   Destroying every enemy and boss scheduled in the campaign and disabling each
-  gate once yields a theoretical 1455 / 1925 / 2555 / 2775 CR across the
-  four-level campaign as of 2026-12-13, or 8710 CR combined. This covers the
+  gate once yields a theoretical 1455 / 1925 / 2455 / 2675 CR on Easy across the
+  four-level campaign as of 2026-12-13, or 8510 CR combined. This covers the
   current four levels, not a final campaign-wide maximum; the campaign can grow.
   The calculation sums wave counts from `public/levels.json` and rewards from
   `src/game/config/config.ts`; it assumes every reward-bearing target is

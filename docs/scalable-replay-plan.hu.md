@@ -298,6 +298,10 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - A felhasználó 2026-12-13-án jelezte, hogy az Easy nehézséget asztali
   gépen kézzel kipróbálta, és a harci és jutalmazási egyensúlyt elfogadhatónak
   találta. A magasabb nehézségekre ez a visszajelzés nem terjed ki.
+- A 2026-12-14-i Normal/Neonkohó kézi próba szerint az MK.6 lézeres,
+  MK.4 hullámos felszerelés aránytalanul erős volt. A képletek elemzése és
+  az elfogadott, teljes felszerelést megtartó nehézségi ciklus iránya a
+  [fegyverfejlesztési tervben](./weapon-progression.hu.md) szerepelnek.
 
 ## Rögzített szabályok és nyitott döntések
 
@@ -343,6 +347,9 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - [ ] Az új védekezés és kitérés reprezentatív eszközös teljesítménymérése;
   szükség esetén az értékek újrahangolása.
   Az automatikus demóminták és a szintetikus mikromérés fent szerepelnek.
+- [ ] A pályák és nehézségi ciklusok közötti fegyver-/felszerelés-fejlődés
+  egyensúlyának megtervezése a Normal játékpróba alapján: a megszerzett
+  felszerelés megmarad, a kihívást az ellenfelek oldalán kell hangolni.
 - [ ] A magasabb nehézségek harci és gazdasági egyensúlyának játékpróbája,
   szükség szerinti finomhangolása és végső jóváhagyása.
 - [ ] A magasabb nehézségek indításának engedélyezése a jóváhagyott

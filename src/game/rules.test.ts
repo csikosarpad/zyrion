@@ -5,6 +5,7 @@ import { EnergyGates } from '@/game/EnergyGates';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
 import { EnemySpawner } from '@/game/EnemySpawner';
 import { EnemyCombat, type EnemyDamageTarget } from '@/game/EnemyCombat';
+import { EnemyDefense } from '@/game/EnemyDefense';
 import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
@@ -137,6 +138,7 @@ function simulationEnemy(kind: EnemyActor['kind'], x: number, y: number): EnemyA
   return {
     active: true, spawnId: 1, previousX: x, previousY: y, kind, weapon: 'laser', secondaryWeapon: null,
     radius: 24, age: 0, originX: x, cooldown: 1, secondaryCooldown: 0, assaultCooldown: 1, spectrumCooldown: 1,
+    evadeCooldown: 0, evadeRemaining: 0, evadeDirection: 0,
     health: 100, maxHealth: 100, shield: 0, maxShield: 0, damageMultiplier: 1, cooldownMultiplier: 1,
     sprite, paint: simulationDisplay(x, y), head: simulationDisplay(x, y), headPaint: simulationDisplay(x, y),
     shadow: simulationDisplay(x, y), baseLight: simulationDisplay(x, y),
@@ -915,6 +917,7 @@ test('enemy simulation preserves delta-time movement and firing cooldowns', () =
   const enemy = simulationEnemy('scout', 200, 200);
   enemy.baseLight.visible = true;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: (_target, weapon) => fired.push(weapon),
     launchBomberBomb: () => assert.fail('scout must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('scout must not launch spectral waves'),
@@ -950,6 +953,7 @@ test('enemy simulation keeps boss chase and assault firing delta-time based', ()
   boss.secondaryCooldown = 1000;
   boss.assaultCooldown = 1;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: (_target, weapon) => fired.push(weapon),
     launchBomberBomb: () => assert.fail('boss must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('half-health boss must not launch spectral waves'),
@@ -975,6 +979,7 @@ test('enemy simulation preserves ordinary contact damage and nonlethal removal',
   const enemy = simulationEnemy('scout', 200, 200);
   enemy.cooldown = 1000;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => assert.fail('cooldown must prevent firing'),
     launchBomberBomb: () => assert.fail('scout must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('scout must not launch spectral waves'),
@@ -999,6 +1004,7 @@ test('enemy simulation applies boss contact damage for the swept frame duration'
   boss.secondaryCooldown = 1000;
   boss.assaultCooldown = 1000;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => assert.fail('cooldowns must prevent firing'),
     launchBomberBomb: () => assert.fail('boss must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('half-health boss must not launch spectral waves'),
@@ -1035,6 +1041,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
   const effectLayer = new Container();
   const player = { x: 360, y: 1000 };
   const simulation = new EnemySimulation(level.fleet, {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => {},
     launchBomberBomb: () => {},
     launchSpectralWave: () => {},
@@ -1063,12 +1070,16 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     assert.equal(scout.weapon, enemyLoadoutFor('scout', level.fleet).primary);
     assert.equal(scout.sprite.visible, true);
 
+    scout.evadeCooldown = 20;
+    scout.evadeRemaining = 10;
+    scout.evadeDirection = 1;
     scout.active = false;
     const turret = spawner.spawn('turret', 150, -60, 0);
     assert.ok(turret);
     assert.equal(turret, scout);
     assert.equal(turret.spawnId, 2);
     assert.equal(turret.kind, 'turret');
+    assert.deepEqual([turret.evadeCooldown, turret.evadeRemaining, turret.evadeDirection], [0, 0, 0]);
     assert.equal(turret.head.visible, true);
     assert.equal(turret.shadow.visible, true);
     assert.equal(turret.baseLight.visible, true);
@@ -1133,6 +1144,138 @@ test('enemy combat drains shields first, flashes the hit layer, and reports leth
   assert.equal(combat.hit(target, 8), true);
   assert.equal(target.health, 0);
   assert.deepEqual(flashes, [0x70edff, 0xffb05c]);
+});
+
+test('only primary projectile impacts can be blocked, with level-scaled capped probabilities', () => {
+  const flashes: number[] = [];
+  const turret = damageTarget('turret', 200, 200);
+  turret.hitGlow.flash = (_texture, color) => flashes.push(color);
+  assert.equal(new EnemyDefense(1, () => 0.029).block(turret), true);
+  assert.equal(new EnemyDefense(1, () => 0.03).block(turret), false);
+  assert.equal(new EnemyDefense(2, () => 0.049).block(turret), true);
+  assert.equal(new EnemyDefense(2, () => 0.05).block(turret), false);
+  assert.equal(new EnemyDefense(20, () => 0.149).block(turret), true);
+  assert.equal(new EnemyDefense(20, () => 0.15).block(turret), false);
+  const bomber = damageTarget('bomber', 200, 200);
+  assert.equal(new EnemyDefense(1, () => 0.019).block(bomber), true);
+  assert.equal(new EnemyDefense(2, () => 0.04).block(bomber), false);
+  assert.equal(new EnemyDefense(20, () => 0.12).block(bomber), false);
+  assert.equal(new EnemyDefense(1, () => 0).block(damageTarget('heavy', 200, 200)), false);
+  assert.deepEqual(flashes, [0x4aa2ff, 0x4aa2ff, 0x4aa2ff]);
+
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('blocked shot must not destroy'),
+    explode: () => assert.fail('blocked shot must not explode'),
+    reward: () => assert.fail('blocked shot must not reward'),
+    bossDestroyed: () => assert.fail('turret is not a boss'),
+  });
+  const defense = new EnemyDefense(1, () => 0);
+  const system = new ProjectileSystem(projectileVisuals(), new Container(), new Container(), {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => defense.block(enemy) ? false : combat.hit(enemy, damage),
+    killEnemy: () => assert.fail('blocked shot must not kill'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  system.fire(200, 300, 0, -100, 'playerPlasma', 50);
+  system.update(1, [turret], { x: 600, y: 1100 });
+  assert.equal(turret.health, 100);
+  assert.equal(system.pool.items.filter(bullet => bullet.active).length, 0);
+  assert.equal(combat.hit(turret, 7), false);
+  assert.equal(turret.health, 93);
+});
+
+test('evasion predicts primary shots, respects cooldown, delta time and screen boundaries', () => {
+  const system = new ProjectileSystem(projectileVisuals(), new Container(), new Container(), {
+    damagePlayer: () => {}, hitEnemy: () => false, killEnemy: () => {}, hitGate: () => false, shouldStop: () => false,
+  });
+  let rolls = 0;
+  const defense = new EnemyDefense(1, () => { rolls++; return 0; });
+  const scout = simulationEnemy('scout', 200, 200);
+  system.fire(200, 500, 0, -20, 'playerPlasma', 1);
+  assert.equal(defense.move(scout, 200, 1, system.pool.items), 205);
+  assert.equal(scout.evadeCooldown, 180);
+  assert.equal(scout.evadeRemaining, 20);
+  assert.equal(rolls, 1);
+  assert.equal(defense.move(scout, 205, 30, system.pool.items), 305);
+  assert.equal(scout.evadeRemaining, 0);
+  assert.equal(defense.move(scout, 305, 1, system.pool.items), 305);
+  assert.equal(rolls, 1);
+
+  const fighter = simulationEnemy('fighter', 45, 200);
+  system.clear();
+  system.fire(46, 500, 0, -20, 'playerLaser', 1);
+  assert.equal(defense.move(fighter, 45, 21, system.pool.items), 150);
+  const miss = simulationEnemy('scout', 400, 200);
+  system.clear();
+  system.fire(500, 500, 0, -20, 'playerPlasma', 1);
+  system.fire(400, 500, 0, -20, 'laser', 1);
+  assert.equal(defense.move(miss, 400, 1, system.pool.items), 400);
+  assert.equal(miss.evadeCooldown, 0);
+  system.fire(400, 500, 0, -20, 'playerPlasma', 1);
+  const failure = new EnemyDefense(1, () => 0.1);
+  assert.equal(failure.move(miss, 400, 1, system.pool.items), 400);
+  assert.equal(miss.evadeCooldown, 180);
+  assert.equal(new EnemyDefense(20, () => 0.299).move(simulationEnemy('scout', 400, 200), 400, 1, system.pool.items), 395);
+  assert.equal(new EnemyDefense(20, () => 0.3).move(simulationEnemy('scout', 400, 200), 400, 1, system.pool.items), 400);
+
+  const stepped = simulationEnemy('scout', 400, 200);
+  for (let i = 0; i < 21; i++) defense.move(stepped, stepped.originX, 1, system.pool.items);
+  const single = simulationEnemy('scout', 400, 200);
+  defense.move(single, single.originX, 21, system.pool.items);
+  assert.equal(stepped.originX, single.originX);
+  const offscreen = simulationEnemy('scout', -80, 200);
+  system.clear();
+  system.fire(-80, 500, 0, -20, 'playerPlasma', 1);
+  assert.equal(defense.move(offscreen, -80, 1, system.pool.items), -75);
+  const clampedFighter = simulationEnemy('fighter', -30, 200);
+  system.clear();
+  system.fire(45, 500, 0, -20, 'playerPlasma', 1);
+  assert.equal(defense.move(clampedFighter, 45, 1, system.pool.items, -30), 50);
+  assert.equal(clampedFighter.originX, 50);
+});
+
+test('evasion changes the swept collision outcome during enemy simulation', () => {
+  function run(roll: number, kind: 'scout' | 'fighter' = 'scout', level = 1, shotY = 700, shotSpeed = 20): number {
+    const state = simulationEnemy(kind, 200, 200);
+    state.radius = enemyProfileFor(kind).radius;
+    state.cooldown = 1000;
+    const sprite = new Sprite(Texture.WHITE);
+    sprite.position.set(200, 200);
+    const enemy: EnemyDamageTarget = {
+      ...state, sprite, hitGlow: { ...state.hitGlow, flash() {} },
+    };
+    let hits = 0;
+    const system = new ProjectileSystem(projectileVisuals(), new Container(), new Container(), {
+      damagePlayer: () => assert.fail('unexpected player hit'),
+      hitEnemy: () => { hits++; return false; },
+      killEnemy: () => assert.fail('unexpected kill'),
+      hitGate: () => false,
+      shouldStop: () => false,
+    });
+    const defense = new EnemyDefense(level, () => roll);
+    const simulation = new EnemySimulation('harbor', {
+      moveEvasive: (actor, x, dt, rawX) => defense.move(actor, x, dt, system.pool.items, rawX),
+      fireWeapon: () => assert.fail('unexpected enemy shot'),
+      launchBomberBomb: () => assert.fail('unexpected bomb'),
+      launchSpectralWave: () => assert.fail('unexpected wave'),
+      damagePlayer: () => assert.fail('unexpected contact'),
+      removeEnemy: () => assert.fail('unexpected removal'),
+      shouldStop: () => false,
+    });
+    system.fire(200, shotY, 0, -shotSpeed, 'playerPlasma', 1);
+    for (let frame = 0; frame < 30; frame++) {
+      simulation.update([enemy], 1, frame / 60, { x: 600, y: 1100 }, 600, 1100);
+      system.update(1, [enemy], { x: 600, y: 1100 });
+    }
+    return hits;
+  }
+  assert.equal(run(0.1), 1);
+  assert.equal(run(0), 0);
+  for (const kind of ['scout', 'fighter'] as const) {
+    assert.equal(run(1, kind, 4, 350, 24), 1);
+    assert.equal(run(0, kind, 4, 350, 24), 0);
+  }
 });
 
 test('projectile system preserves swept targeting, gate precedence, and special-wave cleanup', () => {
@@ -1639,6 +1782,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
   const enemies: EnemyActor[] = [];
   const scheduler = new WaveScheduler();
   const simulation = new EnemySimulation(level.fleet, {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => {},
     launchBomberBomb: () => {},
     launchSpectralWave: () => {},

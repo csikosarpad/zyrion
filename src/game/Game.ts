@@ -12,6 +12,7 @@ import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
 import { WaveSpawns } from '@/game/WaveSpawns';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
+import { EnemyDefense } from '@/game/EnemyDefense';
 import { EnemySpawner, type EnemyInstance } from '@/game/EnemySpawner';
 import { EnemyCombat } from '@/game/EnemyCombat';
 import { EnemyFire } from '@/game/EnemyFire';
@@ -69,6 +70,7 @@ export class Game {
   private wrecks: WreckSystem | null = null;
   private pickups: PickupSystem | null = null;
   private enemyCombat: EnemyCombat;
+  private readonly enemyDefense: EnemyDefense;
   private enemyFire: EnemyFire;
   private enemySimulation: EnemySimulation;
   private specialHitSystem: SpecialHitSystem;
@@ -153,7 +155,12 @@ export class Game {
       },
       bossDestroyed: enemy => this.beginOutro(enemy.sprite.x, enemy.sprite.y, true),
     });
+    this.enemyDefense = new EnemyDefense(level.id);
     this.enemySimulation = new EnemySimulation(level.fleet, {
+      moveEvasive: (enemy, x, dt, rawX) => {
+        if (!this.projectileSystem) throw new Error('Projectile system is not initialized.');
+        return this.enemyDefense.move(enemy, x, dt, this.projectileSystem.pool.items, rawX);
+      },
       fireWeapon: (enemy, weapon) => this.fireEnemyWeapon(enemy, weapon),
       launchBomberBomb: enemy => this.hostileBombs?.launch(
         enemy.sprite.x, enemy.sprite.y, enemy.damageMultiplier, this.ship),
@@ -230,7 +237,7 @@ export class Game {
     this.projectileSystem = new ProjectileSystem(projectileTextures(this.app.renderer),
       this.bulletLayer, this.projectileLightLayer, {
         damagePlayer: damage => this.damagePlayer(damage),
-        hitEnemy: (enemy, damage) => this.enemyCombat.hit(enemy, damage),
+        hitEnemy: (enemy, damage) => this.enemyDefense.block(enemy) ? false : this.enemyCombat.hit(enemy, damage),
         killEnemy: enemy => this.removeEnemy(enemy, true),
         hitGate: (x1, y1, x2, y2, damage, maximumTime) =>
           this.gates?.hitProjectile(x1, y1, x2, y2, damage, maximumTime) ?? false,

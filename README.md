@@ -159,6 +159,13 @@ pnpm run test:deploy
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
   Megsemmisítésük 35 CR-t ad; kikerülésük nem ad jutalmat, de nem gátolja a továbbjutást.
+- A turret és bomber a főfegyver találatát véletlenszerűen kivédheti, kék
+  felvillanással. Az 1. pályán az esélyük 3%, illetve 2%; pályánként
+  2 százalékponttal nő, legfeljebb 15%, illetve 12%. A scout és fighter
+  várható találat elől kitérhet: esélyük 10%, pályánként +5 százalékpont,
+  legfeljebb 30%. A kitérés 5 px/delta sebességgel, legfeljebb 0,35 másodpercig
+  tart; két próbálkozás között 3 másodperc telik el. A bomba és az energiahullám
+  nem védhető ki.
 - A földi lövegek vörösen izzó, fehér fényes magú és külön additív glow-jú
   lövedéket lőnek 7,6 pixel/delta sebességgel (456 virtuális pixel/mp).
   Ez az 1., 2. és 4. pályán kétszeres, a 3. pályán kb. 2,7-szeres sebesség.

@@ -280,6 +280,10 @@ igazolnak.
 
 ### P3 — Mért teljesítmény, hozzáférhetőség és üzemeltethetőség
 
+Az ellenfélkitérés 2026-12-13-i, egyetlen asztali gépen végzett szintetikus
+mikromérése és a korlátai a [kampánytervben](./scalable-replay-plan.hu.md)
+szerepelnek. Ez nem helyettesíti a reprezentatív eszközös méréseket.
+
 - [ ] Mérd meg a betöltési időt, a futásidejű memóriahasználatot és a
   képkockasebességet reprezentatív asztali és mobil eszközökön. Különítsd el a
   fájlméretből becsült GPU-memóriát a tényleges méréstől.

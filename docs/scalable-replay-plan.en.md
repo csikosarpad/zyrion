@@ -4,8 +4,9 @@
 
 **Status:** live rewards, defeated percentage and the new reward rule for the
 current single difficulty, the difficulty save model and the foundations for
-per-difficulty rewards/unlocks and the hangar selector are implemented. Higher
-difficulties remain disabled until their balance is approved.
+per-difficulty rewards/unlocks, the hangar selector and the approved initial
+enemy blocking/evasion are implemented. Higher difficulties remain disabled
+until their balance is approved.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -56,9 +57,9 @@ rules remain active until changed.
 
 - Previously claimed targets give 35% of each reward rounded down; new targets
   give full rewards. Legacy progress will be mapped to Easy, and unlocked
-  difficulties will remain unlocked when the campaign expands. Approve initial
-  defense values/growth and difficulty multipliers using the open decisions below.
-  Do not invent gameplay values.
+  difficulties will remain unlocked when the campaign expands. Initial defense
+  values are approved; difficulty multipliers still require a decision. Do not
+  invent gameplay values.
 - Capture existing economy and combat regressions without incidentally
   changing boss, weapon, gate or enemy values.
 
@@ -143,11 +144,19 @@ rules remain active until changed.
   higher difficulty, abort, legacy claims, boss/gate, differing configured
   multipliers and rounding boundaries.
 
-### 5. Blocking and evasion, measured separately
+### 5. Blocking and evasion — initial values implemented
 
-- `turret`/`bomber` occasionally block an eligible shot on impact. Put initial
-  level-based value, growth and cap into typed configuration after approval.
-  A block deals no damage and grants no reward; show a brief clear cue.
+- Turrets and bombers block primary shots with a blue flash. Their chances are
+  3% and 2% at level 1, plus 2 percentage points per level, capped at 15% and
+  12% respectively. A blocked projectile disappears without damage or reward.
+  Bombs, energy waves and gates are unaffected.
+- Scouts and fighters may attempt evasion when a primary is predicted to hit
+  within 0.5 seconds: 10% at level 1, plus 5 percentage points per level, capped
+  at 30%. Attempts, including failures, have a 3-second cooldown; successful
+  maneuvers last up to 0.35 seconds at 5 px/delta. Prediction assumes a straight
+  projectile path and downward enemy movement; evasion is not guaranteed.
+- These initial values still require playtesting and performance measurement;
+  higher difficulties remain unavailable.
 - `scout`/`fighter` evade nearby player projectiles predicted to hit, with
   limited speed and duration. Movement uses delta time and preserves existing
   bounds, collisions, pause and pool reset. Skill rises by level but must not
@@ -162,6 +171,28 @@ rules remain active until changed.
 - Test zero and approved maximum chance, block success/failure, varying delta,
   evasion bounds, pause, pool reuse, collision order, specials and prior
   accounting regressions.
+
+#### Evaluation sample — 2026-12-13
+
+- Automated demo, 45 wall-clock seconds each, MK.6 plasma and energy wave,
+  with unmodified random decisions. On level 1, 4 of 42 evasion attempts
+  started and 2 of 52 bomber/turret impacts were blocked. In a separately
+  launched demo of validated level 4, 8 of 31 attempts started and 15 of 277
+  impacts were blocked. Counters did not change during two paused seconds.
+  These are event counts, not shots actually avoided or statistical balance
+  evidence; neither full levels nor player experience were tested.
+- The first experimental level 4 instance, launched alongside the hangar,
+  produced a Pixi rendering error. A separate rerun without another active
+  instance had no page exception during 45 seconds; the first attempt does
+  not establish a defect in the normal gameplay lifecycle.
+- Synthetic browser microbenchmark: Windows, Ryzen 5 5600, VS Code Electron
+  43.8.13 / Chromium 150, `performance.now()`, 150 warmup frames followed by
+  9 batches of 150 frames. Each frame 40 stationary scouts/fighters scanned
+  320 active primary shots that miss; every enemy was ready to scan every
+  frame. Median `move` time was 0.134 ms/frame, with batch results spanning
+  0.078–0.136 ms/frame. Rendering, projectile movement and collision handling
+  were excluded. This is a synthetic measurement on one desktop, not an FPS
+  or mobile measurement.
 
 ### 6. Difficulty balance and release
 
@@ -179,8 +210,8 @@ rules remain active until changed.
 
 1. Aborted runs continue to discard rewards and claims.
 2. Old completions and partial claims are mapped to Easy.
-3. Defense/evasion initial values, level growth, caps, reaction/cooldown and
-   visual cue; which player weapons can be affected?
+3. Playtest the approved initial defense/evasion values and revise their
+   balance if needed.
 4. Difficulty multipliers and rewards, the unlock order for added campaign levels,
    and whether another cycle is needed after Nightmare.
 5. The value and eligibility rules for a 100% bonus remain undecided. Save
@@ -205,11 +236,14 @@ rules remain active until changed.
   campaign-completion unlocks, with regression tests.
 - [x] HU/EN/DE hangar difficulty selector and full/partial/no-reward indicators;
   higher difficulties cannot be started even if unlocked.
+- [x] Level-scaled turret/bomber blocking and scout/fighter evasion with the
+  approved initial values and regression tests.
 
 ### Remaining steps, in implementation order
 
-- [ ] Shot blocking for turrets and bombers; actual evasion for scouts and
-  fighters. Approve values, affected weapons and visual cues first.
+- [ ] Complete human playtesting and representative device performance
+  measurements for the new defenses; rebalance if necessary. Automated demo
+  samples and a synthetic microbenchmark are recorded above.
 - [ ] Approve and playtest difficulty multipliers and combat/economy balance;
   check interactions with existing scaling.
 - [ ] Enable higher difficulties after combat balance approval and playtesting.
@@ -219,6 +253,5 @@ rules remain active until changed.
 - [ ] Define and separately implement the 100% bonus and eligibility rules;
   there is no bonus until then.
 - [ ] Before release, run regression tests, `pnpm verify`, and full manual
-  desktop and mobile playtests. `pnpm verify` passed for the current change;
-  the selector and reward indicators were checked in desktop/mobile browser
-  views in all three languages.
+  desktop and mobile playtests. The selector and reward indicators were checked
+  in desktop/mobile browser views in all three languages.

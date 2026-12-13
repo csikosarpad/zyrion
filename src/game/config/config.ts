@@ -54,6 +54,11 @@ interface CoreConfig {
       scoutFighterLevelDamage: number;
       turretLevelHealth: number;
     };
+    defense: {
+      turret: { base: number; perLevel: number; max: number };
+      bomber: { base: number; perLevel: number; max: number };
+      evasion: { base: number; perLevel: number; max: number; horizon: number; cooldown: number; duration: number; speed: number };
+    };
     movement: {
       heavyPeriod: number;
       heavyAmplitude: number;
@@ -188,6 +193,11 @@ export const CORE_CONFIG = {
   terrain: { scrollSpeed: 1.3 },
   pools: { enemies: 40, projectiles: 320, hostileBombs: 24, explosions: 48, playerSpecials: 4, spectralWaves: 4 },
   enemies: {
+    defense: {
+      turret: { base: 0.03, perLevel: 0.02, max: 0.15 },
+      bomber: { base: 0.02, perLevel: 0.02, max: 0.12 },
+      evasion: { base: 0.1, perLevel: 0.05, max: 0.3, horizon: 30, cooldown: 180, duration: 21, speed: 5 },
+    },
     profiles: {
       scout: { health: 12, width: 56, height: 62, speed: 3.5, radius: 24, reward: 10 },
       fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },

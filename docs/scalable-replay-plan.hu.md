@@ -4,7 +4,8 @@
 
 **Állapot:** az élő jutalomkijelzés, a legyőzési arány és a jelenlegi egyetlen
 nehézségre alkalmazott új jutalomszabály, a nehézségi mentési modell és a
-nehézségenkénti elszámolás/feloldás és a hangárbeli választó alapja megvalósult.
+nehézségenkénti elszámolás/feloldás, a hangárbeli választó, valamint az
+ellenfelek jóváhagyott kezdeti védése és kitérése megvalósult.
 A magasabb nehézségek az egyensúly jóváhagyásáig nem indíthatók.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
@@ -61,9 +62,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - A 35% csak a már igényelt célpontokra érvényes, mindkét pénznemben lefelé
   kerekítve. A régi mentések majd Easy besorolást kapnak, a korábban feloldott
   nehézségek kampánybővítéskor is megmaradnak. A
-  védelem kezdeti esélyét/növekedését és a nehézségi szorzókat az alábbi
-  nyitott kérdések alapján jóvá kell hagyni. Ne állítsunk be találomra új
-  játékértékeket.
+  védelem kezdeti értékei jóváhagyottak; a nehézségi szorzók továbbra is
+  döntést igényelnek. Ne állítsunk be találomra új játékértékeket.
 - Rögzítsük külön a jelenlegi gazdasági és harci regressziókat. A jelenlegi
   boss-, fegyver-, kapu- és ellenségértékeket ne változtassuk meg mellékhatásként.
 
@@ -160,12 +160,22 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   magasabb nehézségen ismétlés, abort, régi igények, boss/kapu, eltérő
   konfigurált szorzók és kerekítési határok.
 
-### 5. Kivédekezés és kitérés, külön-külön mérve
+### 5. Kivédekezés és kitérés — kezdeti értékekkel megvalósítva
+
+- A turret 3%, a bomber 2% eséllyel védi ki az első pályán a főfegyver
+  találatát; pályánként +2 százalékponttal, 15%, illetve 12% maximumig.
+  A kivédett lövedék eltűnik, sebzés és jutalom nincs, a jelzés kék
+  felvillanás. Bombára, energiahullámra és kapura nem érvényes.
+- Scout és fighter esetén a következő 0,5 másodpercre becsült ütközés
+  kitérési próbát indít: 10% az első pályán, pályánként +5 százalékpont,
+  maximum 30%. A próbák között 3 másodperc telik el sikertelen döntéskor is;
+  siker esetén a kitérés legfeljebb 0,35 másodpercig, 5 px/delta sebességgel
+  tart. A becslés egyenes lövedékpályával és a hajó lefelé haladásával számol,
+  nem garantálja az elkerülést.
+- A kezdeti értékek játékpróbát és teljesítménymérést igényelnek; a magasabb
+  nehézségek ettől még nem indíthatók.
 
 - A `turret`/`bomber` találatkor, kis eséllyel védi ki a jogosult lövést.
-  A pályaszám szerinti kezdő érték, növekedés és felső korlát típusos
-  konfigurációba kerüljön, jóváhagyás után. A védés ne okozzon sebzést vagy
-  jutalmat, és legyen rövid, egyértelmű vizuális jelzése.
 - A `scout`/`fighter` a közeli, várhatóan eltaláló saját lövedékre
   korlátozott sebességgel és ideig térjen ki; a mozgás delta-idős, a meglévő
   pályahatárokat, ütközést, szünetet és pool-resetet tiszteletben tartja.
@@ -180,6 +190,29 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - Teszt: nulla és maximális jóváhagyott esély, siker/sikertelen védés,
   különböző deltaidők, kitérés határai, pause, pool reuse, ütközési sorrend,
   speciális fegyverek és az előző fázis számlálási/jutalmazási regressziói.
+
+#### Ellenőrzési minta — 2026-12-13
+
+- Automatikus demó, 45-45 másodperc falióra, MK.6 plazma és energiahullám,
+  véletlen döntések módosítása nélkül. Az 1. pályán 42 kitérési próbából 4
+  indult el, 52 bomber-/turrettalálatból 2-t védtek ki. A validált 4. pálya
+  külön indított demójában 31 próbából 8 indult el, 277 találatból 15-öt
+  védtek ki. Szünetben két másodpercig nem változtak a számlálók. Ezek
+  eseményszámok, nem ténylegesen elkerült találatok vagy statisztikai
+  egyensúlyi bizonyítékok; a teljes pályák és a játékosi élmény nem voltak
+  ellenőrizve.
+- A 4. pálya első, a hangárral párhuzamosan indított kísérleti példányánál
+  Pixi-renderelési hiba jelent meg. Az elkülönített, másik aktív példány
+  nélküli ismétlés 45 másodperce alatt nem volt oldalszintű kivétel; az első
+  próba nem alkalmas a normál játékfolyamat hibájának megállapítására.
+- Szintetikus böngészős mikromérés: Windows, Ryzen 5 5600, VS Code Electron
+  43.8.13 / Chromium 150, `performance.now()`, 150 bemelegítő frame után
+  9 × 150 frame. Frame-enként 40 álló scout/fighter egyenként 320 aktív,
+  elkerülő játékoslövedéket vizsgált; minden hajó minden frame-ben kész volt
+  új próbára. A `move` hívások mediánja 0,134 ms/frame volt, a kilenc mérés
+  tartománya 0,078–0,136 ms/frame. Nincs renderelés, lövedékmozgatás vagy
+  ütközéskezelés a mérésben; ez egyetlen asztali gép mesterséges, nem
+  reprezentatív mérése, nem FPS- vagy mobilmérés.
 
 ### 6. Nehézségi egyensúly és lezárás
 
@@ -198,8 +231,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
 1. Az abortált futam továbbra sem ment jutalmat vagy igényt.
 2. A meglévő teljesítések és részleges igények Easy besorolást kapnak.
-3. A védekezés/kitérés konkrét esélye, pályánkénti növekedése, maximuma,
-   reakcióideje, újratöltése és vizuális jelzése; mely játékosfegyverekre hat?
+3. A jóváhagyott kezdeti védekezési/kitérési értékek játékpróbája és
+   szükség esetén újabb egyensúlyi döntés.
 4. A nehézségi szorzók és jutalmak, az új pályák feloldási sorrendje,
    illetve a Nightmare utáni további ciklus szükségessége.
 5. A 100%-os bónusz sem értékben, sem megszerzési szabályban nincs
@@ -224,11 +257,14 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   jutalomelszámolás és kampánygyőzelemhez kötött feloldás, regressziós tesztekkel.
 - [x] HU/EN/DE hangárbeli nehézségválasztó és teljes/csökkentett/nincs
   jutalom jelzése; a magasabb nehézségek akkor sem indíthatók, ha feloldottak.
+- [x] Pályaszámmal növekvő turret/bomber védés és scout/fighter kitérés
+  a jóváhagyott kezdeti értékekkel, regressziós tesztekkel.
 
 ### Hátralévő lépések, megvalósítási sorrendben
 
-- [ ] Turret és bomber lövéskivédése; scout és fighter tényleges kitérése.
-  Előtte jóváhagyandók az értékek, érintett fegyverek és vizuális jelzések.
+- [ ] Az új védekezés és kitérés teljes, emberi játékpróbája és reprezentatív
+  eszközös teljesítménymérése; szükség esetén az értékek újrahangolása.
+  Az automatikus demóminták és a szintetikus mikromérés fent szerepelnek.
 - [ ] Nehézségi szorzók, harci és gazdasági egyensúly jóváhagyása és
   játékpróbája; a meglévő skálázásokkal való kölcsönhatás ellenőrzése.
 - [ ] A magasabb nehézségek indításának engedélyezése a jóváhagyott
@@ -239,6 +275,5 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - [ ] A 100%-os bónusz értékének és jogosultsági szabályának meghatározása,
   majd külön megvalósítása; addig nincs bónusz.
 - [ ] Kiadás előtt regressziók, `pnpm verify`, valamint teljes kézi asztali és
-  mobilos játékpróba. A jelenlegi módosításon a `pnpm verify` sikeres; a
-  választó és a jutalomjelzés böngészős ellenőrzése asztali/mobil nézetben,
-  mindhárom nyelven megtörtént.
+  mobilos játékpróba. A választó és a jutalomjelzés böngészős ellenőrzése
+  asztali/mobil nézetben, mindhárom nyelven megtörtént.

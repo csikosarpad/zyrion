@@ -305,6 +305,9 @@ export function App() {
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
           {levels.map(level => {
             const locked = level.id > progress.unlockedLevel;
+            if (locked) {
+              return null;
+            }
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>

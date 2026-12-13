@@ -1,5 +1,5 @@
 import type { DemoSkill, DefenseState, GameHudState, PickupKind } from '@/types/game-state';
-import { format, levelName, text, type Language } from '@/i18n';
+import { format, formatDefeats, levelName, text, type Language } from '@/i18n';
 import { clamp } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 import './hud.css';
@@ -47,6 +47,7 @@ export class GameHud {
   readonly element = document.createElement('div');
   private content = document.createElement('div');
   private score = document.createElement('span');
+  private defeats = document.createElement('div');
   private level = document.createElement('span');
   private weapon = document.createElement('span');
   private power = document.createElement('span');
@@ -85,6 +86,8 @@ export class GameHud {
       }
       header.append(line);
     }
+    this.defeats.className = 'hud-defeats';
+    header.append(this.defeats);
     this.bossTitle.className = 'hud-boss-title';
     this.bossTitle.textContent = 'SENTINEL';
     this.bossBars.element.prepend(this.bossTitle);
@@ -127,6 +130,7 @@ export class GameHud {
 
   update(state: GameHudState, language: Language): void {
     this.score.textContent = `${text(language, 'score')} ${String(state.score).padStart(6, '0')}`;
+    this.defeats.textContent = formatDefeats(language, state.defeats);
     this.level.textContent = levelName(language, state.levelName).toUpperCase();
     this.weapon.textContent = `${text(language, state.primaryWeapon)} MK.${state.weaponTier + 1}`;
     this.power.textContent = format(language, 'hudPower', {

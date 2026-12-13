@@ -186,6 +186,10 @@ pnpm run test:deploy
   levezetés végén nyílik meg. A levezetés alatt nincs további harc vagy sérülés.
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
+- A HUD és az eredmény a teljes pályára ütemezett ellenségek, a boss és a
+  kapuk legyőzött arányát mutatja. Egy kapu az első megsemmisített oszlopával
+  számít; az elszökött célpontok rontják az arányt. A 100% jelenleg nem ad
+  külön jutalmat, az eredmény nem kerül tartós mentésbe.
 - A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
   előtt az adott ellenség és kapu először teljes, utána minden alkalommal 50%-os,
   lefelé kerekített jutalmat ad, így a győzelem előtt kredit farmolható.

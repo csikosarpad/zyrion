@@ -2,7 +2,7 @@
 
 [Magyar](./scalable-replay-plan.hu.md) · [Documentation index](./README.en.md)
 
-**Status:** live reward display is implemented; the remaining steps are planned.
+**Status:** live rewards and defeated percentage are implemented; the remaining steps are planned.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -39,8 +39,8 @@ rules remain active until changed.
 6. Before that victory, a retry after defeat gives **35%** credits and **35%**
    XP for previously defeated targets, with both multipliers configurable.
 7. Show the defeated percentage for all scheduled enemies, the boss and
-   gates. A future 100% bonus is possible, but neither its value nor its rules
-   are decided.
+   gates. **Implemented** for the current run only. A future 100% bonus is
+   possible, but neither its value nor its rules are decided.
 
 ## Implementation order
 
@@ -68,7 +68,7 @@ rules remain active until changed.
   language change and successive runs. Persisted state must not change during
   the run; preserve purchase restrictions.
 
-### 2. Defeated percentage — independent of reward eligibility
+### 2. Defeated percentage — implemented, independent of reward eligibility
 
 - Snapshot the denominator from the full level plan: all wave members
   (`sum(wave.count)`), the boss, and each scheduled gate **once**. It remains

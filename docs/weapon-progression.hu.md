@@ -129,6 +129,8 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
   és vereség menti a futam kreditjét és XP-jét, megszakításkor mindkettő elvész.
   A hangár a mentett egyenleg mellett élőben mutatja a még nem mentett
   futamjutalmat; kis képernyőn ez a játéktér felett is látszik.
+  A HUD és az eredmény a pálya összes ütemezett ellenfele, boss és kapu közül
+  legyőzöttek arányát is mutatja; a 100% jelenleg nem jár pluszjutalommal.
   Régi mentésnél az XP nulláról indul, a korábbi egyedi jutalmak nem állapíthatók
   meg; az utolsó feloldott pálya a következő győzelemig nem teljesített.
   A nyilvántartás tartós hullám-ID-t és azon belüli pozíciót, illetve kapu-ID-t

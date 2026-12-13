@@ -1,7 +1,7 @@
 import hu, { type Translations } from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
-import type { LocalizedText } from '@/types/game-state';
+import type { LocalizedText, RunDefeatStats } from '@/types/game-state';
 
 export const languages = ['hu-HU', 'en-US', 'de-DE'] as const;
 export type Language = (typeof languages)[number];
@@ -33,6 +33,13 @@ export function format(language: Language, key: TextKey, values: Record<string, 
   let result = text(language, key);
   for (const [name, value] of Object.entries(values)) result = result.replaceAll(`{${name}}`, String(value));
   return result;
+}
+export function formatDefeats(language: Language, stats: RunDefeatStats): string {
+  return format(language, 'defeatedTargets', {
+    defeated: stats.defeated.toLocaleString(language),
+    total: stats.total.toLocaleString(language),
+    percent: Math.floor(stats.defeated * 100 / stats.total),
+  });
 }
 export function levelName(language: Language, names: LocalizedText): string {
   return names[translationLanguage[language]];

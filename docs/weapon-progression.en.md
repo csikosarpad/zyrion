@@ -34,6 +34,8 @@ XP and cannot recover earlier per-enemy claims; their last unlocked level is
 treated as incomplete until its next win.
 The hangar shows pending run rewards live alongside saved balances; on small
 screens they also appear above the playfield.
+The HUD and result screen also show the defeated share of all scheduled
+enemies, the boss and gates; 100% does not currently grant a bonus.
 Claims use persistent wave IDs plus member positions and gate IDs. Legacy
 campaigns must be saved once in the editor before playing; automatic FTP
 deployment preserves the server campaign and does not update the PHP API.

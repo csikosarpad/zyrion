@@ -2,7 +2,7 @@
 
 [English](./scalable-replay-plan.en.md) · [Dokumentáció áttekintése](./README.hu.md)
 
-**Állapot:** az élő jutalomkijelzés megvalósult; a többi lépcső terv.
+**Állapot:** az élő jutalomkijelzés és a legyőzési arány megvalósult; a többi lépcső terv.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -42,8 +42,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
    célpont kredit- és XP-jutalma is **35%**; a két szorzó konfigurációból
    legyen szabályozható.
 7. Jelenjen meg a teljes pályára ütemezett ellenségek, boss és kapuk legyőzési
-   aránya. A 100%-os eredményhez később járhat extra jutalom, de annak szabálya
-   és a jutalom még nincs eldöntve.
+   aránya. **Megvalósult**; az eredmény csak az adott futamban él. A 100%-os
+   eredményhez később járhat extra jutalom, de ennek szabálya még nincs eldöntve.
 
 ## Megvalósítási sorrend
 
@@ -73,7 +73,7 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   demó, nyelvváltás és több egymást követő futam; a tartós mentés menet közben
   nem változik. A vásárlási korlátozások maradjanak érvényben.
 
-### 2. Legyőzési arány — a jutalomtól független számlálás
+### 2. Legyőzési arány — megvalósítva, jutalomtól függetlenül
 
 - A nevező a futam kezdetén rögzített teljes pályaterv: az összes hullámtag
   (`sum(wave.count)`), a boss és minden ütemezett kapu **egy-egy célpont**.

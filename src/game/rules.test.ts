@@ -9,6 +9,7 @@ import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
+import { RunDefeats } from '@/game/RunDefeats';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
@@ -31,7 +32,7 @@ import { CORE_CONFIG } from '@/game/config/config';
 import { spawnZones, type Progress, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
 import type { ProjectileVisual } from '@/game/visuals';
-import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
+import { biomeName, format, formatDefeats, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import hu from '@/locales/hu';
 import en from '@/locales/en';
@@ -2129,12 +2130,21 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   const [leftBody, leftMask, rightBody, rightMask, beam] = textures;
   assert.ok(leftBody && leftMask && rightBody && rightMask && beam);
   const rewardIndexes: number[] = [];
+  const level = levels[0];
+  assert.ok(level);
+  const waves = [
+    { id: 'gate-a', at: 0, left: 100, right: 400, mode: 'constant' as const },
+    { id: 'gate-b', at: 2, left: 120, right: 420, mode: 'constant' as const },
+  ];
+  const defeats = new RunDefeats({ ...level, waves: [], gates: waves });
   const gates = new EnergyGates({
     gate: { left: { body: leftBody, mask: leftMask }, right: { body: rightBody, mask: rightMask }, beam },
-  }, [
-    { at: 0, left: 100, right: 400, mode: 'constant' },
-    { at: 2, left: 120, right: 420, mode: 'constant' },
-  ], 1, 0x36d9ea, (_x, _y, disabled, _side, index) => { if (disabled) rewardIndexes.push(index); });
+  }, waves, 1, 0x36d9ea, (_x, _y, disabled, _side, index) => {
+    if (disabled) {
+      rewardIndexes.push(index);
+      defeats.record(gateRewardId(waves[index]));
+    }
+  });
   gates.update(1, 0);
   const body = gates.children[0];
   assert.ok(body instanceof Container);
@@ -2148,6 +2158,9 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 100), true);
   assert.equal(leftPaint.visible, false);
   assert.equal(rightPaint.tint, 0x667789);
+  assert.deepEqual(defeats.stats(), { defeated: 1, total: 3 });
+  assert.equal(gates.hitProjectile(400, body.y, 400, body.y, 150), true);
+  assert.deepEqual(defeats.stats(), { defeated: 1, total: 3 });
   gates.clear();
   gates.update(1, 2);
   assert.equal(leftPaint.visible, true);
@@ -2157,8 +2170,45 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   assert.equal(rightPaint.tint, 0x36d9ea);
   assert.equal(gates.hitProjectile(120, body.y, 120, body.y, 150), true);
   assert.deepEqual(rewardIndexes, [0, 1]);
+  assert.deepEqual(defeats.stats(), { defeated: 2, total: 3 });
   gates.destroy({ children: true });
   for (const texture of textures) texture.destroy(false);
+});
+
+test('run defeat statistics snapshot scheduled targets and reject duplicate or unknown kills', () => {
+  const level = levels[0];
+  assert.ok(level);
+  const wave: Wave = { id: 'wave-a', at: 1, count: 2, kind: 'fighter' };
+  const gate = { id: 'gate-a', at: 2, left: 100, right: 400, mode: 'constant' as const };
+  const campaign = { ...level, waves: [wave], gates: [gate] };
+  const defeats = new RunDefeats(campaign);
+  const initial = defeats.stats();
+  assert.deepEqual(initial, { defeated: 0, total: 4 });
+  defeats.record(waveRewardId(wave, 0));
+  assert.deepEqual(defeats.stats(), { defeated: 1, total: 4 });
+  assert.throws(() => defeats.record(waveRewardId(wave, 0)), /Duplicate defeated target/);
+  assert.throws(() => defeats.record('enemy:wave-a:2'), /Unknown scheduled target/);
+  defeats.record(gateRewardId(gate));
+  defeats.record('boss');
+  assert.deepEqual(defeats.stats(), { defeated: 3, total: 4 });
+  assert.deepEqual(initial, { defeated: 0, total: 4 });
+  assert.deepEqual(new RunDefeats(campaign).stats(), { defeated: 0, total: 4 });
+});
+
+test('displayed defeat percentage reaches 100 only after every target is defeated', () => {
+  const level = levels[0];
+  assert.ok(level);
+  const waves: Wave[] = Array.from({ length: 10 }, (_, index) =>
+    ({ id: `wave-${index}`, at: index + 1, count: 10, kind: 'scout' }));
+  const defeats = new RunDefeats({ ...level, waves, gates: [] });
+  for (const wave of waves) {
+    for (let slot = 0; slot < wave.count; slot++) defeats.record(waveRewardId(wave, slot));
+  }
+  assert.deepEqual(defeats.stats(), { defeated: 100, total: 101 });
+  assert.equal(formatDefeats('en-US', defeats.stats()), 'DEFEATED 100/101 · 99%');
+  defeats.record('boss');
+  assert.equal(formatDefeats('hu-HU', defeats.stats()), 'LEGYŐZVE 101/101 · 100%');
+  assert.equal(formatDefeats('de-DE', defeats.stats()), 'BESIEGT 101/101 · 100%');
 });
 
 test('one special can hit the reserved boss and a gate pole independently', () => {
@@ -2781,9 +2831,10 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
   try {
     const { useGameStore } = await import('../store.ts');
     const empty = { credits: 0, xp: 0, claims: {} };
+    const defeats = { defeated: 0, total: 1 };
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
-    useGameStore.getState().finish({ won: false, level: 1, score: 1000 },
+    useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats },
       { credits: 500, xp: 50, claims: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
     assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
     assert.equal(useGameStore.getState().progress.xp, 50);
@@ -2793,13 +2844,13 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     resumedRewards.award('enemy:w-a12b:0', 15);
     resumedRewards.award('gate:g-a12b', 35);
     assert.equal(resumedRewards.earnings().credits, 24);
-    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000 }, resumedRewards.earnings());
+    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats }, resumedRewards.earnings());
     const repeatedReload: typeof import('../store.ts') = await import(new URL('../store.ts?repeated-rewards', import.meta.url).href);
     const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress);
     repeatedRewards.award('enemy:w-a12b:0', 15);
     repeatedRewards.award('gate:g-a12b', 35);
     assert.equal(repeatedRewards.earnings().credits, 24);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
@@ -2822,14 +2873,14 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
       new URL('../store.ts?legacy-experience-save', import.meta.url).href);
     assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...JSON.parse(saved), xp: 0 });
     assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
-    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0 }, empty);
+    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0, defeats }, empty);
     assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), { ...JSON.parse(saved), xp: 0 });
-    oldStore.getState().finish({ won: true, level: 2, score: 2000 }, empty);
+    oldStore.getState().finish({ won: true, level: 2, score: 2000, defeats }, empty);
     const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2], ownedWeapons: ['plasma', 'kinetic', 'laser'] };
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000 }, empty);
+    oldStore.getState().finish({ won: true, level: 3, score: 3000, defeats }, empty);
     const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
+    oldStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty);
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
@@ -2844,7 +2895,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldCompletionModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-completion', import.meta.url).href);
     assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.completedLevels, [1, 2, 3]);
-    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000 }, empty);
+    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000, defeats }, empty);
     const completedLast: typeof import('../store.ts') = await import(
       new URL('../store.ts?last-level-completed', import.meta.url).href);
     assert.deepEqual(completedLast.useGameStore.getState().progress.completedLevels, [1, 2, 3, 4]);
@@ -2857,7 +2908,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const legacyProgress = { ...thirdLevelProgress };
     assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
-    legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0 },
+    legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0, defeats },
       { credits: 750, xp: 0, claims: {} });
     legacyModule.useGameStore.getState().buyWeapon('energyWave');
     legacyModule.useGameStore.getState().selectWeapon('plasma');
@@ -2930,7 +2981,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         const module: typeof import('../store.ts') = await import(new URL(`../store.ts?invalid-loadout-${i}`, import.meta.url).href);
         assert.equal(module.useGameStore.getState().saveBlocked, true);
         assert.equal(module.useGameStore.getState().error, 'saveLoadError');
-        module.useGameStore.getState().finish({ won: false, level: 1, score: 0 },
+        module.useGameStore.getState().finish({ won: false, level: 1, score: 0, defeats },
           { credits: 10, xp: 10, claims: {} });
         assert.equal(data.get('zyrion.progress.v1'), raw);
       }

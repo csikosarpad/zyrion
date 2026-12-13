@@ -40,10 +40,16 @@ export interface RunEarnings {
   claims: RewardClaimSet;
 }
 
+export interface RunDefeatStats {
+  defeated: number;
+  total: number;
+}
+
 export interface RunResult {
   won: boolean;
   level: number;
   score: number;
+  defeats: RunDefeatStats;
 }
 
 export const spawnZones = ['left', 'center', 'right', 'full'] as const;
@@ -98,6 +104,7 @@ export interface SpectralPattern {
 
 export interface GameHudState {
   score: number;
+  defeats: RunDefeatStats;
   levelName: LocalizedText;
   weaponTier: number;
   weaponPower: number;

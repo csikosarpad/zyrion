@@ -29,6 +29,7 @@ import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHea
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 import { gateRewardId, waveRewardId } from '@/game/RunRewards';
+import { RunDefeats } from '@/game/RunDefeats';
 import { chooseDemoSkill, DemoPilot, type DemoWorld } from '@/game/DemoPilot';
 
 type Foe = EnemyInstance;
@@ -98,6 +99,7 @@ export class Game {
   private readonly waveScheduler = new WaveScheduler();
   private readonly waveSpawns = new WaveSpawns();
   private readonly rewardIds = new Map<EnemyActor, string>();
+  private readonly defeats: RunDefeats;
   private readonly spawnScheduledWave = (wave: Wave): void => {
     this.waveSpawns.forEach(wave, (x, i) => this.spawn(wave.kind, x, enemySpawnY(i), waveRewardId(wave, i)));
   };
@@ -117,6 +119,7 @@ export class Game {
   constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu-HU', demo = false) {
     this.host = host;
     this.level = level;
+    this.defeats = new RunDefeats(level);
     this.progress = { ...progress, weaponTiers: { ...progress.weaponTiers } };
     this.callbacks = callbacks;
     this.language = language;
@@ -198,7 +201,9 @@ export class Game {
       this.wrecks?.spawn(x, y, side === 'left' ? sprites.wrecks.gateLeft : sprites.wrecks.gateRight, 64, 105);
       this.explosions?.spawn(x, y, 1, 'electric', true);
       if (disabled) {
-        this.awardCredits(GATE_REWARD, gateRewardId(this.level.gates[index]));
+        const id = gateRewardId(this.level.gates[index]);
+        this.recordDefeat(id);
+        this.awardCredits(GATE_REWARD, id);
       }
     }, this.callbacks.gate);
     this.spectralWaves = new SpectralWaves(this.app.renderer, this.level.fleet, this.level.accent, first => {
@@ -519,7 +524,8 @@ export class Game {
   private updateHud(): void {
     const boss = this.enemies?.find(enemy => enemy.active && enemy.kind === 'boss');
     this.hud?.update({
-      score: this.score, levelName: this.level.name, weaponTier: this.progress.weaponTiers[this.progress.primaryWeapon],
+      score: this.score, defeats: this.defeats.stats(), levelName: this.level.name,
+      weaponTier: this.progress.weaponTiers[this.progress.primaryWeapon],
       weaponPower: this.weaponPower,
       primaryWeapon: this.progress.primaryWeapon, secondaryWeapon: this.progress.secondaryWeapon,
       secondaryCooldown: this.secondaryCooldown, paused: this.paused, waveOrientation: this.waveOrientation,
@@ -550,6 +556,11 @@ export class Game {
     this.callbacks.reward(credits, id);
   }
 
+  private recordDefeat(id: string): void {
+    this.defeats.record(id);
+    this.hudCooldown = 0;
+  }
+
   private damagePlayer(damage: number, continuous = false): void {
     if (this.isEnded() || this.isOutro()) return;
     const result = this.playerSimulation.damage(damage, continuous);
@@ -561,6 +572,11 @@ export class Game {
   }
 
   private removeEnemy(enemy: EnemyActor, killed: boolean): void {
+    if (killed) {
+      const id = this.rewardIds.get(enemy);
+      if (id === undefined) throw new Error('Missing enemy defeat identity');
+      this.recordDefeat(id);
+    }
     this.enemyCombat.remove(enemy, killed);
     this.rewardIds.delete(enemy);
   }
@@ -569,7 +585,7 @@ export class Game {
     if (!this.lifecycle.finish(won)) return;
     this.callbacks.phase?.(this.phase);
     this.input?.reset();
-    this.callbacks.finish({ won, level: this.level.id, score: this.score });
+    this.callbacks.finish({ won, level: this.level.id, score: this.score, defeats: this.defeats.stats() });
   }
 
   private isEnded(): boolean {

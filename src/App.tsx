@@ -13,7 +13,7 @@ import type { Level, Progress, RunEarnings, RunPhase, RunResult, Skin, Upgrade }
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
 import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
-import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
+import { biomeName, format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { InfoDialog } from '@/InfoDialog';
 
 const sourceNotes: Record<Language, string> = {
@@ -445,6 +445,7 @@ export function App() {
             <p>{engineError ? t(engineError) : format(language, 'result', {
               score: result?.score.toLocaleString(language) ?? '0',
             })}</p>
+            {!engineError && result && <p>{formatDefeats(language, result.defeats)}</p>}
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>

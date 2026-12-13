@@ -1,5 +1,17 @@
-import { difficultyIds, type CampaignProgress, type DifficultyProgress, type RunCampaign } from '@/types/game-state';
+import { difficultyIds, type CampaignProgress, type Difficulty, type DifficultyProgress, type RunCampaign } from '@/types/game-state';
 import { GameRuleError } from '@/i18n';
+
+const enabledDifficulties: readonly Difficulty[] = ['easy'];
+
+export function difficultyAvailability(campaign: CampaignProgress, difficulty: Difficulty): 'ready' | 'locked' | 'pending' {
+  if (!campaign.unlockedDifficulties.includes(difficulty)) return 'locked';
+  return enabledDifficulties.includes(difficulty) ? 'ready' : 'pending';
+}
+
+export function levelRewardEligibility(progress: DifficultyProgress, level: number): 'full' | 'partial' | 'none' {
+  if (progress.completedLevels.includes(level)) return 'none';
+  return Object.keys(progress.rewardClaims[level] ?? {}).length > 0 ? 'partial' : 'full';
+}
 
 export function newDifficultyProgress(): DifficultyProgress {
   return { rewardClaims: {}, unlockedLevel: 1, completedLevels: [] };

@@ -10,7 +10,7 @@ import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { RunDefeats } from '@/game/RunDefeats';
-import { newCampaignProgress } from '@/game/CampaignProgress';
+import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
@@ -2315,6 +2315,19 @@ test('difficulty unlocks require every snapshotted level and remain unlocked aft
     campaign = completedProgress(campaign, 2, run);
   }
   assert.deepEqual(campaign.campaignProgress.unlockedDifficulties, ['easy', 'normal', 'hard', 'nightmare']);
+});
+
+test('hangar eligibility distinguishes campaign locks, balance gating and reward claims', () => {
+  const campaign = newCampaignProgress();
+  assert.equal(difficultyAvailability(campaign, 'easy'), 'ready');
+  assert.equal(difficultyAvailability(campaign, 'normal'), 'locked');
+  assert.equal(difficultyAvailability({ ...campaign, unlockedDifficulties: ['easy', 'normal'] }, 'normal'), 'pending');
+  const easy = campaign.difficulties.easy;
+  assert.equal(levelRewardEligibility(easy, 1), 'full');
+  assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 1: {} } }, 1), 'full');
+  assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 1: { 'gate:a': 1 } } }, 1), 'partial');
+  assert.equal(levelRewardEligibility({ ...easy, completedLevels: [1], rewardClaims: { 1: { 'gate:a': 1 } } }, 1), 'none');
+  assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 2: { boss: 1 } } }, 1), 'full');
 });
 
 test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {

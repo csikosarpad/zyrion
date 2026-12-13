@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
 import { RunRewards } from '@/game/RunRewards';
+import { difficultyAvailability, levelRewardEligibility } from '@/game/CampaignProgress';
+import { CORE_CONFIG } from '@/game/config/config';
 import { demoLoadout } from '@/game/DemoPilot';
 import { AudioManager, DEFAULT_MUSIC_VOLUME, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
@@ -9,7 +11,7 @@ import { levels } from '@/game/levels';
 import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
 import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
-import type { Level, Progress, RunCampaign, RunEarnings, RunPhase, RunResult, Skin, Upgrade } from '@/types/game-state';
+import { difficultyIds, type Difficulty, type Level, type Progress, type RunCampaign, type RunEarnings, type RunPhase, type RunResult, type Skin, type Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
 import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
@@ -18,6 +20,9 @@ import { InfoDialog } from '@/InfoDialog';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
+};
+const difficultyLabels: Record<Difficulty, TextKey> = {
+  easy: 'difficultyEasy', normal: 'difficultyNormal', hard: 'difficultyHard', nightmare: 'difficultyNightmare',
 };
 const ruleSections: { title: TextKey; body: TextKey }[] = [
   { title: 'rulesObjectiveTitle', body: 'rulesObjective' },
@@ -106,6 +111,7 @@ export function App() {
   const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
   const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
   const [phase, setPhase] = useState<RunPhase>('waves');
@@ -259,13 +265,17 @@ export function App() {
   }, [demoPrompt]);
 
   function start(level: Level): void {
-    if (level.id > progress.campaignProgress.difficulties.easy.unlockedLevel) return;
+    if (difficultyAvailability(progress.campaignProgress, difficulty) !== 'ready'
+      || level.id > progress.campaignProgress.difficulties[difficulty].unlockedLevel) {
+      useGameStore.setState({ error: 'invalidLevel' });
+      return;
+    }
     useGameStore.setState({ result: null });
     setPendingEarnings({ credits: 0, xp: 0 });
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
-    setRun({ level, loadout: { ...progress }, campaign: { difficulty: 'easy', levelIds: levels.map(item => item.id) }, demo: false, id: 0 });
+    setRun({ level, loadout: { ...progress }, campaign: { difficulty, levelIds: levels.map(item => item.id) }, demo: false, id: 0 });
   }
 
   function backToHangar(): void {
@@ -318,16 +328,43 @@ export function App() {
         </div>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
+          <label className="difficulty-select">
+            <span>{t('difficultyLabel')}</span>
+            <select value={difficulty} disabled={run !== null} aria-describedby="difficulty-hint"
+              onChange={event => {
+                const next = difficultyIds.find(id => id === event.target.value);
+                if (!next || difficultyAvailability(progress.campaignProgress, next) !== 'ready') {
+                  useGameStore.setState({ error: 'invalidLevel' });
+                  return;
+                }
+                setDifficulty(next);
+                setStartLevelId(1);
+              }}>
+              {difficultyIds.map(id => {
+                const availability = difficultyAvailability(progress.campaignProgress, id);
+                const suffix = availability === 'locked' ? ` · ${t('locked')}`
+                  : availability === 'pending' ? ` · ${t('difficultyPending')}` : '';
+                return <option key={id} value={id} disabled={availability !== 'ready'}>{t(difficultyLabels[id])}{suffix}</option>;
+              })}
+            </select>
+          </label>
+          <p id="difficulty-hint" className="difficulty-hint">{t('difficultyHint')}</p>
           {levels.map(level => {
-            const locked = level.id > progress.campaignProgress.difficulties.easy.unlockedLevel;
+            const difficultyProgress = progress.campaignProgress.difficulties[difficulty];
+            const locked = level.id > difficultyProgress.unlockedLevel;
             if (locked) {
               return null;
             }
+            const eligibility = levelRewardEligibility(difficultyProgress, level.id);
+            const rewardLabel = eligibility === 'none' ? t('replayCredits') : eligibility === 'full'
+              ? t('rewardFull') : format(language, 'rewardPartial', {
+                credit: CORE_CONFIG.progression.repeatCreditPercent, xp: CORE_CONFIG.progression.repeatXpPercent,
+              });
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
-                {progress.campaignProgress.difficulties.easy.completedLevels.includes(level.id) && <small>{t('replayCredits')}</small>}
+                <small className="mission-reward">{rewardLabel}</small>
                 {primaryDamageMultiplier(progress.primaryWeapon, level.id) < 1 &&
                   <small>{format(language, 'missionResistance', { percent: Math.round(primaryDamageMultiplier(progress.primaryWeapon, level.id) * 100) })}</small>}</span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>

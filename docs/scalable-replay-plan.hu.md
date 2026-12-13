@@ -4,7 +4,8 @@
 
 **Állapot:** az élő jutalomkijelzés, a legyőzési arány és a jelenlegi egyetlen
 nehézségre alkalmazott új jutalomszabály, a nehézségi mentési modell és a
-nehézségenkénti elszámolás/feloldás alapja megvalósult; a választó még terv.
+nehézségenkénti elszámolás/feloldás és a hangárbeli választó alapja megvalósult.
+A magasabb nehézségek az egyensúly jóváhagyásáig nem indíthatók.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -20,8 +21,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - Az első győzelem előtt egy célpont első igénye teljes, később mindig 35%
   lefelé kerekített kreditet és XP-t ad. Teljesített pályán egyik sem jár.
   A mentési modell és a jutalomelszámolás nehézségenként elkülönül, és a
-  teljes kampány feloldja a következő nehézséget. Választó még nincs, így a
-  játék jelenleg csak Easy-n fut.
+  teljes kampány feloldja a következő nehézséget. A választó jelzi a zárolt
+  és az egyensúlyozásra váró nehézségeket; jelenleg csak Easy indítható.
 - A megsemmisített hullámtag azonosítója hullám-ID és pozíció, a kapué kapu-ID;
   az első elpusztított kapuoszlop egyszer kapcsolja ki és jutalmazza a kaput.
   Az elszökött ellenfél nem számít megsemmisítettnek.
@@ -116,7 +117,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   pillanatképet kap a nehézségről és pályaazonosítókról; a következő nehézség
   a teljes kampány után feloldódik. Betöltéskor a korábban már teljesített
   kampány is feloldja a következő nehézséget a memóriában; ez a következő
-  sikeres mentéskor rögzül. Választó még nincs.
+  sikeres mentéskor rögzül. A hangárbeli választó jelenleg csak Easy-t enged;
+  az oldal újratöltésekor Easy az alapértelmezés.
 
 - Vezessünk be típusos, rögzített nehézségazonosítókat és pálya–nehézség
   szerinti teljesítést, feloldást és szükséges igénynyilvántartást. A futam
@@ -220,20 +222,23 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   írásvédelme és migrációs/újratöltési regressziós tesztek.
 - [x] Futamindítási nehézség- és pályalista-pillanatkép, nehézségenkénti
   jutalomelszámolás és kampánygyőzelemhez kötött feloldás, regressziós tesztekkel.
+- [x] HU/EN/DE hangárbeli nehézségválasztó és teljes/csökkentett/nincs
+  jutalom jelzése; a magasabb nehézségek akkor sem indíthatók, ha feloldottak.
 
 ### Hátralévő lépések, megvalósítási sorrendben
 
-- [ ] Nehézségválasztó és jutalomjogosultság a hangárban, HU/EN/DE nyelven;
-  csak a kész modelllel és jutalmazással, jóváhagyott egyensúlyi értékekkel.
 - [ ] Turret és bomber lövéskivédése; scout és fighter tényleges kitérése.
   Előtte jóváhagyandók az értékek, érintett fegyverek és vizuális jelzések.
 - [ ] Nehézségi szorzók, harci és gazdasági egyensúly jóváhagyása és
   játékpróbája; a meglévő skálázásokkal való kölcsönhatás ellenőrzése.
+- [ ] A magasabb nehézségek indításának engedélyezése a jóváhagyott
+  harci egyensúly és játékpróba után.
 - [ ] Futameredmények és fiókok: mentési mód és offline szabályok eldöntése,
   majd az első győzelmet megőrző nyilvántartás, PHP/MySQL és kliensoldali
   megjelenítés a [külön terv](./run-results-plan.hu.md) szerint.
 - [ ] A 100%-os bónusz értékének és jogosultsági szabályának meghatározása,
   majd külön megvalósítása; addig nincs bónusz.
-- [ ] Kiadás előtt regressziók, `pnpm verify`, valamint kézi asztali és
-  mobilos ellenőrzés. A jelenlegi jutalomváltozáson a `pnpm verify` sikeres;
-  böngészős ellenőrzés nem történt.
+- [ ] Kiadás előtt regressziók, `pnpm verify`, valamint teljes kézi asztali és
+  mobilos játékpróba. A jelenlegi módosításon a `pnpm verify` sikeres; a
+  választó és a jutalomjelzés böngészős ellenőrzése asztali/mobil nézetben,
+  mindhárom nyelven megtörtént.

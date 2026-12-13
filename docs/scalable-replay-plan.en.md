@@ -4,7 +4,8 @@
 
 **Status:** live rewards, defeated percentage and the new reward rule for the
 current single difficulty, the difficulty save model and the foundations for
-per-difficulty rewards/unlocks are implemented; selection remains planned.
+per-difficulty rewards/unlocks and the hangar selector are implemented. Higher
+difficulties remain disabled until their balance is approved.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -19,8 +20,8 @@ rules remain active until changed.
 - Before the first victory, a target's first claim gives full credits and XP,
   later claims give 35% of each rounded down. Completed-level replays give
   neither. The save model and rewards separate difficulty ledgers, and completing
-  the campaign unlocks the next difficulty. Gameplay still uses only Easy
-  because no selector is available.
+  the campaign unlocks the next difficulty. The selector distinguishes locked
+  and balance-pending difficulties; only Easy can currently be started.
 - Enemy claims use wave ID and member position; gates use gate ID. The first
   destroyed gate pole disables and rewards the gate once. Escaped enemies are
   not destroyed.
@@ -105,7 +106,8 @@ rules remain active until changed.
   or partial new data blocks writing. Runs snapshot their difficulty and level
   IDs; a complete campaign unlocks the next difficulty. Previously completed
   campaigns also unlock it in memory on load, persisted on the next successful
-  save. A selector is not yet available.
+  save. The hangar selector currently allows only Easy; reloading the page
+  defaults to Easy.
 
 - Add typed, stable difficulty IDs and level–difficulty completion, unlock
   and necessary claim records. Snapshot difficulty, campaign and loadout at
@@ -201,20 +203,22 @@ rules remain active until changed.
   protection and migration/reload regression tests.
 - [x] Run-start difficulty and level-list snapshot, per-difficulty rewards and
   campaign-completion unlocks, with regression tests.
+- [x] HU/EN/DE hangar difficulty selector and full/partial/no-reward indicators;
+  higher difficulties cannot be started even if unlocked.
 
 ### Remaining steps, in implementation order
 
-- [ ] Hangar difficulty selector and reward eligibility in HU/EN/DE; expose
-  only with the completed model and rewards and approved balance values.
 - [ ] Shot blocking for turrets and bombers; actual evasion for scouts and
   fighters. Approve values, affected weapons and visual cues first.
 - [ ] Approve and playtest difficulty multipliers and combat/economy balance;
   check interactions with existing scaling.
+- [ ] Enable higher difficulties after combat balance approval and playtesting.
 - [ ] Run results and accounts: decide save mode and offline rules, then
   implement first-victory records, PHP/MySQL and client display according to
   the [separate plan](./run-results-plan.en.md).
 - [ ] Define and separately implement the 100% bonus and eligibility rules;
   there is no bonus until then.
-- [ ] Before release, run regression tests, `pnpm verify`, and manual desktop
-  and mobile checks. `pnpm verify` passed for the current reward change;
-  browser testing was not performed.
+- [ ] Before release, run regression tests, `pnpm verify`, and full manual
+  desktop and mobile playtests. `pnpm verify` passed for the current change;
+  the selector and reward indicators were checked in desktop/mobile browser
+  views in all three languages.

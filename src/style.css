@@ -39,11 +39,16 @@ h1 em { color: #57e4f4; font-style: normal; }
 .wallet-row strong { display: block; font: 600 32px 'Barlow Condensed', sans-serif; margin-top: 4px; }.wallet-row small { font-size: 13px; color: #52e6f4; }
 .wallet-pending { margin-top: 12px; color: #9dc8d1; font-size: 11px; line-height: 1.5; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.difficulty-select { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #8b9daf; font-size: 10px; letter-spacing: 1px; }
+.difficulty-select select { min-width: 0; max-width: 65%; background: #0d1726; color: #e7eff6; border: 1px solid #26414f; padding: 6px; }
+.difficulty-select select:focus-visible { outline: 2px solid #5aeeff; outline-offset: 3px; }
+.difficulty-hint { color: #8b9daf; font-size: 10px; line-height: 1.4; margin: 8px 0 12px; }
 h2 { margin: 0; }.section-heading h2 { font-size: 11px; letter-spacing: 2px; }.section-heading > span { font-size: 9px; color: #52697e; letter-spacing: 1px; }
 .mission { width: 100%; display: flex; align-items: center; text-align: left; gap: 16px; background: #0d1726; color: #e0e9f2; border: 1px solid #1b2b3d; padding: 17px 16px; margin-bottom: 8px; transition: border-color .15s, background .15s; }
 .mission:not(:disabled):hover, .mission.selected { border-color: #3a9baa; background: #112630; }
 .mission-number { font: 600 26px 'Barlow Condensed', sans-serif; color: #5adcea; }
 .mission strong { display: block; font-size: 14px; font-weight: 500; }.mission small { display: block; font-size: 8px; color: #70879b; letter-spacing: 1.1px; margin-top: 5px; }
+.mission .mission-reward { color: #a0bfca; font-size: 10px; letter-spacing: .4px; line-height: 1.4; }
 .mission-arrow { margin-left: auto; color: #62dbe9; font-size: 12px; }
 .sidebar-block + .sidebar-block { margin-top: 24px; }
 .sidebar-block > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; }

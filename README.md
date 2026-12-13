@@ -208,8 +208,10 @@ pnpm run test:deploy
   memóriában, majd a következő sikeres mentéskor az új formátumban.
   A teljes kampány győzelme feloldja a következő nehézséget; a már teljes
   régi kampány feloldása betöltéskor rendeződik, majd a következő mentéskor
-  rögzül. A nehézségválasztó még nem érhető el, a játék jelenleg Easy-n fut.
-  Hibás vagy részleges új mentést a játék nem ír felül.
+  rögzül. A hangár választója és a pályák jutalomjogosultsága HU/EN/DE
+  nyelven látható; a magasabb nehézségek az egyensúly jóváhagyásáig nem
+  indíthatók, így jelenleg csak Easy választható. Hibás vagy részleges új
+  mentést a játék nem ír felül.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták

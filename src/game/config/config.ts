@@ -1,4 +1,4 @@
-import type { SpectralPattern } from '@/types/game-state';
+import type { Difficulty, DifficultyMultipliers, SpectralPattern } from '@/types/game-state';
 import type { EnemyFleet, EnemyKind } from '@/types/enemy';
 import type {
   EnemyLoadout,
@@ -19,6 +19,7 @@ export interface EnemyProfile {
 }
 
 interface CoreConfig {
+  difficulties: Record<Difficulty, DifficultyMultipliers>;
   viewport: { width: number; height: number };
   timing: { framesPerSecond: number; maximumDeltaTime: number };
   player: {
@@ -180,6 +181,12 @@ interface CoreConfig {
 }
 
 export const CORE_CONFIG = {
+  difficulties: {
+    easy: { healthPercent: 100, damagePercent: 100, rewardPercent: 100 },
+    normal: { healthPercent: 125, damagePercent: 110, rewardPercent: 115 },
+    hard: { healthPercent: 150, damagePercent: 125, rewardPercent: 130 },
+    nightmare: { healthPercent: 180, damagePercent: 140, rewardPercent: 150 },
+  },
   viewport: { width: 720, height: 1280 },
   timing: { framesPerSecond: 60, maximumDeltaTime: 3 },
   player: {

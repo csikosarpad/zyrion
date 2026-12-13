@@ -58,7 +58,7 @@ function GameView({ level, loadout, campaign, language, onError, onPhase, onPaus
   useEffect(() => {
     if (!host.current) return;
     const rewards = new RunRewards(level.id, loadout, campaign);
-    const game = new Game(host.current, level, loadout, {
+    const game = new Game(host.current, level, loadout, campaign.difficulty, {
       reward: demo ? () => {} : (credits, id) => onEarnings(rewards.award(id, credits)),
       finish: demo ? onDemoFinish : result => onFinish(result, rewards.earnings(), campaign),
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,

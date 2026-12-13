@@ -1052,6 +1052,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
   const spawner = new EnemySpawner({
     level,
     progress,
+    difficulty: 'easy',
     sprites: { fleet },
     shipsLayer,
     shipLightLayer,
@@ -1111,6 +1112,32 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     released.active = false;
     assert.equal(spawner.spawn('fighter', 220, -60, 0), released);
     assert.equal(boss.active, true);
+
+    const laterLevel = levels[3]!;
+    const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
+    const elapsed = laterLevel.duration * 0.7;
+    for (const [difficulty, healthPercent, damagePercent] of [
+      ['easy', 100, 100], ['normal', 125, 110], ['hard', 150, 125], ['nightmare', 180, 140],
+    ] as const) {
+      const scaledSpawner = new EnemySpawner({
+        level: laterLevel, progress: upgraded, difficulty, sprites: { fleet },
+        shipsLayer, shipLightLayer, groundLayer, effectLayer,
+        getPlayer: () => player, orientTurret: () => {},
+      });
+      for (const kind of ['scout', 'turret', 'boss'] as const) {
+        const enemy = scaledSpawner.spawn(kind, 220, -60, elapsed);
+        assert.ok(enemy);
+        const scaling = enemyScalingFor(upgraded, elapsed, laterLevel.duration, kind, laterLevel.id);
+        const base = kind === 'boss' ? laterLevel.bossHealth : enemyBaseHealth(kind, laterLevel.id);
+        const health = base * scaling.healthMultiplier;
+        assert.equal(enemy.maxHealth, Math.ceil(healthPercent === 100 ? health : health * healthPercent / 100));
+        assert.equal(enemy.damageMultiplier, damagePercent === 100 ? scaling.damageMultiplier
+          : scaling.damageMultiplier * damagePercent / 100);
+        assert.equal(enemy.cooldownMultiplier, scaling.cooldownMultiplier);
+        assert.equal(enemy.maxShield, kind === 'boss'
+          ? Math.ceil(enemy.maxHealth * CORE_CONFIG.boss.shieldFraction) : 0);
+      }
+    }
   } finally {
     shipsLayer.destroy({ children: true });
     shipLightLayer.destroy({ children: true });
@@ -2506,6 +2533,56 @@ test('repeat rewards are reduced until victory and completed-level replays earn 
   assert.equal(afterAbort.earnings().credits, 15);
 });
 
+test('difficulty rewards scale before retry rounding and remain isolated per level and difficulty', () => {
+  for (const [difficulty, enemyReward, gateReward] of [
+    ['easy', 15, 35], ['normal', 17, 40], ['hard', 19, 45], ['nightmare', 22, 52],
+  ] as const) {
+    const campaign = progress.campaignProgress;
+    const saved: Progress = {
+      ...progress,
+      campaignProgress: {
+        ...campaign,
+        unlockedDifficulties: ['easy', 'normal', 'hard', 'nightmare'],
+        difficulties: {
+          ...campaign.difficulties,
+          [difficulty]: { ...campaign.difficulties[difficulty], rewardClaims: { 1: { enemy: 1 } } },
+        },
+      },
+    };
+    const run: RunCampaign = { ...easyRun, difficulty };
+    const rewards = new RunRewards(1, saved, run);
+    const repeated = Math.floor(enemyReward * 35 / 100);
+    assert.deepEqual(rewards.award('enemy', 15), { credits: repeated, xp: repeated });
+    assert.deepEqual(rewards.award('gate', 35), { credits: repeated + gateReward, xp: repeated + gateReward });
+
+    const completed: Progress = {
+      ...saved,
+      campaignProgress: { ...saved.campaignProgress, difficulties: {
+        ...saved.campaignProgress.difficulties,
+        [difficulty]: { ...saved.campaignProgress.difficulties[difficulty], completedLevels: [1] },
+      } },
+    };
+    assert.deepEqual(new RunRewards(1, completed, run).award('boss', 150), { credits: 0, xp: 0 });
+  }
+
+  const normalProgress: Progress = {
+    ...progress,
+    campaignProgress: { ...progress.campaignProgress, unlockedDifficulties: ['easy', 'normal'] },
+  };
+  const run: RunCampaign = { ...easyRun, difficulty: 'normal' };
+  const first = new RunRewards(1, normalProgress, run);
+  assert.deepEqual(first.award('boundary', 20), { credits: 23, xp: 23 });
+  const retryProgress: Progress = { ...normalProgress, campaignProgress: {
+    ...normalProgress.campaignProgress,
+    difficulties: { ...normalProgress.campaignProgress.difficulties, normal: {
+      ...normalProgress.campaignProgress.difficulties.normal,
+      rewardClaims: { 1: first.earnings().claims },
+    } },
+  } };
+  assert.deepEqual(new RunRewards(1, retryProgress, run).award('boundary', 20), { credits: 8, xp: 8 });
+  assert.deepEqual(new RunRewards(1, retryProgress, easyRun).award('boundary', 20), { credits: 20, xp: 20 });
+});
+
 test('existing claims at either old tier repeatedly earn reduced rewards rounded down', () => {
   const saved = withEasy(progress, { rewardClaims: { 1: { 'enemy:wave:0': 1, 'gate:old': 2 } } });
   const rewards = new RunRewards(1, saved, easyRun);
@@ -3039,7 +3116,7 @@ test('rewards, claims and completion are isolated by difficulty and survive relo
     assert.equal(store.getState().result, null);
     assert.equal(data.get('zyrion.progress.v1'), raw);
     const first = new RunRewards(1, store.getState().progress, normalRun);
-    assert.deepEqual(first.award('enemy:w-a12b:0', 15), { credits: 15, xp: 15 });
+    assert.deepEqual(first.award('enemy:w-a12b:0', 15), { credits: 17, xp: 17 });
     const defeats = { defeated: 1, total: 10 };
     store.getState().finish({ won: false, level: 1, score: 0, defeats }, first.earnings(), normalRun);
     assert.deepEqual(store.getState().progress.campaignProgress.difficulties.easy, easy.campaignProgress.difficulties.easy);
@@ -3047,7 +3124,7 @@ test('rewards, claims and completion are isolated by difficulty and survive relo
     const reloaded: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards-reload', import.meta.url).href);
     const retry = new RunRewards(1, reloaded.useGameStore.getState().progress, normalRun);
     assert.deepEqual(retry.award('enemy:w-a12b:0', 15), { credits: 5, xp: 5 });
-    assert.deepEqual(retry.award('gate:g-a12b', 35), { credits: 40, xp: 40 });
+    assert.deepEqual(retry.award('gate:g-a12b', 35), { credits: 45, xp: 45 });
     reloaded.useGameStore.getState().finish({ won: true, level: 1, score: 100, defeats }, retry.earnings(), normalRun);
     const finalReload: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards-win', import.meta.url).href);
     const finalProgress = finalReload.useGameStore.getState().progress;

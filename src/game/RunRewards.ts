@@ -16,6 +16,7 @@ export class RunRewards {
   private readonly completed: boolean;
   private readonly seen = new Set<string>();
   private readonly claims: RewardClaimSet;
+  private readonly rewardPercent: number;
   private credits = 0;
   private xp = 0;
 
@@ -24,6 +25,7 @@ export class RunRewards {
     const difficulty = progress.campaignProgress.difficulties[run.difficulty];
     this.completed = difficulty.completedLevels.includes(level);
     this.claims = { ...difficulty.rewardClaims[level] };
+    this.rewardPercent = CORE_CONFIG.difficulties[run.difficulty].rewardPercent;
   }
 
   award(id: string, value: number): Pick<RunEarnings, 'credits' | 'xp'> {
@@ -31,8 +33,9 @@ export class RunRewards {
     this.seen.add(id);
     if (!this.completed) {
       const previous = this.claims[id];
-      this.credits += previous === undefined ? value : Math.floor(value * CORE_CONFIG.progression.repeatCreditPercent / 100);
-      this.xp += previous === undefined ? value : Math.floor(value * CORE_CONFIG.progression.repeatXpPercent / 100);
+      const reward = this.rewardPercent === 100 ? value : Math.floor(value * this.rewardPercent / 100);
+      this.credits += previous === undefined ? reward : Math.floor(reward * CORE_CONFIG.progression.repeatCreditPercent / 100);
+      this.xp += previous === undefined ? reward : Math.floor(reward * CORE_CONFIG.progression.repeatXpPercent / 100);
       if (previous === undefined) this.claims[id] = 1;
     }
     return { credits: this.credits, xp: this.xp };

@@ -21,6 +21,12 @@ export type RewardClaimSet = Partial<Record<string, 1 | 2>>;
 export const difficultyIds = ['easy', 'normal', 'hard', 'nightmare'] as const;
 export type Difficulty = (typeof difficultyIds)[number];
 
+export interface DifficultyMultipliers {
+  healthPercent: number;
+  damagePercent: number;
+  rewardPercent: number;
+}
+
 export interface DifficultyProgress {
   rewardClaims: Partial<Record<string, RewardClaimSet>>;
   unlockedLevel: number;

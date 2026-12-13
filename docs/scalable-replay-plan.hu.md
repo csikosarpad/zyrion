@@ -6,7 +6,8 @@
 nehézségre alkalmazott új jutalomszabály, a nehézségi mentési modell és a
 nehézségenkénti elszámolás/feloldás, a hangárbeli választó, valamint az
 ellenfelek jóváhagyott kezdeti védése és kitérése megvalósult.
-A magasabb nehézségek az egyensúly jóváhagyásáig nem indíthatók.
+A jóváhagyott kezdeti nehézségi szorzók is megvalósultak, de a magasabb
+nehézségek a játékpróbáig és a végső egyensúly jóváhagyásáig nem indíthatók.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -62,8 +63,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - A 35% csak a már igényelt célpontokra érvényes, mindkét pénznemben lefelé
   kerekítve. A régi mentések majd Easy besorolást kapnak, a korábban feloldott
   nehézségek kampánybővítéskor is megmaradnak. A
-  védelem kezdeti értékei jóváhagyottak; a nehézségi szorzók továbbra is
-  döntést igényelnek. Ne állítsunk be találomra új játékértékeket.
+  védelem kezdeti értékei és a nehézségi szorzók jóváhagyottak.
+  Ne állítsunk be találomra új játékértékeket.
 - Rögzítsük külön a jelenlegi gazdasági és harci regressziókat. A jelenlegi
   boss-, fegyver-, kapu- és ellenségértékeket ne változtassuk meg mellékhatásként.
 
@@ -172,7 +173,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   siker esetén a kitérés legfeljebb 0,35 másodpercig, 5 px/delta sebességgel
   tart. A becslés egyenes lövedékpályával és a hajó lefelé haladásával számol,
   nem garantálja az elkerülést.
-- A kezdeti értékek játékpróbát és teljesítménymérést igényelnek; a magasabb
+- A felhasználó a jelenlegi állapotot a pályák végigjátszása után elfogadta;
+  reprezentatív eszközös teljesítménymérés még szükséges. A magasabb
   nehézségek ettől még nem indíthatók.
 
 - A `turret`/`bomber` találatkor, kis eséllyel védi ki a jogosult lövést.
@@ -199,8 +201,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   külön indított demójában 31 próbából 8 indult el, 277 találatból 15-öt
   védtek ki. Szünetben két másodpercig nem változtak a számlálók. Ezek
   eseményszámok, nem ténylegesen elkerült találatok vagy statisztikai
-  egyensúlyi bizonyítékok; a teljes pályák és a játékosi élmény nem voltak
-  ellenőrizve.
+  egyensúlyi bizonyítékok; ez az automatikus minta nem ellenőrizte a teljes
+  pályákat vagy a játékosi élményt.
 - A 4. pálya első, a hangárral párhuzamosan indított kísérleti példányánál
   Pixi-renderelési hiba jelent meg. Az elkülönített, másik aktív példány
   nélküli ismétlés 45 másodperce alatt nem volt oldalszintű kivétel; az első
@@ -213,13 +215,35 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   tartománya 0,078–0,136 ms/frame. Nincs renderelés, lövedékmozgatás vagy
   ütközéskezelés a mérésben; ez egyetlen asztali gép mesterséges, nem
   reprezentatív mérése, nem FPS- vagy mobilmérés.
+- A felhasználó 2026-12-13-án jelezte, hogy végigment a pályákon és elfogadja
+  a jelenlegi állapotot. Az eszköz és a részletes vizsgálati kör nem ismert.
 
 ### 6. Nehézségi egyensúly és lezárás
 
-- Az Easy/Normal/Hard/Nightmare konkrét ellenfél-, védelem- és jutalomértékei
-  jóváhagyás és játékpróba tárgyai. A pályaszám-függő védelem és a
-  nehézségi szorzó külön skála; szorzásuk, korlátjuk és a meglévő
-  felszerelés-/pályaidő-skálázással való kölcsönhatásuk tisztázandó.
+Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még zároltak:
+
+| Nehézség | Ellenségpáncél és bosspajzs | Ellenségsebzés | CR/XP |
+|---|---:|---:|---:|
+| Easy | 1,00× | 1,00× | 1,00× |
+| Normal | 1,25× | 1,10× | 1,15× |
+| Hard | 1,50× | 1,25× | 1,30× |
+| Nightmare | 1,80× | 1,40× | 1,50× |
+
+- A szorzók az ellenfelek, turret és boss meglévő felszerelés-, pályaszám-
+  és pályán belüli skálázására rakódnak. A boss pajzsa a felfelé kerekített
+  páncél 25%-a, szintén felfelé kerekítve. Nightmare esetén a felszereléses
+  páncélszorzó 2,25×-es korlátjával együtt 4,05× adódik, és a kis hajók
+  pályán belüli növekedése ezen felül hat.
+- A kapuoszlopok életereje és a sugár sebzése, valamint a kivédési/kitérési
+  esélyek nem változnak; a kapu jutalma viszont megkapja a CR/XP-szorzót.
+  Előbb a szorzott célpontjutalom, majd ismételt igénynél annak 35%-a
+  kerekül lefelé. A pontszám nem kap szorzót.
+- A jelenlegi, `e0ef19c7` hash-kezdetű négy pályán az összes célpont
+  első igényének elméleti összege nehézségenként 8510 / 9619 / 10933 /
+  12635 CR és ugyanennyi XP. Ez a bossokat és kapukat is számolja, minden
+  célpont elpusztítását feltételezi, és nem becslés egy átlagos futamra.
+- A harci és gazdasági egyensúly további játékpróbát és végső jóváhagyást
+  igényel; az elfogadott Easy-menet változatlan.
 - A beállítások, állapotok, hibák és HUD-szövegek HU/EN/DE nyelven, menet
   közbeni nyelvváltással működjenek. A választható nehézséget és a várható
   jutalomjogosultságot a hangárban egyértelműen jelezzük.
@@ -227,14 +251,14 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   gazdasági összesítés. Ez nem helyettesíti a valós játékpróbát. Végül
   `pnpm verify`, érintett regressziók és kézi asztali/mobil ellenőrzés.
 
-## Nyitott döntések implementálás előtt
+## Rögzített szabályok és nyitott döntések
 
 1. Az abortált futam továbbra sem ment jutalmat vagy igényt.
 2. A meglévő teljesítések és részleges igények Easy besorolást kapnak.
-3. A jóváhagyott kezdeti védekezési/kitérési értékek játékpróbája és
-   szükség esetén újabb egyensúlyi döntés.
-4. A nehézségi szorzók és jutalmak, az új pályák feloldási sorrendje,
-   illetve a Nightmare utáni további ciklus szükségessége.
+3. Az elfogadott jelenlegi védekezési/kitérési értékek reprezentatív eszközös
+   teljesítménymérése és szükség esetén újabb egyensúlyi döntés.
+4. A nehézségi szorzók játékpróba utáni véglegesítése, az új pályák
+   feloldási sorrendje, illetve a Nightmare utáni további ciklus szükségessége.
 5. A 100%-os bónusz sem értékben, sem megszerzési szabályban nincs
    meghatározva. A mentési mód, futamelőzmények, fiókok és offline ütközések
    további nyitott kérdései a [külön tervben](./run-results-plan.hu.md) szerepelnek.
@@ -259,14 +283,17 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   jutalom jelzése; a magasabb nehézségek akkor sem indíthatók, ha feloldottak.
 - [x] Pályaszámmal növekvő turret/bomber védés és scout/fighter kitérés
   a jóváhagyott kezdeti értékekkel, regressziós tesztekkel.
+- [x] A felhasználó végigjátszotta a pályákat, és elfogadta a jelenlegi állapotot.
+- [x] A jóváhagyott kezdeti nehézségi harci és jutalomszorzók, kétlépcsős
+  jutalomkerekítéssel, regressziós tesztekkel és elméleti gazdasági összesítéssel.
 
 ### Hátralévő lépések, megvalósítási sorrendben
 
-- [ ] Az új védekezés és kitérés teljes, emberi játékpróbája és reprezentatív
-  eszközös teljesítménymérése; szükség esetén az értékek újrahangolása.
+- [ ] Az új védekezés és kitérés reprezentatív eszközös teljesítménymérése;
+  szükség esetén az értékek újrahangolása.
   Az automatikus demóminták és a szintetikus mikromérés fent szerepelnek.
-- [ ] Nehézségi szorzók, harci és gazdasági egyensúly jóváhagyása és
-  játékpróbája; a meglévő skálázásokkal való kölcsönhatás ellenőrzése.
+- [ ] A magasabb nehézségek harci és gazdasági egyensúlyának játékpróbája,
+  szükség szerinti finomhangolása és végső jóváhagyása.
 - [ ] A magasabb nehézségek indításának engedélyezése a jóváhagyott
   harci egyensúly és játékpróba után.
 - [ ] Futameredmények és fiókok: mentési mód és offline szabályok eldöntése,

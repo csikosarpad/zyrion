@@ -1,5 +1,5 @@
 import { Application, Container, Graphics, type Ticker } from 'pixi.js';
-import type { DefenseState, Level, PickupKind, Progress, RunPhase, RunResult, Wave } from '@/types/game-state';
+import type { DefenseState, Difficulty, Level, PickupKind, Progress, RunPhase, RunResult, Wave } from '@/types/game-state';
 import type { HostileWeaponKind, PlayerSpecial, SecondaryWeapon, ShotSound, WaveOrientation, Weapon } from '@/types/weapon';
 import { Background } from '@/game/Background';
 import { Input } from '@/game/Input';
@@ -47,6 +47,7 @@ export class Game {
   private app = new Application();
   private host: HTMLElement;
   private level: Level;
+  private readonly difficulty: Difficulty;
   private progress: Progress;
   private callbacks: GameCallbacks;
   private language: Language;
@@ -118,9 +119,10 @@ export class Game {
   private resizeObserver: ResizeObserver | null = null;
   private abort = new AbortController();
 
-  constructor(host: HTMLElement, level: Level, progress: Progress, callbacks: GameCallbacks, language: Language = 'hu-HU', demo = false) {
+  constructor(host: HTMLElement, level: Level, progress: Progress, difficulty: Difficulty, callbacks: GameCallbacks, language: Language = 'hu-HU', demo = false) {
     this.host = host;
     this.level = level;
+    this.difficulty = difficulty;
     this.defeats = new RunDefeats(level);
     this.progress = { ...progress, weaponTiers: { ...progress.weaponTiers } };
     this.callbacks = callbacks;
@@ -278,6 +280,7 @@ export class Game {
     this.enemySpawner = new EnemySpawner({
       level: this.level,
       progress: this.progress,
+      difficulty: this.difficulty,
       sprites,
       groundLayer: this.groundLayer,
       shipsLayer: this.shipsLayer,

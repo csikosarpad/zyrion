@@ -41,7 +41,7 @@ function measure(level: Level, weapon: PrimaryWeaponKind, x: number, healthRatio
   const bullets = new Container();
   const bulletLights = new Container();
   const spawner = new EnemySpawner({
-    level, progress, sprites: { fleet }, groundLayer: ground, shipsLayer: ships,
+    level, progress, difficulty: 'easy', sprites: { fleet }, groundLayer: ground, shipsLayer: ships,
     shipLightLayer: shipLights, effectLayer: effects, getPlayer: () => player, orientTurret: () => {},
   });
   const turrets = Array.from({ length: CORE_CONFIG.pools.enemies }, (_, index) =>

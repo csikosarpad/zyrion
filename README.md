@@ -219,6 +219,14 @@ pnpm run test:deploy
   nyelven látható; a magasabb nehézségek az egyensúly jóváhagyásáig nem
   indíthatók, így jelenleg csak Easy választható. Hibás vagy részleges új
   mentést a játék nem ír felül.
+- A későbbi nehézségek jóváhagyott kezdeti szorzói már a számításokban vannak:
+  Easy 1,00×/1,00×/1,00×, Normal 1,25×/1,10×/1,15×, Hard
+  1,50×/1,25×/1,30×, Nightmare 1,80×/1,40×/1,50×
+  (ellenségpáncél és bosspajzs / ellenségsebzés / kredit és XP).
+  Ezek a meglévő skálázásra rakódnak; a kapu harci tulajdonságai és a
+  pontszám nem változnak. A szorzott célpontjutalom előbb lefelé kerekül,
+  és a korábban igényelt jutalom 35%-a ebből, külön lefelé kerekítve jár.
+  A magasabb nehézségek továbbra is zároltak, játékpróbájuk még hátravan.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták

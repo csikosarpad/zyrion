@@ -5,8 +5,9 @@
 **Status:** live rewards, defeated percentage and the new reward rule for the
 current single difficulty, the difficulty save model and the foundations for
 per-difficulty rewards/unlocks, the hangar selector and the approved initial
-enemy blocking/evasion are implemented. Higher difficulties remain disabled
-until their balance is approved.
+enemy blocking/evasion are implemented. Approved initial difficulty multipliers
+are implemented, but higher difficulties remain disabled pending playtesting
+and final balance approval.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -58,8 +59,7 @@ rules remain active until changed.
 - Previously claimed targets give 35% of each reward rounded down; new targets
   give full rewards. Legacy progress will be mapped to Easy, and unlocked
   difficulties will remain unlocked when the campaign expands. Initial defense
-  values are approved; difficulty multipliers still require a decision. Do not
-  invent gameplay values.
+  values and difficulty multipliers are approved. Do not invent gameplay values.
 - Capture existing economy and combat regressions without incidentally
   changing boss, weapon, gate or enemy values.
 
@@ -155,8 +155,9 @@ rules remain active until changed.
   at 30%. Attempts, including failures, have a 3-second cooldown; successful
   maneuvers last up to 0.35 seconds at 5 px/delta. Prediction assumes a straight
   projectile path and downward enemy movement; evasion is not guaranteed.
-- These initial values still require playtesting and performance measurement;
-  higher difficulties remain unavailable.
+- The user accepted the current state after playing through the levels;
+  representative device performance measurement is still needed. Higher
+  difficulties remain unavailable.
 - `scout`/`fighter` evade nearby player projectiles predicted to hit, with
   limited speed and duration. Movement uses delta time and preserves existing
   bounds, collisions, pause and pool reset. Skill rises by level but must not
@@ -180,7 +181,7 @@ rules remain active until changed.
   launched demo of validated level 4, 8 of 31 attempts started and 15 of 277
   impacts were blocked. Counters did not change during two paused seconds.
   These are event counts, not shots actually avoided or statistical balance
-  evidence; neither full levels nor player experience were tested.
+  evidence; this automated sample did not test full levels or player experience.
 - The first experimental level 4 instance, launched alongside the hangar,
   produced a Pixi rendering error. A separate rerun without another active
   instance had no page exception during 45 seconds; the first attempt does
@@ -193,26 +194,46 @@ rules remain active until changed.
   0.078–0.136 ms/frame. Rendering, projectile movement and collision handling
   were excluded. This is a synthetic measurement on one desktop, not an FPS
   or mobile measurement.
+- On 2026-12-13 the user reported playing through the levels and accepting the
+  current state. The device and detailed scope of the playtest are unknown.
 
 ### 6. Difficulty balance and release
 
-- Actual Easy/Normal/Hard/Nightmare enemy, defense and reward values require
-  approval and playtesting. Level-based defenses and difficulty are separate
-  scales; specify their combination, caps and interaction with existing
-  loadout/stage scaling.
+Approved and implemented initial multipliers; higher difficulties remain disabled:
+
+| Difficulty | Enemy armor and boss shield | Enemy damage | CR/XP |
+|---|---:|---:|---:|
+| Easy | 1.00× | 1.00× | 1.00× |
+| Normal | 1.25× | 1.10× | 1.15× |
+| Hard | 1.50× | 1.25× | 1.30× |
+| Nightmare | 1.80× | 1.40× | 1.50× |
+
+- These multiply existing loadout, level-number and stage scaling for enemies,
+  turrets and bosses. Boss shield is 25% of armor after armor is rounded up,
+  rounded up again. Nightmare and the 2.25× loadout health cap combine to
+  4.05×; airborne stage growth applies on top.
+- Gate pole health, beam damage, and blocking/evasion chances are unchanged;
+  gate rewards receive the CR/XP multiplier. Round the scaled target reward
+  down first, then round the 35% repeat claim down separately. Score is unchanged.
+- For the current four levels, campaign hash starting `e0ef19c7`, the
+  theoretical sum of all first-claim rewards is 8510 / 9619 / 10933 /
+  12635 CR and the same XP respectively. This includes bosses and gates and
+  assumes every target is destroyed; it is not an estimate of a typical run.
+- Combat and economy still need playtesting and final approval; accepted Easy
+  gameplay remains unchanged.
 - Localize settings, state, errors and HUD in HU/EN/DE with live language
   switching. Show chosen difficulty and reward eligibility in the hangar.
 - Use approved values for balance trials and theoretical economy totals; those
   do not replace playtesting. Finish with `pnpm verify`, targeted regressions
   and manual desktop/mobile checks.
 
-## Decisions required before implementation
+## Established rules and open decisions
 
 1. Aborted runs continue to discard rewards and claims.
 2. Old completions and partial claims are mapped to Easy.
-3. Playtest the approved initial defense/evasion values and revise their
-   balance if needed.
-4. Difficulty multipliers and rewards, the unlock order for added campaign levels,
+3. Measure performance of the accepted defense/evasion values on representative
+   devices and revise balance if needed.
+4. Final balance after playtesting, the unlock order for added campaign levels,
    and whether another cycle is needed after Nightmare.
 5. The value and eligibility rules for a 100% bonus remain undecided. Save
    mode, run history, accounts and offline conflicts are covered in the
@@ -238,14 +259,17 @@ rules remain active until changed.
   higher difficulties cannot be started even if unlocked.
 - [x] Level-scaled turret/bomber blocking and scout/fighter evasion with the
   approved initial values and regression tests.
+- [x] The user played through the levels and accepted the current state.
+- [x] Approved initial difficulty combat/reward multipliers, two-stage reward
+  rounding, regression tests and theoretical economy totals.
 
 ### Remaining steps, in implementation order
 
-- [ ] Complete human playtesting and representative device performance
-  measurements for the new defenses; rebalance if necessary. Automated demo
+- [ ] Complete representative device performance measurements for the new
+  defenses; rebalance if necessary. Automated demo
   samples and a synthetic microbenchmark are recorded above.
-- [ ] Approve and playtest difficulty multipliers and combat/economy balance;
-  check interactions with existing scaling.
+- [ ] Playtest, adjust if necessary, and give final approval to higher-difficulty
+  combat and economy balance.
 - [ ] Enable higher difficulties after combat balance approval and playtesting.
 - [ ] Run results and accounts: decide save mode and offline rules, then
   implement first-victory records, PHP/MySQL and client display according to

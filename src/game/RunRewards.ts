@@ -22,14 +22,16 @@ export class RunRewards {
     this.claims = { ...progress.rewardClaims[level] };
   }
 
-  award(id: string, value: number): void {
+  award(id: string, value: number): Pick<RunEarnings, 'credits' | 'xp'> {
     if (this.seen.has(id)) throw new Error(`Duplicate run reward: ${id}`);
     this.seen.add(id);
     this.xp += value;
-    if (this.completed) return;
-    const previous = this.claims[id];
-    this.credits += previous === undefined ? value : Math.floor(value * 0.5);
-    if (previous === undefined) this.claims[id] = 1;
+    if (!this.completed) {
+      const previous = this.claims[id];
+      this.credits += previous === undefined ? value : Math.floor(value * 0.5);
+      if (previous === undefined) this.claims[id] = 1;
+    }
+    return { credits: this.credits, xp: this.xp };
   }
 
   earnings(): RunEarnings {

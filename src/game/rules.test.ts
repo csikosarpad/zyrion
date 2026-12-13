@@ -2233,14 +2233,14 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
 
 test('enemy and gate credits repeat at half value until victory while XP remains repeatable', () => {
   const first = new RunRewards(1, progress);
-  first.award('enemy:0:0', 15);
-  first.award('gate:0', 35);
+  assert.deepEqual(first.award('enemy:0:0', 15), { credits: 15, xp: 15 });
+  assert.deepEqual(first.award('gate:0', 35), { credits: 50, xp: 50 });
   assert.throws(() => first.award('enemy:0:0', 15), /Duplicate/);
   assert.deepEqual(first.earnings(), { credits: 50, xp: 50, claims: { 'enemy:0:0': 1, 'gate:0': 1 } });
   const retried = { ...progress, rewardClaims: { 1: first.earnings().claims } };
   const second = new RunRewards(1, retried);
-  second.award('enemy:0:0', 15);
-  second.award('gate:0', 35);
+  assert.deepEqual(second.award('enemy:0:0', 15), { credits: 7, xp: 15 });
+  assert.deepEqual(second.award('gate:0', 35), { credits: 24, xp: 50 });
   second.award('enemy:0:1', 10);
   assert.equal(second.earnings().credits, 34);
   assert.equal(second.earnings().xp, 60);
@@ -2252,7 +2252,7 @@ test('enemy and gate credits repeat at half value until victory while XP remains
   const replay = new RunRewards(1, {
     ...completedProgress(progress, 1, 2), rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } },
   });
-  replay.award('boss', 150);
+  assert.deepEqual(replay.award('boss', 150), { credits: 0, xp: 150 });
   replay.award('enemy:0:0', 15);
   replay.award('gate:0', 35);
   assert.equal(replay.earnings().credits, 0);

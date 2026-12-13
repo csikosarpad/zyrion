@@ -16,6 +16,10 @@ implementálás előtt tisztázni kell. Az implementációhoz tartozó teszteket
 útmutatókat és az érintett HU/EN dokumentációt — ahol párhuzamos változat
 létezik — ugyanabban a változtatásban kell frissíteni.
 
+Az élő jutalmak, az ellenfélvédelem és a nehézségenként újrajátszható kampány
+függőségeit és nyitott szabályait a
+[külön megvalósítási terv](./scalable-replay-plan.hu.md) követi.
+
 ## Követési pontozás
 
 Minden mérföldkő után pontozd újra az alábbi öt területet. A pontszám

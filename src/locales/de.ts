@@ -5,6 +5,7 @@ const de: Translations = {
   headline1: 'Die nächste', headline2: 'Frontlinie', headline3: 'wartet auf dich.',
   intro1: 'Durchbrich die Flotte. Besiege den Sentinel.', intro2: 'Baue ein stärkeres Schiff.',
   credits: 'VERFÜGBARE CREDITS', missions: 'MISSIONEN', sectors: '{count} SEKTOREN',
+  pendingRewards: 'LAUFBELOHNUNG · NOCH NICHT GESPEICHERT',
   locked: 'GESPERRT', replayCredits: 'WIEDERHOLUNG · KEINE CREDITS', missionResistance: 'HAUPTWAFFENSCHADEN: {percent}%', experience: 'ERFAHRUNGSPUNKTE', hangar: 'HANGAR', modules: 'MODULE',
   weapon: 'Hauptwaffen-Ausbau', armor: 'Panzerung', generator: 'Schildgenerator', paint: 'LACKIERUNG',
   plasmaUpgrade: 'Plasma-Ausbau', kineticUpgrade: 'Projektil-Ausbau', laserUpgrade: 'Laser-Ausbau',

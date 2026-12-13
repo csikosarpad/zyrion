@@ -32,6 +32,8 @@ original credit value, including replays. XP cannot be spent. Victory and defeat
 save the run's credits and XP; aborting discards them. Older saves start at zero
 XP and cannot recover earlier per-enemy claims; their last unlocked level is
 treated as incomplete until its next win.
+The hangar shows pending run rewards live alongside saved balances; on small
+screens they also appear above the playfield.
 Claims use persistent wave IDs plus member positions and gate IDs. Legacy
 campaigns must be saved once in the editor before playing; automatic FTP
 deployment preserves the server campaign and does not update the PHP API.

@@ -5,6 +5,7 @@ const en: Translations = {
   headline1: 'The next', headline2: 'frontline', headline3: 'awaits you.',
   intro1: 'Break through the fleet. Defeat the Sentinel.', intro2: 'Build a stronger ship.',
   credits: 'AVAILABLE CREDITS', missions: 'MISSIONS', sectors: '{count} SECTORS',
+  pendingRewards: 'RUN REWARDS · NOT YET SAVED',
   locked: 'LOCKED', replayCredits: 'REPLAY · NO CREDITS', missionResistance: 'PRIMARY DAMAGE: {percent}%', experience: 'EXPERIENCE', hangar: 'HANGAR', modules: 'MODULES',
   weapon: 'Primary weapon upgrade', armor: 'Armor', generator: 'Shield generator', paint: 'PAINT',
   plasmaUpgrade: 'Plasma upgrade', kineticUpgrade: 'Kinetic upgrade', laserUpgrade: 'Laser upgrade',

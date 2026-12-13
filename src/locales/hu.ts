@@ -3,6 +3,7 @@ const hu = {
   headline1: 'A következő', headline2: 'frontvonal', headline3: 'rád vár.',
   intro1: 'Törd át a flottát. Győzd le a Sentinelt.', intro2: 'Építs egy erősebb hajót.',
   credits: 'RENDELKEZÉSRE ÁLLÓ KREDIT', missions: 'KÜLDETÉSEK', sectors: '{count} SZEKTOR',
+  pendingRewards: 'FUTAMJUTALOM · MÉG NINCS MENTVE',
   locked: 'ZÁROLT', replayCredits: 'ÚJRAJÁTSZÁS · NINCS KREDIT', missionResistance: 'FŐFEGYVER-SEBZÉS: {percent}%', experience: 'TAPASZTALATI PONT', hangar: 'HANGÁR', modules: 'MODULOK',
   weapon: 'Főfegyver fejlesztése', armor: 'Páncélzat', generator: 'Pajzsgenerátor', paint: 'FESTÉS',
   plasmaUpgrade: 'Plazma fejlesztése', kineticUpgrade: 'Lövedék fejlesztése', laserUpgrade: 'Lézer fejlesztése',

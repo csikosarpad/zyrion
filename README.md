@@ -193,6 +193,8 @@ pnpm run test:deploy
   külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
   legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je
   mentődik; megszakításkor mindkettő elvész, és erről megerősítés figyelmeztet.
+  A hangár egyenlege mellett a még nem mentett futamjutalom élőben látható;
+  kis képernyőn a játéktér felett is megjelenik.
   Az XP az eredeti kreditértékkel egyenlő minden megsemmisítésnél, ismétléseknél
   is; a hangárban látható, de nem költhető el. A pontszám változatlan.
   A korábbi mentésekben az XP nulláról indul, a régi megsemmisítések nem

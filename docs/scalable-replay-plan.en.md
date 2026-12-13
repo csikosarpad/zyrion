@@ -1,0 +1,169 @@
+# Live rewards, enemy defenses and scalable campaign replay
+
+[Magyar](./scalable-replay-plan.hu.md) · [Documentation index](./README.en.md)
+
+**Status:** live reward display is implemented; the remaining steps are planned.
+Requested rules and proposed technical details are distinguished below; current
+rules remain active until changed.
+
+## Current behavior
+
+- [RunRewards](../src/game/RunRewards.ts) accumulates run credits, XP and
+  claims. [App](../src/App.tsx) passes them to the
+  [store](../src/store.ts) only at the end. Victory and defeat save rewards;
+  abort discards them.
+- The hangar wall displays persisted credits and XP separately from pending run
+  rewards. Gameplay HUD is imperative HTML; per-frame simulation is not React state.
+- Before the first victory, a target's first claim gives full credits, later
+  claims give 50% rounded down. Completed-level replays give no credits, but
+  every destruction still gives XP. The requested 35% and per-difficulty
+  rules intentionally change this economy.
+- Enemy claims use wave ID and member position; gates use gate ID. The first
+  destroyed gate pole disables and rewards the gate once. Escaped enemies are
+  not destroyed.
+- Loadout, level-number and within-stage enemy scaling, plus level-based
+  primary-weapon resistance, already exist. The new defenses are separate and
+  their combined effects need measurement.
+
+## Requested rules
+
+1. Show earned credits and XP immediately on the hangar wall during a run.
+2. `turret` and `bomber` occasionally block an incoming shot **on impact**, with
+   a visible cue and low initial effectiveness that rises by level. This is not
+   interception by a separate anti-air projectile.
+3. `scout` and `fighter` can physically evade shots, improving by level.
+4. Difficulties progress **Easy → Normal → Hard → Nightmare**. Winning the
+   complete campaign unlocks the next difficulty.
+5. After the first victory for a given level and difficulty, replays of that
+   pair give neither credits nor XP. A higher difficulty can reward it again.
+6. Before that victory, a retry after defeat gives **35%** credits and **35%**
+   XP for previously defeated targets, with both multipliers configurable.
+7. Show the defeated percentage for all scheduled enemies, the boss and
+   gates. A future 100% bonus is possible, but neither its value nor its rules
+   are decided.
+
+## Implementation order
+
+### 0. Confirm rules and establish a baseline
+
+- Approve the 35% scope and rounding, old-save mapping, initial defense
+  values/growth, and difficulty multipliers using the open decisions below.
+  Do not invent gameplay values.
+- Capture existing economy and combat regressions without incidentally
+  changing boss, weapon, gate or enemy values.
+
+### 1. Live hangar wall — implemented
+
+- Keep `RunRewards` authoritative for the current run. Publish current run
+  totals on reward events, not every frame. Stable callbacks must not recreate
+  the running `Game`.
+- Show persisted balances separately from pending run `+CR` / `+XP`;
+  an additional combined total is optional. Do not present pending amounts as
+  already spendable or persisted.
+- Victory/defeat commits exactly once; abort, initialization failure and demo
+  add no persistent reward. Clear pending display without double-counting
+  during result transitions. Paused gameplay earns nothing and labels update
+  immediately when switching language.
+- Test first/repeated awards, victory/defeat/abort, duplicate events, demo,
+  language change and successive runs. Persisted state must not change during
+  the run; preserve purchase restrictions.
+
+### 2. Defeated percentage — independent of reward eligibility
+
+- Snapshot the denominator from the full level plan: all wave members
+  (`sum(wave.count)`), the boss, and each scheduled gate **once**. It remains
+  fixed during the run, including before later waves and on defeat.
+- Increment for actual destruction of each scheduled wave member and boss,
+  and once when a gate is disabled by destroying its first pole. The second
+  pole, bomber bombs, projectiles and decorations are not separate targets.
+  Escapes and non-kill removals do not count. Keep target identity independent
+  of pooled object reuse.
+- Counting must not depend on credited rewards: completed-level replays and
+  demos can still be measured. Display it on the HUD and result screen, with
+  mobile readability, accessible labels and language switching. Keep it
+  separate from score.
+- Proposed display: `defeated / total` and an integer percentage rounded down,
+  so displayed 100% means every target. Boss outro must not erase prior escapes.
+- Test unspawned/escaped targets, both gate poles, boss, defeat, unrewarded
+  replay, demo, identities and pool reuse, 99%/100% boundary and fixed
+  denominator. No bonus or persistent 100% bonus ledger is implemented yet.
+
+### 3. Difficulty model and save migration
+
+- Add typed, stable difficulty IDs and level–difficulty completion, unlock
+  and necessary claim records. Snapshot difficulty, campaign and loadout at
+  run start. Never use translated display text as a save key.
+- Preserve existing credits, XP, loadout, upgrades, unlocks and event IDs.
+  Migrate `completedLevels` and `rewardClaims` only under an approved mapping.
+  Invalid or partial new-format data must not overwrite the original save.
+  The last unlocked legacy level is not currently automatically completed.
+- Unlock the next difficulty only after every level in the validated campaign
+  is completed at the current difficulty; do not hardcode the level count.
+  Decide how adding campaign levels affects already unlocked difficulties.
+- Release steps 3–4 together for players, or keep difficulty selection disabled
+  until both are ready; do not expose partial migration with the old rewards.
+- Test old and malformed saves, each unlock boundary, out-of-order completion,
+  final boss, completed-level replay, campaign expansion and reload.
+
+### 4. Per-difficulty rewards
+
+- Key eligibility by `(difficulty, level)` while preserving wave-member and
+  gate IDs. After the first victory of a pair, both credits **and XP** are
+  zero on that pair's replays; another unlocked difficulty has its own ledger.
+- Before the first victory, a retry after defeat applies independently
+  configurable `0.35` credit and `0.35` XP multipliers. Decide whether this
+  also applies to targets never defeated on previous attempts, and how to
+  round. The 35% retry can still yield further rewards before victory; this
+  is distinct from the completed-level anti-farming rule.
+- Commit victory/defeat and discard abort atomically for the run; keep score
+  separate. Difficulty changes and live display must not retroactively alter
+  banked balances. Local saves are not cheat-proof.
+- Test first attempt, repeated defeats, first victory, replay at the same and
+  higher difficulty, abort, legacy claims, boss/gate, differing configured
+  multipliers and rounding boundaries.
+
+### 5. Blocking and evasion, measured separately
+
+- `turret`/`bomber` occasionally block an eligible shot on impact. Put initial
+  level-based value, growth and cap into typed configuration after approval.
+  A block deals no damage and grants no reward; show a brief clear cue.
+- `scout`/`fighter` evade nearby player projectiles predicted to hit, with
+  limited speed and duration. Movement uses delta time and preserves existing
+  bounds, collisions, pause and pool reset. Skill rises by level but must not
+  become continuous guaranteed avoidance. Inject randomness for deterministic
+  tests.
+- Pool new effects or reuse existing resources. Keep projectile core/glow
+  synchronized and preserve swept collision, target ordering and existing
+  weapon behavior unless explicitly changed.
+- Check primaries separately and cover bombs, energy waves and gates only
+  under approved rules. Measure many-projectile/many-enemy scenarios and avoid
+  unnecessary per-frame allocations.
+- Test zero and approved maximum chance, block success/failure, varying delta,
+  evasion bounds, pause, pool reuse, collision order, specials and prior
+  accounting regressions.
+
+### 6. Difficulty balance and release
+
+- Actual Easy/Normal/Hard/Nightmare enemy, defense and reward values require
+  approval and playtesting. Level-based defenses and difficulty are separate
+  scales; specify their combination, caps and interaction with existing
+  loadout/stage scaling.
+- Localize settings, state, errors and HUD in HU/EN/DE with live language
+  switching. Show chosen difficulty and reward eligibility in the hangar.
+- Use approved values for balance trials and theoretical economy totals; those
+  do not replace playtesting. Finish with `pnpm verify`, targeted regressions
+  and manual desktop/mobile checks.
+
+## Decisions required before implementation
+
+1. On a retry after defeat, do previously undefeated targets also give 35%,
+   or only previously claimed targets? Round both currencies down? Does an
+   aborted run count as an attempt?
+2. Which difficulty receives old completions and partial claims? How are
+   existing unlocks preserved if that difficulty is not Easy?
+3. Defense/evasion initial values, level growth, caps, reaction/cooldown and
+   visual cue; which player weapons can be affected?
+4. Difficulty multipliers and rewards, the effect of adding campaign levels,
+   and whether another cycle is needed after Nightmare.
+5. Should percentage persist, and if so per run or as a level–difficulty
+   best? The value and eligibility rules for a 100% bonus remain undecided.

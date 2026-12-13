@@ -9,7 +9,7 @@ import { levels } from '@/game/levels';
 import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
 import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
-import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
+import type { Level, Progress, RunEarnings, RunPhase, RunResult, Skin, Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
 import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
@@ -38,6 +38,8 @@ interface GameViewProps {
   onPause: (paused: boolean) => void;
   onShot: (sound: ShotSound) => void;
   onGate: (active: boolean) => void;
+  onEarnings: (earnings: Pick<RunEarnings, 'credits' | 'xp'>) => void;
+  onFinish: (result: RunResult, earnings: RunEarnings) => void;
   demo: boolean;
   demoPaused: boolean;
   onDemoFinish: () => void;
@@ -45,14 +47,14 @@ interface GameViewProps {
 }
 
 function GameView({ level, loadout, language, onError, onPhase, onPause, onShot, onGate,
-  demo, demoPaused, onDemoFinish, engine }: GameViewProps) {
+  onEarnings, onFinish, demo, demoPaused, onDemoFinish, engine }: GameViewProps) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!host.current) return;
     const rewards = new RunRewards(level.id, loadout);
     const game = new Game(host.current, level, loadout, {
-      reward: demo ? () => {} : (credits, id) => rewards.award(id, credits),
-      finish: demo ? onDemoFinish : result => useGameStore.getState().finish(result, rewards.earnings()),
+      reward: demo ? () => {} : (credits, id) => onEarnings(rewards.award(id, credits)),
+      finish: demo ? onDemoFinish : result => onFinish(result, rewards.earnings()),
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     }, language, demo);
     engine.current = game;
@@ -62,7 +64,7 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
       if (active) onError(error instanceof SpriteAssetError ? 'spriteLoadError' : 'engineError');
     });
     return () => { active = false; engine.current = null; game.destroy(); };
-  }, [level, loadout, onError, onPhase, onPause, onShot, onGate, demo, onDemoFinish, engine]);
+  }, [level, loadout, onError, onPhase, onPause, onShot, onGate, onEarnings, onFinish, demo, onDemoFinish, engine]);
   useEffect(() => { engine.current?.setLanguage(language); }, [language]);
   useEffect(() => { if (demo) engine.current?.setPaused(demoPaused); }, [demo, demoPaused, engine]);
   return <div ref={host} className="game-host" />;
@@ -101,6 +103,7 @@ function TierIndicator({ tier, maximum }: { tier: number; maximum: number }) {
 export function App() {
   const { progress, error, result, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress; demo: boolean; id: number } | null>(null);
+  const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
@@ -133,6 +136,10 @@ export function App() {
   ];
   const playShot = useCallback((sound: ShotSound) => audio.current?.playShot(sound), []);
   const playGate = useCallback((active: boolean) => audio.current?.setGateActive(active), []);
+  const finishRun = useCallback((runResult: RunResult, earnings: RunEarnings) => {
+    setPendingEarnings(null);
+    useGameStore.getState().finish(runResult, earnings);
+  }, []);
   const toggleSound = useCallback(() => {
     const manager = audio.current;
     if (!manager) return;
@@ -172,6 +179,7 @@ export function App() {
     const level = levels[0];
     if (!level) return;
     useGameStore.setState({ result: null });
+    setPendingEarnings(null);
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
@@ -252,6 +260,7 @@ export function App() {
   function start(level: Level): void {
     if (level.id > progress.unlockedLevel) return;
     useGameStore.setState({ result: null });
+    setPendingEarnings({ credits: 0, xp: 0 });
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
@@ -262,6 +271,7 @@ export function App() {
     if (!run?.demo && result?.won) setStartLevelId(Math.min(result.level + 1, levels.length));
     demoPromptPending.current = false;
     setDemoPrompt(false);
+    setPendingEarnings(null);
     setRun(null);
   }
 
@@ -282,6 +292,9 @@ export function App() {
     if (!wasPausedBeforeAbort.current && !document.hidden && document.hasFocus()) game.current?.setPaused(false);
   }
 
+  const pending = run && !run.demo && !result && !engineError ? pendingEarnings : null;
+  const pendingLabel = pending && `${t('pendingRewards')}: +${pending.credits.toLocaleString(language)} CR · +${pending.xp.toLocaleString(language)} XP`;
+
   return (
     <main className="app">
       <aside className="sidebar">
@@ -300,6 +313,7 @@ export function App() {
             <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
           <div className="wallet-row"><span>{t('experience')}</span>
             <strong>{progress.xp.toLocaleString(language)} <small>XP</small></strong></div>
+          {pendingLabel && <div className="wallet-pending">{pendingLabel}</div>}
         </div>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
@@ -405,10 +419,12 @@ export function App() {
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>
       <section className="arena" aria-label={t('canvasLabel')}>
-        <div className="arena-top"><span>{t(run?.demo ? 'demoLabel' : 'combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span></div>
+        <div className="arena-top"><span>{t(run?.demo ? 'demoLabel' : 'combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span>
+          {pendingLabel && <span className="arena-rewards">{pendingLabel}</span>}</div>
         <div className="viewport">
           {run && <GameView key={run.id} level={run.level} loadout={run.loadout} language={language} onError={setEngineError}
             onPhase={setPhase} onPause={setPaused} onShot={playShot} onGate={playGate}
+            onEarnings={setPendingEarnings} onFinish={finishRun}
             demo={run.demo} demoPaused={demoPrompt} onDemoFinish={restartDemo} engine={game} />}
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}

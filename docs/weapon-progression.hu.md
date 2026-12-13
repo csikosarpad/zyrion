@@ -127,6 +127,8 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
   ismétlése nem ad kreditet. A pontszám változatlan, XP minden megsemmisítésért az
   eredeti kreditérték szerint jár, ismétléskor is, és nem költhető el. Győzelem
   és vereség menti a futam kreditjét és XP-jét, megszakításkor mindkettő elvész.
+  A hangár a mentett egyenleg mellett élőben mutatja a még nem mentett
+  futamjutalmat; kis képernyőn ez a játéktér felett is látszik.
   Régi mentésnél az XP nulláról indul, a korábbi egyedi jutalmak nem állapíthatók
   meg; az utolsó feloldott pálya a következő győzelemig nem teljesített.
   A nyilvántartás tartós hullám-ID-t és azon belüli pozíciót, illetve kapu-ID-t

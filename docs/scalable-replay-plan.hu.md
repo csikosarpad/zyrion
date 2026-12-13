@@ -251,6 +251,37 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
   gazdasági összesítés. Ez nem helyettesíti a valós játékpróbát. Végül
   `pnpm verify`, érintett regressziók és kézi asztali/mobil ellenőrzés.
 
+#### Elkülönített motorminta — 2026-12-13
+
+- A validált, `e0ef19c7` hash-kezdetű kampány 4. pályájából nehézségenként
+  egy-egy 32 másodperces demó futott külön újratöltött böngészőoldalon,
+  mentés és a hangárbeli zárolás módosítása nélkül. Mindegyik ugyanazt az
+  expert demópilótát és a demó MK.6 plazma / MK.4 energiahullám felszerelését
+  használta; a játékmenet véletlen eseményei nem voltak rögzítve.
+- A 32. másodpercben Easy: 5/133 legyőzött célpont, kb. 220/156
+  páncél/pajzs; Normal: 1/133, 220/114; Hard: 0/133, 207/0; Nightmare:
+  0/133, 220/134. A pilóta mindegyikben életben volt, de egyik menet sem
+  jutott el a bossig. Egyetlen rövid minta nem bizonyít nehézségi sorrendet
+  vagy egyensúlyhibát, és az eredmény nem emberi játékpróba.
+- Windows, Ryzen 5 5600, Radeon RX 5700 XT, VS Code Electron 43.8.13 /
+  Chromium 150, DPR 1; a játékot tartalmazó elem 425×756 CSS-pixel volt.
+  A tényleges játékszimuláció és Pixi-renderelés futott, de hang és hangár
+  nélkül. Három másodperc bemelegítés után mindegyik mintában 2175
+  ticker-frame szerepelt: a frame-időköz mediánja 13,3 ms, 95. percentilise
+  13,4 ms volt, 33,33 ms feletti időköz nem fordult elő. Ez időköz, nem
+  elkülönített CPU/GPU-költség; a kb. 75 Hz-es mintából önmagában nem
+  következik teljesítménytartalék vagy más eszközökön várható FPS.
+- Az első kísérletet elvetettük, mert a pilótaválasztást rögzítő mérőkód
+  véletlenül a védekezés véletlen döntéseit is befolyásolta. A fenti
+  ismétlésben csak a pilóta kiválasztását rögzítettük, a játékmenet
+  véletlenszám-generátorát nem módosítottuk.
+- A mintákban nem jelentkezett `window`-hibaesemény. A rövidség, a véletlen
+  lefolyás, az egyetlen asztali eszköz és a hiányzó hang miatt továbbra is
+  szükséges a teljes kézi játékpróba és a reprezentatív eszközös mérés.
+- A felhasználó 2026-12-13-án jelezte, hogy az Easy nehézséget asztali
+  gépen kézzel kipróbálta, és a harci és jutalmazási egyensúlyt elfogadhatónak
+  találta. A magasabb nehézségekre ez a visszajelzés nem terjed ki.
+
 ## Rögzített szabályok és nyitott döntések
 
 1. Az abortált futam továbbra sem ment jutalmat vagy igényt.
@@ -284,6 +315,8 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - [x] Pályaszámmal növekvő turret/bomber védés és scout/fighter kitérés
   a jóváhagyott kezdeti értékekkel, regressziós tesztekkel.
 - [x] A felhasználó végigjátszotta a pályákat, és elfogadta a jelenlegi állapotot.
+- [x] Easy kézi játékpróba asztali gépen; a felhasználó elfogadhatónak
+  találta a harci és jutalmazási egyensúlyt.
 - [x] A jóváhagyott kezdeti nehézségi harci és jutalomszorzók, kétlépcsős
   jutalomkerekítéssel, regressziós tesztekkel és elméleti gazdasági összesítéssel.
 

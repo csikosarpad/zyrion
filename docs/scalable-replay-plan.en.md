@@ -227,6 +227,37 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   do not replace playtesting. Finish with `pnpm verify`, targeted regressions
   and manual desktop/mobile checks.
 
+#### Isolated engine sample — 2026-12-13
+
+- One 32-second demo per difficulty ran on level 4 of the validated campaign
+  with hash starting `e0ef19c7`, each on a freshly reloaded browser page,
+  without modifying saves or the hangar lock. All used the expert demo pilot
+  and demo MK.6 plasma / MK.4 energy wave loadout; gameplay randomness was
+  not fixed.
+- At 32 seconds, Easy had defeated 5/133 targets with approximately 220/156
+  armor/shield remaining; Normal 1/133, 220/114; Hard 0/133, 207/0; Nightmare
+  0/133, 220/134. The pilot survived each sample, but none reached the boss.
+  One short sample does not establish a difficulty ranking or a balance
+  defect and is not a human playtest.
+- Windows, Ryzen 5 5600, Radeon RX 5700 XT, VS Code Electron 43.8.13 /
+  Chromium 150, DPR 1; the game host was 425×756 CSS pixels. Actual game
+  simulation and Pixi rendering ran, but without audio or the hangar. After
+  three seconds of warmup, each sample had 2175 ticker frames: median
+  frame interval 13.3 ms, 95th percentile 13.4 ms, and no intervals above
+  33.33 ms. These are intervals, not isolated CPU/GPU costs; an approximately
+  75 Hz sample alone does not establish performance headroom or FPS on
+  other devices.
+- An initial experiment was discarded because the measurement code used to
+  select the pilot inadvertently affected defense randomness as well. In the
+  repeat above, only the pilot selection was fixed; the gameplay random-number
+  generator was not modified.
+- No `window` error events occurred in these samples. Their short duration,
+  randomness, single desktop device and lack of audio leave full manual
+  playtesting and representative device measurements outstanding.
+- On 2026-12-13 the user reported manually testing Easy on a desktop and
+  finding combat and reward balance acceptable. This feedback does not
+  cover the higher difficulties.
+
 ## Established rules and open decisions
 
 1. Aborted runs continue to discard rewards and claims.
@@ -260,6 +291,8 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 - [x] Level-scaled turret/bomber blocking and scout/fighter evasion with the
   approved initial values and regression tests.
 - [x] The user played through the levels and accepted the current state.
+- [x] Manual Easy playtest on desktop; the user found combat and reward
+  balance acceptable.
 - [x] Approved initial difficulty combat/reward multipliers, two-stage reward
   rounding, regression tests and theoretical economy totals.
 

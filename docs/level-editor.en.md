@@ -12,6 +12,41 @@
 The editor is available in development and production builds at
 `?editor=levels`. It does not change the player interface or its save flow.
 
+## Versioned campaign
+
+The `levels.json` root is `{ "meta": { ... }, "levels": [...] }`. Schema
+version 1 metadata contains `schemaVersion`, `editorVersion`, `generatedBy`
+(`Zyrion Level Editor`), `validatedAt` (UTC ISO 8601), and `contentHash`
+(`sha256:` followed by 64 lowercase hexadecimal digits). SHA-256 covers only
+the UTF-8 RFC 8785 canonical JSON of `levels`, not the metadata.
+
+The [shared TypeScript validator](../src/shared/campaignValidation.ts) combines
+Zod, the [business rules](../src/shared/campaignRules.ts), and hash validation.
+The game, editor save and `npm run validate-levels` use the same validator;
+build and tests also run the command. Browser SHA-256 requires a secure context
+(HTTPS or localhost). Edit and save campaigns in the editor: manually changing
+data invalidates the hash. The editor does not automatically repair a
+versioned file with an invalid hash.
+On save, the editor also sends the hash of the exact file bytes it loaded. If
+another editor has saved meanwhile, the server reports a conflict rather than
+overwriting it. Reloading discards unsaved changes. FTP does not participate in
+this locking protocol.
+
+The production host supports PHP only, so the endpoint uses a separate PHP
+validator and hash check, not Zod. Run `pnpm run test:php` to check parity and
+update both implementations together. The hash is not authentication; the
+editor token is still required.
+PHP checks the hash of the submitted `levels` bytes but does not independently
+prove RFC 8785 canonicalization. The editor always sends canonical data; the
+game's shared validator can reject noncanonical data submitted by other means.
+
+For an older array-format campaign, first back up the actual server file.
+Deploy the new PHP endpoint and frontend, then save the migration in the
+editor. Existing IDs are preserved and missing event IDs are added. Until it is
+saved, gameplay and further editing are blocked. The old frontend and new API
+are incompatible during the transition. Normal FTP deploy preserves the
+server's campaign.
+
 ## Start and use
 
 1. For local editing, start `pnpm dev` and open
@@ -45,9 +80,9 @@ The editor is available in development and production builds at
    version control and direct HTTP requests to it are denied.
 3. Ensure PHP is enabled and the API is served over HTTPS. The API must be
    able to write the root `levels.json` and create `levels.json.bak` beside it.
-   It only writes that fixed file, authenticates requests and validates the
-   full campaign before saving. If the campaign schema or allowed types change,
-   update the PHP validator as well.
+   It only writes that fixed file, authenticates requests and checks the
+   campaign and hash in PHP. If the schema or allowed types change, update the
+   PHP validator and test parity as well.
 4. Deploy the new frontend build. Enter the configured token in the online
    editor before saving. It stays only in page memory, is cleared on reload,
    and is never included in the frontend build, URL or browser storage.
@@ -72,7 +107,7 @@ missing; initial setup still requires the manual steps above.
 
 The level ID is read-only. A new level is copied from the selection and appended
 to the list; only the last level can be removed. Existing IDs are not renumbered.
-The editor uses the same [validator](../src/game/levels.ts) as the game.
+The editor uses the same [validator](../src/shared/campaignValidation.ts) as the game.
 
 ## Current features
 
@@ -112,13 +147,13 @@ reference budgets of 169, 233, 307 and 367 points. The permitted range is
 reference +/-15%; from level five onward the reference grows by 16% per level.
 These are initial balancing values to refine through playtesting. Keep the
 frontend and `api/save-levels.php` validator values in sync.
-As of 2026-12-12, the calculated campaign values are 193 / 233 / 322 / 367
-points. The first and third levels differ from their references; the second and
-fourth match theirs. These values apply the
+As of 2026-12-13, the calculated campaign values are 193 / 266 / 351 / 422
+points. The first remains within its reference range; the second and fourth
+are within their respective allowed ranges, and the third remains within
+260–353 points. These values apply the
 [editor's weighted formula](../src/game/level-budget.ts) to the waves, boss
 health and gates in `public/levels.json`. They are data-derived editor metrics,
-not playtest or device measurements; the first level's 193 points remain within
-the permitted 144–194 range.
+not playtest or device measurements.
 
 ## Current limitations
 

@@ -12,6 +12,42 @@
 Az editor fejlesztői módban és éles buildben is elérhető a `?editor=levels`
 címen. A játékosfelületet és annak mentésfolyamatát nem módosítja.
 
+## Verziózott kampány
+
+A `levels.json` gyökere `{ "meta": { ... }, "levels": [...] }`.
+Az 1-es sémaverzió metaadatai: `schemaVersion`, `editorVersion`,
+`generatedBy` (`Zyrion Level Editor`), `validatedAt` (UTC ISO 8601) és
+`contentHash` (`sha256:` és 64 kisbetűs hexadecimális számjegy).
+Az SHA-256 bemenete kizárólag a `levels` RFC 8785 szerint kanonizált,
+UTF-8 JSON-ja; a metaadatok nem részei a hash-nek.
+
+A [közös TypeScript-validátor](../src/shared/campaignValidation.ts) Zod-sémát,
+az [üzleti szabályokat](../src/shared/campaignRules.ts) és hash-ellenőrzést
+használja. A játék, az editor mentése és az `npm run validate-levels` ugyanazt
+futtatja; a build és a tesztek is indítják a parancsot. A böngészőben SHA-256-hoz
+biztonságos kontextus (HTTPS vagy localhost) szükséges.
+Az editoron kívüli kézi adatmódosítás érvényteleníti a hash-t; mentsd a
+kampányt az editorban. Hibás hash-ű verziózott fájlt az editor nem javít
+automatikusan.
+Mentéskor az editor a betöltött fájl bájtjainak hash-ét is elküldi: ha időközben
+más szerkesztő mentett, ütközést jelez és nem írja felül. Újratöltéskor a
+nem mentett módosítások elvesznek. Az FTP nem vesz részt ebben a zárolásban.
+
+Az éles tárhely PHP-only: a szerver külön PHP-validátort és hash-ellenőrzést
+futtat, nem a Zodot. A TypeScript/PHP paritás a `pnpm run test:php` paranccsal
+ellenőrizhető; a két implementáció frissítése együtt szükséges. A hash nem
+hitelesítés, a mentési token továbbra is szükséges.
+A PHP a beküldött `levels` JSON bájtjainak hash-ét ellenőrzi, de nem bizonyítja
+önállóan az RFC 8785 kanonikus alakot. Az editor mindig kanonikus adatot küld;
+eltérő, nem kanonikus adatnál a játék közös validátora elutasíthatja a fájlt.
+
+Régi tömbformátumú kampány esetén előbb készíts külön mentést a tényleges
+szerveres fájlról. Telepítsd az új PHP végpontot és frontendet, majd az editorban
+mentsd a migrációt: a meglévő azonosítók megmaradnak, a hiányzók pótlódnak.
+A migráció előtt a játék nem indul, az editor nem enged további szerkesztést.
+A régi frontend és az új API az átállás alatt nem kompatibilis. A szokásos FTP
+deploy nem írja felül a szerveres kampányt.
+
 ## Indítás és használat
 
 1. Helyben indítsd el a fejlesztői szervert: `pnpm dev`, majd nyisd meg:
@@ -49,9 +85,9 @@ címen. A játékosfelületet és annak mentésfolyamatát nem módosítja.
 3. Győződj meg róla, hogy a PHP a webhelyen aktív és HTTPS-en keresztül
    szolgálja ki az API-t, az API írhatja a gyökérben
    lévő `levels.json`-t, és ugyanoda létrehozhatja a `levels.json.bak` fájlt.
-   Az API rögzített célfájlra ír, hitelesítést és teljes kampányvalidálást
-   végez, és csak érvényes kampányt ment. Ha a kampányséma vagy a megengedett
-   típusok változnak, a PHP-validátort is frissíteni kell.
+   Az API rögzített célfájlra ír, hitelesítést, PHP-kampányvalidálást és
+   hash-ellenőrzést végez. Ha a kampányséma vagy a megengedett típusok
+   változnak, a PHP-validátort is frissíteni és paritását tesztelni kell.
 4. Telepítsd az új frontend buildet. Az online editor mentési mezőjébe a
    beállított tokent kell beírni. A token csak az oldal memóriájában marad,
    frissítéskor törlődik, és nem kerül a frontend buildbe, URL-be vagy
@@ -79,7 +115,7 @@ az első telepítés a fenti kézi lépéseket igényli.
 A pályaazonosító csak olvasható. Új pálya a kiválasztott másolatából, a lista
 végén jön létre; törölni csak az utolsó pályát lehet. Így a meglévő azonosítók
 nem számozódnak át. A pályalistát továbbra is a játékban használt
-[validátor](../src/game/levels.ts) ellenőrzi.
+[validátor](../src/shared/campaignValidation.ts) ellenőrzi.
 
 ## Mit tud most?
 
@@ -121,12 +157,13 @@ Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169,
 a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
-2026-12-12-i állapot: a kampány számított értékei 193 / 233 / 322 / 367 pont;
-az első és a harmadik pálya eltér a referenciaértékétől, a második és a negyedik
-egyezik azzal. Az értékek a `public/levels.json` hullámaira, boss-életerejére és
-kapuira az [editor súlyozási képletét](../src/game/level-budget.ts) alkalmazva
-adódnak. Ez adatból számolt editor-mérőszám, nem játékpróba vagy eszközmérés;
-az első pálya 193 pontja a megengedett 144–194 pontos sávon belül van.
+2026-12-13-i állapot: a frissített kampány számított értékei
+193 / 266 / 351 / 422 pont. Az első pálya továbbra is a referencia sávjában,
+a második és a negyedik a saját határán belül, a harmadik pedig a megengedett
+260–353 pontos sávon belül marad. Az értékek a `public/levels.json` hullámaira,
+boss-életerejére és kapuira az [editor súlyozási képletét](../src/game/level-budget.ts)
+alkalmazva adódnak. Ez adatból számolt editor-mérőszám, nem játékpróba vagy
+eszközmérés.
 
 ## Jelenlegi korlátok
 

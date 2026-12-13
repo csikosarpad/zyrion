@@ -1,10 +1,12 @@
-import { copyFile, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const LEVELS_FILE = fileURLToPath(new URL('../public/levels.json', import.meta.url));
 const BACKUP_FILE = fileURLToPath(new URL('../levels.json.bak', import.meta.url));
 const MAX_BODY_BYTES = 1_048_576;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
+let saving = false;
 
 function send(response, status, message) {
   response.statusCode = status;
@@ -69,31 +71,59 @@ export default function levelEditorSavePlugin() {
             return;
           }
 
-          let validateLevelCatalog;
+          let validateCampaign;
           try {
-            ({ validateLevelCatalog } = await server.ssrLoadModule('/src/game/levels.ts'));
+            ({ validateCampaign } = await server.ssrLoadModule('/src/shared/campaignValidation.ts'));
           } catch (error) {
             server.config.logger.error('Level editor validator loading failed', { error });
             send(response, 500, 'Could not load the campaign validator.');
             return;
           }
 
-          let campaign;
           try {
-            campaign = validateLevelCatalog(parsed);
+            await validateCampaign(parsed);
           } catch (error) {
             send(response, 400, error instanceof Error ? error.message : String(error));
             return;
           }
 
+          const baseHash = request.headers['x-campaign-base'];
+          if (typeof baseHash !== 'string' || !/^sha256:[0-9a-f]{64}$/.test(baseHash)) {
+            send(response, 400, 'A valid X-Campaign-Base revision is required.');
+            return;
+          }
+          if (saving) {
+            send(response, 409, 'Another campaign save is in progress. Reload before saving.');
+            return;
+          }
+          saving = true;
+          const temporaryFile = `${LEVELS_FILE}.${randomUUID()}.tmp`;
+          let temporaryCreated = false;
           try {
-            const output = `${JSON.stringify(campaign, null, 2)}\n`;
+            const current = await readFile(LEVELS_FILE);
+            const actual = `sha256:${createHash('sha256').update(current).digest('hex')}`;
+            if (actual !== baseHash) {
+              send(response, 409, 'Campaign has changed since loading. Reload before saving.');
+              return;
+            }
+            await writeFile(temporaryFile, Buffer.concat(chunks), { flag: 'wx' });
+            temporaryCreated = true;
             await copyFile(LEVELS_FILE, BACKUP_FILE);
-            await writeFile(LEVELS_FILE, output, 'utf8');
+            await rename(temporaryFile, LEVELS_FILE);
+            temporaryCreated = false;
             send(response, 200, 'Saved public/levels.json; previous version: levels.json.bak.');
           } catch (error) {
             server.config.logger.error('Level editor local save failed', { error });
             send(response, 500, error instanceof Error ? error.message : String(error));
+          } finally {
+            if (temporaryCreated) {
+              try {
+                await unlink(temporaryFile);
+              } catch (error) {
+                server.config.logger.error('Could not remove temporary campaign file', { error });
+              }
+            }
+            saving = false;
           }
         });
 

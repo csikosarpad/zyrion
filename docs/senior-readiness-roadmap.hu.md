@@ -40,9 +40,9 @@ nélkül maradjon „—”.
 Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
 
 - A production build és a kampányvalidáció sikeres.
-- A kiindulási auditban a `pnpm test` 47 tesztből 46-ot teljesített. A hibás
-  169-es tesztelvárást a 193-as aktuális kampányértékre javítottuk; a
-  `pnpm test` azóta 47/47 eredménnyel lefutott.
+- A kampányfrissítés után a harcipont-teszt a frissített
+  193 / 266 / 351 / 422 pontos kampányértékeket rögzíti; a validáció és
+  az aktuális tesztkészletet minden kampányváltozásnál újra ellenőrizni kell.
 - Az FTP-deploy tesztek 9/9, a sprite-előkészítő tesztek 26/26 eredménnyel
   futottak le.
 - A kódban négy pálya szerepel, 60/90/120/150 másodperces boss előtti
@@ -67,8 +67,8 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
   értékeit. Jóváhagyva 2026-12-11: négy pálya, 60/90/120/150 másodperc.
 - [x] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
   egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
-  a jelenlegi pálya tényleges pontszámától. A jelenlegi első pálya 193 pontja
-  a 169 pontos referencia +/-15%-os sávjában van; a teszt ezt rögzíti.
+  a jelenlegi pálya tényleges pontszámától. A frissített kampányértékek
+  193 / 266 / 351 / 422 pont, és a teszt ezt rögzíti.
 - [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
   variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
   típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.
@@ -216,6 +216,11 @@ kötelező státuszellenőrzésként van beállítva, és a PR-en sikeresen lefu
   kapacitását és a kimerülések számát. A PHP és TypeScript validátorok
   hullámkapacitási paritástesztje a `pnpm run test:php` külön parancsban fut,
   PHP CLI mellett; nem része a `pnpm verify` kapunak.
+- **2026-12-13:** a verziózott kampányt a játék, az editor és a CLI közös
+  Zod-validátorral és SHA-256-tal ellenőrzi. Az éles PHP-only tárhely külön
+  validátort használ; a paritás és a kanonikus hash szerveroldali korlátai a
+  [pályaszerkesztő útmutatójában](./level-editor.hu.md) szerepelnek. Az éles
+  átállás és migráció külön üzemeltetési lépés.
 
 #### Közös lövedékpool: szintetikus terhelésvizsgálat
 

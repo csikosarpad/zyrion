@@ -38,8 +38,9 @@ import en from '@/locales/en';
 import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
 import { campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
+import { canonicalCampaignData, campaignContentHash, createCampaign, serializeCampaign, validateCampaign } from '@/shared/campaignValidation';
 
-levels.push(...validateLevelCatalog(levelData));
+levels.push(...(await validateCampaign(levelData)).levels);
 
 const progress: Progress = { credits: 400, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 
@@ -1650,7 +1651,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 233, 322, 367]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 422]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);
@@ -1684,6 +1685,27 @@ test('combat budget uses current campaign baselines and rejects levels outside t
   }));
   assert.ok(getLevelCatalogIssues([tooHard]).some(issue =>
     issue.path === 'levels[0].combatBudget' && issue.code === 'combat-budget-high'));
+});
+
+test('updated campaign preserves its scheduled bosses, waves and gate events', () => {
+  assert.deepEqual(levels.map(level => ({
+    id: level.id,
+    duration: level.duration,
+    bossHealth: level.bossHealth,
+    waveCount: level.waves.length,
+    gateCount: level.gates.length,
+  })), [
+    { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
+    { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
+    { id: 3, duration: 120, bossHealth: 5000, waveCount: 19, gateCount: 5 },
+    { id: 4, duration: 150, bossHealth: 6500, waveCount: 21, gateCount: 5 },
+  ]);
+
+  assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-3')?.count, 2);
+  assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-17')?.count, 1);
+  assert.equal(levels[1]!.gates.find(gate => gate.id === 'legacy-gate-1')?.left, 60);
+  assert.equal(levels[1]!.gates.find(gate => gate.id === 'legacy-gate-3')?.left, 48);
+  assert.equal(levels[1]!.waves.find(wave => wave.id === 'w-8e7cfda7-4cbc-45b6-b2e0-d4f93946e435')?.count, 2);
 });
 
 test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {
@@ -1737,14 +1759,18 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
 test('external campaigns validate atomically before replacing the shared level list', async t => {
   const previous = [...levels];
   const fifth = { ...structuredClone(previous[3]), id: 5 };
-  const request = t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify([...previous, fifth])));
+  const valid = await createCampaign([...previous, fifth], 'test');
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(serializeCampaign(valid)));
   try {
     await loadLevelCatalog('./levels.json');
     assert.equal(levels.length, 5);
     assert.equal(levels[4]?.id, 5);
     assert.deepEqual(request.mock.calls[0]?.arguments, ['./levels.json', { cache: 'no-store' }]);
-    request.mock.mockImplementation(async () => new Response(JSON.stringify([previous[0], { ...fifth, id: 3 }])));
-    await assert.rejects(loadLevelCatalog('./levels.json'), /id 2/);
+    const invalid = structuredClone(valid);
+    invalid.levels[1]!.id = 3;
+    invalid.meta.contentHash = await campaignContentHash(invalid.levels);
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(invalid)));
+    await assert.rejects(loadLevelCatalog('./levels.json'), /id-sequence/);
     assert.equal(levels.length, 5);
     request.mock.mockImplementation(async () => new Response('unavailable', { status: 503 }));
     await assert.rejects(loadLevelCatalog('./levels.json'), /503/);
@@ -1761,13 +1787,42 @@ test('external campaigns validate atomically before replacing the shared level l
     assert.equal(campaignNeedsEventIds(migrated), false);
     assert.equal(legacy[0]!.waves[0]!.id, undefined);
     request.mock.mockImplementation(async () => new Response(JSON.stringify(legacy)));
-    await assert.rejects(loadLevelCatalog('./levels.json'), /event identities/);
+    await assert.rejects(loadLevelCatalog('./levels.json'), /Legacy campaign/);
     assert.equal(levels.length, 5);
     assert.throws(() => validateLevelCatalog([]), /non-empty/);
     assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
     levels.splice(0, levels.length, ...previous);
   }
+});
+
+test('versioned campaign verifies metadata, canonical hash and gameplay rules without bypasses', async () => {
+  assert.equal(canonicalCampaignData({ numbers: [333333333.33333329, 1e30, 4.50, 2e-3, 1e-27] }),
+    '{"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27]}');
+  assert.throws(() => canonicalCampaignData({ name: '\ud800' }), /invalid Unicode/);
+  const campaign = await createCampaign(levels, 'test');
+  assert.deepEqual(await validateCampaign(JSON.parse(serializeCampaign(campaign))), campaign);
+
+  const reordered = structuredClone(campaign.levels);
+  const first = reordered[0]!;
+  reordered[0] = { ...first, name: { de: first.name.de, en: first.name.en, hu: first.name.hu } };
+  assert.equal(await campaignContentHash(reordered), campaign.meta.contentHash);
+
+  const changed = structuredClone(campaign);
+  changed.levels[0]!.waves[0]!.count++;
+  await assert.rejects(validateCampaign(changed), /meta\.contentHash: mismatch/);
+
+  const version = structuredClone(campaign);
+  version.meta.schemaVersion = 2;
+  await assert.rejects(validateCampaign(version), /meta\.schemaVersion: unsupported/);
+  await assert.rejects(validateCampaign({ ...campaign, meta: { ...campaign.meta, generatedBy: 'other' } }), /meta\.generatedBy/);
+  await assert.rejects(validateCampaign({ ...campaign, meta: { ...campaign.meta, validatedAt: 'bad' } }), /meta\.validatedAt/);
+
+  const invalid = structuredClone(campaign);
+  invalid.levels[0]!.waves[0]!.at = invalid.levels[0]!.duration;
+  invalid.meta.contentHash = await campaignContentHash(invalid.levels);
+  await assert.rejects(validateCampaign(invalid), /levels\[0\]\.waves\[0\]/);
+  await assert.rejects(validateCampaign([]), /campaign:.*expected object/);
 });
 
 test('reward identities survive event edits, insertion, deletion and reordering', () => {

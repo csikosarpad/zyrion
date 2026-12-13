@@ -122,8 +122,8 @@ the loadout-based health multiplier has already reached its cap.
   with the weapon tiers available in that campaign portion.
 - With the current price formula, reaching MK.10 costs 6750 CR per weapon.
   Destroying every enemy and boss scheduled in the campaign and disabling each
-  gate once yields a theoretical 1455 / 1680 / 2165 / 2410 CR across the
-  four-level campaign as of 2026-12-12, or 7710 CR combined. This covers the
+  gate once yields a theoretical 1455 / 1925 / 2555 / 2775 CR across the
+  four-level campaign as of 2026-12-13, or 8710 CR combined. This covers the
   current four levels, not a final campaign-wide maximum; the campaign can grow.
   The calculation sums wave counts from `public/levels.json` and rewards from
   `src/game/config/config.ts`; it assumes every reward-bearing target is

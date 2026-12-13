@@ -4,14 +4,14 @@ import { Container, Texture } from 'pixi.js';
 import { CORE_CONFIG } from '@/game/config/config';
 import { EnemyFire } from '@/game/EnemyFire';
 import { EnemySpawner } from '@/game/EnemySpawner';
-import { validateLevelCatalog } from '@/game/levels';
+import { validateCampaign } from '@/shared/campaignValidation';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { defaultWeapons, enemyLoadoutFor, hostileWeaponFor, primaryWeaponForProgress, WIDTH, HEIGHT } from '@/game/rules';
 import type { Level, Progress } from '@/types/game-state';
 import type { HostileWeaponKind, PrimaryWeaponKind, ProjectileKind } from '@/types/weapon';
 import type { ProjectileVisual } from '@/game/visuals';
 
-const campaign = validateLevelCatalog(JSON.parse(readFileSync('public/levels.json', 'utf8')));
+const campaign = (await validateCampaign(JSON.parse(readFileSync('public/levels.json', 'utf8')))).levels;
 const fleet = {
   scout: Texture.WHITE, fighter: Texture.WHITE, heavy: Texture.WHITE, bomber: Texture.WHITE,
   boss: Texture.WHITE, turret: Texture.WHITE, turretHead: Texture.WHITE, turretHeadMask: Texture.WHITE,

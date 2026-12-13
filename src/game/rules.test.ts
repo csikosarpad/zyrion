@@ -11,6 +11,7 @@ import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { RunDefeats } from '@/game/RunDefeats';
+import { createPlaytestSession } from '@/game/PlaytestSession';
 import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
@@ -2499,6 +2500,30 @@ test('hangar eligibility distinguishes campaign locks, balance gating and reward
   assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 1: { 'gate:a': 1 } } }, 1), 'partial');
   assert.equal(levelRewardEligibility({ ...easy, completedLevels: [1], rewardClaims: { 1: { 'gate:a': 1 } } }, 1), 'none');
   assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 2: { boss: 1 } } }, 1), 'full');
+});
+
+test('isolated playtest uses fresh rewards and presets without unlocking normal gameplay', () => {
+  const level = levels[3]!;
+  const advanced = createPlaytestSession(level, levels, 'nightmare', true, 'laser', 'bomb');
+  assert.equal(advanced.campaign.difficulty, 'nightmare');
+  assert.deepEqual(advanced.campaign.levelIds, levels.map(item => item.id));
+  assert.equal(difficultyAvailability(advanced.progress.campaignProgress, 'nightmare'), 'pending');
+  assert.equal(frontlineCalibrationUnlocked(advanced.progress), true);
+  assert.equal(advanced.progress.primaryWeapon, 'laser');
+  assert.equal(advanced.progress.secondaryWeapon, 'bomb');
+  assert.equal(advanced.progress.weaponTiers.laser, 5);
+  assert.equal(advanced.progress.weaponTiers.bomb, 3);
+  assert.equal(advanced.progress.weaponTiers.plasma, 0);
+  const rewards = new RunRewards(level.id, advanced.progress, advanced.campaign);
+  assert.deepEqual(rewards.award('enemy:test:0', 15), { credits: 22, xp: 22 });
+  assert.deepEqual(advanced.progress.campaignProgress.difficulties.nightmare.rewardClaims, {});
+
+  const basic = createPlaytestSession(level, levels, 'nightmare', false, 'plasma', null);
+  assert.equal(basic.progress.secondaryWeapon, null);
+  assert.equal(basic.progress.weaponTiers.plasma, 0);
+  assert.equal(basic.progress.armor, 0);
+  assert.deepEqual(new RunRewards(level.id, basic.progress, basic.campaign).award('enemy:test:0', 15), { credits: 22, xp: 22 });
+  assert.throws(() => createPlaytestSession({ ...level, id: 999 }, levels, 'easy', false, 'plasma', null), /not in the campaign/);
 });
 
 test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {

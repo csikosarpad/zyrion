@@ -227,6 +227,23 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   do not replace playtesting. Finish with `pnpm verify`, targeted regressions
   and manual desktop/mobile checks.
 
+#### Isolated manual playtest
+
+- Run `pnpm dev` locally and open `playtest.html` at the address printed by
+  Vite (for example `http://127.0.0.1:5173/playtest.html`). Choose a level,
+  difficulty and basic or advanced test loadout. Controls, HUD and audio use
+  the game engine.
+- The launcher is available only through the development server and is not
+  included in the production build. Higher difficulties remain locked in the
+  normal hangar. The test neither reads nor writes player saves: each run has
+  fresh reward claims, and neither its result nor rewards are persisted.
+- All three primaries and the optional energy wave or bomb are selectable.
+  The basic profile has MK.1 weapons and no defense upgrades; the advanced
+  profile has an MK.6 primary, MK.4 secondary and maximum armor/generator
+  upgrades. Frontline calibration is active for both test profiles. The
+  player's saved loadout, hangar purchases and repeated claims cannot be tested
+  in this isolated mode.
+
 #### Isolated engine sample — 2026-12-13
 
 - One 32-second demo per difficulty ran on level 4 of the validated campaign
@@ -293,6 +310,8 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 - [x] The user played through the levels and accepted the current state.
 - [x] Manual Easy playtest on desktop; the user found combat and reward
   balance acceptable.
+- [x] Development-only manual test launcher, isolated from saves, for all
+  four difficulties.
 - [x] Approved initial difficulty combat/reward multipliers, two-stage reward
   rounding, regression tests and theoretical economy totals.
 

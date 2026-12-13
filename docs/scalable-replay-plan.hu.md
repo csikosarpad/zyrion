@@ -251,6 +251,23 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
   gazdasági összesítés. Ez nem helyettesíti a valós játékpróbát. Végül
   `pnpm verify`, érintett regressziók és kézi asztali/mobil ellenőrzés.
 
+#### Elkülönített kézi játékpróba
+
+- Helyben indítsd a `pnpm dev` parancsot, majd a Vite által kiírt címen nyisd
+  meg a `playtest.html` oldalt (például `http://127.0.0.1:5173/playtest.html`).
+  Válaszd ki a pályát, nehézséget és az alap vagy fejlesztett tesztfelszerelést.
+  A kezelőszervek, a HUD és a hang a játékmotort használják.
+- Az indító kizárólag a fejlesztői kiszolgálón érhető el, nem része a
+  production buildnek. A normál hangárban a magasabb nehézségek továbbra is
+  zároltak. A teszt nem olvassa és nem írja a játékos mentését: minden futam
+  külön, új jutalomigényekkel indul, eredménye és jutalma nem marad meg.
+- Mindhárom főfegyver és az opcionális energiahullám vagy bomba választható.
+  Az alap profil MK.1 fegyvereket és fejlesztés nélküli védelmet, a
+  fejlesztett MK.6 főfegyvert, MK.4 másodlagos fegyvert és maximális
+  páncél-/generátorfejlesztést használ. Mindkét tesztprofilban a
+  frontkalibráció aktív. Saját mentett felszerelés, hangárbeli vásárlás és
+  ismételt igények ebben az elkülönített módban nem vizsgálhatók.
+
 #### Elkülönített motorminta — 2026-12-13
 
 - A validált, `e0ef19c7` hash-kezdetű kampány 4. pályájából nehézségenként
@@ -317,6 +334,7 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - [x] A felhasználó végigjátszotta a pályákat, és elfogadta a jelenlegi állapotot.
 - [x] Easy kézi játékpróba asztali gépen; a felhasználó elfogadhatónak
   találta a harci és jutalmazási egyensúlyt.
+- [x] Fejlesztői, mentéstől elkülönített kézi tesztindító a négy nehézséghez.
 - [x] A jóváhagyott kezdeti nehézségi harci és jutalomszorzók, kétlépcsős
   jutalomkerekítéssel, regressziós tesztekkel és elméleti gazdasági összesítéssel.
 

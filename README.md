@@ -36,6 +36,9 @@ pnpm run dev
 ```
 
 A terminálban megjelenő helyi címen nyisd meg a játékot.
+A magasabb nehézségek mentéstől elkülönített, fejlesztői játékpróbájához
+ugyanazon a címen nyisd meg a `playtest.html` oldalt. A részleteket és a
+korlátokat a [kampányterv](./docs/scalable-replay-plan.hu.md) tartalmazza.
 A függőségeket a `pnpm-lock.yaml` rögzíti; ne használj mellé npm- vagy yarn-lockfile-t.
 A [pnpm-beállítások](./pnpm-workspace.yaml) kizárólag az esbuild szükséges
 telepítési scriptjének futtatását engedélyezik.

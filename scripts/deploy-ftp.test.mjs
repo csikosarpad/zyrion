@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -294,4 +294,11 @@ test('built HTML uses relative asset paths for deployment below /zyrion/', () =>
   assert.match(html, /src="\.\/assets\//);
   assert.match(html, /href="\.\/assets\//);
   assert.doesNotMatch(html, /(?:src|href)="\/assets\//);
+});
+
+test('isolated playtest launcher is excluded from production build', () => {
+  assert.equal(existsSync(join(root, 'dist', 'playtest.html')), false);
+  for (const name of readdirSync(assets).filter(name => name.endsWith('.js'))) {
+    assert.doesNotMatch(readFileSync(join(assets, name), 'utf8'), /playtest-root|Playtest is available only in the development server/);
+  }
 });

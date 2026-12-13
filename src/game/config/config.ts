@@ -96,6 +96,8 @@ interface CoreConfig {
     calibrationUnlockLevel: number;
     calibrationDamageMultiplier: number;
     calibrationDefenseMultiplier: number;
+    repeatCreditPercent: number;
+    repeatXpPercent: number;
   };
   gates: {
     damagePerSecond: number;
@@ -267,6 +269,7 @@ export const CORE_CONFIG = {
   progression: {
     weaponUnlockLevels: { plasma: 1, kinetic: 2, laser: 3, energyWave: 1, bomb: 1 },
     calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,
+    repeatCreditPercent: 35, repeatXpPercent: 35,
   },
   gates: {
     damagePerSecond: 90, poleHealth: 150, poleRadius: 37, reward: 35,

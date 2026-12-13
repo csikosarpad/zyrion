@@ -2,7 +2,8 @@
 
 [Magyar](./scalable-replay-plan.hu.md) · [Documentation index](./README.en.md)
 
-**Status:** live rewards and defeated percentage are implemented; the remaining steps are planned.
+**Status:** live rewards, defeated percentage and the new reward rule for the
+current single difficulty are implemented; the difficulty model remains planned.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -14,10 +15,9 @@ rules remain active until changed.
   abort discards them.
 - The hangar wall displays persisted credits and XP separately from pending run
   rewards. Gameplay HUD is imperative HTML; per-frame simulation is not React state.
-- Before the first victory, a target's first claim gives full credits, later
-  claims give 50% rounded down. Completed-level replays give no credits, but
-  every destruction still gives XP. The requested 35% and per-difficulty
-  rules intentionally change this economy.
+- Before the first victory, a target's first claim gives full credits and XP,
+  later claims give 35% of each rounded down. Completed-level replays give
+  neither. Difficulty selection and per-difficulty ledgers do not yet exist.
 - Enemy claims use wave ID and member position; gates use gate ID. The first
   destroyed gate pole disables and rewards the gate once. Escaped enemies are
   not destroyed.
@@ -50,8 +50,10 @@ rules remain active until changed.
 
 ### 0. Confirm rules and establish a baseline
 
-- Approve the 35% scope and rounding, old-save mapping, initial defense
-  values/growth, and difficulty multipliers using the open decisions below.
+- Previously claimed targets give 35% of each reward rounded down; new targets
+  give full rewards. Legacy progress will be mapped to Easy, and unlocked
+  difficulties will remain unlocked when the campaign expands. Approve initial
+  defense values/growth and difficulty multipliers using the open decisions below.
   Do not invent gameplay values.
 - Capture existing economy and combat regressions without incidentally
   changing boss, weapon, gate or enemy values.
@@ -106,21 +108,20 @@ rules remain active until changed.
   scores and percentages cannot be reconstructed from old saves.
 - Unlock the next difficulty only after every level in the validated campaign
   is completed at the current difficulty; do not hardcode the level count.
-  Decide how adding campaign levels affects already unlocked difficulties.
+  Already unlocked difficulties remain unlocked when campaign levels are added.
 - Release steps 3–4 together for players, or keep difficulty selection disabled
   until both are ready; do not expose partial migration with the old rewards.
 - Test old and malformed saves, each unlock boundary, out-of-order completion,
   final boss, completed-level replay, campaign expansion and reload.
 
-### 4. Per-difficulty rewards
+### 4. Per-difficulty rewards — currently single-difficulty only
 
 - Key eligibility by `(difficulty, level)` while preserving wave-member and
   gate IDs. After the first victory of a pair, both credits **and XP** are
   zero on that pair's replays; another unlocked difficulty has its own ledger.
 - Before the first victory, a retry after defeat applies independently
-  configurable `0.35` credit and `0.35` XP multipliers. Decide whether this
-  also applies to targets never defeated on previous attempts, and how to
-  round. The 35% retry can still yield further rewards before victory; this
+  configurable 35% credit and XP rates, rounded down, to previously claimed
+  targets. New targets still give full rewards. The 35% retry can still yield further rewards before victory; this
   is distinct from the completed-level anti-farming rule.
 - Commit victory/defeat and discard abort atomically for the run; keep score
   separate. Difficulty changes and live display must not retroactively alter
@@ -163,15 +164,49 @@ rules remain active until changed.
 
 ## Decisions required before implementation
 
-1. On a retry after defeat, do previously undefeated targets also give 35%,
-   or only previously claimed targets? Round both currencies down? Does an
-   aborted run count as an attempt?
-2. Which difficulty receives old completions and partial claims? How are
-   existing unlocks preserved if that difficulty is not Easy?
+1. Aborted runs continue to discard rewards and claims.
+2. Old completions and partial claims will be mapped to Easy; migration is not
+   implemented yet.
 3. Defense/evasion initial values, level growth, caps, reaction/cooldown and
    visual cue; which player weapons can be affected?
-4. Difficulty multipliers and rewards, the effect of adding campaign levels,
+4. Difficulty multipliers and rewards, the unlock order for added campaign levels,
    and whether another cycle is needed after Nightmare.
 5. The value and eligibility rules for a 100% bonus remain undecided. Save
    mode, run history, accounts and offline conflicts are covered in the
    [separate plan](./run-results-plan.en.md).
+
+## Development checklist and status
+
+### Completed
+
+- [x] Live run credits and XP, displayed separately from saved balances.
+- [x] Defeated share of the full level plan on the HUD and result screen;
+  100% has no bonus yet and the result is not persisted.
+- [x] On the current single difficulty, previously claimed targets award 35%
+  credits and XP rounded down before the first victory; new targets award full
+  rewards. Completed-level replays award neither credits nor XP.
+- [x] Approved direction: map old completions and claims to Easy; keep already
+  unlocked difficulties unlocked when the campaign expands.
+
+### Remaining steps, in implementation order
+
+- [ ] Difficulty save model and migration: Easy/Normal/Hard/Nightmare,
+  per-level completions and claims, preservation of old data, protection against
+  overwriting invalid saves, and migration tests.
+- [ ] Per-difficulty rewards and unlocks: separate accounting for each
+  level–difficulty pair; winning the entire current campaign unlocks the next
+  difficulty. Test campaign expansion and unlock boundaries.
+- [ ] Hangar difficulty selector and reward eligibility in HU/EN/DE; expose
+  only with the completed model and rewards and approved balance values.
+- [ ] Shot blocking for turrets and bombers; actual evasion for scouts and
+  fighters. Approve values, affected weapons and visual cues first.
+- [ ] Approve and playtest difficulty multipliers and combat/economy balance;
+  check interactions with existing scaling.
+- [ ] Run results and accounts: decide save mode and offline rules, then
+  implement first-victory records, PHP/MySQL and client display according to
+  the [separate plan](./run-results-plan.en.md).
+- [ ] Define and separately implement the 100% bonus and eligibility rules;
+  there is no bonus until then.
+- [ ] Before release, run regression tests, `pnpm verify`, and manual desktop
+  and mobile checks. `pnpm verify` passed for the current reward change;
+  browser testing was not performed.

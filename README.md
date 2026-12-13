@@ -190,17 +190,16 @@ pnpm run test:deploy
   kapuk legyőzött arányát mutatja. Egy kapu az első megsemmisített oszlopával
   számít; az elszökött célpontok rontják az arányt. A 100% jelenleg nem ad
   külön jutalmat, az eredmény nem kerül tartós mentésbe.
-- A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
-  előtt az adott ellenség és kapu először teljes, utána minden alkalommal 50%-os,
-  lefelé kerekített jutalmat ad, így a győzelem előtt kredit farmolható.
+- A teljesített pálya újrajátszható, de azon már nem jár kredit vagy XP. Az első győzelem
+  előtt az adott ellenség és kapu először teljes, utána minden alkalommal 35%-os,
+  lefelé kerekített kreditet és XP-t ad, így a győzelem előtt jutalom farmolható.
   Ez a korábbi mentésekben már kimerített jutalmakra is érvényes. A különböző hullámtagokat
   külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
   legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je
   mentődik; megszakításkor mindkettő elvész, és erről megerősítés figyelmeztet.
   A hangár egyenlege mellett a még nem mentett futamjutalom élőben látható;
   kis képernyőn a játéktér felett is megjelenik.
-  Az XP az eredeti kreditértékkel egyenlő minden megsemmisítésnél, ismétléseknél
-  is; a hangárban látható, de nem költhető el. A pontszám változatlan.
+  Az XP a hangárban látható, de nem költhető el. A pontszám változatlan.
   A korábbi mentésekben az XP nulláról indul, a régi megsemmisítések nem
   állapíthatók meg. Az utolsó feloldott pálya régi mentésnél a következő
   győzelemig nem teljesítettnek számít. A helyi mentés nem csalásbiztos.

@@ -133,7 +133,8 @@ külön hitelesítési/ellenőrzési megoldás szükséges.
 ## Bevezetési sorrend és ellenőrzés
 
 1. Döntések: mentési mód, fiók/vendég, megszakítások és előzmények, offline
-   konfliktusok, régi mentések besorolása, időadatok és adatmegőrzés.
+   konfliktusok, időadatok és adatmegőrzés. A régi mentések Easy besorolása
+   jóváhagyott, de még nincs megvalósítva.
 2. A nehézségi és eredménymodell közös megtervezése a
    [kampányterv 3–4. lépésével](./scalable-replay-plan.hu.md), a régi
    kreditek, XP, felszerelés, feloldások és igények megőrzésével. Régi mentés

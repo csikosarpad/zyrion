@@ -121,11 +121,10 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A későbbi pályák jutalmait és a fejlesztési árakat együtt kell tervezni,
   figyelembe véve a fegyvervásárlást, páncélt és pajzsgenerátort is.
   Ne váljon kötelezővé ugyanazon korai pálya túlzott ismétlése.
-- Az első győzelem előtt minden ellenség és kapu egyszer teljes, utána mindig 50%-os,
-  lefelé kerekített kreditjutalmat ad, a korábbi szabállyal kimerített jutalmaknál is.
-  A győzelem előtt így kredit farmolható. Teljesített pálya
-  ismétlése nem ad kreditet. A pontszám változatlan, XP minden megsemmisítésért az
-  eredeti kreditérték szerint jár, ismétléskor is, és nem költhető el. Győzelem
+- Az első győzelem előtt minden ellenség és kapu egyszer teljes, utána mindig 35%-os,
+  lefelé kerekített kreditet és XP-t ad, a korábbi szabállyal kimerített jutalmaknál is.
+  A győzelem előtt így jutalom farmolható. Teljesített pálya
+  ismétlése nem ad kreditet vagy XP-t. A pontszám változatlan, az XP nem költhető el. Győzelem
   és vereség menti a futam kreditjét és XP-jét, megszakításkor mindkettő elvész.
   A hangár a mentett egyenleg mellett élőben mutatja a még nem mentett
   futamjutalmat; kis képernyőn ez a játéktér felett is látszik.

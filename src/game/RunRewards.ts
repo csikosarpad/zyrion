@@ -1,4 +1,5 @@
 import type { EnergyGateWave, Progress, RewardClaimSet, RunEarnings, Wave } from '@/types/game-state';
+import { CORE_CONFIG } from '@/game/config/config';
 
 export function waveRewardId(wave: Wave, slot: number): string {
   if (!wave.id) throw new Error('Missing wave reward identity');
@@ -25,10 +26,10 @@ export class RunRewards {
   award(id: string, value: number): Pick<RunEarnings, 'credits' | 'xp'> {
     if (this.seen.has(id)) throw new Error(`Duplicate run reward: ${id}`);
     this.seen.add(id);
-    this.xp += value;
     if (!this.completed) {
       const previous = this.claims[id];
-      this.credits += previous === undefined ? value : Math.floor(value * 0.5);
+      this.credits += previous === undefined ? value : Math.floor(value * CORE_CONFIG.progression.repeatCreditPercent / 100);
+      this.xp += previous === undefined ? value : Math.floor(value * CORE_CONFIG.progression.repeatXpPercent / 100);
       if (previous === undefined) this.claims[id] = 1;
     }
     return { credits: this.credits, xp: this.xp };

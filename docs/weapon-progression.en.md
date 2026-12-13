@@ -24,11 +24,10 @@ earlier levels easier to replay without making later boss fights too short.
 
 ## Current behavior
 
-Before the first victory, each enemy or gate awards its full credit value once,
-then 50% on every subsequent attempt (rounded down), including claims exhausted
-under the previous rule. This permits credit farming before victory. Completed-level replays
-award no credits. Score is unchanged; every destruction awards XP equal to the
-original credit value, including replays. XP cannot be spent. Victory and defeat
+Before the first victory, each enemy or gate awards full credits and XP once,
+then 35% of each on every subsequent attempt (rounded down), including claims exhausted
+under the previous rule. This permits farming before victory. Completed-level replays
+award neither credits nor XP. Score is unchanged; XP cannot be spent. Victory and defeat
 save the run's credits and XP; aborting discards them. Older saves start at zero
 XP and cannot recover earlier per-enemy claims; their last unlocked level is
 treated as incomplete until its next win.

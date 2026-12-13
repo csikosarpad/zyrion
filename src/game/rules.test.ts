@@ -1849,7 +1849,7 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   const second = new RunRewards(level.id, { ...progress, rewardClaims: { 1: first.earnings().claims } });
   second.award(waveRewardId(edited.waves.at(-1)!, 0), 15);
   second.award(gateRewardId(edited.gates.at(-1)), 35);
-  assert.equal(second.earnings().credits, 24);
+  assert.equal(second.earnings().credits, 17);
   assert.throws(() => waveRewardId({ at: 0, count: 1, kind: 'scout' }, 0), /Missing/);
 });
 
@@ -2281,7 +2281,7 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
 });
 
-test('enemy and gate credits repeat at half value until victory while XP remains repeatable', () => {
+test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {
   const first = new RunRewards(1, progress);
   assert.deepEqual(first.award('enemy:0:0', 15), { credits: 15, xp: 15 });
   assert.deepEqual(first.award('gate:0', 35), { credits: 50, xp: 50 });
@@ -2289,24 +2289,24 @@ test('enemy and gate credits repeat at half value until victory while XP remains
   assert.deepEqual(first.earnings(), { credits: 50, xp: 50, claims: { 'enemy:0:0': 1, 'gate:0': 1 } });
   const retried = { ...progress, rewardClaims: { 1: first.earnings().claims } };
   const second = new RunRewards(1, retried);
-  assert.deepEqual(second.award('enemy:0:0', 15), { credits: 7, xp: 15 });
-  assert.deepEqual(second.award('gate:0', 35), { credits: 24, xp: 50 });
+  assert.deepEqual(second.award('enemy:0:0', 15), { credits: 5, xp: 5 });
+  assert.deepEqual(second.award('gate:0', 35), { credits: 17, xp: 17 });
   second.award('enemy:0:1', 10);
-  assert.equal(second.earnings().credits, 34);
-  assert.equal(second.earnings().xp, 60);
+  assert.equal(second.earnings().credits, 27);
+  assert.equal(second.earnings().xp, 27);
   const third = new RunRewards(1, { ...retried, rewardClaims: { 1: second.earnings().claims } });
   third.award('enemy:0:0', 15);
   third.award('gate:0', 35);
-  assert.equal(third.earnings().credits, 24);
-  assert.equal(third.earnings().xp, 50);
+  assert.equal(third.earnings().credits, 17);
+  assert.equal(third.earnings().xp, 17);
   const replay = new RunRewards(1, {
     ...completedProgress(progress, 1, 2), rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } },
   });
-  assert.deepEqual(replay.award('boss', 150), { credits: 0, xp: 150 });
+  assert.deepEqual(replay.award('boss', 150), { credits: 0, xp: 0 });
   replay.award('enemy:0:0', 15);
   replay.award('gate:0', 35);
   assert.equal(replay.earnings().credits, 0);
-  assert.equal(replay.earnings().xp, 200);
+  assert.equal(replay.earnings().xp, 0);
   const aborted = new RunRewards(1, progress);
   aborted.award('enemy:0:0', 15);
   const afterAbort = new RunRewards(1, progress);
@@ -2314,16 +2314,19 @@ test('enemy and gate credits repeat at half value until victory while XP remains
   assert.equal(afterAbort.earnings().credits, 15);
 });
 
-test('existing claims at either old tier repeatedly earn half credits rounded down', () => {
+test('existing claims at either old tier repeatedly earn reduced rewards rounded down', () => {
   const saved = { ...progress, rewardClaims: { 1: { 'enemy:wave:0': 1 as const, 'gate:old': 2 as const } } };
   const rewards = new RunRewards(1, saved);
   rewards.award('enemy:wave:0', 15);
   rewards.award('gate:old', 35);
-  assert.deepEqual(rewards.earnings(), { credits: 24, xp: 50, claims: { 'enemy:wave:0': 1, 'gate:old': 2 } });
+  assert.deepEqual(rewards.earnings(), { credits: 17, xp: 17, claims: { 'enemy:wave:0': 1, 'gate:old': 2 } });
   const again = new RunRewards(1, { ...saved, rewardClaims: { 1: rewards.earnings().claims } });
   again.award('enemy:wave:0', 15);
   again.award('gate:old', 35);
-  assert.equal(again.earnings().credits, 24);
+  assert.equal(again.earnings().credits, 17);
+  assert.equal(again.earnings().xp, 17);
+  const rounding = new RunRewards(1, { ...progress, rewardClaims: { 1: { boss: 1 } } });
+  assert.deepEqual(rounding.award('boss', 180), { credits: 63, xp: 63 });
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
@@ -2843,13 +2846,15 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress);
     resumedRewards.award('enemy:w-a12b:0', 15);
     resumedRewards.award('gate:g-a12b', 35);
-    assert.equal(resumedRewards.earnings().credits, 24);
+    assert.equal(resumedRewards.earnings().credits, 17);
+    assert.equal(resumedRewards.earnings().xp, 17);
     lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats }, resumedRewards.earnings());
     const repeatedReload: typeof import('../store.ts') = await import(new URL('../store.ts?repeated-rewards', import.meta.url).href);
     const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress);
     repeatedRewards.award('enemy:w-a12b:0', 15);
     repeatedRewards.award('gate:g-a12b', 35);
-    assert.equal(repeatedRewards.earnings().credits, 24);
+    assert.equal(repeatedRewards.earnings().credits, 17);
+    assert.equal(repeatedRewards.earnings().xp, 17);
     useGameStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');

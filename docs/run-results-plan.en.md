@@ -23,6 +23,8 @@ belongs to the level editor, not player authentication.
 - Finished guest runs are saved automatically in the browser until its data
   is cleared. Results of previously completed levels remain unknown; later
   replays cannot become their official results.
+- An email address can belong to one account. The account is usable before
+  email verification; verification and recovery details remain open.
 
 These decisions do not authorize automatic guest/account data merging, a bonus
 or leaderboard. The technical and data-handling details of email recovery
@@ -88,6 +90,9 @@ The user reports PHP 8.5, MariaDB 10.6.17 and InnoDB on the host; production
 `pdo_mysql` and the required permissions remain unverified. An isolated local
 PHP 8.5 and MariaDB 10.6.17 test environment has been set up; its PDO
 connection and InnoDB transaction rollback were verified.
+The database connection foundation and instructions are in the
+[API guide](../api/SETUP.en.md); production deployment and the results API are
+not implemented.
 
 | Data | Purpose and key fields |
 | --- | --- |

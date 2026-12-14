@@ -110,6 +110,8 @@ A már létező szerveres `levels.json` normál telepítéskor megmarad; a
 A külön `deploy:api:ftp` csak a már létező szerveres
 [save-levels.php](./api/save-levels.php) végpontot frissíti; a szerveres
 `config.php`, `.htaccess`, kampány és egyéb fájlok érintetlenek maradnak.
+A készülő fiókos backend külön [API-útmutatóban](./api/SETUP.hu.md) szerepel;
+ez a parancs az új adatbázis-kódot még nem telepíti.
 A parancs nem készít biztonsági másolatot: a szerveres PHP-fájlt előtte
 töltsd le biztonságos helyre. Az első API-telepítést továbbra is kézzel végezd
 el a [pályaszerkesztő útmutatója](./docs/level-editor.hu.md) szerint.

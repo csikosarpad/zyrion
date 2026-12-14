@@ -24,6 +24,8 @@ PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
 - A vendég lezárt futamai automatikusan, csak helyben maradnak meg a
   böngésző adatainak törléséig. A korábban már teljesített pálya ismeretlen
   eredménye ismeretlen marad; későbbi ismétlése nem lesz hivatalos eredmény.
+- Egy e-mail-cím egy fiókhoz tartozhat. A fiók a cím megerősítése előtt is
+  használható; az e-mail megerősítésének és helyreállításának részletei még nyitottak.
 
 E döntések nem írják elő a vendég- és fiókadatok automatikus összevonását,
 és nem hagynak jóvá bónuszt vagy ranglistát. Az e-mailes helyreállítás
@@ -91,6 +93,8 @@ A tárhelyen a felhasználó jelzése szerint PHP 8.5, MariaDB 10.6.17 és InnoD
 érhető el; az éles `pdo_mysql` és a szükséges jogosultságok még ellenőrizendők.
 A fejlesztői gépen elkülönített PHP 8.5 és MariaDB 10.6.17 tesztkörnyezet készült;
 a PDO-kapcsolat és InnoDB-tranzakció visszagörgetése sikeres.
+Az adatbázis-kapcsolat alapja és lépései az [API útmutatóban](../api/SETUP.hu.md)
+szerepelnek; éles telepítés és eredmény-API még nincs.
 
 | Adat | Feladat és lényeges mezők |
 | --- | --- |

@@ -40,8 +40,10 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
    lövedékkel történő elfogás.
 3. A `scout` és `fighter` ténylegesen kitérhet a lövések elől; a képességük
    pályaszámmal nő.
-4. Négy nehézség követi egymást: **Easy → Normal → Hard → Nightmare**.
-   A teljes kampány győzelme oldja fel a következő nehézséget.
+4. Jelenleg csak az **Easy** indítható. (A következő nehézségek:
+   **Normal → Hard → Nightmare**. A teljes kampány győzelme a mentésben
+   feloldja a következő nehézséget, de a magasabb nehézségek egyensúlyozás
+   és jóváhagyás előtt akkor sem indíthatók, ha már fel vannak oldva.)
 5. Az adott pálya adott nehézségen történt első győzelme után ugyanazon a
    pálya–nehézség páron nincs további kredit- vagy XP-jutalom. Magasabb
    nehézségen az adott pálya ismét jutalmazhat.
@@ -165,8 +167,17 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
 - A turret 3%, a bomber 2% eséllyel védi ki az első pályán a főfegyver
   találatát; pályánként +2 százalékponttal, 15%, illetve 12% maximumig.
+  A felhasználó jóváhagyásával a turret első pályás alappáncélja 90-ről
+  180-ra nőtt minden nehézségen; a pályánkénti +30, a meglévő felszerelés-
+  és nehézségskálázás, valamint a 35 CR alapjutalom változatlan. Az egységnek
+  nincs külön pajzsa. A módosított Easy-egyensúlyhoz új játékpróba szükséges.
   A kivédett lövedék eltűnik, sebzés és jutalom nincs, a jelzés kék
-  felvillanás. Bombára, energiahullámra és kapura nem érvényes.
+  felvillanás. Más találat a jelzés rövid időtartama alatt nem írja felül a
+  kék színt, amíg az egység életben marad. A védést két rövid, kék oldalsó
+  jelzés is mutatja 0,6 másodpercig; ez az egység megsemmisítése után is
+  látható, és a tereppel vagy a bombázóval közel azonos sebességgel sodródik.
+  Szünetben megáll, levezetéskor törlődik. Bombára, energiahullámra és kapura
+  nem érvényes.
 - Scout és fighter esetén a következő 0,5 másodpercre becsült ütközés
   kitérési próbát indít: 10% az első pályán, pályánként +5 százalékpont,
   maximum 30%. A próbák között 3 másodperc telik el sikertelen döntéskor is;
@@ -253,8 +264,12 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 
 #### Elkülönített kézi játékpróba
 
-- Helyben indítsd a `pnpm dev` parancsot, majd a Vite által kiírt címen nyisd
-  meg a `playtest.html` oldalt (például `http://127.0.0.1:5173/playtest.html`).
+- Helyben indítsd a `pnpm playtest` parancsot; ez elindítja a fejlesztői
+  szervert és megnyitja a `playtest.html` oldalt. Már futó `pnpm dev`
+  szervernél az oldal közvetlenül is megnyitható a Vite által kiírt címen
+  (például `http://127.0.0.1:5173/playtest.html`).
+  Ha a böngésző nem nyílik meg, a kiírt helyi címhez fűzd hozzá a
+  `playtest.html` útvonalat.
   Válaszd ki a pályát, nehézséget és az alap vagy fejlesztett tesztfelszerelést.
   A kezelőszervek, a HUD és a hang a játékmotort használják.
 - Az indító kizárólag a fejlesztői kiszolgálón érhető el, nem része a

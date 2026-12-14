@@ -23,10 +23,11 @@ import { HostileBombSystem } from '@/game/HostileBombSystem';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
 import { OutroPresentation } from '@/game/OutroPresentation';
 import { ExplosionSystem } from '@/game/ExplosionSystem';
+import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { loadSpriteAssets, type SpriteAssets } from '@/game/SpriteAssets';
 import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
-import { ENEMY_TARGET_CAPACITY, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
+import { ENEMY_TARGET_CAPACITY, enemyProfileFor, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 import { gateRewardId, waveRewardId } from '@/game/RunRewards';
@@ -68,6 +69,7 @@ export class Game {
   private enemySpawner: EnemySpawner | null = null;
   private get enemies(): readonly Foe[] | null { return this.enemySpawner?.items ?? null; }
   private explosions: ExplosionSystem | null = null;
+  private blockEffects: BlockEffects | null = null;
   private wrecks: WreckSystem | null = null;
   private pickups: PickupSystem | null = null;
   private enemyCombat: EnemyCombat;
@@ -157,7 +159,10 @@ export class Game {
       },
       bossDestroyed: enemy => this.beginOutro(enemy.sprite.x, enemy.sprite.y, true),
     });
-    this.enemyDefense = new EnemyDefense(level.id);
+    this.enemyDefense = new EnemyDefense(level.id, Math.random, enemy => {
+      if (!this.blockEffects) throw new Error('Block effects are not initialized.');
+      this.blockEffects.spawn(enemy.sprite.x, enemy.sprite.y, enemyProfileFor(enemy.kind).speed);
+    });
     this.enemySimulation = new EnemySimulation(level.fleet, {
       moveEvasive: (enemy, x, dt, rawX) => {
         if (!this.projectileSystem) throw new Error('Projectile system is not initialized.');
@@ -295,6 +300,7 @@ export class Game {
     this.world.addChild(this.background, this.danger, this.gates, this.shipsLayer, this.shipLightLayer, pickupSystem,
       this.spectralWaves, this.projectileLightLayer, this.bulletLayer, this.effectLayer);
     this.effectLayer.addChild(this.playerSpecials);
+    this.blockEffects = new BlockEffects(this.effectLayer);
     this.app.stage.addChild(this.world);
     const gates = this.gates;
     const spectralWaves = this.spectralWaves;
@@ -477,6 +483,7 @@ export class Game {
       this.world.position.set(Math.sin(this.spectralShake * 1.7) * strength,
         Math.cos(this.spectralShake * 1.3) * strength);
     }
+    this.blockEffects?.update(dt);
     this.projectileSystem.update(dt, this.enemies, this.ship);
     if (this.isEnded() || this.isOutro()) return;
     const gateDamage = this.gates?.contactDamage(previousX, previousY, this.ship.x, this.ship.y) ?? 0;
@@ -516,6 +523,7 @@ export class Game {
 
   private beginOutro(x: number, y: number, won: boolean): void {
     if (!this.lifecycle.beginOutro(won)) return;
+    this.blockEffects?.clear();
     const presentation = this.outroPresentation;
     if (!presentation) throw new Error('Outro presentation is not initialized.');
     presentation.begin(x, y, won);

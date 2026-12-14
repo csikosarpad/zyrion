@@ -38,8 +38,10 @@ rules remain active until changed.
    a visible cue and low initial effectiveness that rises by level. This is not
    interception by a separate anti-air projectile.
 3. `scout` and `fighter` can physically evade shots, improving by level.
-4. Difficulties progress **Easy → Normal → Hard → Nightmare**. Winning the
-   complete campaign unlocks the next difficulty.
+4. Currently only **Easy** can be started. (The following difficulties are
+   **Normal → Hard → Nightmare**. Winning the complete campaign unlocks the
+   next difficulty in the save, but higher difficulties cannot be started
+   before balancing and approval, even when unlocked.)
 5. After the first victory for a given level and difficulty, replays of that
    pair give neither credits nor XP. A higher difficulty can reward it again.
 6. Before that victory, a retry after defeat gives **35%** credits and **35%**
@@ -149,6 +151,14 @@ rules remain active until changed.
 - Turrets and bombers block primary shots with a blue flash. Their chances are
   3% and 2% at level 1, plus 2 percentage points per level, capped at 15% and
   12% respectively. A blocked projectile disappears without damage or reward.
+  With the user's approval, level-one turret base armor increased from 90 to
+  180 on every difficulty; the additional 30 per level, existing loadout and
+  difficulty scaling, and 35 CR base reward are unchanged. Turrets have no
+  separate shield. The changed Easy balance needs a new playtest.
+  Other hits do not overwrite the blue cue during its short lifetime while the enemy survives.
+  Two short blue side markers also remain for 0.6 seconds even after the enemy
+  is destroyed, drifting at approximately the turret or bomber's speed. They
+  freeze on pause and clear during the outro.
   Bombs, energy waves and gates are unaffected.
 - Scouts and fighters may attempt evasion when a primary is predicted to hit
   within 0.5 seconds: 10% at level 1, plus 5 percentage points per level, capped
@@ -229,8 +239,10 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 
 #### Isolated manual playtest
 
-- Run `pnpm dev` locally and open `playtest.html` at the address printed by
-  Vite (for example `http://127.0.0.1:5173/playtest.html`). Choose a level,
+- Run `pnpm playtest` locally to start the development server and open
+  `playtest.html`. With an existing `pnpm dev` server, open the page at the
+  address printed by Vite (for example `http://127.0.0.1:5173/playtest.html`).
+  If the browser does not open, append `playtest.html` to the printed address. Choose a level,
   difficulty and basic or advanced test loadout. Controls, HUD and audio use
   the game engine.
 - The launcher is available only through the development server and is not

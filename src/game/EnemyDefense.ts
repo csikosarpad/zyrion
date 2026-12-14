@@ -5,13 +5,15 @@ import { CORE_CONFIG } from '@/game/config/config';
 import { clamp, enemyProfileFor, segmentCircleEntry } from '@/game/rules';
 
 export class EnemyDefense {
-  constructor(private readonly level: number, private readonly random: () => number = Math.random) {}
+  constructor(private readonly level: number, private readonly random: () => number = Math.random,
+    private readonly onBlock: (enemy: EnemyDamageTarget) => void = () => {}) {}
 
   block(enemy: EnemyDamageTarget): boolean {
     if (enemy.kind !== 'turret' && enemy.kind !== 'bomber') return false;
     const config = CORE_CONFIG.enemies.defense[enemy.kind];
     if (this.random() >= Math.min(config.max, config.base + (this.level - 1) * config.perLevel)) return false;
-    enemy.hitGlow.flash(enemy.sprite.texture, 0x4aa2ff);
+    enemy.hitGlow.flash(enemy.sprite.texture, 0x4aa2ff, undefined, true);
+    this.onBlock(enemy);
     return true;
   }
 

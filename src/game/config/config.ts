@@ -210,7 +210,7 @@ export const CORE_CONFIG = {
       fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },
       heavy: { health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25 },
       bomber: { health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30 },
-      turret: { health: 90, width: 76, height: 85, speed: 1.3, radius: 37, reward: 35 },
+      turret: { health: 180, width: 76, height: 85, speed: 1.3, radius: 37, reward: 35 },
       boss: { health: 0, width: 210, height: 228, speed: 2, radius: 65, reward: 150 },
     },
     loadouts: {

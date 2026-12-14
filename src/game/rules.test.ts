@@ -21,6 +21,7 @@ import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
 import { OutroPresentation } from '@/game/OutroPresentation';
 import { ExplosionSystem } from '@/game/ExplosionSystem';
+import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/SpectralWaves';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
@@ -34,7 +35,7 @@ import { Input } from '@/game/Input';
 import { CORE_CONFIG } from '@/game/config/config';
 import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
-import type { ProjectileVisual } from '@/game/visuals';
+import { HitGlow, type ProjectileVisual } from '@/game/visuals';
 import { biomeName, format, formatDefeats, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import hu from '@/locales/hu';
@@ -1081,6 +1082,8 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     assert.equal(turret, scout);
     assert.equal(turret.spawnId, 2);
     assert.equal(turret.kind, 'turret');
+    assert.equal(turret.maxHealth, 180);
+    assert.equal(turret.maxShield, 0);
     assert.deepEqual([turret.evadeCooldown, turret.evadeRemaining, turret.evadeDirection], [0, 0, 0]);
     assert.equal(turret.head.visible, true);
     assert.equal(turret.shadow.visible, true);
@@ -1117,8 +1120,9 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     const laterLevel = levels[3]!;
     const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
     const elapsed = laterLevel.duration * 0.7;
-    for (const [difficulty, healthPercent, damagePercent] of [
-      ['easy', 100, 100], ['normal', 125, 110], ['hard', 150, 125], ['nightmare', 180, 140],
+    for (const [difficulty, healthPercent, damagePercent, turretHealth] of [
+      ['easy', 100, 100, 608], ['normal', 125, 110, 760],
+      ['hard', 150, 125, 912], ['nightmare', 180, 140, 1094],
     ] as const) {
       const scaledSpawner = new EnemySpawner({
         level: laterLevel, progress: upgraded, difficulty, sprites: { fleet },
@@ -1137,6 +1141,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
         assert.equal(enemy.cooldownMultiplier, scaling.cooldownMultiplier);
         assert.equal(enemy.maxShield, kind === 'boss'
           ? Math.ceil(enemy.maxHealth * CORE_CONFIG.boss.shieldFraction) : 0);
+        if (kind === 'turret') assert.equal(enemy.maxHealth, turretHealth);
       }
     }
   } finally {
@@ -1145,6 +1150,21 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     groundLayer.destroy({ children: true });
     effectLayer.destroy({ children: true });
   }
+});
+
+test('a level one turret survives 29 unblocked basic plasma hits and falls on the thirtieth', () => {
+  const turret = damageTarget('turret', 200, 200);
+  turret.health = turret.maxHealth = enemyBaseHealth('turret', 1);
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('hits alone must not remove enemies'),
+    explode: () => assert.fail('hits alone must not remove enemies'),
+    reward: () => assert.fail('hits alone must not award credits'),
+    bossDestroyed: () => assert.fail('turret is not a boss'),
+  });
+  const damage = primaryWeaponForProgress(progress).damage;
+  for (let hit = 0; hit < 29; hit++) assert.equal(combat.hit(turret, damage), false);
+  assert.equal(combat.hit(turret, damage), true);
+  assert.equal(enemyProfileFor('turret').reward, 35);
 });
 
 test('enemy combat drains shields first, flashes the hit layer, and reports lethal damage', () => {
@@ -1211,6 +1231,95 @@ test('only primary projectile impacts can be blocked, with level-scaled capped p
   assert.equal(system.pool.items.filter(bullet => bullet.active).length, 0);
   assert.equal(combat.hit(turret, 7), false);
   assert.equal(turret.health, 93);
+});
+
+test('a blocked shot remains visible through subsequent hits until it fades or the enemy is reset', () => {
+  const glow = new HitGlow(Texture.WHITE, 0xffffff);
+  const turret = { ...damageTarget('turret', 200, 200), hitGlow: glow };
+  const rolls = [0, 1];
+  const defense = new EnemyDefense(1, () => rolls.shift() ?? 1);
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('turret must survive'),
+    explode: () => assert.fail('turret must survive'),
+    reward: () => assert.fail('turret must survive'),
+    bossDestroyed: () => assert.fail('turret is not a boss'),
+  });
+  const bullets = new Container();
+  const lights = new Container();
+  const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => defense.block(enemy) ? false : combat.hit(enemy, damage),
+    killEnemy: () => assert.fail('turret must survive'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.update(1, [turret], { x: 600, y: 1100 });
+    assert.equal(turret.health, 90);
+    assert.equal(glow.tint, 0x4aa2ff);
+    assert.equal(glow.visible, true);
+    glow.update(1);
+    combat.hit(turret, 10);
+    assert.equal(glow.tint, 0x4aa2ff);
+    glow.update(CORE_CONFIG.visuals.hitGlowDuration - 1);
+    combat.hit(turret, 10);
+    assert.equal(glow.tint, 0xffb05c);
+    glow.flash(Texture.WHITE, 0x4aa2ff, undefined, true);
+    glow.reset();
+    combat.hit(turret, 10);
+    assert.equal(glow.tint, 0xffb05c);
+  } finally {
+    glow.destroy();
+    bullets.destroy({ children: true });
+    lights.destroy({ children: true });
+  }
+});
+
+test('block markers survive immediate destruction, drift, expire and return to the pool', () => {
+  const layer = new Container();
+  const bullets = new Container();
+  const lights = new Container();
+  const effects = new BlockEffects(layer);
+  const turret = damageTarget('turret', 200, 200);
+  turret.health = 10;
+  const rolls = [0, 1];
+  const defense = new EnemyDefense(1, () => rolls.shift() ?? 1, enemy =>
+    effects.spawn(enemy.sprite.x, enemy.sprite.y, enemyProfileFor(enemy.kind).speed));
+  const combat = new EnemyCombat({ turretDestroyed: () => {}, explode: () => {}, reward: () => {}, bossDestroyed: () => {} });
+  const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => defense.block(enemy) ? false : combat.hit(enemy, damage),
+    killEnemy: enemy => combat.remove(enemy, true),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.update(1, [turret], { x: 600, y: 1100 });
+    const marker = layer.children[0]!;
+    assert.equal(turret.active, false);
+    assert.equal(marker.visible, true);
+    assert.equal(marker.y, 200);
+    effects.update(18);
+    assert.equal(marker.y, 200 + enemyProfileFor('turret').speed * 18);
+    assert.equal(marker.alpha, 1);
+    effects.update(18);
+    assert.equal(marker.visible, false);
+    effects.spawn(300, 400, enemyProfileFor('bomber').speed);
+    assert.equal(layer.children[0], marker);
+    assert.equal(marker.visible, true);
+    assert.equal(marker.alpha, 1);
+    assert.equal(marker.y, 400);
+    effects.clear();
+    assert.equal(marker.visible, false);
+  } finally {
+    layer.destroy({ children: true });
+    bullets.destroy({ children: true });
+    lights.destroy({ children: true });
+  }
 });
 
 test('evasion predicts primary shots, respects cooldown, delta time and screen boundaries', () => {

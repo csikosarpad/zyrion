@@ -36,9 +36,11 @@ pnpm run dev
 ```
 
 A terminálban megjelenő helyi címen nyisd meg a játékot.
-A magasabb nehézségek mentéstől elkülönített, fejlesztői játékpróbájához
-ugyanazon a címen nyisd meg a `playtest.html` oldalt. A részleteket és a
-korlátokat a [kampányterv](./docs/scalable-replay-plan.hu.md) tartalmazza.
+A mentéstől elkülönített, fejlesztői játékpróbához használd a `pnpm playtest`
+parancsot, amely elindítja a fejlesztői szervert és megnyitja a
+`playtest.html` oldalt. Már futó `pnpm dev` szervernél az oldal közvetlenül
+is megnyitható a kiírt címen. A részleteket és a korlátokat a
+[kampányterv](./docs/scalable-replay-plan.hu.md) tartalmazza.
 A függőségeket a `pnpm-lock.yaml` rögzíti; ne használj mellé npm- vagy yarn-lockfile-t.
 A [pnpm-beállítások](./pnpm-workspace.yaml) kizárólag az esbuild szükséges
 telepítési scriptjének futtatását engedélyezik.
@@ -129,6 +131,8 @@ pnpm run test:deploy
   a fejlécükre kattintva vagy Enter/Space billentyűvel nyithatók és zárhatók.
   Alapértelmezésben nyitva vannak; összecsukásuk nem módosítja a beállításokat.
 - A hangárban megnyitható a játékszabályok és a teljes stáblista ablaka.
+  A játékszabály jelzi, hogy jelenleg csak a Könnyű nehézség indítható;
+  a magasabb nehézségek egyensúlyozásra várnak.
   A tartalom rövid várakozás után lassan görög; egérrel, érintéssel vagy a
   görgetőbillentyűkkel beavatkozva az automatikus görgetés leáll. ESC vagy
   az X bezárja az ablakot. Csökkentett mozgás esetén nincs automatikus görgetés.
@@ -161,9 +165,12 @@ pnpm run test:deploy
 - Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
+  Az első pályán 180 az alappáncéljuk, pályánként további 30-cal nő; erre a
+  felszerelés és a nehézség életerő-szorzója is hat. Nincs külön pajzsuk.
   Megsemmisítésük 35 CR-t ad; kikerülésük nem ad jutalmat, de nem gátolja a továbbjutást.
-- A turret és bomber a főfegyver találatát véletlenszerűen kivédheti, kék
-  felvillanással. Az 1. pályán az esélyük 3%, illetve 2%; pályánként
+- A turret és bomber a főfegyver találatát véletlenszerűen kivédheti: kék
+  villanás és rövid, önálló kék jelzés látható akkor is, ha az egység közben
+  megsemmisül. Az 1. pályán az esélyük 3%, illetve 2%; pályánként
   2 százalékponttal nő, legfeljebb 15%, illetve 12%. A scout és fighter
   várható találat elől kitérhet: esélyük 10%, pályánként +5 százalékpont,
   legfeljebb 30%. A kitérés 5 px/delta sebességgel, legfeljebb 0,35 másodpercig

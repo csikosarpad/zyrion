@@ -100,6 +100,9 @@ Local storage is not tamper-proof and cannot establish a trusted leaderboard.
   and fighter progression; boss base stats remain unchanged.
 - Secondary weapons gain another 25% of base damage per tier.
   Energy wave base damage is 30 with a 3-second cooldown; bomb values are 80 and 8 seconds.
+  T selects sideways waves, V cycles four diagonal and two straight directions,
+  and the on-screen button cycles all seven; HUD arrows show the selection.
+  Straight modes launch one centered wave front with unchanged damage.
   Energy waves neutralize the bomber's homing bomb during its warning or flight
   when they hit the bomb itself, not its target marker.
 - The loadout-based enemy health multiplier uses theoretical DPS from both

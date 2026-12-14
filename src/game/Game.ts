@@ -33,6 +33,7 @@ import { CORE_CONFIG } from '@/game/config/config';
 import { gateRewardId, waveRewardId } from '@/game/RunRewards';
 import { RunDefeats } from '@/game/RunDefeats';
 import { chooseDemoSkill, DemoPilot, type DemoWorld } from '@/game/DemoPilot';
+import { nextWaveOrientation } from '@/game/waveDirections';
 
 type Foe = EnemyInstance;
 interface GameCallbacks {
@@ -236,7 +237,7 @@ export class Game {
         this.app.canvas.focus({ preventScroll: true });
       },
       waveDirection: () => {
-        this.waveOrientation = this.waveOrientation === 'side' ? 'forward' : 'side';
+        this.waveOrientation = nextWaveOrientation(this.waveOrientation, true);
         this.updateHud();
         this.app.canvas.focus({ preventScroll: true });
       },
@@ -437,8 +438,10 @@ export class Game {
     this.ship.flame.scale.y = 0.8 + Math.sin(this.elapsed * 25) * 0.2;
     this.playerSimulation.advanceWeaponCooldowns(dt);
     const firing = this.demo || this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer !== null;
-    if (this.input.keys.has('KeyT')) this.waveOrientation = 'side';
-    if (this.input.keys.has('KeyV')) this.waveOrientation = 'forward';
+    for (const command of this.input.waveCommands) {
+      this.waveOrientation = command === 'side' ? 'side' : nextWaveOrientation(this.waveOrientation, false);
+    }
+    this.input.waveCommands.length = 0;
     if (firing && this.playerSimulation.primaryReady) {
       for (const [point, side] of [[this.ship.leftWing, -1], [this.ship.rightWing, 1]] as const) {
         const angle = primaryShotAngle(this.progress.primaryWeapon, side);

@@ -90,6 +90,9 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
   meglévő növekedéséhez hasonlóan; a boss alapértékei változatlanok.
 - A másodlagos fegyverek szintenként az alapsebzés további 25%-át kapják.
   Az energiahullám alapsebzése 30, újratöltése 3 mp; a bombáé 80 és 8 mp.
+  A T oldalirányt választ, a V a négy átlós és két egyenes irány között léptet;
+  az érintőgomb mind a hét módot váltja, a HUD nyilakkal jelzi a választást.
+  Egyenes irányban egy középső hullámfront halad, változatlan sebzéssel.
   Az energiahullám a bomber célkövető bombáját az előjelzés alatt és repülés
   közben is semlegesíti, ha magát a bombát találja el; a célkeresztet nem.
 - A felszerelésfüggő ellenfél-életerőszorzó a felszerelt fő- és másodlagos

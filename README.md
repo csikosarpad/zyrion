@@ -144,7 +144,10 @@ pnpm run test:deploy
   a játéktéren külön szünet/folytatás gomb található. A felszerelt másodlagos
   fegyvertől függően bomba- vagy hullámiránygomb is megjelenik. A bomba a gomb
   megérintésekor indul, mozgás közben másik ujjal is; újratöltés alatt letiltott.
-  A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
+  T oldalirányt választ; V lenyomásonként az egyenes és 45 fokos előre/hátra,
+  valamint a két vegyes irány között léptet. A hullámiránygomb mind a hét módot
+  sorra veszi. Az egyenes módok egyetlen középső hullámfrontot indítanak.
+  A módosítás csak a következő hullámra hat; a HUD nyilai az aktuális irányt mutatják.
 - Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A frissített kampány pályánkénti szerkezete: 1. 19 hullám és 5 kapu, 2200 boss-páncél;
@@ -299,7 +302,7 @@ pnpm run test:deploy
   poolozott részecskék kísérik; a látvány nem késlelteti a fegyvert.
   A bomber célkövető bombáját már az előjelzés alatt is semlegesíti, ha magát
   a bombát találja el; a célkereszt eltalálása nem elegendő. A semlegesített
-  bomba nem robban és nem sebez. Ez oldalirányú és előre döntött hullámra is igaz.
+  bomba nem robban és nem sebez. Ez minden hullámirányra igaz.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
   robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
   Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;

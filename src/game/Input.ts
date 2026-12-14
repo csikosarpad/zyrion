@@ -5,6 +5,7 @@ export class Input {
   pointer: { x: number; y: number } | null = null;
   pausePressed = false;
   bombPressed = false;
+  readonly waveCommands: ('side' | 'next')[] = [];
   private canvas: HTMLCanvasElement;
   private abort = new AbortController();
   private pointerId: number | null = null;
@@ -19,6 +20,9 @@ export class Input {
       event.preventDefault();
       if (!event.repeat && (event.code === 'KeyP' || event.code === 'Escape')) this.pausePressed = true;
       if (!event.repeat && event.code === 'Space') this.bombPressed = true;
+      if (!event.repeat && (event.code === 'KeyT' || event.code === 'KeyV')) {
+        this.waveCommands.push(event.code === 'KeyT' ? 'side' : 'next');
+      }
       this.keys.add(event.code);
     }, options);
     window.addEventListener('keyup', event => this.keys.delete(event.code), options);
@@ -58,6 +62,7 @@ export class Input {
     this.releasePointer();
     this.pausePressed = false;
     this.bombPressed = false;
+    this.waveCommands.length = 0;
   }
 
   destroy(): void {

@@ -3,6 +3,7 @@ import type { PlayerSpecial, SecondaryWeaponKind, WaveOrientation } from '@/type
 import { Pool } from '@/game/Pool';
 import { ENEMY_TARGET_CAPACITY, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
+import { waveDirections } from '@/game/waveDirections';
 
 interface SpecialVisual extends PlayerSpecial {
   body: Container;
@@ -103,12 +104,12 @@ export class PlayerSpecials extends Container {
     effect.right.position.set(0, 0);
     effect.left.scale.set(kind === 'bomb' ? 1 : -1, 1);
     effect.right.scale.set(1);
-    const tilt = kind === 'energyWave' && orientation === 'forward' ? Math.PI / 4 : 0;
-    effect.left.rotation = tilt;
-    effect.right.rotation = -tilt;
+    const [leftDirection, rightDirection] = waveDirections[orientation];
+    effect.left.rotation = kind === 'energyWave' ? Math.atan2(-leftDirection[1], -leftDirection[0]) : 0;
+    effect.right.rotation = kind === 'energyWave' && rightDirection ? Math.atan2(rightDirection[1], rightDirection[0]) : 0;
     effect.left.alpha = effect.right.alpha = 0.8;
     effect.left.visible = true;
-    effect.right.visible = kind === 'energyWave';
+    effect.right.visible = kind === 'energyWave' && rightDirection !== undefined;
     effect.blast.visible = false;
     effect.flash.visible = kind === 'energyWave';
     effect.flash.alpha = 1;
@@ -129,14 +130,9 @@ export class PlayerSpecials extends Container {
         effect.distance = Math.min(config.range,
           startRadius + effect.age * CORE_CONFIG.weapons.playerSpecial.waveExpansionSpeed);
         const offset = effect.distance - startRadius;
-        if (effect.orientation === 'forward') {
-          const diagonal = offset * Math.SQRT1_2;
-          effect.left.position.set(-diagonal, -diagonal);
-          effect.right.position.set(diagonal, -diagonal);
-        } else {
-          effect.left.position.set(-offset, 0);
-          effect.right.position.set(offset, 0);
-        }
+        const [leftDirection, rightDirection] = waveDirections[effect.orientation];
+        effect.left.position.set(offset * leftDirection[0], offset * leftDirection[1]);
+        if (rightDirection) effect.right.position.set(offset * rightDirection[0], offset * rightDirection[1]);
         effect.flash.scale.set(0.7 + Math.min(effect.age, 12) * 0.05);
         effect.flash.alpha = Math.max(0, 1 - effect.age / 12);
         effect.flash.visible = effect.flash.alpha > 0;
@@ -180,16 +176,16 @@ export class PlayerSpecials extends Container {
     if (effect.sparkTimer > 0) return;
     effect.sparkTimer = 3;
     for (let side = -1; side <= 1; side += 2) {
+      const front = side === 1 ? effect.right : effect.left;
+      if (!front.visible) continue;
       let spark: WaveSpark | undefined;
       for (const item of effect.sparks) {
         if (!item.sprite.visible) { spark = item; break; }
       }
       if (!spark) break;
       const angle = (Math.random() - 0.5) * Math.PI;
-      const tilt = effect.orientation === 'forward' ? Math.PI / 4 : 0;
-      const direction = side === 1 ? angle - tilt : Math.PI - angle + tilt;
+      const direction = side === 1 ? angle + effect.right.rotation : Math.PI - angle + effect.left.rotation;
       const dx = Math.cos(direction), dy = Math.sin(direction);
-      const front = side === 1 ? effect.right : effect.left;
       const speed = 1 + Math.random() * 2;
       spark.age = 0;
       spark.lifetime = 8 + Math.random() * 8;

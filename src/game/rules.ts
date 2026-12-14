@@ -4,6 +4,7 @@ import type { EnemyFleet, EnemyKind, EnemyScaling } from '@/types/enemy';
 import { GameRuleError } from '@/i18n';
 import { CORE_CONFIG, type EnemyProfile } from '@/game/config/config';
 import { assertPlayable, unlockCompletedDifficulties } from '@/game/CampaignProgress';
+import { waveDirections } from '@/game/waveDirections';
 
 export type { EnemyProfile } from '@/game/config/config';
 
@@ -359,11 +360,7 @@ export function playerSpecialHits(
   const previous = effect.previousDistance - startRadius;
   const distance = effect.distance - startRadius;
   const halfWidth = CORE_CONFIG.weapons.playerSpecial.waveHalfWidth;
-  const diagonal = Math.SQRT1_2;
-  const directions = effect.orientation === 'forward'
-    ? [[-diagonal, -diagonal], [diagonal, -diagonal]] as const
-    : [[-1, 0], [1, 0]] as const;
-  return directions.some(([ux, uy]) => segmentHitsCircle(
+  return waveDirections[effect.orientation].some(([ux, uy]) => segmentHitsCircle(
     previousX - ux * previous, previousY - uy * previous,
     x - ux * distance, y - uy * distance, 0, 0, radius + halfWidth));
 }

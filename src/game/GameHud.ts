@@ -1,8 +1,19 @@
 import type { DemoSkill, DefenseState, GameHudState, PickupKind } from '@/types/game-state';
-import { format, formatDefeats, levelName, text, type Language } from '@/i18n';
+import { format, formatDefeats, levelName, text, type Language, type TextKey } from '@/i18n';
+import type { WaveOrientation } from '@/types/weapon';
 import { clamp } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 import './hud.css';
+
+const waveDisplay: Record<WaveOrientation, { arrows: string; label: TextKey }> = {
+  side: { arrows: '← →', label: 'waveSide' },
+  forward: { arrows: '↖ ↗', label: 'waveForward' },
+  straightForward: { arrows: '↑', label: 'waveStraightForward' },
+  backward: { arrows: '↙ ↘', label: 'waveBackward' },
+  straightBackward: { arrows: '↓', label: 'waveStraightBackward' },
+  leftForward: { arrows: '↖ ↘', label: 'waveLeftForward' },
+  rightForward: { arrows: '↙ ↗', label: 'waveRightForward' },
+};
 
 class DefenseBars {
   readonly element = document.createElement('div');
@@ -118,6 +129,8 @@ export class GameHud {
       });
       controls.append(button);
     }
+    this.pauseButton.classList.add('hud-control-button--icon');
+    this.waveButton.classList.add('hud-control-button--icon');
     this.content.append(header, this.bossBars.element, this.playerBars.element, this.secondary, controls);
     this.element.append(this.content, this.message, this.pickupNotice, this.demoPilotNotice);
     this.bossBars.element.hidden = true;
@@ -139,21 +152,25 @@ export class GameHud {
     this.power.title = text(language, 'hudFirepowerHint');
     const cooldown = state.secondaryCooldown <= 0 ? text(language, 'ready')
       : `${(state.secondaryCooldown / CORE_CONFIG.timing.framesPerSecond).toFixed(1)}s`;
-    this.secondary.textContent = state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');
+    this.secondary.textContent = state.secondaryWeapon === 'energyWave' ? `≋\n${cooldown}`
+      : state.secondaryWeapon ? `${text(language, state.secondaryWeapon)}\n${cooldown}` : text(language, 'noWeapon');
+    this.secondary.setAttribute('aria-label', state.secondaryWeapon
+      ? `${text(language, state.secondaryWeapon)}: ${cooldown}` : text(language, 'noWeapon'));
     const active = state.phase === 'waves' || state.phase === 'boss';
     this.pauseButton.disabled = state.phase === 'won' || state.phase === 'lost';
-    this.pauseButton.textContent = text(language, state.paused ? 'resume' : 'pause');
+    this.pauseButton.textContent = state.paused ? '▶' : 'Ⅱ';
+    this.pauseButton.setAttribute('aria-label', text(language, state.paused ? 'resume' : 'pause'));
+    this.pauseButton.title = text(language, state.paused ? 'resume' : 'pause');
     this.pauseButton.setAttribute('aria-pressed', String(state.paused));
     this.bombButton.hidden = state.secondaryWeapon !== 'bomb';
     this.bombButton.disabled = state.paused || state.secondaryCooldown > 0 || !active;
     this.bombButton.textContent = `${text(language, 'bomb')}\n${cooldown}`;
     this.waveButton.hidden = state.secondaryWeapon !== 'energyWave';
     this.waveButton.disabled = state.paused || !active;
-    this.waveButton.textContent = `${text(language, 'energyWave')}\n${text(language,
-      state.waveOrientation === 'side' ? 'waveSide' : 'waveForward')}`;
-    this.waveButton.setAttribute('aria-pressed', String(state.waveOrientation === 'forward'));
-    this.waveButton.setAttribute('aria-label', `${text(language, 'waveDirection')}: ${text(language,
-      state.waveOrientation === 'side' ? 'waveSide' : 'waveForward')}`);
+    const wave = waveDisplay[state.waveOrientation];
+    this.waveButton.textContent = `≋\n${wave.arrows}`;
+    this.waveButton.setAttribute('aria-label', `${text(language, 'waveDirection')}: ${text(language, wave.label)}`);
+    this.waveButton.title = this.waveButton.getAttribute('aria-label') ?? '';
     this.phase.textContent = state.phase === 'waves'
       ? `${text(language, 'bossCountdown')}: ${Math.max(0, Math.ceil(state.countdown))}s`
       : text(language, state.phase === 'outro' ? state.won ? 'sectorCleared' : 'disconnected' : 'boss');

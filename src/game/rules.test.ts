@@ -32,6 +32,7 @@ import { WaveScheduler } from '@/game/WaveScheduler';
 import { WaveSpawns } from '@/game/WaveSpawns';
 import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
+import { nextWaveOrientation, waveDirections } from '@/game/waveDirections';
 import { CORE_CONFIG } from '@/game/config/config';
 import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
@@ -727,12 +728,12 @@ test('energy waves neutralize the bomb during its warning, not its target marker
   }
 });
 
-test('player wave visuals follow both firing directions without changing attack timing or bomb reuse', () => {
+test('player wave visuals follow all firing directions without changing attack timing or bomb reuse', () => {
   const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 256, height: 256 }) }) };
   const specials = new PlayerSpecials(renderer);
   const distances: number[] = [];
   try {
-    for (const orientation of ['side', 'forward'] as const) {
+    for (const orientation of ['side', 'forward', 'backward', 'leftForward', 'rightForward'] as const) {
       specials.launch('energyWave', 100, 200, orientation);
       const body = specials.children[0];
       assert.ok(body instanceof Container);
@@ -740,10 +741,14 @@ test('player wave visuals follow both firing directions without changing attack 
       specials.update(5, effect => distances.push(effect.distance));
       assert.equal(distances.at(-1), 95);
       assert.equal(flash.visible, true);
-      const offset = orientation === 'side' ? 40 : 40 * Math.SQRT1_2;
-      assert.equal(left.x, -offset);
-      assert.equal(right.x, offset);
-      assert.equal(left.y, orientation === 'side' ? 0 : -offset);
+      const [leftDirection, rightDirection] = waveDirections[orientation];
+      assert.ok(rightDirection);
+      assert.equal(left.x, 40 * leftDirection[0]);
+      assert.equal(right.x, 40 * rightDirection[0]);
+      assert.equal(left.y, 40 * leftDirection[1]);
+      assert.equal(right.y, 40 * rightDirection[1]);
+      assert.ok(Math.abs(left.rotation - Math.atan2(-leftDirection[1], -leftDirection[0])) < 1e-10);
+      assert.ok(Math.abs(right.rotation - Math.atan2(rightDirection[1], rightDirection[0])) < 1e-10);
       assert.equal(body.children.slice(4).filter(child => child.visible).length, 2);
       specials.update(8, effect => distances.push(effect.distance));
       assert.equal(flash.visible, false);
@@ -763,6 +768,35 @@ test('player wave visuals follow both firing directions without changing attack 
     assert.equal(body.children[2].visible, true);
     specials.clear();
     assert.equal(body.visible, false);
+  } finally {
+    specials.clear();
+    specials.destroy({ children: true });
+    specials.dispose();
+  }
+});
+
+test('straight waves render one centered front and reset the pooled second sprite', () => {
+  const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 256, height: 256 }) }) };
+  const specials = new PlayerSpecials(renderer);
+  try {
+    for (const [orientation, dy] of [['straightForward', -1], ['straightBackward', 1]] as const) {
+      specials.launch('energyWave', 100, 200, orientation);
+      const body = specials.children[0];
+      assert.ok(body instanceof Container);
+      const left = body.children[0], right = body.children[1];
+      specials.update(5, () => {});
+      assert.equal(left.x, 0);
+      assert.equal(left.y, 40 * dy);
+      assert.equal(left.visible, true);
+      assert.equal(right.visible, false);
+      assert.ok(Math.abs(left.rotation - Math.atan2(-dy, -0)) < 1e-10);
+      assert.equal(body.children.slice(4).filter(child => child.visible).length, 1);
+      specials.clear();
+    }
+    specials.launch('energyWave', 100, 200, 'side');
+    const body = specials.children[0];
+    assert.ok(body instanceof Container);
+    assert.equal(body.children[1].visible, true);
   } finally {
     specials.clear();
     specials.destroy({ children: true });
@@ -1789,6 +1823,33 @@ test('touch input keeps movement when a different finger lifts and reset clears 
   }
 });
 
+test('wave keys queue distinct presses in order, ignore repeats and reset cleanly', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const originalElement = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+  const target = new EventTarget();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: target });
+  Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: class {} });
+  const input = new Input(new EventTarget() as HTMLCanvasElement);
+  const key = (code: string, repeat = false): void => {
+    target.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, repeat }));
+  };
+  try {
+    key('KeyV');
+    key('KeyV', true);
+    key('KeyT');
+    key('KeyV');
+    assert.deepEqual(input.waveCommands, ['next', 'side', 'next']);
+    input.reset();
+    assert.deepEqual(input.waveCommands, []);
+  } finally {
+    input.destroy();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+    if (originalElement) Object.defineProperty(globalThis, 'HTMLElement', originalElement);
+    else Reflect.deleteProperty(globalThis, 'HTMLElement');
+  }
+});
+
 test('destroyed input does not accept events after a run is interrupted', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const target = new EventTarget();
@@ -2401,6 +2462,41 @@ test('forward-tilted waves sweep the 45-degree diagonals instead of the sides', 
   assert.equal(playerSpecialHits(wave, 400, 400, 400, 400, 27), false);
   assert.equal(playerSpecialHits(wave, 100, 250, 100, 250, 27), false);
   assert.equal(playerSpecialHits({ ...wave, orientation: 'side' }, 250, 250, 250, 250, 27), false);
+});
+
+test('backward and mixed waves hit only their selected diagonals', () => {
+  const wave = { kind: 'energyWave', x: 0, y: 0, previousDistance: 55, distance: 320 } as const;
+  const targets = [[-150, -150], [150, -150], [-150, 150], [150, 150]] as const;
+  for (const [orientation, expected] of [
+    ['backward', [false, false, true, true]],
+    ['leftForward', [true, false, false, true]],
+    ['rightForward', [false, true, true, false]],
+  ] as const) {
+    assert.deepEqual(targets.map(([x, y]) =>
+      playerSpecialHits({ ...wave, orientation }, x, y, x, y, 0)), expected);
+  }
+});
+
+test('straight waves sweep their chosen direction without hitting the opposite side', () => {
+  const wave = { kind: 'energyWave', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  for (const [orientation, dy] of [['straightForward', -1], ['straightBackward', 1]] as const) {
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 100, 400 + dy * 200, 100, 400 + dy * 200, 0), true);
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 100, 400 - dy * 200, 100, 400 - dy * 200, 0), false);
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 250, 400, 250, 400, 0), false);
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 0, 400 + dy * 200, 200, 400 + dy * 200, 0), true);
+  }
+});
+
+test('wave controls cycle straight and diagonal modes and the touch control includes sideways', () => {
+  assert.equal(nextWaveOrientation('side', false), 'forward');
+  assert.equal(nextWaveOrientation('forward', false), 'straightForward');
+  assert.equal(nextWaveOrientation('straightForward', false), 'backward');
+  assert.equal(nextWaveOrientation('backward', false), 'straightBackward');
+  assert.equal(nextWaveOrientation('straightBackward', false), 'leftForward');
+  assert.equal(nextWaveOrientation('leftForward', false), 'rightForward');
+  assert.equal(nextWaveOrientation('rightForward', false), 'forward');
+  assert.equal(nextWaveOrientation('rightForward', true), 'side');
+  assert.equal(nextWaveOrientation('side', true), 'forward');
 });
 
 test('fast bullets hit crossed targets but not nearby misses', () => {

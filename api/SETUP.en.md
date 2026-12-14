@@ -9,6 +9,11 @@ account storage, authentication, login limits and session foundations can be tes
 sign-in endpoints, browser integration, the results API and production deployment are not
 implemented. The existing level editor API and its configuration are independent.
 
+The [run results plan](../docs/run-results-plan.en.md#account-integration-remaining-work--2026-12-14)
+summarizes the remaining account integration and approved guest/synchronization
+rules. The SQL below is currently for local or isolated testing and does not
+yet include the future result tables.
+
 This guide stays in the project: the current FTP commands deploy neither this
 guide nor the new database code. Do not upload them manually for production
 use until the later release and rollback procedures are ready.
@@ -332,10 +337,10 @@ logs or conversations.
    campaign deploy command verifies that archival is available and uses the
    same HTTPS endpoint rather than uploading an existing campaign directly.
 
-The current version must be registered before account play starts. Reward-rule
-versioning and handling unknown versions are not ready. Manual FTP replacement
-bypasses protection and must not be used. **Production release is not yet
-approved.**
+The current version must be registered before account play starts. The
+reward-rule archive is locally testable, but mandatory pre-upload archival
+and handling unknown-version runs are not ready. Manual FTP replacement
+bypasses protection and must not be used. **Production release is not yet approved.**
 
 ## Local test on Windows
 

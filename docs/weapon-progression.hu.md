@@ -7,7 +7,7 @@
 **Típus:** megvalósított működés és jóváhagyásra váró tervezési javaslat.
 [Dokumentáció áttekintése](./README.hu.md)
 
-Az implementált értékeket 2026-12-11-én ellenőriztem a
+Az eredeti implementált értékeket 2026-12-11-én ellenőriztem a
 `src/game/config/config.ts` és `src/game/rules.ts` alapján. A tűzerő-,
 boss-idő- és gazdasági táblázatok forrásadatokból számolt elméleti becslések;
 nem játékpróbák vagy valós eszközön végzett mérések.
@@ -53,8 +53,11 @@ nem játékpróbák vagy valós eszközön végzett mérések.
   Egy globális életerőplafon-emelés önmagában nem tekinthető megoldásnak.
 - A felhasználó 2026-12-14-én kipróbálta és elfogadta a Normal és Nightmare
   jelenlegi egyensúlyát, majd a Hardot is elfogadta. A Hard külön próbájáról
-  nem közölt részleteket. A feloldási sorrend nem változott, új szorzó vagy
-  mechanika nincs jóváhagyva.
+  nem közölt részleteket. Ez az MK.7–9 bővítés előtti állapotra vonatkozott;
+  az új szinteket később külön jóváhagyta.
+- Az MK.7–9 bevezetése után a felhasználó jelezte, hogy a pálya egyelőre jó.
+  Nem jelölte meg a pályát, felszerelést vagy a próba terjedelmét; ez nem
+  bizonyítja az összes új szint kiegyensúlyozottságát.
 
 ## Állapot és cél
 

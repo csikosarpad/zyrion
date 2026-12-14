@@ -54,6 +54,37 @@ a még nem mentett adatok csak a fül memóriájában élnek. Sérült előzmén
 az írást. Az éles játék egyszerre egy fülön futhat; Web Locks és biztonságos
 kontextus szükséges. A fiókos szinkronizálás még nincs kész.
 
+### Fiókbekötés: hátralévő munka — 2026-12-14
+
+A fiókadatok, a belépési korlátozás, a munkamenetek és a jelszó-helyreállítás
+belső alapjai helyben tesztelhetők; ezek még nem használható nyilvános API-k.
+A következő lépések nem igénylik a már meglévő vendégmentés felülírását:
+
+1. **Fiók-API:** regisztráció, be- és kijelentkezés, munkamenet-ellenőrzés
+   és jelszó-helyreállítás HTTP-végpontjai. A sütik, CSRF- és
+   eredetellenőrzés, korlátozás és hibaválaszok biztonságos összekötése;
+   SMTP tényleges kézbesítésének ellenőrzése külön tesztkörnyezetben.
+2. **Fiókfelület:** HU/EN/DE űrlapok, hibák és munkamenet-állapot;
+   a vendégjáték továbbra is elérhető. A bejelentkezés önmagában még nem
+   jelenti a haladás szerveres tárolását.
+3. **Szerveres előrehaladás és eredmények:** új migrációk és hitelesített
+   API a futamokhoz, első győzelemhez, felszereléshez, feloldásokhoz és
+   jutalomigényekhez. Az eredmény, az újraszámolt jutalom és a haladás közös
+   tranzakcióba kerül; az ismételt futam-ID nem okozhat dupla jóváírást.
+4. **Kliensszinkron:** tartós, újraküldhető függő futamok, státuszok és
+   konfliktuskezelés; offline fiókos vásárlás tiltása a jóváhagyott szabály
+   szerint. Vendégadatot csak előnézet és jóváhagyás után, üres fiókba
+   szabad átvenni.
+5. **Kiadás előtti ellenőrzés:** helyi PHP/MySQL integráció, jogosultsági,
+   párhuzamossági, helyreállítási és offline tesztek; éles SMTP és
+   tárhelyjogosultságok ellenőrzése, mentési/visszaállítási próba. Az
+   [API-útmutató](../api/SETUP.hu.md) tartalmazza a jelenlegi tesztlépéseket;
+   a hiányzó élesítési és visszaállítási sorrendet a kiadás előtt ki kell egészíteni.
+
+Az e-mail-megerősítés részletei továbbra is nyitottak; a jóváhagyott szabály
+szerint a fiók megerősítés előtt is használható. Az éles SQL-telepítés és
+fiókbekapcsolás még nem kész és nem jóváhagyott.
+
 ## Kért szabály: egy hivatalos teljesítés
 
 - Egy játékos **adott nehézségű, adott pályán elért első győzelme** adja a

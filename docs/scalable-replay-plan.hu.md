@@ -6,8 +6,8 @@
 a nehézségi mentési modell és a
 nehézségenkénti elszámolás/feloldás, a hangárbeli választó, valamint az
 ellenfelek jóváhagyott kezdeti védése és kitérése megvalósult.
-A nehézségi szorzók is megvalósultak; a jelenlegi egyensúlyt a felhasználó
-mind a négy nehézségen elfogadta.
+A nehézségi szorzók is megvalósultak; a felhasználó az MK.7–9 bővítés előtti
+egyensúlyt mind a négy nehézségen elfogadta.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -372,9 +372,13 @@ Megvalósított, elfogadott szorzók:
 - [x] A jóváhagyott kezdeti nehézségi harci és jutalomszorzók, kétlépcsős
   jutalomkerekítéssel, regressziós tesztekkel és elméleti gazdasági összesítéssel.
 - [x] A négy nehézség jelenlegi egyensúlyának felhasználói elfogadása;
-  mind indítható, ha a mentésben feloldott.
+  ez az MK.7–9 bővítés előtti állapotra vonatkozik. Mind indítható, ha a
+  mentésben feloldott.
 - [x] MK.7–9 nehézség szerinti fokozatos vásárlási feloldása, mentés- és
   harci regressziókkal; az új egyensúly külön játékpróbát igényel.
+- A felhasználó 2026-12-14-én jelezte, hogy a pálya egyelőre jó; nem adta meg
+  a pályát, felszerelést vagy a próba terjedelmét, ezért ez nem teljes körű
+  egyensúly- vagy kiadási ellenőrzés.
 
 ### Hátralévő lépések, megvalósítási sorrendben
 

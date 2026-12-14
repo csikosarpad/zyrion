@@ -10,6 +10,11 @@ korlátozás, valamint a szerveroldali munkamenet alapja is. Nincs még
 regisztrációs vagy bejelentkezési végpont, böngészős integráció, eredmény-API vagy éles telepítés. A meglévő
 pályaszerkesztő API-ja és konfigurációja ettől független.
 
+A fiókbekötés hátralévő feladatait és az elfogadott vendég/szinkronizálási
+szabályokat a [futameredmények terve](../docs/run-results-plan.hu.md#fiókbekötés-hátralévő-munka--2026-12-14)
+foglalja össze. A lenti SQL jelenleg helyi vagy elkülönített tesztkörnyezethez
+való; a későbbi eredménytáblákat még nem tartalmazza.
+
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
 adatbázis-kódot nem telepítik. Ne töltsd fel őket kézzel éles használatra, amíg
 a későbbi verzió telepítési és visszaállítási lépései nem készülnek el.
@@ -344,8 +349,9 @@ tegyél Gitbe, webgyökérbe, naplóba vagy beszélgetésbe.
    állásakor folytatja; nem tölti fel közvetlenül a meglévő kampányt.
 
 Az aktuális verziót a fiókos játék indítása előtt rögzíteni kell. A
-jutalomszabályok verziózása és az ismeretlen verziójú futamok kezelése még
-nincs kész. Kézi FTP-felülírás megkerüli a védelmet, ezért nem használható.
+jutalomszabály-archívum helyben tesztelhető, de a feltöltés előtti kötelező
+archiválás és az ismeretlen verziójú futamok kezelése még nincs kész.
+Kézi FTP-felülírás megkerüli a védelmet, ezért nem használható.
 **Élesítés még nem jóváhagyott.**
 
 ## Helyi teszt Windows alatt

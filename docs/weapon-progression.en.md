@@ -7,7 +7,7 @@
 **Type:** implemented behavior and design proposals awaiting approval.
 [Documentation index](./README.en.md)
 
-Implemented values were checked on 2026-12-11 against
+The original implemented values were checked on 2026-12-11 against
 `src/game/config/config.ts` and `src/game/rules.ts`. Firepower, boss-time and
 economy tables are theoretical calculations from source data, not playtests or
 measurements on a physical device.
@@ -49,8 +49,10 @@ measurements on a physical device.
   the wave's area effect. A global health-cap increase alone is not a solution.
 - On 2026-12-14 the user tested and accepted the current Normal and Nightmare
   balance, then accepted Hard too. No separate Hard playtest details were
-  reported. Unlock order is unchanged; no new multipliers or mechanics have
-  been approved.
+  reported. This preceded the MK.7–9 expansion, which was approved separately.
+- After MK.7–9 were introduced, the user said the level is good for now. The
+  level, loadout and test scope were not specified; this does not establish
+  balance across every new tier.
 
 ## Status and objective
 

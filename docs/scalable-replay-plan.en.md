@@ -5,7 +5,8 @@
 **Status:** live rewards, defeated percentage and the reward rule, the difficulty save model and the foundations for
 per-difficulty rewards/unlocks, the hangar selector and the approved initial
 enemy blocking/evasion are implemented. Approved initial difficulty multipliers
-are implemented. The user accepted the current balance of all four difficulties.
+are implemented. The user accepted the balance of all four difficulties before
+the MK.7–9 expansion.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -342,10 +343,12 @@ Implemented, accepted multipliers:
   four difficulties.
 - [x] Approved initial difficulty combat/reward multipliers, two-stage reward
   rounding, regression tests and theoretical economy totals.
-- [x] User acceptance of the current balance of all four difficulties; each
-  can be started when unlocked in the save.
+- [x] User acceptance of the balance of all four difficulties before the
+  MK.7–9 expansion; each can be started when unlocked in the save.
 - [x] Progressive MK.7–9 purchase unlocks by difficulty, with save and combat
   regressions; the new balance still needs separate playtesting.
+- On 2026-12-14 the user said the level is good for now; the level, loadout
+  and scope were not specified, so this is not a full balance or release test.
 
 ### Remaining steps, in implementation order
 

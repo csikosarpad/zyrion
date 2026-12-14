@@ -53,6 +53,35 @@ only in the tab's memory. Corrupt history blocks writes. Only one tab can run
 the normal game at a time; Web Locks and a secure context are required. Account
 synchronization is not implemented.
 
+### Account integration: remaining work — 2026-12-14
+
+Account data, login throttling, sessions and password recovery have locally
+testable internal foundations; they are not yet usable public APIs. The
+following work must not overwrite existing guest saves:
+
+1. **Account API:** registration, sign-in, sign-out, session checks and
+   password recovery HTTP endpoints. Wire secure cookies, CSRF and origin
+   checks, throttling and error responses; verify actual SMTP delivery in a
+   separate test environment.
+2. **Account UI:** HU/EN/DE forms, errors and session status; retain guest
+   play. Signing in alone does not mean progression is stored on the server.
+3. **Server progression and results:** new migrations and authenticated APIs
+   for runs, first victories, equipment, unlocks and reward claims. Commit the
+   result, recalculated reward and progression in one transaction; retries
+   with the same run ID must not duplicate credit.
+4. **Client synchronization:** persist pending runs for retry and show their
+   status and conflicts; prohibit offline account purchases as approved.
+   Import guest data only into an empty account after preview and confirmation.
+5. **Release verification:** local PHP/MySQL integration, authorization,
+   concurrency, recovery and offline tests; check production SMTP and hosting
+   permissions, and rehearse backup and restoration. The
+   [API guide](../api/SETUP.en.md) documents current test setup; complete the missing
+   production deployment and rollback sequence before release.
+
+Email-verification details remain open; the approved rule permits account use
+before verification. Production SQL deployment and account activation are
+not yet complete or approved.
+
 ## Requested rule: one official completion
 
 - A player's **first victory on a given level and difficulty** defines the

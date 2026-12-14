@@ -87,6 +87,11 @@ adatbázis-driver-támogatását, valamint a futtatási és mentési jogosultsá
 implementálás előtt ellenőrizni kell. Az alábbi fogalmi modell nem kész
 adatbázisséma:
 
+A tárhelyen a felhasználó jelzése szerint PHP 8.5, MariaDB 10.6.17 és InnoDB
+érhető el; az éles `pdo_mysql` és a szükséges jogosultságok még ellenőrizendők.
+A fejlesztői gépen elkülönített PHP 8.5 és MariaDB 10.6.17 tesztkörnyezet készült;
+a PDO-kapcsolat és InnoDB-tranzakció visszagörgetése sikeres.
+
 | Adat | Feladat és lényeges mezők |
 | --- | --- |
 | Játékosfiók | Belső azonosító és a választott biztonságos belépési módhoz szükséges minimális adatok. |

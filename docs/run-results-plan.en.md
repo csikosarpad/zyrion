@@ -84,6 +84,11 @@ The host supports PHP; verify MySQL availability, version, transaction and
 PHP database-driver support, and runtime/write permissions before
 implementation. This conceptual model is not a finished database schema:
 
+The user reports PHP 8.5, MariaDB 10.6.17 and InnoDB on the host; production
+`pdo_mysql` and the required permissions remain unverified. An isolated local
+PHP 8.5 and MariaDB 10.6.17 test environment has been set up; its PDO
+connection and InnoDB transaction rollback were verified.
+
 | Data | Purpose and key fields |
 | --- | --- |
 | Player account | Internal ID and the minimum data needed by the selected secure sign-in method. |

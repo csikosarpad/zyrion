@@ -10,7 +10,7 @@
     "build": "pnpm run validate-levels && tsc --noEmit -p tsconfig.app.json && vite build --base=./",
     "preview": "vite preview --host 127.0.0.1",
     "test": "pnpm run validate-levels && tsx --tsconfig tsconfig.app.json --test src/game/rules.test.ts",
-    "test:php": "tsx --tsconfig tsconfig.app.json scripts/test-php-validation.ts && php scripts/test-versioned-campaign.php",
+    "test:php": "tsx --tsconfig tsconfig.app.json scripts/test-php-validation.ts && php scripts/test-versioned-campaign.php && php scripts/test-account-credentials.php",
     "measure:projectiles": "tsx --tsconfig tsconfig.app.json scripts/measure-projectile-pool.ts",
     "test:deploy": "node --test scripts/deploy-ftp.test.mjs",
     "test:sprites": "python -m unittest discover -s scripts -p \"test_prepare_sprites.py\"",

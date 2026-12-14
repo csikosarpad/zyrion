@@ -25,6 +25,9 @@ belongs to the level editor, not player authentication.
   replays cannot become their official results.
 - An email address can belong to one account. The account is usable before
   email verification; verification and recovery details remain open.
+- Usernames are 3–32 ASCII letters, digits, `_` or `-`; email and username
+  uniqueness is case-insensitive. Passwords are at least 12 characters and at
+  most 72 UTF-8 bytes.
 
 These decisions do not authorize automatic guest/account data merging, a bonus
 or leaderboard. The technical and data-handling details of email recovery

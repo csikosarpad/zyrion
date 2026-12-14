@@ -5,8 +5,9 @@
 ## Jelenlegi állapot
 
 Az adatbázis-kapcsolat és az első, fióktáblát létrehozó migráció helyben
-tesztelhető. Nincs még regisztráció, bejelentkezés, eredmény-API vagy éles
-telepítés. A meglévő pályaszerkesztő API-ja és konfigurációja ettől független.
+tesztelhető, ahogy a fiókadatok validálása és jelszóhash-elése is. Nincs még
+regisztráció, bejelentkezés, eredmény-API vagy éles telepítés. A meglévő
+pályaszerkesztő API-ja és konfigurációja ettől független.
 
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
 adatbázis-kódot nem telepítik. Ne töltsd fel őket kézzel éles használatra, amíg
@@ -53,7 +54,8 @@ tárhelyet nem érik el.
    Az első teszt csak a `zyrion_test` adatbázist fogadja el. Ideiglenes
    táblákon ellenőrzi a visszagörgetést, valamint a migráció fióktáblájának
    egyediségi szabályait. Hibás jelszóval a kapcsolatnak el kell buknia; a
-   teszt ezt is ellenőrzi. A második a meglévő kampányvalidátor tesztje.
+   teszt ezt is ellenőrzi. A második a kampányvalidátor és a fiókadatok
+   validálásának tesztjeit futtatja.
 3. A teszt végén állítsd le az adatbázist:
 
    ```powershell
@@ -68,9 +70,26 @@ kerülnek az adott **tesztadatbázis** adatai; a tesztnek annak elérési útjá
 
 Az [001-accounts.sql](./migrations/001-accounts.sql) a fiókok üres tábláját
 hozza létre. Az adatbázis az azonos normalizált felhasználónév- és e-mail-kulcsot
-elutasítja; a kulcsok előállítása és az e-mail megerősítése még nincs
-megvalósítva. Az új cím `email_verified = 0` értékkel indul; a későbbi
+elutasítja. A kulcsokat a helyben tesztelt validáló állítja elő; a regisztráció
+és az e-mail megerősítése még nincs megvalósítva. Az új cím `email_verified = 0` értékkel indul; a későbbi
 alkalmazásnak a még nem megerősített fiók használatát is engednie kell.
+
+## Fiókadatok szabályai
+
+- A felhasználónév 3–32 karakter: angol betű, szám, `_` vagy `-`. Az
+  egyediség kis- és nagybetűtől független, a megadott írásmód megmarad.
+- Az e-mail-cím egyedisége kis- és nagybetűtől független; a pontok és `+`
+  aliasok változatlanok. A validátor jelenleg ASCII-címeket fogad el,
+  legfeljebb 254 bájtban; nemzetközi domain csak ASCII/Punycode alakban adható meg.
+- A jelszó legalább 12 Unicode-kódpont, legfeljebb 72 UTF-8 bájt, NUL nélkül.
+  A PHP `PASSWORD_DEFAULT` algoritmusával hash-eljük; az ellenőrzés a 72 bájtnál
+  hosszabb bemenetet is elutasítja, hogy a bcrypt ne csonkíthassa észrevétlenül.
+  Jelszót és hash-t nem szabad naplózni vagy a kliensnek visszaküldeni.
+
+Ezek még nem jelentenek kész fiókkezelést: munkamenet, kérések védelme,
+belépési korlátozás és e-mailes helyreállítás is szükséges.
+
+## Migráció kipróbálása
 
 Az SQL-t phpMyAdminban az **erre kijelölt tesztadatbázist kiválasztva**, az
 Importálás lapon lehet egyszer lefuttatni. Előtte ellenőrizd a kiválasztott

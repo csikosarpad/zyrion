@@ -26,6 +26,9 @@ PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
   eredménye ismeretlen marad; későbbi ismétlése nem lesz hivatalos eredmény.
 - Egy e-mail-cím egy fiókhoz tartozhat. A fiók a cím megerősítése előtt is
   használható; az e-mail megerősítésének és helyreállításának részletei még nyitottak.
+- A felhasználónév 3–32 angol betűből, számból, `_` vagy `-` karakterből állhat;
+  az e-mail és a felhasználónév egyedisége kis- és nagybetűtől független. A
+  jelszó legalább 12 karakter és legfeljebb 72 UTF-8 bájt.
 
 E döntések nem írják elő a vendég- és fiókadatok automatikus összevonását,
 és nem hagynak jóvá bónuszt vagy ranglistát. Az e-mailes helyreállítás

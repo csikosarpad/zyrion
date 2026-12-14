@@ -8,6 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require __DIR__ . '/../api/lib/database.php';
+require __DIR__ . '/../api/lib/account-credentials.php';
 
 if ($argc !== 2 || !is_file($argv[1])) {
     fwrite(STDERR, "Usage: php scripts/test-database.php <private-config.php>\n");
@@ -75,16 +76,17 @@ $db->exec($temporaryMigration);
 $insert = $db->prepare(
     'INSERT INTO zyrion_accounts (username, username_key, email, email_key, password_hash) VALUES (?, ?, ?, ?, ?)'
 );
-$insert->execute(['Pilot', 'pilot', 'pilot@example.test', 'pilot@example.test', 'test-hash']);
+$first = normalize_account_identity('Pilot', 'pilot@example.test');
+$insert->execute([...array_values($first), hash_account_password('test-password-12')]);
 if ((int)$db->query('SELECT email_verified FROM zyrion_accounts')->fetchColumn() !== 0) {
     throw new RuntimeException('A new email address must start unverified.');
 }
 foreach ([
-    ['Other', 'other', 'PILOT@example.test', 'pilot@example.test', 'test-hash'],
-    ['Pilot', 'pilot', 'other@example.test', 'other@example.test', 'test-hash'],
+    normalize_account_identity('Other', 'PILOT@example.test'),
+    normalize_account_identity('pILOt', 'other@example.test'),
 ] as $duplicate) {
     try {
-        $insert->execute($duplicate);
+        $insert->execute([...array_values($duplicate), 'test-hash']);
         throw new RuntimeException('A duplicate account key was accepted.');
     } catch (PDOException $error) {
         if ($error->getCode() !== '23000') throw $error;

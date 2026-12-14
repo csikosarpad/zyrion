@@ -4,9 +4,10 @@
 
 ## Current status
 
-The database connection and the first account-table migration can be tested
-locally. Registration, sign-in, the results API and production deployment are
-not implemented. The existing level editor API and its configuration are independent.
+The database connection, first account-table migration, identity validation and
+password hashing can be tested locally. Registration, sign-in, the results API
+and production deployment are not implemented. The existing level editor API
+and its configuration are independent.
 
 This guide stays in the project: the current FTP commands deploy neither this
 guide nor the new database code. Do not upload them manually for production
@@ -53,7 +54,7 @@ connect to the production host.
    The first test accepts only the `zyrion_test` database. It checks rollback
    and the migration's uniqueness rules using temporary tables. It also checks
    that incorrect credentials fail. The second runs the existing campaign
-   validator tests.
+   validator and account credential tests.
 3. Stop the database after testing:
 
    ```powershell
@@ -67,10 +68,27 @@ database's** credentials and pass its path to the test.
 ## Account-table migration
 
 [001-accounts.sql](./migrations/001-accounts.sql) creates the empty account
-table. The database rejects identical normalized username and email keys; key
-generation and email verification are not implemented yet. New addresses start
-with `email_verified = 0`; the future application must allow use of an
-unverified account.
+table. The database rejects identical normalized username and email keys; the
+locally tested validator generates these keys. Registration and email verification
+are not implemented yet. New addresses start with `email_verified = 0`; the
+future application must allow use of an unverified account.
+
+## Account credential rules
+
+- Usernames contain 3–32 ASCII letters, numbers, `_` or `-`. Uniqueness is
+  case-insensitive; the original spelling is retained.
+- Email uniqueness is case-insensitive; dots and `+` aliases are preserved.
+  The current validator accepts ASCII addresses up to 254 bytes; international
+  domains must use their ASCII/Punycode form.
+- Passwords contain at least 12 Unicode code points and at most 72 UTF-8 bytes,
+  with no NUL. PHP's `PASSWORD_DEFAULT` hashes them; verification also rejects
+  inputs over 72 bytes to prevent silent bcrypt truncation. Never log passwords
+  or hashes or return them to the client.
+
+These rules do not constitute account management: sessions, request protection,
+login rate limiting and email recovery are still required.
+
+## Testing the migration
 
 In phpMyAdmin, select the **designated test database** and import the SQL file
 once. First confirm the selected database and that `zyrion_accounts` does not

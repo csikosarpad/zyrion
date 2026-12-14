@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/accounts.php';
+require_once __DIR__ . '/sessions.php';
 
 function login_account(
     PDO $db,
@@ -10,7 +11,8 @@ function login_account(
     #[SensitiveParameter] string $password,
     #[SensitiveParameter] string $ip,
     #[SensitiveParameter] string $dummyHash,
-    #[SensitiveParameter] string $rateLimitKey
+    #[SensitiveParameter] string $rateLimitKey,
+    bool $startSession = false
 ): array {
     if ($db->inTransaction()) {
         throw new LogicException('Login requires its own transaction.');
@@ -83,6 +85,7 @@ function login_account(
                 $delete->bindValue(1, $keys[0], PDO::PARAM_STR);
                 $delete->execute();
                 $result = ['status' => 'success', 'account' => $account];
+                if ($startSession) $result['session'] = create_account_session($db, $account['id']);
             } else {
                 $update = $db->prepare(
                     'UPDATE zyrion_login_rate_limits SET failures = ?, expires_at = ?, blocked_until = ? '

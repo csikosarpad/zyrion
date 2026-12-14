@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../api/lib/database.php';
 require __DIR__ . '/../api/lib/login.php';
-require __DIR__ . '/../api/lib/sessions.php';
+require __DIR__ . '/../api/lib/campaign-archive.php';
 
 if (isset($argv[1]) && $argv[1] === '--worker') {
     if ($argc !== 6) throw new InvalidArgumentException('Invalid test worker arguments.');
@@ -38,6 +38,22 @@ $config = require $argv[1];
 if (!is_array($config) || ($config['database'] ?? null) !== 'zyrion_test'
     || ($config['host'] ?? null) !== '127.0.0.1') {
     throw new RuntimeException('Concurrency testing requires the isolated local zyrion_test database.');
+}
+if (open_campaign_archive_database([], dirname(__DIR__)) !== null) {
+    throw new RuntimeException('An unconfigured campaign archive was enabled.');
+}
+try {
+    open_campaign_archive_database(
+        ['campaign_archive_config' => __DIR__ . '/../api/database-config.example.php'],
+        __DIR__ . '/../api'
+    );
+    throw new RuntimeException('A public campaign archive configuration was accepted.');
+} catch (RuntimeException $error) {
+    if ($error->getMessage() !== 'Campaign archive configuration must be outside the web root.') throw $error;
+}
+$archiveConnection = open_campaign_archive_database(['campaign_archive_config' => $argv[1]], dirname(__DIR__));
+if ($archiveConnection === null || $archiveConnection->query('SELECT DATABASE()')->fetchColumn() !== 'zyrion_test') {
+    throw new RuntimeException('Private campaign archive configuration failed.');
 }
 
 function run_login_workers(string $configPath, string $database, string $scenario, int $count): array
@@ -85,7 +101,7 @@ try {
     $db->exec("CREATE DATABASE `$database` CHARACTER SET utf8mb4");
     $created = true;
     $testDb = open_database(array_replace($config, ['database' => $database]));
-    foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql'] as $file) {
+    foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql', '004-campaign-archive.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $testDb->exec($sql);
@@ -256,7 +272,305 @@ try {
         ini_set('zend.exception_ignore_args', $previousIgnoreArgs);
     }
 
-    echo "PASS: concurrent login limits and account sessions\n";
+    $dummyHash = hash_account_password('dummy-test-password');
+    $rateKey = str_repeat('k', 32);
+    $loginIp = '192.0.2.120';
+    if (login_account($testDb, 'Pilot', 'wrong-password', $loginIp, $dummyHash, $rateKey, true) !== ['status' => 'invalid']
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_sessions')->fetchColumn() !== 0) {
+        throw new RuntimeException('An invalid login created a session.');
+    }
+    for ($attempt = 0; $attempt < 5; $attempt++) {
+        login_account($testDb, 'BlockedPilot', 'wrong-password', '192.0.2.121', $dummyHash, $rateKey, true);
+    }
+    $blockedLogin = login_account($testDb, 'BlockedPilot', 'wrong-password', '192.0.2.121', $dummyHash, $rateKey, true);
+    if ($blockedLogin['status'] !== 'rate_limited'
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_sessions')->fetchColumn() !== 0) {
+        throw new RuntimeException('A rate-limited login created a session.');
+    }
+
+    $testDb->exec('RENAME TABLE zyrion_account_sessions TO zyrion_session_test_unavailable');
+    try {
+        try {
+            login_account($testDb, 'Pilot', 'test-password-12', $loginIp, $dummyHash, $rateKey, true);
+            throw new RuntimeException('Login succeeded without session storage.');
+        } catch (PDOException $error) {
+            if (($error->errorInfo[1] ?? null) !== 1146 || $testDb->inTransaction()) throw $error;
+        }
+    } finally {
+        $testDb->exec('RENAME TABLE zyrion_session_test_unavailable TO zyrion_account_sessions');
+    }
+    $accountKey = hash_hmac('sha256', "account\0pilot", $rateKey, true);
+    $failures = $testDb->prepare('SELECT failures FROM zyrion_login_rate_limits WHERE scope = 0 AND subject_key = ?');
+    $failures->execute([$accountKey]);
+    if ((int)$failures->fetchColumn() !== 1) {
+        throw new RuntimeException('Session creation failure did not roll back login state.');
+    }
+
+    $login = login_account($testDb, 'Pilot', 'test-password-12', $loginIp, $dummyHash, $rateKey, true);
+    if ($login['status'] !== 'success' || $login['account'] !== $account || !isset($login['session'])) {
+        throw new RuntimeException('Successful login did not create a session.');
+    }
+    $testDb->beginTransaction();
+    if (authorize_account_session($testDb, $login['session']['token'], $login['session']['csrf']) !== $account
+        || !revoke_account_session($testDb, $login['session']['token'], $login['session']['csrf'])) {
+        throw new RuntimeException('Login session could not be authorized and revoked.');
+    }
+    $testDb->commit();
+
+    $campaign = file_get_contents(__DIR__ . '/../public/levels.json');
+    if ($campaign === false) throw new RuntimeException('Could not read the test campaign.');
+    $campaignMeta = json_decode($campaign, true, 512, JSON_THROW_ON_ERROR)['meta'];
+    $campaignHash = $campaignMeta['contentHash'];
+    $levelsJson = json_object_values(ltrim($campaign, " \t\r\n"))[':levels'];
+    try {
+        archive_campaign($testDb, $campaign);
+        throw new RuntimeException('Campaign archival without a transaction was accepted.');
+    } catch (LogicException $error) {
+        if ($error->getMessage() !== 'Campaign archival requires a transaction.') throw $error;
+    }
+
+    $testDb->beginTransaction();
+    if (archive_campaign($testDb, $campaign) !== $campaignHash) {
+        throw new RuntimeException('Campaign archival returned the wrong hash.');
+    }
+    $testDb->rollBack();
+    if (archived_campaign_levels($testDb, $campaignHash) !== null) {
+        throw new RuntimeException('A rolled-back campaign was archived.');
+    }
+
+    $testDb->beginTransaction();
+    $campaignMeta['editorVersion'] = 'archive-test';
+    $metadataChange = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":' . $levelsJson . '}';
+    if (archive_campaign($testDb, $campaign) !== $campaignHash
+        || archive_campaign($testDb, $metadataChange) !== $campaignHash) {
+        throw new RuntimeException('Identical campaign levels did not share an archive entry.');
+    }
+    $testDb->commit();
+    if (archived_campaign_levels($testDb, $campaignHash) !== $levelsJson
+        || archived_campaign_levels($testDb, 'sha256:' . str_repeat('0', 64)) !== null
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_campaign_archive')->fetchColumn() !== 1) {
+        throw new RuntimeException('Archived campaign levels were not preserved exactly.');
+    }
+    try {
+        archived_campaign_levels($testDb, 'invalid');
+        throw new RuntimeException('An invalid campaign hash was accepted.');
+    } catch (InvalidArgumentException $error) {
+        if ($error->getMessage() !== 'Invalid campaign hash.') throw $error;
+    }
+    $testDb->beginTransaction();
+    try {
+        archive_campaign($testDb, str_replace('"bossHealth":2200', '"bossHealth":2201', $campaign));
+        throw new RuntimeException('A campaign with a mismatched hash was archived.');
+    } catch (RuntimeException $error) {
+        if (!str_contains($error->getMessage(), 'digest does not match')) throw $error;
+    } finally {
+        $testDb->rollBack();
+    }
+    $testDb->beginTransaction();
+    $testDb->exec("UPDATE zyrion_campaign_archive SET levels_json = 'corrupt'");
+    try {
+        archived_campaign_levels($testDb, $campaignHash);
+        throw new RuntimeException('Corrupt archived campaign was accepted.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Archived campaign content does not match its hash.') throw $error;
+    } finally {
+        $testDb->rollBack();
+    }
+
+    $changedLevels = preg_replace_callback(
+        '/"bossHealth":([0-9]+)/',
+        static fn (array $match): string => '"bossHealth":' . ((int)$match[1] + 1),
+        $levelsJson,
+        1,
+        $changes
+    );
+    if ($changedLevels === null || $changes !== 1) throw new RuntimeException('Could not prepare an updated campaign.');
+    $campaignMeta['contentHash'] = 'sha256:' . hash('sha256', $changedLevels);
+    $updatedCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR)
+        . ',"levels":' . $changedLevels . '}';
+    $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'zyrion-archive-' . bin2hex(random_bytes(12));
+    if (!mkdir($directory, 0700)) throw new RuntimeException('Could not create the campaign test directory.');
+    $levelsFile = $directory . DIRECTORY_SEPARATOR . 'levels.json';
+    try {
+        if (file_put_contents($levelsFile, $campaign) !== strlen($campaign)) {
+            throw new RuntimeException('Could not prepare the test campaign file.');
+        }
+        $baseHash = 'sha256:' . hash('sha256', $campaign);
+        try {
+            save_campaign_body($levelsFile, str_replace(',"levels":[', ',"levels":[ ', $updatedCampaign), $baseHash, $testDb);
+            throw new RuntimeException('An invalid campaign was saved.');
+        } catch (RuntimeException $error) {
+            if (!str_contains($error->getMessage(), 'digest does not match')) throw $error;
+        }
+        if (file_get_contents($levelsFile) !== $campaign || is_file($levelsFile . '.bak')
+            || $testDb->inTransaction()) {
+            throw new RuntimeException('Invalid campaign archival changed the file or left a transaction open.');
+        }
+        $testDb->exec('RENAME TABLE zyrion_campaign_archive TO zyrion_archive_test_unavailable');
+        try {
+            try {
+                save_campaign_body($levelsFile, $updatedCampaign, $baseHash, $testDb);
+                throw new RuntimeException('Campaign save succeeded without an archive.');
+            } catch (PDOException $error) {
+                if (($error->errorInfo[1] ?? null) !== 1146 || $testDb->inTransaction()) throw $error;
+            }
+        } finally {
+            $testDb->exec('RENAME TABLE zyrion_archive_test_unavailable TO zyrion_campaign_archive');
+        }
+        if (file_get_contents($levelsFile) !== $campaign || is_file($levelsFile . '.bak')) {
+            throw new RuntimeException('Archive failure changed the campaign.');
+        }
+        save_campaign_body($levelsFile, $updatedCampaign, $baseHash, $testDb);
+        if (file_get_contents($levelsFile) !== $updatedCampaign
+            || file_get_contents($levelsFile . '.bak') !== $campaign
+            || archived_campaign_levels($testDb, $campaignHash) !== $levelsJson
+            || archived_campaign_levels($testDb, $campaignMeta['contentHash']) !== $changedLevels) {
+            throw new RuntimeException('Campaign save did not preserve both archived versions.');
+        }
+
+        $apiDir = $directory . DIRECTORY_SEPARATOR . 'api';
+        $libDir = $apiDir . DIRECTORY_SEPARATOR . 'lib';
+        if (!mkdir($apiDir) || !mkdir($libDir)) throw new RuntimeException('Could not create HTTP test directories.');
+        $httpFiles = [
+            $apiDir . DIRECTORY_SEPARATOR . 'save-levels.php' => __DIR__ . '/../api/save-levels.php',
+            $libDir . DIRECTORY_SEPARATOR . 'database.php' => __DIR__ . '/../api/lib/database.php',
+            $libDir . DIRECTORY_SEPARATOR . 'campaign-archive.php' => __DIR__ . '/../api/lib/campaign-archive.php',
+        ];
+        $privateConfig = $directory . '-private.php';
+        $editorConfig = $apiDir . DIRECTORY_SEPARATOR . 'config.php';
+        $router = $directory . DIRECTORY_SEPARATOR . 'router.php';
+        $serverLog = $directory . DIRECTORY_SEPARATOR . 'server.log';
+        $server = null;
+        try {
+            foreach ($httpFiles as $target => $source) {
+                if (!copy($source, $target)) throw new RuntimeException('Could not prepare an HTTP test file.');
+            }
+            $privateBody = '<?php return array_replace(require ' . var_export(realpath($argv[1]), true)
+                . ', ' . var_export(['database' => $database], true) . ');';
+            $editorBody = '<?php return ' . var_export([
+                'token' => str_repeat('t', 32), 'campaign_archive_config' => $privateConfig,
+            ], true) . ';';
+            $routerBody = '<?php clearstatcache(true, __DIR__ . "/api/config.php"); '
+                . 'if (function_exists("opcache_invalidate")) opcache_invalidate(__DIR__ . "/api/config.php", true); '
+                . '$_SERVER["HTTPS"] = "on"; $_SERVER["SCRIPT_FILENAME"] = '
+                . 'realpath(__DIR__ . "/api/save-levels.php"); require $_SERVER["SCRIPT_FILENAME"];';
+            foreach ([$privateConfig => $privateBody, $editorConfig => $editorBody, $router => $routerBody] as $file => $body) {
+                if (file_put_contents($file, $body) !== strlen($body)) {
+                    throw new RuntimeException('Could not prepare HTTP test configuration.');
+                }
+            }
+            $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+            if ($socket === false) throw new RuntimeException('Could not reserve a local HTTP test port.');
+            $address = stream_socket_get_name($socket, false);
+            fclose($socket);
+            if (!is_string($address)) throw new RuntimeException('Could not determine the HTTP test port.');
+            $server = proc_open(
+                [PHP_BINARY, '-S', $address, '-t', $directory, $router],
+                [0 => ['pipe', 'r'], 1 => ['file', $serverLog, 'a'], 2 => ['file', $serverLog, 'a']],
+                $pipes
+            );
+            if (!is_resource($server)) throw new RuntimeException('Could not start the local HTTP test server.');
+            fclose($pipes[0]);
+            $ready = false;
+            for ($attempt = 0; $attempt < 50; $attempt++) {
+                $connection = @stream_socket_client('tcp://' . $address, $errno, $errstr, 0.2);
+                if ($connection !== false) {
+                    fclose($connection);
+                    $ready = true;
+                    break;
+                }
+                usleep(100000);
+            }
+            if (!$ready) throw new RuntimeException('Local HTTP test server did not start.');
+            $post = static function (string $body, string $base, string $token = '') use ($address): array {
+                if ($token === '') $token = str_repeat('t', 32);
+                $context = stream_context_create(['http' => [
+                    'method' => 'POST', 'ignore_errors' => true, 'timeout' => 10,
+                    'header' => "Content-Type: application/json\r\nAuthorization: Bearer "
+                        . $token . "\r\nX-Campaign-Base: $base\r\nX-Require-Campaign-Archive: 1\r\n",
+                    'content' => $body,
+                ]]);
+                $response = file_get_contents('http://' . $address . '/api/save-levels.php', false, $context);
+                $headers = function_exists('http_get_last_response_headers')
+                    ? http_get_last_response_headers() : (${'http_response_header'} ?? []);
+                if ($response === false || !isset($headers[0])) {
+                    throw new RuntimeException('Local HTTP campaign request failed.');
+                }
+                return [$headers[0], $response];
+            };
+            $probe = static function () use ($address): array {
+                $context = stream_context_create(['http' => [
+                    'method' => 'GET', 'ignore_errors' => true, 'timeout' => 10,
+                    'header' => "Authorization: Bearer " . str_repeat('t', 32) . "\r\n",
+                ]]);
+                $response = file_get_contents('http://' . $address . '/api/save-levels.php', false, $context);
+                $headers = function_exists('http_get_last_response_headers')
+                    ? http_get_last_response_headers() : (${'http_response_header'} ?? []);
+                if ($response === false || !isset($headers[0])) {
+                    throw new RuntimeException('Local HTTP archive check failed.');
+                }
+                return $headers;
+            };
+            $headers = $probe();
+            if (!str_contains($headers[0], ' 200 ') || !in_array('X-Campaign-Archive: required', $headers, true)) {
+                throw new RuntimeException('HTTP archive check failed.');
+            }
+            $httpBase = 'sha256:' . hash('sha256', $updatedCampaign);
+            [$status] = $post($campaign, $httpBase);
+            if (!str_contains($status, ' 200 ') || file_get_contents($levelsFile) !== $campaign) {
+                throw new RuntimeException('HTTP campaign save did not archive and replace the file.');
+            }
+            [$status] = $post($updatedCampaign, $httpBase);
+            if (!str_contains($status, ' 409 ') || file_get_contents($levelsFile) !== $campaign) {
+                throw new RuntimeException('A stale HTTP campaign save was not rejected.');
+            }
+            [$status] = $post($updatedCampaign, 'sha256:' . hash('sha256', $campaign), str_repeat('x', 32));
+            if (!str_contains($status, ' 401 ') || file_get_contents($levelsFile) !== $campaign) {
+                throw new RuntimeException('An unauthorized HTTP campaign save was not rejected.');
+            }
+            $disabledBody = '<?php return ' . var_export(['token' => str_repeat('t', 32)], true) . ';';
+            if (file_put_contents($editorConfig, $disabledBody) !== strlen($disabledBody)) {
+                throw new RuntimeException('Could not disable the test archive.');
+            }
+            $headers = $probe();
+            [$status] = $post($updatedCampaign, 'sha256:' . hash('sha256', $campaign));
+            if (!str_contains($headers[0], ' 503 ') || !str_contains($status, ' 503 ')
+                || file_get_contents($levelsFile) !== $campaign) {
+                throw new RuntimeException('An unconfigured archive did not block the HTTP update: '
+                    . $headers[0] . ', ' . $status);
+            }
+            if (file_put_contents($editorConfig, $editorBody) !== strlen($editorBody)) {
+                throw new RuntimeException('Could not restore the test archive.');
+            }
+            $testDb->exec('RENAME TABLE zyrion_campaign_archive TO zyrion_archive_test_unavailable');
+            try {
+                [$status] = $post($updatedCampaign, 'sha256:' . hash('sha256', $campaign));
+                if (!str_contains($status, ' 500 ') || file_get_contents($levelsFile) !== $campaign) {
+                    throw new RuntimeException('HTTP save did not block an unavailable archive.');
+                }
+            } finally {
+                $testDb->exec('RENAME TABLE zyrion_archive_test_unavailable TO zyrion_campaign_archive');
+            }
+        } finally {
+            if (is_resource($server)) {
+                proc_terminate($server);
+                proc_close($server);
+            }
+            foreach (array_merge(array_keys($httpFiles), [$privateConfig, $editorConfig, $router, $serverLog]) as $file) {
+                if (is_file($file) && !unlink($file)) throw new RuntimeException('Could not clean up an HTTP test file.');
+            }
+            foreach ([$libDir, $apiDir] as $dir) {
+                if (is_dir($dir) && !rmdir($dir)) throw new RuntimeException('Could not clean up an HTTP test directory.');
+            }
+        }
+    } finally {
+        foreach ([$levelsFile, $levelsFile . '.bak', $levelsFile . '.lock'] as $file) {
+            if (is_file($file) && !unlink($file)) throw new RuntimeException('Could not clean up the campaign test file.');
+        }
+        if (!rmdir($directory)) throw new RuntimeException('Could not clean up the campaign test directory.');
+    }
+
+    echo "PASS: concurrent login limits, account sessions and campaign archive\n";
 } finally {
     foreach ([$testDb ?? null, $secondDb ?? null] as $connection) {
         if ($connection instanceof PDO && $connection->inTransaction()) $connection->rollBack();

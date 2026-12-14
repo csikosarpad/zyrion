@@ -37,7 +37,7 @@ tanúsítványt ellenőrző TLS-támogatás szükséges.
 
 **Éles adatbázison még ne futtasd:** a fiókkezelés és a teljes kiadási,
 mentési és helyreállítási eljárás még nem készült el. Az alábbiak a jelenlegi
-három táblát hozzák létre, nem a teljes tervezett eredmény-API adatbázisát.
+négy táblát hozzák létre, nem a teljes tervezett eredmény-API adatbázisát.
 
 A DirectAdminban előbb hozz létre külön **tesztadatbázist** és hozzáférést.
 Ellenőrizd a kiválasztott adatbázist és hogy egyik tábla sem létezik:
@@ -46,7 +46,7 @@ Ellenőrizd a kiválasztott adatbázist és hogy egyik tábla sem létezik:
 SELECT DATABASE();
 SELECT TABLE_NAME FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
-  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions');
+  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions', 'zyrion_campaign_archive');
 ```
 
 Ha a második lekérdezés bármelyik táblát visszaadja, állj meg és vizsgáld meg
@@ -57,7 +57,7 @@ tranzakcióval. Ne törölj adatot hibaelhárításként.
 ### phpMyAdmin: SQL bemásolása
 
 1. Válaszd ki a tesztadatbázist, majd nyisd meg az **SQL** lapot.
-2. A következő három blokkot külön-külön, a megadott sorrendben futtasd.
+2. A következő négy blokkot külön-külön, a megadott sorrendben futtasd.
    Hiba esetén ne folytasd a következővel.
 
 **1. Fiókok** — [001-accounts.sql](./migrations/001-accounts.sql):
@@ -110,6 +110,16 @@ CREATE TABLE zyrion_account_sessions (
 ) ENGINE=InnoDB;
 ```
 
+**4. Kampányarchívum** — [004-campaign-archive.sql](./migrations/004-campaign-archive.sql):
+
+```sql
+CREATE TABLE zyrion_campaign_archive (
+    content_hash BINARY(32) NOT NULL,
+    levels_json MEDIUMBLOB NOT NULL,
+    PRIMARY KEY (content_hash)
+) ENGINE=InnoDB;
+```
+
 Ezek a blokkok azonosak a hivatkozott migrációkkal. Változtatáskor a
 migrációkat és mindkét nyelvű útmutatót együtt kell frissíteni.
 
@@ -129,7 +139,8 @@ $dbPort = 3306
 $migrations = @(
     '.\api\migrations\001-accounts.sql',
     '.\api\migrations\002-login-rate-limits.sql',
-    '.\api\migrations\003-account-sessions.sql'
+    '.\api\migrations\003-account-sessions.sql',
+    '.\api\migrations\004-campaign-archive.sql'
 )
 foreach ($migration in $migrations) {
     $sql = Get-Content -Raw -Encoding UTF8 -LiteralPath $migration -ErrorAction Stop
@@ -145,7 +156,46 @@ a phpMyAdmin **Szerkezet** nézetében vagy az alábbi SQL-lel:
 SHOW CREATE TABLE zyrion_accounts;
 SHOW CREATE TABLE zyrion_login_rate_limits;
 SHOW CREATE TABLE zyrion_account_sessions;
+SHOW CREATE TABLE zyrion_campaign_archive;
 ```
+
+A [kampányarchívum modulja](./lib/campaign-archive.php) tranzakcióban,
+validálás után a `contentHash` alatt megőrzi a pontos `levels` JSON-t; olvasáskor
+újra ellenőrzi a hash-t. Azonos tartalom nem hoz létre új bejegyzést. A
+validálás nem igazolja, hogy a kampány megbízható forrásból származik:
+archiválást csak a későbbi megbízható szerkesztési/telepítési folyamat végezhet.
+A jutalomszabályok verziózása és a hiányzó verziójú offline futamok teljes
+kezelése még nincs kész.
+
+### Archiválás kipróbálása külön tesztkörnyezetben
+
+1. Importáld a fenti migrációkat a tesztadatbázisba. A PHP `pdo_mysql`
+   bővítménye és a PHP által olvasható, **webgyökéren kívüli** privát
+   adatbázis-konfiguráció szükséges; kiindulás a
+   [példakonfiguráció](./database-config.example.php). Titkot ne másolj a
+   projektbe, webkönyvtárba vagy beszélgetésbe.
+2. Külön tesztwebhelyen a szerkesztővégpont mellett a
+   `lib/database.php` és `lib/campaign-archive.php` modulnak is elérhetőnek
+   kell lennie az `api` alatt. A meglévő `deploy:api:ftp` csak a végpontot
+   tölti fel, ezeket a modulokat **nem**.
+3. A tesztwebhely szerkesztő-konfigurációjában a `campaign_archive_config`
+   értéke legyen a privát konfiguráció abszolút szerveroldali útvonala.
+   `null` vagy hiányzó kulcs esetén az archiválás **ki van kapcsolva**.
+   A régi, még nem validált kampányt az archiválás bekapcsolása előtt kell
+   migrálni; különben a mentés nem tudja archiválni a korábbi állapotot.
+4. A kampányfrissítő telepítőhöz állítsd be a tesztwebhely HTTPS-címét
+   `DEPLOY_PUBLIC_URL` és a szerkesztő tokenjét `DEPLOY_EDITOR_TOKEN` néven
+   a helyi `.env.deploy.local` fájlban. Ne oszd meg a token értékét.
+5. Próbálj menteni egy érvényes tesztkampányt. A szerver a régi és új
+   változatot a fájl cseréje előtt archiválja; adatbázis- vagy validációs
+   hiba esetén nem cseréli ki a fájlt. A kampányfrissítő parancs ugyanazt a
+   HTTPS-végpontot használja, és csak az archívum igazolt rendelkezésre
+   állásakor folytatja; nem tölti fel közvetlenül a meglévő kampányt.
+
+Az első mentés előtti aktuális verziót is rögzíteni kell a fiókos játék
+indítása előtt; ez a bootstrap, a jutalomszabályok verziózása és az ismeretlen
+verziójú futamok kezelése még nincs kész. Kézi FTP-felülírás megkerüli a
+védelmet, ezért nem használható. **Élesítés még nem jóváhagyott.**
 
 ## Helyi teszt Windows alatt
 
@@ -259,6 +309,12 @@ hiba esetén rollbackeljen. A CSRF-token cseréjét csak szigorúan ellenőrzöt
 azonos eredetű kérés után szabad meghívni; a modul önmagában nem ellenőrzi az
 HTTP-eredetet. A lejárt munkamenetekhez van legfeljebb 100 rekordos
 `cleanup_account_sessions` művelet, de automatikus ütemezés még nincs.
+
+A `login_account` opcionális utolsó `true` argumentummal sikeres hitelesítéskor
+ugyanabban a tranzakcióban hoz létre munkamenetet. A sikeres eredmény `session`
+mezője tartalmazza a tokeneket; sikertelen vagy korlátozott belépés nem hoz
+létre munkamenetet. Munkamenet-létrehozási hiba esetén a belépési tranzakció
+visszagördül. A hívó feladata a tokenek biztonságos HTTP-kezelése.
 
 A későbbi HTTP-rétegnek HTTPS-t, `Secure`, `HttpOnly`, `SameSite` sütit,
 helyes útvonalat, CSRF- és eredetellenőrzést, valamint kijelentkezéskori

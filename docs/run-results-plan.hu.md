@@ -18,6 +18,13 @@ PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
   elfogadott győzelem hivatalos; ez nem bizonyítja az offline futamok
   tényleges időrendjét. Az offline jutalom függő, fiókos vásárlás csak
   szinkronizálás után lehetséges.
+- A szerver a beérkezési sorrendben, saját jutalomigényei és pályateljesítése
+  alapján számolja újra az offline futam jutalmát; a becsült és jóváírt
+  összegek eltérését meg kell mutatni. A jelenlegi szabály marad: korábban
+  igényelt célpontra 35% kredit és XP jár lefelé kerekítve, teljesített
+  pályán pedig egyik sem.
+- A kampány- és jutalomszabály-verziókat megőrizzük; ismeretlen verziójú
+  offline futam függőben marad, amíg biztonságosan nem számolható el.
 - A meglévő helyi haladás első fiókhoz kapcsolását előnézet és jóváhagyás
   előzi meg; meglévő fiók haladásával nincs automatikus összevonás.
   A konfliktusok pontos feloldása még döntésre vár.
@@ -113,8 +120,9 @@ nyilvános fiókvégpont, éles telepítés és eredmény-API még nincs.
   lefelé kerekítve; 100% csak az összes célpont legyőzésekor jelenjen meg.
   A hitelesített kampány futam eleji `contentHash` értéke azonosítsa az
   alkalmazott tartalmat. Ez nem igazolja a játékos eredményét, és önmagában
-  nem őrzi meg a korábbi kampányt; a visszakereshető verzióarchívum és annak
-  megőrzése külön döntés.
+  nem őrzi meg a korábbi kampányt. A szerkesztő és a kampánytelepítő
+  konfigurálható archiválása helyben tesztelhető; az első verzió rögzítése és
+  a jutalomszabályok verziózása még hiányzik.
 - A `contentHash` **ne** legyen a hivatalos eredmény egyediségének része:
   szerveres kampányszerkesztés vagy FTP-deploy nem teremthet új hivatalos
   teljesítést ugyanarra a játékos–nehézség–pálya hármasra. A szerkeszthető

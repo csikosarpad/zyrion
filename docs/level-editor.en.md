@@ -61,10 +61,15 @@ server's campaign.
      file to the repository root as `levels.json.bak`; or
    - online through the PHP API to the server's `levels.json`, first backing
      up the previous file as `levels.json.bak`.
-7. To update only the server campaign over FTP, run
+7. To update only the server campaign using the deploy tool, run
    `pnpm run deploy:ftp:levels`.
-   It validates the local campaign, backs up the existing remote file as
-   `levels.json.bak`, and uploads only `levels.json`. To deploy the whole game
+   It validates the local campaign and saves through the editor's HTTPS endpoint;
+   the server creates `levels.json.bak`. Set `DEPLOY_PUBLIC_URL` and
+   `DEPLOY_EDITOR_TOKEN` in `.env.deploy.local`, using the editor token.
+   The command requires an enabled, accessible campaign archive; for now
+   configure it only in a separate test environment using the
+   [API guide](../api/SETUP.en.md).
+   To deploy the whole game
    and update its campaign, run `pnpm run deploy:ftp -- --update-levels`.
    The live game reads `https://delawer.hu/zyrion/levels.json`.
 
@@ -97,7 +102,8 @@ host. The PHP file normally needs read access for the web server/PHP, not write
 or execute permission.
 
 To restore locally, copy the root `levels.json.bak` over `public/levels.json`.
-On the server, download `levels.json.bak` and upload it again as `levels.json`.
+On the server, download `levels.json.bak`, place it at local `public/levels.json`
+and run `pnpm run deploy:ftp:levels`; do not overwrite it directly over FTP.
 The regular FTP deploy preserves `api/`. To update an existing PHP endpoint,
 run `pnpm run deploy:api:ftp`; preview with `pnpm run deploy:api:ftp --dry-run`.
 Only the existing `api/save-levels.php` is overwritten; `config.php`, `.htaccess`
@@ -207,5 +213,5 @@ not playtest or device measurements.
 - Wave and gate times are measured in seconds and must be in ascending order.
 - Replace a campaign only after validating the entire list. During FTP deploys,
   preserve a server-edited campaign unless updating `levels.json` is explicitly
-  intended. The `--update-levels` option automatically creates a remote `.bak`
-  copy before replacing it.
+  intended. The `--update-levels` option uses the editor's HTTPS endpoint;
+  the server creates the `.bak` copy.

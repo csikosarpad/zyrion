@@ -36,7 +36,7 @@ must be implemented before deployment.
 
 **Do not run this on the production database yet:** account functionality and
 the complete release, backup and recovery procedures are not ready. These
-commands create the current three tables, not the complete planned results API.
+commands create the current four tables, not the complete planned results API.
 
 First create a separate **test database** and access in DirectAdmin. Check the
 selected database and that none of the tables exists:
@@ -45,7 +45,7 @@ selected database and that none of the tables exists:
 SELECT DATABASE();
 SELECT TABLE_NAME FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
-  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions');
+  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions', 'zyrion_campaign_archive');
 ```
 
 If the second query returns any table, stop and inspect the state. Creation
@@ -56,7 +56,7 @@ an error.
 ### phpMyAdmin: paste SQL
 
 1. Select the test database and open the **SQL** tab.
-2. Run the following three blocks separately, in order. Stop on any error.
+2. Run the following four blocks separately, in order. Stop on any error.
 
 **1. Accounts** — [001-accounts.sql](./migrations/001-accounts.sql):
 
@@ -108,6 +108,16 @@ CREATE TABLE zyrion_account_sessions (
 ) ENGINE=InnoDB;
 ```
 
+**4. Campaign archive** — [004-campaign-archive.sql](./migrations/004-campaign-archive.sql):
+
+```sql
+CREATE TABLE zyrion_campaign_archive (
+    content_hash BINARY(32) NOT NULL,
+    levels_json MEDIUMBLOB NOT NULL,
+    PRIMARY KEY (content_hash)
+) ENGINE=InnoDB;
+```
+
 These blocks match the linked migrations. When changing them, update the
 migrations and both language versions of this guide together.
 
@@ -126,7 +136,8 @@ $dbPort = 3306
 $migrations = @(
     '.\api\migrations\001-accounts.sql',
     '.\api\migrations\002-login-rate-limits.sql',
-    '.\api\migrations\003-account-sessions.sql'
+    '.\api\migrations\003-account-sessions.sql',
+    '.\api\migrations\004-campaign-archive.sql'
 )
 foreach ($migration in $migrations) {
     $sql = Get-Content -Raw -Encoding UTF8 -LiteralPath $migration -ErrorAction Stop
@@ -142,7 +153,42 @@ After either method, check the tables, indexes and foreign key in phpMyAdmin's
 SHOW CREATE TABLE zyrion_accounts;
 SHOW CREATE TABLE zyrion_login_rate_limits;
 SHOW CREATE TABLE zyrion_account_sessions;
+SHOW CREATE TABLE zyrion_campaign_archive;
 ```
+
+The [campaign archive module](./lib/campaign-archive.php) validates and stores
+the exact `levels` JSON under its `contentHash` in a transaction; reads verify
+the hash again. Identical content shares an entry. Validation does not prove a
+campaign comes from a trusted source: only the future trusted editing/deployment
+process may archive it. Complete handling of offline runs with missing versions
+is not implemented yet.
+
+### Test archival in a separate environment
+
+1. Import the migrations above into the test database. PHP needs `pdo_mysql`
+   and a private database configuration **outside the web root**, readable by
+   PHP; start with the [example configuration](./database-config.example.php).
+   Do not copy secrets into the project, web directory or conversation.
+2. On a separate test website, the editor endpoint also needs
+   `lib/database.php` and `lib/campaign-archive.php` under `api`. The existing
+   `deploy:api:ftp` uploads only the endpoint, **not** these modules.
+3. Set `campaign_archive_config` in the test website's editor configuration to
+   the absolute server-side path of the private configuration. A `null` or
+   missing key **disables** archival.
+   Migrate any legacy unvalidated campaign before enabling archival; otherwise
+   the previous state cannot be archived and saving is blocked.
+4. Configure the test website's HTTPS address as `DEPLOY_PUBLIC_URL` and its
+   editor token as `DEPLOY_EDITOR_TOKEN` in local `.env.deploy.local`. Do not
+   share the token.
+5. Save a valid test campaign. The server archives both versions before file
+   replacement; database or validation failures leave the file unchanged. The
+   campaign deploy command verifies that archival is available and uses the
+   same HTTPS endpoint rather than uploading an existing campaign directly.
+
+The current version must also be registered before account play starts; that
+bootstrap, reward-rule versioning and handling unknown versions are not ready.
+Manual FTP replacement bypasses protection and must not be used. **Production
+release is not yet approved.**
 
 ## Local test on Windows
 
@@ -250,6 +296,12 @@ back on error. CSRF token rotation must be called only after strict same-origin
 request validation; the module does not validate HTTP origins. The
 `cleanup_account_sessions` operation removes up to 100 expired sessions, but
 there is no automatic scheduling yet.
+
+With the optional final argument set to `true`, `login_account` creates a
+session in the same transaction after successful authentication. The successful
+result contains its tokens in `session`; invalid and rate-limited logins create
+none. If session creation fails, the login transaction rolls back. The caller
+must handle the tokens securely over HTTP.
 
 The future HTTP layer must provide HTTPS, a `Secure`, `HttpOnly`, `SameSite`
 cookie with the correct path, CSRF and origin checks, and revocation on logout.

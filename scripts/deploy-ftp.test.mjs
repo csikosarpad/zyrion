@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
@@ -85,6 +86,28 @@ function run(args = [], overrides = {}) {
   `;
   const loader = `
     import { registerHooks } from 'node:module';
+    globalThis.fetch = async (url, options = {}) => {
+      if (options.headers?.Authorization && options.method !== 'POST') {
+        console.log('FTP_TEST ' + JSON.stringify({ action: 'campaign-check', path: String(url),
+          authenticated: options.headers.Authorization === 'Bearer ' + process.env.DEPLOY_EDITOR_TOKEN }));
+        if (process.env.TEST_HTTP_ERROR === 'true') throw new Error('Network failed');
+        return { ok: process.env.TEST_HTTP_REJECT !== 'true', status: 503,
+          headers: { get: () => process.env.TEST_MISSING_ARCHIVE === 'true' ? null : 'required' } };
+      }
+      if (options.method === 'POST') {
+        console.log('FTP_TEST ' + JSON.stringify({
+          action: 'campaign-post', path: String(url),
+          base: options.headers['X-Campaign-Base'],
+          authenticated: options.headers.Authorization === 'Bearer ' + process.env.DEPLOY_EDITOR_TOKEN,
+          redirect: options.redirect,
+          requireArchive: options.headers['X-Require-Campaign-Archive'],
+        }));
+        if (process.env.TEST_POST_ERROR === 'true') throw new Error('Network failed');
+        return { ok: process.env.TEST_POST_REJECT !== 'true', status: 503 };
+      }
+      const { readFile } = await import('node:fs/promises');
+      return { ok: true, status: 200, text: () => readFile(${JSON.stringify(join(root, 'dist', 'index.html'))}, 'utf8') };
+    };
     registerHooks({ resolve(specifier, context, next) {
       return specifier === 'basic-ftp'
         ? { url: ${JSON.stringify(`data:text/javascript,${encodeURIComponent(mock)}`)}, shortCircuit: true }
@@ -99,7 +122,11 @@ function run(args = [], overrides = {}) {
       ...process.env,
       FTP_HOST: 'localhost', FTP_USER: 'test', FTP_PASSWORD: 'test',
       FTP_REMOTE_DIR: '/public_html/zyrion', FTP_SECURE: 'true', FTP_PORT: '21',
-      DEPLOY_PUBLIC_URL: '', TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', TEST_BACKUP_ERROR: 'false',
+      DEPLOY_PUBLIC_URL: 'https://example.invalid/zyrion/',
+      DEPLOY_EDITOR_TOKEN: 'test-editor-token-that-is-at-least-32-characters',
+      TEST_HTTP_ERROR: 'false', TEST_HTTP_REJECT: 'false', TEST_MISSING_ARCHIVE: 'false',
+      TEST_POST_ERROR: 'false', TEST_POST_REJECT: 'false',
+      TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', TEST_BACKUP_ERROR: 'false',
       TEST_MISSING_API: 'false', TEST_MISSING_API_ENDPOINT: 'false', TEST_API_LIST_ERROR: 'false',
       TEST_MISSING_LEVELS: 'false', TEST_SYMLINK_PARENT: 'false', TEST_HIDDEN_TARGET: 'false',
       TEST_CWD_ERROR: 'false', TEST_MKDIR_ERROR: 'false', TEST_RESTORE_ERROR: 'false',
@@ -123,8 +150,7 @@ test('dry-run plans uploads and pruning without changing the remote server', () 
   assert.equal(result.operations.at(-1).action, 'close');
   const update = run(['--dry-run', '--update-levels']);
   assert.equal(update.status, 0, update.stderr);
-  assert.ok(update.stdout.includes('[próba] ↑ levels.json.bak'));
-  assert.ok(update.stdout.includes('[próba] ↑ levels.json'));
+  assert.ok(update.stdout.includes('[próba] HTTPS kampányfrissítés'));
   assert.ok(!update.operations.some(op => ['mkdir', 'upload', 'remove'].includes(op.action)));
   assert.ok(!update.operations.some(op => op.action === 'download'));
 });
@@ -151,28 +177,30 @@ test('preserves a server-edited campaign unless explicitly requested', () => {
   assert.equal(update.status, 0, update.stderr);
   const downloadIndex = update.operations.findIndex(op => op.action === 'download'
     && op.path.endsWith('/levels.json'));
-  const backupIndex = update.operations.findIndex(op => op.action === 'upload'
-    && op.path.endsWith('/levels.json.bak'));
-  const campaignIndex = update.operations.findIndex(op => op.action === 'upload'
-    && op.path.endsWith('/levels.json'));
+  const campaignIndex = update.operations.findIndex(op => op.action === 'campaign-post');
   assert.ok(downloadIndex >= 0);
-  assert.ok(backupIndex > downloadIndex);
-  assert.ok(campaignIndex > backupIndex);
+  assert.ok(campaignIndex > downloadIndex);
+  assert.ok(!update.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
   const fresh = run(['--create-target'], { TEST_NEW_TARGET: 'true' });
   assert.equal(fresh.status, 0, fresh.stderr);
   assert.ok(fresh.operations.some(op => op.action === 'upload' && op.path.endsWith('/levels.json')));
 });
 
-test('uploads only the campaign and backs up the remote version first', () => {
+test('updates only the campaign through the authenticated HTTPS editor', () => {
   const result = run(['--levels-only', '--update-levels']);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(result.operations.filter(op => op.action === 'download'),
     [{ action: 'download', path: '/public_html/zyrion/levels.json' }]);
-  assert.deepEqual(result.operations.filter(op => op.action === 'upload'),
-    [
-      { action: 'upload', path: '/public_html/zyrion/levels.json.bak' },
-      { action: 'upload', path: '/public_html/zyrion/levels.json' },
-    ]);
+  assert.deepEqual(result.operations.filter(op => op.action === 'upload'), []);
+  const post = result.operations.find(op => op.action === 'campaign-post');
+  const check = result.operations.find(op => op.action === 'campaign-check');
+  assert.equal(check.authenticated, true);
+  assert.equal(post.path, 'https://example.invalid/zyrion/api/save-levels.php');
+  assert.equal(post.base, 'sha256:' + createHash('sha256').update('previous remote campaign').digest('hex'));
+  assert.equal(post.authenticated, true);
+  assert.equal(post.redirect, 'error');
+  assert.equal(post.requireArchive, '1');
+  assert.ok(!result.stdout.includes('test-editor-token-that-is-at-least-32-characters'));
 
   const missingConfirmation = run(['--levels-only']);
   assert.equal(missingConfirmation.status, 1);
@@ -184,11 +212,20 @@ test('uploads only the campaign and backs up the remote version first', () => {
   assert.ok(!missingRemoteCampaign.operations.some(op => op.action === 'upload'));
 });
 
-test('aborts a campaign replacement if the remote backup cannot be read', () => {
+test('aborts campaign replacement on download, configuration or HTTPS failure', () => {
   const result = run(['--levels-only', '--update-levels'], { TEST_BACKUP_ERROR: 'true' });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Backup download denied/);
   assert.ok(!result.operations.some(op => op.action === 'upload'));
+  for (const override of [
+    { TEST_HTTP_ERROR: 'true' }, { TEST_HTTP_REJECT: 'true' }, { TEST_MISSING_ARCHIVE: 'true' },
+    { TEST_POST_ERROR: 'true' }, { TEST_POST_REJECT: 'true' },
+    { DEPLOY_EDITOR_TOKEN: '' }, { DEPLOY_PUBLIC_URL: 'http://example.invalid/zyrion/' },
+  ]) {
+    const failed = run(['--levels-only', '--update-levels'], override);
+    assert.equal(failed.status, 1);
+    assert.ok(!failed.operations.some(op => op.action === 'upload'));
+  }
 });
 
 test('API deployment uploads only the PHP endpoint without touching configuration or campaign', () => {

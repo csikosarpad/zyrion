@@ -7,4 +7,6 @@ if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) 
 
 return [
     'token' => 'REPLACE_WITH_RANDOM_TOKEN',
+    // Set to an absolute, private database configuration path only after the archive is ready.
+    'campaign_archive_config' => null,
 ];

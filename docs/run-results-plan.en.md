@@ -17,6 +17,12 @@ belongs to the level editor, not player authentication.
   by the server is official; this does not establish the actual order of
   offline wins. Offline rewards are pending, and account purchases require
   synchronization first.
+- The server recalculates offline run rewards in arrival order using its own
+  reward claims and completed levels; show any difference between estimated and
+  credited amounts. The current rule remains: previously claimed targets give
+  35% credits and XP, rounded down, and completed levels give neither reward.
+- Preserve campaign and reward-rule versions; offline runs with an unknown
+  version remain pending until they can be reconciled safely.
 - The first link of existing local progress to an account requires a preview
   and confirmation; existing account progress is not merged automatically.
   Exact conflict resolution remains undecided.
@@ -109,8 +115,9 @@ public account endpoints, production deployment and the results API are not impl
 - Compute the displayed percentage from saved integer `defeated / total`,
   rounded down; 100% means all targets. Snapshot the validated campaign's
   `contentHash` at run start to identify the content. It does not prove the
-  player result or preserve the old campaign by itself; a retrievable campaign
-  archive and its retention require a separate decision.
+  player result or preserve the old campaign by itself. Configurable archival
+  through the editor and campaign deploy tool is locally testable; initial
+  version registration and reward-rule versioning are not implemented yet.
 - Do **not** include `contentHash` in official-result uniqueness: a server
   campaign edit or FTP deploy must not create another official completion for
   the same player–difficulty–level. Editable `public/levels.json` remains the

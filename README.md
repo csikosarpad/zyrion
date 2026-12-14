@@ -106,7 +106,14 @@ elavult fájljait törli. A szokásos frontend-telepítés az `api`, `lib`,
 `config.php` és `.htaccess` fájlokat nem írja felül.
 Az assetek a HTML előtt töltődnek fel, a változatlan hash-elt fájlokat kihagyja.
 A már létező szerveres `levels.json` normál telepítéskor megmarad; a
-`--update-levels` kifejezetten felülírja a buildelt helyi változattal.
+`--update-levels` a szerkesztő HTTPS-végpontján frissíti a buildelt helyi
+változattal. Ehhez a `DEPLOY_PUBLIC_URL` és a szerkesztő tokenjét tartalmazó
+`DEPLOY_EDITOR_TOKEN` szükséges; a token ne kerüljön Gitbe vagy beszélgetésbe.
+A telepítő csak a szerveren bekapcsolt, elérhető kampányarchívummal folytatja;
+ennek tesztlépéseit az [API-útmutató](./api/SETUP.hu.md) tartalmazza.
+A szerver készíti a `.bak` fájlt. Hiányzó kampánynál meglévő célmappába a
+telepítő biztonsági okból nem tölt fel újat; az első kampányt a kezdeti
+telepítéskor, az archiválás bekapcsolása előtt kell előkészíteni.
 A külön `deploy:api:ftp` csak a már létező szerveres
 [save-levels.php](./api/save-levels.php) végpontot frissíti; a szerveres
 `config.php`, `.htaccess`, kampány és egyéb fájlok érintetlenek maradnak.

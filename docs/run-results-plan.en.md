@@ -8,6 +8,31 @@ and result screen. There are no player accounts, server-side results or
 per-difficulty official results. The existing PHP endpoint belongs to the level
 editor, not player authentication.
 
+## Approved direction — 2026-12-14
+
+- Accounts are optional; guest play remains available. Initial account sign-in
+  uses a username and password; email-based password recovery is required.
+- Finished real runs are saved automatically, with retries after network failure.
+  History includes wins and defeats, but excludes aborts and demos.
+- Account play is available offline. On conflict, the first victory accepted
+  by the server is official; this does not establish the actual order of
+  offline wins. Offline rewards are pending, and account purchases require
+  synchronization first.
+- The first link of existing local progress to an account requires a preview
+  and confirmation; existing account progress is not merged automatically.
+  Exact conflict resolution remains undecided.
+- Finished guest runs are saved automatically in the browser until its data
+  is cleared. Results of previously completed levels remain unknown; later
+  replays cannot become their official results.
+
+These decisions do not authorize automatic guest/account data merging, a bonus
+or leaderboard. The technical and data-handling details of email recovery
+still need design.
+
+**First technical step:** the validated campaign's `contentHash` is captured at
+run start alongside difficulty and level IDs. Neither the result nor its hash
+is persisted yet.
+
 ## Requested rule: one official completion
 
 - A player's **first victory on a given level and difficulty** defines the
@@ -25,36 +50,30 @@ editor, not player authentication.
 Two separate concepts can reconcile the request to save every run with the
 one-completion rule:
 
-1. **Run history:** proposed separate entries for every finished real run,
+1. **Run history:** separate entries for every finished real run,
    including defeats and completed-level replays. A replay may appear here as
    practice, never as the official level completion.
 2. **Official completion:** at most one entry per level–difficulty pair,
    referencing the first accepted winning run and never overwritten by a later
    run.
 
-Whether to record aborted or crash-incomplete runs is undecided. If recorded,
-their status must explicitly be `aborted` or `incomplete`; they are not wins
-and must not credit rewards discarded under the current rules. A demo is not a
-real player run; retaining it requires a separate decision. A server can only
-record a crash or network failure if it received a run start earlier or
-subsequently receives appropriate data.
+Aborted and crash-incomplete runs and demos are excluded from history.
+Aborting still discards the run rewards.
 
-History display, retention and deletion require decisions. History is not a
+History display and account-data retention and deletion require decisions. History is not a
 leaderboard or permission to replace a result. If a future 100% bonus is tied
 to the official result, 100% on a replay cannot by itself award that bonus;
 the actual bonus rules require a separate decision.
 
-## Save strategy — decision required
+## Save strategy
 
 | Option | Benefit | Consequence |
 | --- | --- | --- |
 | **Automatic save** — recommended | Each finished, identified run can be submitted without relying on the player to remember. | Show `pending / saved / failed` and the error on the result screen; retry network failures. |
 | **Player-initiated save** | The player controls server submission. | Skipped runs cannot form a complete server history. Deferring a save must not permit choosing a later, better replay as the first victory. |
 
-Automatic saving is a recommendation, **not an approved decision**. Also
-decide whether guests can play, when to ask for sign-in, and how local results
-can later be linked to an account. Demo, offline behavior and a player
-declining to save are separate decisions.
+Automatic saving and guest play are approved. Sign-in timing, linking local
+results to an account and data-handling details remain open.
 
 ## Proposed PHP/MySQL architecture
 
@@ -111,21 +130,20 @@ A trusted public leaderboard needs a separate verification approach.
   the source of truth, synchronization, account linking and conflict handling
   before implementation.
 - An offline device cannot know whether another device has already won.
-  Client clocks cannot prove the globally first victory across devices.
-  Proposal: an offline victory remains provisional until the server accepts
-  its unique transaction; the server records the UTC acceptance time. A truly
-  earlier offline win conflicting with a previously accepted server win needs
-  a separate product decision.
+  Client clocks cannot prove the globally first victory across devices. The
+  local result remains pending until server acceptance; on conflict, the first
+  server-accepted victory is official. Recording the UTC acceptance time
+  remains a proposal, not an approved time field.
 - Automatic retries are safe only with the retained run ID. On rejection or
   conflict, show which result is official, what happened to the pending one,
   and any reward/progression conflict. Do not silently discard local saves or
-  unlocks. Offline purchases and spendable pending rewards for account play
-  remain undecided.
+  unlocks. Offline account rewards remain pending and purchases require
+  synchronization; exact reward and progression conflict handling remains open.
 
 ## Delivery order and verification
 
-1. Decide save mode, account/guest, aborted runs and history, offline
-   conflicts, time fields and retention. Mapping legacy saves to Easy is
+1. Decide email recovery details, local/server progression conflicts, time
+   fields and account-data retention. Mapping legacy saves to Easy is
    implemented in the local difficulty save model.
 2. Design difficulty and result models together with
    [campaign steps 3–4](./scalable-replay-plan.en.md), preserving old credits,

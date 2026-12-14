@@ -43,13 +43,13 @@ import hu from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
+import { campaignNeedsEventIds, getCampaignContentHash, getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 import { canonicalCampaignData, campaignContentHash, createCampaign, serializeCampaign, validateCampaign } from '@/shared/campaignValidation';
 
 levels.push(...(await validateCampaign(levelData)).levels);
 
 const progress: Progress = { credits: 400, xp: 0, campaignProgress: newCampaignProgress(), armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
-const easyRun: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id) };
+const easyRun: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id), contentHash: levelData.meta.contentHash };
 const easyRunFor = (count: number): RunCampaign => ({ ...easyRun, levelIds: easyRun.levelIds.slice(0, count) });
 function withEasy(value: Progress, changes: Partial<DifficultyProgress>): Progress {
   const campaign = value.campaignProgress;
@@ -2114,6 +2114,8 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
 
 test('external campaigns validate atomically before replacing the shared level list', async t => {
   const previous = [...levels];
+  assert.throws(() => getCampaignContentHash(), /not been loaded/);
+  const original = await createCampaign(previous, 'test');
   const fifth = { ...structuredClone(previous[3]), id: 5 };
   const valid = await createCampaign([...previous, fifth], 'test');
   const request = t.mock.method(globalThis, 'fetch', async () => new Response(serializeCampaign(valid)));
@@ -2121,13 +2123,23 @@ test('external campaigns validate atomically before replacing the shared level l
     await loadLevelCatalog('./levels.json');
     assert.equal(levels.length, 5);
     assert.equal(levels[4]?.id, 5);
+    assert.equal(getCampaignContentHash(), valid.meta.contentHash);
     assert.deepEqual(request.mock.calls[0]?.arguments, ['./levels.json', { cache: 'no-store' }]);
+    const snapshot: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id), contentHash: getCampaignContentHash() };
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(original)));
+    await loadLevelCatalog('./levels.json');
+    assert.equal(getCampaignContentHash(), original.meta.contentHash);
+    assert.equal(snapshot.contentHash, valid.meta.contentHash);
+    assert.deepEqual(snapshot.levelIds, [1, 2, 3, 4, 5]);
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(valid)));
+    await loadLevelCatalog('./levels.json');
     const invalid = structuredClone(valid);
     invalid.levels[1]!.id = 3;
     invalid.meta.contentHash = await campaignContentHash(invalid.levels);
     request.mock.mockImplementation(async () => new Response(serializeCampaign(invalid)));
     await assert.rejects(loadLevelCatalog('./levels.json'), /id-sequence/);
     assert.equal(levels.length, 5);
+    assert.equal(getCampaignContentHash(), valid.meta.contentHash);
     request.mock.mockImplementation(async () => new Response('unavailable', { status: 503 }));
     await assert.rejects(loadLevelCatalog('./levels.json'), /503/);
     request.mock.mockImplementation(async () => new Response('<html>'));
@@ -2145,10 +2157,12 @@ test('external campaigns validate atomically before replacing the shared level l
     request.mock.mockImplementation(async () => new Response(JSON.stringify(legacy)));
     await assert.rejects(loadLevelCatalog('./levels.json'), /Legacy campaign/);
     assert.equal(levels.length, 5);
+    assert.equal(getCampaignContentHash(), valid.meta.contentHash);
     assert.throws(() => validateLevelCatalog([]), /non-empty/);
     assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
-    levels.splice(0, levels.length, ...previous);
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(original)));
+    await loadLevelCatalog('./levels.json');
   }
 });
 
@@ -2679,7 +2693,7 @@ test('difficulty unlocks require every snapshotted level and remain unlocked aft
   assert.deepEqual(full.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
   assert.deepEqual(full.campaignProgress.difficulties.normal.completedLevels, []);
 
-  const expanded: RunCampaign = { difficulty: 'easy', levelIds: [...easyRun.levelIds, 5] };
+  const expanded: RunCampaign = { ...easyRun, levelIds: [...easyRun.levelIds, 5] };
   const replay = completedProgress(full, 1, expanded);
   assert.deepEqual(replay.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
   assert.throws(() => completedProgress(full, 5, expanded), /Zárolt/);
@@ -2687,7 +2701,7 @@ test('difficulty unlocks require every snapshotted level and remain unlocked aft
 
   let campaign = full;
   for (const difficulty of ['normal', 'hard', 'nightmare'] as const) {
-    const run: RunCampaign = { difficulty, levelIds: [1, 2] };
+    const run: RunCampaign = { ...easyRun, difficulty, levelIds: [1, 2] };
     campaign = completedProgress(campaign, 1, run);
     campaign = completedProgress(campaign, 2, run);
   }
@@ -2709,7 +2723,8 @@ test('hangar eligibility distinguishes campaign locks, balance gating and reward
 
 test('isolated playtest uses fresh rewards and presets without unlocking normal gameplay', () => {
   const level = levels[3]!;
-  const advanced = createPlaytestSession(level, levels, 'nightmare', true, 'laser', 'bomb');
+  const advanced = createPlaytestSession(level, levels, 'nightmare', true, 'laser', 'bomb', easyRun.contentHash);
+  assert.equal(advanced.campaign.contentHash, easyRun.contentHash);
   assert.equal(advanced.campaign.difficulty, 'nightmare');
   assert.deepEqual(advanced.campaign.levelIds, levels.map(item => item.id));
   assert.equal(difficultyAvailability(advanced.progress.campaignProgress, 'nightmare'), 'pending');
@@ -2723,12 +2738,12 @@ test('isolated playtest uses fresh rewards and presets without unlocking normal 
   assert.deepEqual(rewards.award('enemy:test:0', 15), { credits: 22, xp: 22 });
   assert.deepEqual(advanced.progress.campaignProgress.difficulties.nightmare.rewardClaims, {});
 
-  const basic = createPlaytestSession(level, levels, 'nightmare', false, 'plasma', null);
+  const basic = createPlaytestSession(level, levels, 'nightmare', false, 'plasma', null, easyRun.contentHash);
   assert.equal(basic.progress.secondaryWeapon, null);
   assert.equal(basic.progress.weaponTiers.plasma, 0);
   assert.equal(basic.progress.armor, 0);
   assert.deepEqual(new RunRewards(level.id, basic.progress, basic.campaign).award('enemy:test:0', 15), { credits: 22, xp: 22 });
-  assert.throws(() => createPlaytestSession({ ...level, id: 999 }, levels, 'easy', false, 'plasma', null), /not in the campaign/);
+  assert.throws(() => createPlaytestSession({ ...level, id: 999 }, levels, 'easy', false, 'plasma', null, easyRun.contentHash), /not in the campaign/);
 });
 
 test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {

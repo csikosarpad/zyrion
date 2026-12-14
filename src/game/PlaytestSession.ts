@@ -12,7 +12,7 @@ export interface PlaytestSession {
 }
 
 export function createPlaytestSession(level: Level, levels: readonly Level[], difficulty: Difficulty, advanced: boolean,
-  primary: PrimaryWeaponKind, secondary: SecondaryWeaponKind | null): PlaytestSession {
+  primary: PrimaryWeaponKind, secondary: SecondaryWeaponKind | null, contentHash: string): PlaytestSession {
   if (!levels.some(item => item.id === level.id)) throw new Error('Playtest level is not in the campaign.');
   const maxLevel = Math.max(CORE_CONFIG.progression.calibrationUnlockLevel, ...levels.map(item => item.id));
   const campaignProgress = newCampaignProgress({ unlockedLevel: maxLevel, completedLevels: [], rewardClaims: {} });
@@ -28,5 +28,5 @@ export function createPlaytestSession(level: Level, levels: readonly Level[], di
     ...base, campaignProgress, primaryWeapon: primary, secondaryWeapon: secondary, ownedWeapons, weaponTiers,
     armor: advanced ? base.armor : 0, generator: advanced ? base.generator : 0,
   };
-  return { level, progress, campaign: { difficulty, levelIds: levels.map(item => item.id) } };
+  return { level, progress, campaign: { difficulty, levelIds: levels.map(item => item.id), contentHash } };
 }

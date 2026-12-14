@@ -369,9 +369,10 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
   szükség szerinti finomhangolása és végső jóváhagyása.
 - [ ] A magasabb nehézségek indításának engedélyezése a jóváhagyott
   harci egyensúly és játékpróba után.
-- [ ] Futameredmények és fiókok: mentési mód és offline szabályok eldöntése,
-  majd az első győzelmet megőrző nyilvántartás, PHP/MySQL és kliensoldali
-  megjelenítés a [külön terv](./run-results-plan.hu.md) szerint.
+- [ ] Futameredmények és fiókok: a jóváhagyott mentési és offline alapelvek
+  mellett a fennmaradó szinkronizálási döntések, majd az első győzelmet
+  megőrző nyilvántartás, PHP/MySQL és kliensoldali megjelenítés a
+  [külön terv](./run-results-plan.hu.md) szerint.
 - [ ] A 100%-os bónusz értékének és jogosultsági szabályának meghatározása,
   majd külön megvalósítása; addig nincs bónusz.
 - [ ] Kiadás előtt regressziók, `pnpm verify`, valamint teljes kézi asztali és

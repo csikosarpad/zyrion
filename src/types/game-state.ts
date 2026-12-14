@@ -42,6 +42,7 @@ export interface CampaignProgress {
 export interface RunCampaign {
   difficulty: Difficulty;
   levelIds: readonly number[];
+  contentHash: string;
 }
 
 export interface Progress {

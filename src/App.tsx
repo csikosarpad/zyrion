@@ -7,7 +7,7 @@ import { demoLoadout } from '@/game/DemoPilot';
 import { AudioManager, DEFAULT_MUSIC_VOLUME, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
-import { levels } from '@/game/levels';
+import { getCampaignContentHash, levels } from '@/game/levels';
 import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
 import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
@@ -192,7 +192,9 @@ export function App() {
     setPaused(false);
     demoPromptPending.current = false;
     setDemoPrompt(false);
-    setRun({ level, loadout: demoLoadout(progress.skin), campaign: { difficulty: 'easy', levelIds: levels.map(item => item.id) }, demo: true, id: 0 });
+    setRun({ level, loadout: demoLoadout(progress.skin), campaign: {
+      difficulty: 'easy', levelIds: levels.map(item => item.id), contentHash: getCampaignContentHash(),
+    }, demo: true, id: 0 });
   }, [progress.skin]);
 
   const restartDemo = useCallback(() => {
@@ -275,7 +277,9 @@ export function App() {
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
-    setRun({ level, loadout: { ...progress }, campaign: { difficulty, levelIds: levels.map(item => item.id) }, demo: false, id: 0 });
+    setRun({ level, loadout: { ...progress }, campaign: {
+      difficulty, levelIds: levels.map(item => item.id), contentHash: getCampaignContentHash(),
+    }, demo: false, id: 0 });
   }
 
   function backToHangar(): void {

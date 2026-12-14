@@ -8,6 +8,32 @@ az eredményképernyőn él. Nincs játékosfiók, szerveres eredménytár vagy
 nehézségenkénti hivatalos eredmény. A meglévő PHP-végpont a pályaszerkesztőé,
 nem játékosazonosító szolgáltatás.
 
+## Jóváhagyott irány — 2026-12-14
+
+- A fiók opcionális; vendégként is lehet játszani. A kezdeti fiókos
+  bejelentkezés felhasználónévvel és jelszóval történik; jelszó-visszaállítás
+  e-maillel szükséges.
+- A lezárt éles futamok mentése automatikus, hálózati hiba esetén újraküldéssel.
+  Az előzmény győzelmet és vereséget tartalmaz, megszakítást és demót nem.
+- Fiókos offline futam engedélyezett. Ütközéskor a szerver által először
+  elfogadott győzelem hivatalos; ez nem bizonyítja az offline futamok
+  tényleges időrendjét. Az offline jutalom függő, fiókos vásárlás csak
+  szinkronizálás után lehetséges.
+- A meglévő helyi haladás első fiókhoz kapcsolását előnézet és jóváhagyás
+  előzi meg; meglévő fiók haladásával nincs automatikus összevonás.
+  A konfliktusok pontos feloldása még döntésre vár.
+- A vendég lezárt futamai automatikusan, csak helyben maradnak meg a
+  böngésző adatainak törléséig. A korábban már teljesített pálya ismeretlen
+  eredménye ismeretlen marad; későbbi ismétlése nem lesz hivatalos eredmény.
+
+E döntések nem írják elő a vendég- és fiókadatok automatikus összevonását,
+és nem hagynak jóvá bónuszt vagy ranglistát. Az e-mailes helyreállítás
+technikai és adatkezelési részleteit még meg kell tervezni.
+
+**Első technikai lépés:** a validált kampány `contentHash` értéke a futam
+indításakor a nehézség és a pályalista mellé kerül. Az eredmény és a hash
+egyelőre nem tárolódik tartósan.
+
 ## Kért szabály: egy hivatalos teljesítés
 
 - Egy játékos **adott nehézségű, adott pályán elért első győzelme** adja a
@@ -27,35 +53,29 @@ nem játékosazonosító szolgáltatás.
 A minden menet eredményére vonatkozó igényt és az egyszeri teljesítést két
 külön fogalommal lehet összeegyeztetni:
 
-1. **Futamelőzmény:** javaslatként minden lezárt éles futam külön bejegyzése,
+1. **Futamelőzmény:** minden lezárt éles futam külön bejegyzése,
    beleértve a vereséget és a teljesített pálya ismétlését. Az ismétlés
    gyakorló eredményként látszhat itt, de nem a hivatalos pályateljesítésként.
 2. **Hivatalos teljesítés:** pálya–nehézség páronként legfeljebb egy, az első
    győztes futamra mutató, későbbi futammal nem felülírható bejegyzés.
 
-A megszakított vagy összeomlás miatt befejezetlen futam előzményi tárolása
-eldöntendő. Ha tároljuk, állapota egyértelműen `megszakított` vagy `befejezetlen`;
-ez nem győzelem, és a jelenlegi szabály szerinti eldobott jutalmat nem írja
-jóvá. A demó nem éles játékosfutam; előzménykénti tárolása külön döntés.
-Egy összeomlást vagy hálózati hibát a szerver csak akkor tud rögzíteni, ha
-korábban már kapott futamindítást vagy később kap megfelelő adatot.
+Megszakított és összeomlás miatt befejezetlen futam, illetve demó nem kerül
+az előzménybe. A megszakítás továbbra sem ír jóvá jutalmat.
 
-Az előzmény megjelenítését, megőrzési idejét és esetleges törlését el kell
-dönteni. Az előzmény nem ranglista és nem jogosít felülírásra. Ha a későbbi
+Az előzmény megjelenítését, a fiókos adatok megőrzési idejét és törlését el
+kell dönteni. Az előzmény nem ranglista és nem jogosít felülírásra. Ha a későbbi
 100%-os bónusz a hivatalos eredményhez kötődik, az ismétlés 100%-a önmagában
 nem adhat ilyen bónuszt; a bónusz tényleges szabályához külön döntés kell.
 
-## Mentési stratégia — választandó
+## Mentési stratégia
 
 | Lehetőség | Előny | Következmény |
 | --- | --- | --- |
 | **Automatikus mentés** — ajánlás | Minden lezárt, azonosított futamról kezdeményezhető mentés; kisebb az elfelejtés kockázata. | Az eredményképernyő mutassa a `függőben / mentve / sikertelen` állapotot és a hiba okát; hálózati hiba esetén újraküldés kell. |
 | **Játékos által indított mentés** | A játékos dönt a szerverre küldésről. | A kihagyott futamok nem lesznek teljes szerveres előzmény részei. A mentés halasztása nem jogosíthat arra, hogy egy későbbi, jobb ismétlést első győzelemként válasszon. |
 
-Az automatikus mentés javaslat, **nem jóváhagyott döntés**. Választani kell
-arról is, hogy fiók nélkül lehessen-e játszani, mikor kérjünk bejelentkezést,
-és a helyi eredményt hogyan lehessen később fiókhoz kapcsolni. A demó, az
-offline működés és a mentést elutasító játékos kezelése ettől külön döntés.
+Az automatikus mentés és a vendégjáték jóváhagyott. A bejelentkezés időzítése,
+a helyi eredmények fiókhoz kapcsolása és az adatkezelés részletei még nyitottak.
 
 ## Javasolt PHP/MySQL felépítés
 
@@ -120,21 +140,21 @@ külön hitelesítési/ellenőrzési megoldás szükséges.
   fiókhoz kapcsolást és konfliktuskezelést implementálás előtt kell eldönteni.
 - Egy offline eszköz nem tudhatja, hogy egy másik eszköz már győzött-e. A
   kliens órájával több eszközön nem bizonyítható az abszolút első győzelem.
-  Javaslat: a szerverre beérkező győzelem ideiglenes, amíg a szerver az
-  egyedi tranzakciót el nem fogadja; a szerver rögzítse az elfogadás UTC
-  időpontját. A ténylegesen offline első győzelem és a szerver által előbb
-  elfogadott másik győzelem eltérése külön termékdöntést igényel.
+  A helyi eredmény a szerver elfogadásáig függő; ütközésnél a szerver által
+  először elfogadott győzelem hivatalos. Az elfogadás UTC időpontjának
+  tárolása javaslat, nem jóváhagyott időadat.
 - Az automatikus újraküldés csak a megőrzött futam-ID-val biztonságos.
-  Elutasításkor vagy ütközéskor a játékos lássa, melyik eredmény hivatalos,
+  Elutasításkor vagy   ütközéskor a játékos lássa, melyik eredmény hivatalos,
   mi történt a függővel, és mi az esetleges jutalom-/haladási konfliktus.
   Megerősítés nélkül ne vesszen el helyi mentés vagy feloldás. A fiókos
-  játéknál az offline vásárlás és elkölthető függő jutalom szabálya nyitott.
+  offline jutalom függő, vásárolni csak szinkronizálás után lehet; a jutalom-
+  és haladási ütközések pontos kezelése még nyitott.
 
 ## Bevezetési sorrend és ellenőrzés
 
-1. Döntések: mentési mód, fiók/vendég, megszakítások és előzmények, offline
-   konfliktusok, időadatok és adatmegőrzés. A régi mentések Easy besorolása
-   megvalósult a helyi nehézségi mentésmodellben.
+1. A fennmaradó döntések: e-mailes fiók-helyreállítás részletei, helyi és
+   szerveres haladás ütközése, időadatok és fiókos adatmegőrzés.
+   A régi mentések Easy besorolása megvalósult a helyi nehézségi mentésmodellben.
 2. A nehézségi és eredménymodell közös megtervezése a
    [kampányterv 3–4. lépésével](./scalable-replay-plan.hu.md), a régi
    kreditek, XP, felszerelés, feloldások és igények megőrzésével. Régi mentés

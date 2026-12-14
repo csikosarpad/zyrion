@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AudioManager } from '@/game/AudioManager';
 import { Game } from '@/game/Game';
-import { levels, loadLevelCatalog } from '@/game/levels';
+import { getCampaignContentHash, levels, loadLevelCatalog } from '@/game/levels';
 import { createPlaytestSession, type PlaytestSession } from '@/game/PlaytestSession';
 import { RunRewards } from '@/game/RunRewards';
 import { format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
@@ -117,7 +117,7 @@ function Playtest() {
   function start(): void {
     const level = levels.find(item => item.id === levelId);
     if (!level) { setError(text(language, 'invalidLevel')); return; }
-    setSession(createPlaytestSession(level, levels, difficulty, advanced, primary, secondary));
+    setSession(createPlaytestSession(level, levels, difficulty, advanced, primary, secondary, getCampaignContentHash()));
   }
 
   return <main className="playtest">

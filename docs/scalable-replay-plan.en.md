@@ -343,9 +343,10 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 - [ ] Playtest, adjust if necessary, and give final approval to higher-difficulty
   combat and economy balance.
 - [ ] Enable higher difficulties after combat balance approval and playtesting.
-- [ ] Run results and accounts: decide save mode and offline rules, then
-  implement first-victory records, PHP/MySQL and client display according to
-  the [separate plan](./run-results-plan.en.md).
+- [ ] Run results and accounts: resolve remaining synchronization decisions
+  under the approved save and offline principles, then implement first-victory
+  records, PHP/MySQL and client display according to the
+  [separate plan](./run-results-plan.en.md).
 - [ ] Define and separately implement the 100% bonus and eligibility rules;
   there is no bonus until then.
 - [ ] Before release, run regression tests, `pnpm verify`, and full manual

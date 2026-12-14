@@ -32,6 +32,7 @@ import { WaveScheduler } from '@/game/WaveScheduler';
 import { WaveSpawns } from '@/game/WaveSpawns';
 import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
+import { acquireSaveSession } from '@/game/SaveSession';
 import { nextWaveOrientation, waveDirections } from '@/game/waveDirections';
 import { CORE_CONFIG } from '@/game/config/config';
 import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
@@ -3336,6 +3337,129 @@ test('locale tags are canonical BCP 47 values with explicit casing', () => {
   assert.equal(normalizeLanguage('invalid_locale'), null);
 });
 
+test('one save session holds the lock until the owning tab releases it', async () => {
+  let held = false;
+  const locks: LockManager = {
+    query: async () => ({}),
+    request: async <T>(name: string, options: LockOptions | LockGrantedCallback<T>, callback?: LockGrantedCallback<T>): Promise<T> => {
+      const grant = typeof options === 'function' ? options : callback;
+      if (!grant) throw new Error('Missing lock callback.');
+      if (held) return grant(null);
+      held = true;
+      try { return await grant({ name, mode: 'exclusive' }); }
+      finally { held = false; }
+    },
+  };
+  const first = new AbortController();
+  const second = new AbortController();
+  assert.equal(await acquireSaveSession(locks, first.signal), true);
+  assert.equal(await acquireSaveSession(locks, second.signal), false);
+  first.abort();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(await acquireSaveSession(locks, second.signal), true);
+  second.abort();
+  await assert.rejects(acquireSaveSession(locks, second.signal), /already ended/);
+});
+
+test('local history preserves first victories, losses and difficulty-specific results across reloads', async () => {
+  const campaign = newCampaignProgress();
+  campaign.unlockedDifficulties.push('normal');
+  const savedProgress = { ...progress, credits: 0, xp: 0, campaignProgress: campaign };
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(savedProgress)]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?history-first', import.meta.url).href);
+    const store = module.useGameStore;
+    const earnings = { credits: 10, xp: 10, claims: {} };
+    store.getState().finish({ won: false, level: 1, score: 50, defeats: { defeated: 40, total: 100 } }, earnings, easyRun);
+    store.getState().finish({ won: true, level: 1, score: 100, defeats: { defeated: 78, total: 100 } }, earnings, easyRun);
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?history-reload', import.meta.url).href);
+    reload.useGameStore.getState().finish({ won: true, level: 1, score: 200, defeats: { defeated: 100, total: 100 } },
+      { credits: 0, xp: 0, claims: {} }, easyRun);
+    reload.useGameStore.getState().finish({ won: true, level: 1, score: 300, defeats: { defeated: 90, total: 100 } },
+      earnings, { ...easyRun, difficulty: 'normal' });
+    const finalReload: typeof import('../store.ts') = await import(new URL('../store.ts?history-final', import.meta.url).href);
+    const history = finalReload.useGameStore.getState().history;
+    assert.deepEqual(history.map(record => [record.difficulty, record.won, record.official, record.score, record.defeats.defeated]), [
+      ['easy', false, false, 50, 40], ['easy', true, true, 100, 78],
+      ['easy', true, false, 200, 100], ['normal', true, true, 300, 90],
+    ]);
+    assert.equal(new Set(history.map(record => record.id)).size, 4);
+    assert.ok(history.every(record => record.contentHash === easyRun.contentHash));
+    assert.equal(finalReload.useGameStore.getState().progress.credits, 30);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('legacy wins remain unknown and malformed history cannot overwrite the save', async () => {
+  const legacy = withEasy(progress, { unlockedLevel: 2, completedLevels: [1] });
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(legacy)]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?history-legacy', import.meta.url).href);
+    assert.deepEqual(module.useGameStore.getState().history, []);
+    module.useGameStore.getState().finish({ won: true, level: 1, score: 100, defeats: { defeated: 1, total: 1 } },
+      { credits: 0, xp: 0, claims: {} }, easyRun);
+    assert.equal(module.useGameStore.getState().history[0]?.official, false);
+    const saved = JSON.parse(data.get('zyrion.progress.v1')!);
+    for (const [index, runHistory] of [
+      { version: 2, entries: [] },
+      { version: 1, entries: [{ ...saved.runHistory.entries[0], defeats: { defeated: 2, total: 1 } }] },
+      { version: 1, entries: [saved.runHistory.entries[0], saved.runHistory.entries[0]] },
+    ].entries()) {
+      const raw = JSON.stringify({ ...saved, runHistory });
+      data.set('zyrion.progress.v1', raw);
+      const invalid: typeof import('../store.ts') = await import(new URL(`../store.ts?history-invalid-${index}`, import.meta.url).href);
+      assert.equal(invalid.useGameStore.getState().saveBlocked, true);
+      invalid.useGameStore.getState().buy('armor');
+      assert.equal(data.get('zyrion.progress.v1'), raw);
+    }
+  } finally {
+    console.error = originalError;
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('failed local history save is reported and succeeds with a later save', async () => {
+  const data = new Map<string, string>();
+  let blocked = true;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (blocked) throw new Error('Storage full');
+      data.set(key, value);
+    },
+  } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?history-save-error', import.meta.url).href);
+    module.useGameStore.getState().finish({ won: true, level: 1, score: 10, defeats: { defeated: 1, total: 1 } },
+      { credits: 0, xp: 0, claims: {} }, easyRun);
+    assert.equal(module.useGameStore.getState().historySaved, false);
+    assert.equal(module.useGameStore.getState().error, 'saveWriteError');
+    assert.equal(data.has('zyrion.progress.v1'), false);
+    blocked = false;
+    module.useGameStore.getState().retrySave();
+    assert.equal(module.useGameStore.getState().historySaved, true);
+    assert.equal(module.useGameStore.getState().error, null);
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?history-save-retry', import.meta.url).href);
+    assert.equal(reload.useGameStore.getState().history[0]?.official, true);
+  } finally {
+    console.error = originalError;
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
 test('rewards, claims and completion are isolated by difficulty and survive reload', async () => {
   const easy = withEasy(progress, { unlockedLevel: 4, completedLevels: [1, 2, 3, 4] });
   const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(asLegacy(easy))]]);
@@ -3465,7 +3589,9 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
-    assert.deepEqual(JSON.parse(saved), {
+    const { runHistory: savedHistory, ...savedProgress } = JSON.parse(saved);
+    assert.equal(savedHistory.entries.length, 2);
+    assert.deepEqual(savedProgress, {
       credits: 250, xp: 50, campaignProgress: newCampaignProgress({ rewardClaims: {}, unlockedLevel: 2, completedLevels: [1] }), armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
@@ -3476,17 +3602,19 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldModuleUrl = new URL('../store.ts?two-level-save', import.meta.url).href;
     const oldModule: typeof import('../store.ts') = await import(oldModuleUrl);
     const oldStore = oldModule.useGameStore;
-    assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
+    assert.deepEqual(oldStore.getState().progress, savedProgress);
     assert.equal(oldStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...asLegacy(JSON.parse(saved)), xp: undefined, experience: 11500 }));
+    data.set('zyrion.progress.v1', JSON.stringify({ ...asLegacy(savedProgress), xp: undefined, experience: 11500 }));
     const oldExperienceModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-experience-save', import.meta.url).href);
-    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...JSON.parse(saved), xp: 0 });
+    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...savedProgress, xp: 0 });
     assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
     oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0, defeats }, empty, easyRun);
-    assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), { ...JSON.parse(saved), xp: 0 });
+    const { runHistory: oldHistory, ...oldSaved } = JSON.parse(data.get('zyrion.progress.v1')!);
+    assert.equal(oldHistory.entries.length, 1);
+    assert.deepEqual(oldSaved, { ...savedProgress, xp: 0 });
     oldStore.getState().finish({ won: true, level: 2, score: 2000, defeats }, empty, easyRun);
-    const thirdLevelProgress = withEasy({ ...JSON.parse(saved), ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3, completedLevels: [1, 2] });
+    const thirdLevelProgress = withEasy({ ...savedProgress, ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3, completedLevels: [1, 2] });
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
     oldStore.getState().finish({ won: true, level: 3, score: 3000, defeats }, empty, easyRun);
     const fourthLevelProgress = withEasy(thirdLevelProgress, { unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] });

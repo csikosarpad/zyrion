@@ -107,11 +107,12 @@ function TierIndicator({ tier, maximum }: { tier: number; maximum: number }) {
 }
 
 export function App() {
-  const { progress, error, result, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
+  const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
   const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const [historyLimit, setHistoryLimit] = useState(20);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
   const [phase, setPhase] = useState<RunPhase>('waves');
@@ -369,6 +370,9 @@ export function App() {
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
                 <small className="mission-reward">{rewardLabel}</small>
+                {difficultyProgress.completedLevels.includes(level.id)
+                  && !history.some(record => record.official && record.level === level.id && record.difficulty === difficulty)
+                  && <small>{t('runHistoryUnknown')}</small>}
                 {primaryDamageMultiplier(progress.primaryWeapon, level.id) < 1 &&
                   <small>{format(language, 'missionResistance', { percent: Math.round(primaryDamageMultiplier(progress.primaryWeapon, level.id) * 100) })}</small>}</span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
@@ -423,6 +427,24 @@ export function App() {
               title={progress.skins.includes(skin) ? t('select') : '100 CR'}
               disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
               onClick={() => selectSkin(skin)} />)}</div>
+        </details>
+        <details className="sidebar-block run-history">
+          <summary className="section-heading"><h2>{t('runHistory')}</h2><span>{history.length}</span></summary>
+          <p>{t('runHistoryLocal')}</p>
+          {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
+          {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
+          {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
+            {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
+              <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
+              {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
+              <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
+              <span>{formatDefeats(language, record.defeats)}</span>
+              <span>{format(language, 'runHistoryRewards', {
+                credits: record.credits.toLocaleString(language), xp: record.xp.toLocaleString(language),
+              })}</span>
+            </li>)}
+          </ol>}
+          {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
         </details>
         <details className="sidebar-block audio-controls" open>
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
@@ -484,10 +506,11 @@ export function App() {
           {run && (result || engineError) && <div className="result-overlay">
             <div className="eyebrow">{t(engineError ? 'systemError' : result?.won ? 'sectorCleared' : 'disconnected')}</div>
             <h2>{t(engineError ? 'launchFailed' : result?.won ? 'victory' : 'defeat')}</h2>
-            <p>{engineError ? t(engineError) : format(language, 'result', {
+            <p>{engineError ? t(engineError) : format(language, historySaved ? 'result' : 'resultUnsaved', {
               score: result?.score.toLocaleString(language) ?? '0',
             })}</p>
             {!engineError && result && <p>{formatDefeats(language, result.defeats)}</p>}
+            {!engineError && !historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>

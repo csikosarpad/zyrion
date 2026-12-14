@@ -1,10 +1,11 @@
 import { create } from 'zustand';
-import type { CampaignProgress, DifficultyProgress, Progress, RunCampaign, RunEarnings, RunResult, Skin, Upgrade } from '@/types/game-state';
+import type { CampaignProgress, DifficultyProgress, LocalRunRecord, Progress, RunCampaign, RunEarnings, RunResult, Skin, Upgrade } from '@/types/game-state';
 import { assertPlayable, isCampaignProgress, isCompletedLevels, isRewardClaims, newCampaignProgress, unlockCompletedDifficulties } from '@/game/CampaignProgress';
 import { completedProgress, defaultWeapons, equipWeapon, grantCampaignWeapons, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
 import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
 import { levels } from '@/game/levels';
+import { createRunRecord, parseRunHistory } from '@/game/RunHistory';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
@@ -54,10 +55,10 @@ function isWeaponTiers(value: unknown): value is WeaponTiers {
   });
 }
 
-function load(): { progress: Progress; error: TextKey | null } {
+function load(): { progress: Progress; history: LocalRunRecord[]; error: TextKey | null } {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (raw === null) return { progress: initial, error: null };
+    if (raw === null) return { progress: initial, history: [], error: null };
     const parsed: unknown = JSON.parse(raw);
     const restored = typeof parsed === 'object' && parsed !== null && !('campaignProgress' in parsed)
       && !('primaryWeapon' in parsed) && !('secondaryWeapon' in parsed) && !('ownedWeapons' in parsed)
@@ -92,16 +93,21 @@ function load(): { progress: Progress; error: TextKey | null } {
         completedLevels: restored.completedLevels ?? levels.filter(level => level.id < unlockedLevel).map(level => level.id),
       });
     }
+    const history = 'runHistory' in restored ? parseRunHistory(restored.runHistory) : [];
+    if (history.some(record => record.official
+      && !campaignProgress.difficulties[record.difficulty].completedLevels.includes(record.level))) {
+      throw new Error('Official result does not match campaign progress.');
+    }
     return { progress: grantCampaignWeapons({
       credits: restored.credits, xp: restored.xp ?? 0,
       campaignProgress: unlockCompletedDifficulties(campaignProgress, levels.map(level => level.id)),
       armor: restored.armor, generator: restored.generator,
       skins: restored.skins, skin: restored.skin, primaryWeapon: restored.primaryWeapon,
       secondaryWeapon: restored.secondaryWeapon, ownedWeapons: restored.ownedWeapons, weaponTiers,
-    }), error: null };
+    }), history, error: null };
   } catch (error) {
     console.error('Zyrion save loading failed', error);
-    return { progress: initial, error: 'saveLoadError' };
+    return { progress: initial, history: [], error: 'saveLoadError' };
   }
 }
 
@@ -128,6 +134,9 @@ interface Store {
   setLanguage: (language: Language) => void;
   saveBlocked: boolean;
   result: RunResult | null;
+  history: LocalRunRecord[];
+  historySaved: boolean;
+  retrySave: () => void;
   finish: (result: RunResult, earnings: RunEarnings, run: RunCampaign) => void;
   buy: (upgrade: Upgrade) => void;
   selectSkin: (skin: Skin) => void;
@@ -138,19 +147,27 @@ interface Store {
 const loaded = load();
 const preference = loadLanguage();
 export const useGameStore = create<Store>((set, get) => {
-  function save(progress: Progress): void {
-    set({ progress });
-    if (get().saveBlocked) return;
+  function save(progress: Progress, history = get().history): boolean {
+    set({ progress, history });
+    if (get().saveBlocked) {
+      set({ historySaved: false });
+      return false;
+    }
     try {
-      localStorage.setItem(SAVE_KEY, JSON.stringify(progress));
+      localStorage.setItem(SAVE_KEY, JSON.stringify({ ...progress, runHistory: { version: 1, entries: history } }));
+      set(state => ({ historySaved: true, error: state.error === 'saveWriteError' ? null : state.error }));
+      return true;
     } catch (error) {
       console.error('Zyrion save writing failed', error);
-      set({ error: 'saveWriteError' });
+      set({ error: 'saveWriteError', historySaved: false });
+      return false;
     }
   }
   return {
-    progress: loaded.progress, error: loaded.error ?? preference.error, saveBlocked: loaded.error !== null, result: null,
+    progress: loaded.progress, history: loaded.history, historySaved: loaded.error === null,
+    error: loaded.error ?? preference.error, saveBlocked: loaded.error !== null, result: null,
     language: preference.language,
+    retrySave: () => { if (!get().saveBlocked) save(get().progress); },
     setLanguage: language => {
       set({ language });
       try { localStorage.setItem('zyrion.language', language); }
@@ -165,13 +182,14 @@ export const useGameStore = create<Store>((set, get) => {
         const campaign = current.campaignProgress;
         assertPlayable(campaign, run, result.level);
         const difficulty = campaign.difficulties[run.difficulty];
+        const record = createRunRecord(result, earnings, run, difficulty.completedLevels.includes(result.level));
         const rewardClaims: DifficultyProgress['rewardClaims'] = { ...difficulty.rewardClaims, [result.level]: earnings.claims };
         if (result.won) delete rewardClaims[result.level];
         const updated = { ...current, credits: current.credits + earnings.credits,
           xp: current.xp + earnings.xp,
           campaignProgress: { ...campaign, difficulties: { ...campaign.difficulties,
             [run.difficulty]: { ...difficulty, rewardClaims } } } };
-        save(result.won ? completedProgress(updated, result.level, run) : updated);
+        save(result.won ? completedProgress(updated, result.level, run) : updated, [...get().history, record]);
         set({ result });
       } catch (error) {
         console.error('Zyrion run saving failed', error);

@@ -2,11 +2,10 @@
 
 [Magyar](./run-results-plan.hu.md) · [Campaign plan](./scalable-replay-plan.en.md)
 
-**Status:** proposal, not an implemented service. Progress currently lives in
-browser `localStorage`; defeated percentage exists only for the current run
-and result screen. There are no player accounts, server-side results or
-per-difficulty official results. The existing PHP endpoint belongs to the level
-editor, not player authentication.
+**Status:** progress and finished guest-run history live in browser
+`localStorage`. The first win per level and difficulty is official locally.
+There are no player accounts or server-side results; the existing PHP endpoint
+belongs to the level editor, not player authentication.
 
 ## Approved direction — 2026-12-14
 
@@ -29,9 +28,12 @@ These decisions do not authorize automatic guest/account data merging, a bonus
 or leaderboard. The technical and data-handling details of email recovery
 still need design.
 
-**First technical step:** the validated campaign's `contentHash` is captured at
-run start alongside difficulty and level IDs. Neither the result nor its hash
-is persisted yet.
+**Local foundation:** campaign hash, result and rewards are saved together with
+progress in one write. History is available in batches in the hangar. Browser
+quota limits storage; a write error offers a retry, and unsaved data remains
+only in the tab's memory. Corrupt history blocks writes. Only one tab can run
+the normal game at a time; Web Locks and a secure context are required. Account
+synchronization is not implemented.
 
 ## Requested rule: one official completion
 
@@ -60,8 +62,9 @@ one-completion rule:
 Aborted and crash-incomplete runs and demos are excluded from history.
 Aborting still discards the run rewards.
 
-History display and account-data retention and deletion require decisions. History is not a
-leaderboard or permission to replace a result. If a future 100% bonus is tied
+Local history shows the newest run first in batches of 20; filtering is not
+available. Account-data retention and deletion require decisions. History is
+not a leaderboard or permission to replace a result. If a future 100% bonus is tied
 to the official result, 100% on a replay cannot by itself award that bonus;
 the actual bonus rules require a separate decision.
 
@@ -72,8 +75,8 @@ the actual bonus rules require a separate decision.
 | **Automatic save** — recommended | Each finished, identified run can be submitted without relying on the player to remember. | Show `pending / saved / failed` and the error on the result screen; retry network failures. |
 | **Player-initiated save** | The player controls server submission. | Skipped runs cannot form a complete server history. Deferring a save must not permit choosing a later, better replay as the first victory. |
 
-Automatic saving and guest play are approved. Sign-in timing, linking local
-results to an account and data-handling details remain open.
+Automatic saving and guest play are approved. Linking local results to an
+account requires preview and confirmation; data-handling details remain open.
 
 ## Proposed PHP/MySQL architecture
 

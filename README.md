@@ -209,7 +209,7 @@ pnpm run test:deploy
 - A HUD és az eredmény a teljes pályára ütemezett ellenségek, a boss és a
   kapuk legyőzött arányát mutatja. Egy kapu az első megsemmisített oszlopával
   számít; az elszökött célpontok rontják az arányt. A 100% jelenleg nem ad
-  külön jutalmat, az eredmény nem kerül tartós mentésbe.
+  külön jutalmat. A lezárt futamok eredménye a helyi előzménybe kerül.
 - A teljesített pálya újrajátszható, de azon már nem jár kredit vagy XP. Az első győzelem
   előtt az adott ellenség és kapu először teljes, utána minden alkalommal 35%-os,
   lefelé kerekített kreditet és XP-t ad, így a győzelem előtt jutalom farmolható.
@@ -335,6 +335,12 @@ pnpm run test:deploy
   billentyűvel vagy a hanggombbal némíthatók. A zene 15%-os hangerővel indul;
   a zene és az effektek hangereje külön állítható.
 - Az előrehaladás a böngésző `localStorage` tárában marad, az adott originhez kötve.
+  A hangárban a győzelmek és vereségek előzménye is látható; az első győzelem
+  hivatalos, a régi, ismeretlen eredményű teljesítés nem pótolható ismétléssel.
+  Az adatokat a böngésző törlése vagy kvótája érintheti. Mentési hiba esetén
+  újrapróbálás lehetséges, addig a nem mentett adatok csak a fülben élnek.
+  Az éles játék egyszerre egy fülön fut; biztonságos kontextus és Web Locks
+  támogatás szükséges.
   Ha a szerveres kampány átmenetileg kevesebb pályát tartalmaz, mint a korábban
   feloldott legmagasabb pálya, a mentés továbbra is érvényes marad. A futó játék
   a feloldást a betöltött pályalista felső korlátjához igazítja.

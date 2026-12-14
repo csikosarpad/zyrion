@@ -2,11 +2,10 @@
 
 [English](./run-results-plan.en.md) · [Kampányterv](./scalable-replay-plan.hu.md)
 
-**Állapot:** terv, nem megvalósított szolgáltatás. Jelenleg a haladás a böngésző
-`localStorage` tárába mentődik; a legyőzési arány csak az aktuális futamban és
-az eredményképernyőn él. Nincs játékosfiók, szerveres eredménytár vagy
-nehézségenkénti hivatalos eredmény. A meglévő PHP-végpont a pályaszerkesztőé,
-nem játékosazonosító szolgáltatás.
+**Állapot:** a haladás és a lezárt vendégfutamok előzménye a böngésző
+`localStorage` tárába mentődik. Pályánként és nehézségenként az első győzelem
+helyben hivatalos. Nincs játékosfiók vagy szerveres eredménytár; a meglévő
+PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
 
 ## Jóváhagyott irány — 2026-12-14
 
@@ -30,9 +29,12 @@ E döntések nem írják elő a vendég- és fiókadatok automatikus összevoná
 és nem hagynak jóvá bónuszt vagy ranglistát. Az e-mailes helyreállítás
 technikai és adatkezelési részleteit még meg kell tervezni.
 
-**Első technikai lépés:** a validált kampány `contentHash` értéke a futam
-indításakor a nehézség és a pályalista mellé kerül. Az eredmény és a hash
-egyelőre nem tárolódik tartósan.
+**Helyi alap:** a kampányhash, az eredmény és a jutalmak a haladással együtt,
+egy írásban mentődnek. Az előzmény a hangárban lapozható. A tárolást a böngésző
+kvótája korlátozza; írási hiba esetén figyelmeztetés és újrapróbálás jelenik meg,
+a még nem mentett adatok csak a fül memóriájában élnek. Sérült előzmény blokkolja
+az írást. Az éles játék egyszerre egy fülön futhat; Web Locks és biztonságos
+kontextus szükséges. A fiókos szinkronizálás még nincs kész.
 
 ## Kért szabály: egy hivatalos teljesítés
 
@@ -62,8 +64,9 @@ külön fogalommal lehet összeegyeztetni:
 Megszakított és összeomlás miatt befejezetlen futam, illetve demó nem kerül
 az előzménybe. A megszakítás továbbra sem ír jóvá jutalmat.
 
-Az előzmény megjelenítését, a fiókos adatok megőrzési idejét és törlését el
-kell dönteni. Az előzmény nem ranglista és nem jogosít felülírásra. Ha a későbbi
+A helyi előzmény legújabb futama látszik elöl, egyszerre 20-as lépésekben;
+szűrés nincs. A fiókos adatok megőrzési idejét és törlését el kell dönteni.
+Az előzmény nem ranglista és nem jogosít felülírásra. Ha a későbbi
 100%-os bónusz a hivatalos eredményhez kötődik, az ismétlés 100%-a önmagában
 nem adhat ilyen bónuszt; a bónusz tényleges szabályához külön döntés kell.
 
@@ -74,8 +77,8 @@ nem adhat ilyen bónuszt; a bónusz tényleges szabályához külön döntés ke
 | **Automatikus mentés** — ajánlás | Minden lezárt, azonosított futamról kezdeményezhető mentés; kisebb az elfelejtés kockázata. | Az eredményképernyő mutassa a `függőben / mentve / sikertelen` állapotot és a hiba okát; hálózati hiba esetén újraküldés kell. |
 | **Játékos által indított mentés** | A játékos dönt a szerverre küldésről. | A kihagyott futamok nem lesznek teljes szerveres előzmény részei. A mentés halasztása nem jogosíthat arra, hogy egy későbbi, jobb ismétlést első győzelemként válasszon. |
 
-Az automatikus mentés és a vendégjáték jóváhagyott. A bejelentkezés időzítése,
-a helyi eredmények fiókhoz kapcsolása és az adatkezelés részletei még nyitottak.
+Az automatikus mentés és a vendégjáték jóváhagyott. A helyi eredmények fiókhoz
+kapcsolása előnézettel és jóváhagyással történhet; az adatkezelés részletei még nyitottak.
 
 ## Javasolt PHP/MySQL felépítés
 

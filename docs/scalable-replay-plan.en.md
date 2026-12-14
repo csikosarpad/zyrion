@@ -47,10 +47,10 @@ rules remain active until changed.
 6. Before that victory, a retry after defeat gives **35%** credits and **35%**
    XP for previously defeated targets, with both multipliers configurable.
 7. Show the defeated percentage for all scheduled enemies, the boss and
-   gates. **Implemented** for the current run only. A future 100% bonus is
+   gates. **Implemented** and saved in local history. A future 100% bonus is
    possible, but neither its value nor its rules are decided.
-8. Future persistent records must use the first winning run as the official
-   result per player, level and difficulty; a later replay, even at 100%, must
+8. Local records use the first winning run as the official
+   result per level and difficulty; a later replay, even at 100%, must
    not replace it. Run history and account-based saving have a
    [separate plan](./run-results-plan.en.md).
 
@@ -310,7 +310,7 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 
 - [x] Live run credits and XP, displayed separately from saved balances.
 - [x] Defeated share of the full level plan on the HUD and result screen;
-  100% has no bonus yet and the result is not persisted.
+  100% has no bonus yet; the result is saved in local history.
 - [x] On the current single difficulty, previously claimed targets award 35%
   credits and XP rounded down before the first victory; new targets award full
   rewards. Completed-level replays award neither credits nor XP.

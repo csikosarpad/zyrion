@@ -51,9 +51,9 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
    célpont kredit- és XP-jutalma is **35%**; a két szorzó konfigurációból
    legyen szabályozható.
 7. Jelenjen meg a teljes pályára ütemezett ellenségek, boss és kapuk legyőzési
-   aránya. **Megvalósult**; az eredmény csak az adott futamban él. A 100%-os
+   aránya. **Megvalósult**; az eredmény a helyi előzményben is megmarad. A 100%-os
    eredményhez később járhat extra jutalom, de ennek szabálya még nincs eldöntve.
-8. A későbbi tartós nyilvántartásban játékosonként, pályánként és
+8. A helyi nyilvántartásban pályánként és
    nehézségenként az első győztes futam eredménye legyen hivatalos; egy
    későbbi, akár 100%-os ismétlés nem írhatja felül. A futamelőzmény és
    fiókos mentés külön terv: [futameredmények](./run-results-plan.hu.md).
@@ -336,7 +336,7 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 
 - [x] Élő, a mentett egyenlegtől elkülönített futamkredit- és XP-kijelzés.
 - [x] A teljes pályatervhez viszonyított legyőzési arány a HUD-on és az
-  eredményképernyőn; a 100% még nem ad bónuszt, az eredmény nem tartós.
+  eredményképernyőn és a helyi előzményben; a 100% még nem ad bónuszt.
 - [x] A jelenlegi, egyetlen nehézségen a korábban igényelt célpont 35%,
   lefelé kerekített kreditet és XP-t ad az első győzelem előtt; az új célpont
   teljes jutalmat ad. Teljesített pálya ismétlése nem ad kreditet vagy XP-t.

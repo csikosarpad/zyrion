@@ -57,6 +57,10 @@ h2 { margin: 0; }.section-heading h2 { font-size: 11px; letter-spacing: 2px; }.s
 .sidebar-block[open] > summary::before { content: '-'; }
 .sidebar-block > .section-heading > span { margin-left: auto; }
 .sidebar-block:not([open]) > summary { margin-bottom: 0; }
+.run-history p { color: #9bafbf; font-size: 13px; }
+.run-history ol { list-style: none; padding: 0; margin: 0; }
+.run-history li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid #284152; font-size: 12px; }
+.run-history li span { color: #9bafbf; }
 summary:focus-visible { outline: 2px solid #5aeeff; outline-offset: 4px; }
 .upgrade { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #192437; }
 .upgrade strong { font-size: 12px; font-weight: 500; display: block; }.upgrade small { display: flex; align-items: center; gap: 8px; font-size: 9px; color: #6c8195; margin-top: 6px; }

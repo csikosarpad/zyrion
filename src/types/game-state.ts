@@ -77,6 +77,15 @@ export interface RunResult {
   defeats: RunDefeatStats;
 }
 
+export interface LocalRunRecord extends RunResult {
+  id: string;
+  difficulty: Difficulty;
+  contentHash: string;
+  credits: number;
+  xp: number;
+  official: boolean;
+}
+
 export const spawnZones = ['left', 'center', 'right', 'full'] as const;
 export type SpawnZone = (typeof spawnZones)[number];
 

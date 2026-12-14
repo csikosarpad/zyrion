@@ -5,8 +5,9 @@
 ## Jelenlegi állapot
 
 Az adatbázis-kapcsolat és az első, fióktáblát létrehozó migráció helyben
-tesztelhető, ahogy a fiókadatok validálása és jelszóhash-elése is. Nincs még
-regisztráció, bejelentkezés, eredmény-API vagy éles telepítés. A meglévő
+tesztelhető, ahogy a fiókadatok validálása, mentése, hitelesítése és a belépési
+korlátozás, valamint a szerveroldali munkamenet alapja is. Nincs még
+regisztrációs vagy bejelentkezési végpont, böngészős integráció, eredmény-API vagy éles telepítés. A meglévő
 pályaszerkesztő API-ja és konfigurációja ettől független.
 
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
@@ -32,6 +33,120 @@ A kapcsolat jelenleg kizárólag `localhost` vagy `127.0.0.1` címet fogad el.
 Ha a szolgáltató külön adatbázis-kiszolgálót ír elő, telepítés előtt külön,
 tanúsítványt ellenőrző TLS-támogatás szükséges.
 
+## Táblák létrehozása — jelenleg csak tesztelésre
+
+**Éles adatbázison még ne futtasd:** a fiókkezelés és a teljes kiadási,
+mentési és helyreállítási eljárás még nem készült el. Az alábbiak a jelenlegi
+három táblát hozzák létre, nem a teljes tervezett eredmény-API adatbázisát.
+
+A DirectAdminban előbb hozz létre külön **tesztadatbázist** és hozzáférést.
+Ellenőrizd a kiválasztott adatbázist és hogy egyik tábla sem létezik:
+
+```sql
+SELECT DATABASE();
+SELECT TABLE_NAME FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions');
+```
+
+Ha a második lekérdezés bármelyik táblát visszaadja, állj meg és vizsgáld meg
+az állapotot. A létrehozás nem ismételhető; a MariaDB DDL automatikusan
+commitol, így hiba esetén a már létrejött táblák nem vonhatók vissza
+tranzakcióval. Ne törölj adatot hibaelhárításként.
+
+### phpMyAdmin: SQL bemásolása
+
+1. Válaszd ki a tesztadatbázist, majd nyisd meg az **SQL** lapot.
+2. A következő három blokkot külön-külön, a megadott sorrendben futtasd.
+   Hiba esetén ne folytasd a következővel.
+
+**1. Fiókok** — [001-accounts.sql](./migrations/001-accounts.sql):
+
+```sql
+CREATE TABLE zyrion_accounts (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    username VARCHAR(255) NOT NULL,
+    username_key VARBINARY(1020) NOT NULL,
+    email VARCHAR(320) NOT NULL,
+    email_key VARBINARY(1280) NOT NULL,
+    password_hash VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    email_verified TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (id),
+    UNIQUE KEY zyrion_accounts_username_key (username_key),
+    UNIQUE KEY zyrion_accounts_email_key (email_key),
+    CONSTRAINT zyrion_accounts_email_verified_check CHECK (email_verified IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;
+```
+
+**2. Belépési korlátozások** — [002-login-rate-limits.sql](./migrations/002-login-rate-limits.sql):
+
+```sql
+CREATE TABLE zyrion_login_rate_limits (
+    scope TINYINT UNSIGNED NOT NULL,
+    subject_key BINARY(32) NOT NULL,
+    failures SMALLINT UNSIGNED NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    blocked_until BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (scope, subject_key),
+    KEY zyrion_login_rate_limits_expiry (expires_at),
+    CONSTRAINT zyrion_login_rate_limits_scope_check CHECK (scope IN (0, 1))
+) ENGINE=InnoDB;
+```
+
+**3. Munkamenetek** — [003-account-sessions.sql](./migrations/003-account-sessions.sql):
+
+```sql
+CREATE TABLE zyrion_account_sessions (
+    token_hash BINARY(32) NOT NULL,
+    account_id BIGINT UNSIGNED NOT NULL,
+    csrf_hash BINARY(32) NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    idle_expires_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (token_hash),
+    KEY zyrion_account_sessions_idle_expiry (idle_expires_at),
+    CONSTRAINT zyrion_account_sessions_account_fk
+        FOREIGN KEY (account_id) REFERENCES zyrion_accounts (id) ON DELETE CASCADE,
+    CONSTRAINT zyrion_account_sessions_expiry_check CHECK (idle_expires_at <= expires_at)
+) ENGINE=InnoDB;
+```
+
+Ezek a blokkok azonosak a hivatkozott migrációkkal. Változtatáskor a
+migrációkat és mindkét nyelvű útmutatót együtt kell frissíteni.
+
+### MySQL-parancssor: migrációs fájlok
+
+Az SQL ugyanaz, mint fent. A következő példa a **helyi** Windows PowerShellben,
+a projekt gyökeréből futtatható, ha a `mysql` kliens elérhető. A két helyőrzőt
+cseréld a helyi tesztfelhasználó és tesztadatbázis nevére, a portot pedig a
+helyi beállításra; a kliens minden
+migrációnál külön bekéri a jelszót. A parancs hiba esetén megáll.
+Az éles tárhelyen SSH nélkül a fenti phpMyAdmin-módszert használd.
+
+```powershell
+$dbUser = 'TEST_USER'
+$database = 'TEST_DATABASE'
+$dbPort = 3306
+$migrations = @(
+    '.\api\migrations\001-accounts.sql',
+    '.\api\migrations\002-login-rate-limits.sql',
+    '.\api\migrations\003-account-sessions.sql'
+)
+foreach ($migration in $migrations) {
+    $sql = Get-Content -Raw -Encoding UTF8 -LiteralPath $migration -ErrorAction Stop
+    $sql | mysql --host=127.0.0.1 --port=$dbPort --user=$dbUser --password $database
+    if ($LASTEXITCODE -ne 0) { throw "Migration failed: $migration" }
+}
+```
+
+Mindkét módszer után ellenőrizd a táblákat, az indexeket és az idegen kulcsot
+a phpMyAdmin **Szerkezet** nézetében vagy az alábbi SQL-lel:
+
+```sql
+SHOW CREATE TABLE zyrion_accounts;
+SHOW CREATE TABLE zyrion_login_rate_limits;
+SHOW CREATE TABLE zyrion_account_sessions;
+```
+
 ## Helyi teszt Windows alatt
 
 Az alábbiak a külön létrehozott helyi tesztkörnyezetre vonatkoznak; az éles
@@ -48,14 +163,17 @@ tárhelyet nem érik el.
    ```powershell
    . "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
    php scripts\test-database.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+   php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
    pnpm run test:php
    ```
 
    Az első teszt csak a `zyrion_test` adatbázist fogadja el. Ideiglenes
-   táblákon ellenőrzi a visszagörgetést, valamint a migráció fióktáblájának
-   egyediségi szabályait. Hibás jelszóval a kapcsolatnak el kell buknia; a
-   teszt ezt is ellenőrzi. A második a kampányvalidátor és a fiókadatok
-   validálásának tesztjeit futtatja.
+   táblákon ellenőrzi a visszagörgetést, a fiók mentését, az egyediséget
+   és a hitelesítést. Hibás adatbázisjelszóval a kapcsolatnak el kell buknia;
+   a teszt ezt is ellenőrzi. A backend integrációs teszt egy véletlen nevű külön
+   tesztadatbázist létrehoz, majd töröl; ehhez helyi adatbázis-létrehozási
+   jogosultság kell. Ne futtasd éles kiszolgálón. A `test:php` a kampányvalidátor
+   és a fiókadatok validálásának tesztjeit futtatja.
 3. A teszt végén állítsd le az adatbázist:
 
    ```powershell
@@ -71,7 +189,7 @@ kerülnek az adott **tesztadatbázis** adatai; a tesztnek annak elérési útjá
 Az [001-accounts.sql](./migrations/001-accounts.sql) a fiókok üres tábláját
 hozza létre. Az adatbázis az azonos normalizált felhasználónév- és e-mail-kulcsot
 elutasítja. A kulcsokat a helyben tesztelt validáló állítja elő; a regisztráció
-és az e-mail megerősítése még nincs megvalósítva. Az új cím `email_verified = 0` értékkel indul; a későbbi
+és az e-mail megerősítésének végpontja még nincs megvalósítva. Az új cím `email_verified = 0` értékkel indul; a későbbi
 alkalmazásnak a még nem megerősített fiók használatát is engednie kell.
 
 ## Fiókadatok szabályai
@@ -86,21 +204,67 @@ alkalmazásnak a még nem megerősített fiók használatát is engednie kell.
   hosszabb bemenetet is elutasítja, hogy a bcrypt ne csonkíthassa észrevétlenül.
   Jelszót és hash-t nem szabad naplózni vagy a kliensnek visszaküldeni.
 
-Ezek még nem jelentenek kész fiókkezelést: munkamenet, kérések védelme,
-belépési korlátozás és e-mailes helyreállítás is szükséges.
+Ezek még nem jelentenek kész fiókkezelést: a munkamenet és a belépési
+korlátozás HTTP-integrációja, a kérések védelme és az e-mailes helyreállítás
+is szükséges.
 
-## Migráció kipróbálása
+Az adatbázis-műveletek a [fiókkezelő modulban](./lib/accounts.php) találhatók;
+a fiók létrehozója a hívó által indított tranzakciót igényel, és sem jelszót,
+sem hash-t nem ad vissza. A hitelesítés is csak azonosítót, felhasználónevet
+és megerősítési állapotot ad vissza, hibás adatokra `null` értéket.
+Ismeretlen névnél külön, az aktuális PHP `PASSWORD_DEFAULT` szerint előállított
+dummy hash szükséges; ezt a későbbi kiszolgálókonfigurációnak kell biztosítania
+és algoritmusváltozáskor cserélnie. A dummy ellenőrzés önmagában nem
+időzítési támadások elleni garancia. Adatbázishibát vagy hash-t soha ne küldj
+közvetlenül a kliensnek.
 
-Az SQL-t phpMyAdminban az **erre kijelölt tesztadatbázist kiválasztva**, az
-Importálás lapon lehet egyszer lefuttatni. Előtte ellenőrizd a kiválasztott
-adatbázist és hogy nincs benne `zyrion_accounts` tábla. A siker után a tábla
-és az egyedi indexek a Szerkezet nézetben ellenőrizhetők. Második futtatás
-hibával leáll, nem írja felül a táblát. A MariaDB DDL automatikusan commitol,
-nem tranzakcióval visszavonható; ütközésnél vagy hibánál ne törölj adatot,
-hanem előbb vizsgáld meg az állapotot.
+## Belépési korlátozás
 
-**Éles adatbázison még ne futtasd:** a fiókkezelés és a teljes kiadási,
-mentési és helyreállítási eljárás még nem készült el.
+A [002-login-rate-limits.sql](./migrations/002-login-rate-limits.sql) az első
+migráció utáni üres korlátozási táblát hozza létre. A
+[belépési modul](./lib/login.php) 15 percen belüli 5 sikertelen próbálkozás
+után a nevet, 30 után az IP-címet tiltja 15 percre, az utolsó sikertelen
+próbálkozástól számítva. A következő próbálkozás már várakozást kap. A
+sikeres belépés csak az adott név számlálóját törli, a közös IP-jét nem.
+Ismeretlen névre is ugyanígy számol. A két számláló tranzakcióban, zárolással
+frissül; a párhuzamossági teszt a határokat ellenőrzi.
+
+A táblába nem nyers név vagy IP, hanem külön titkos kulccsal képzett HMAC kerül.
+A leendő szervernek külön, véletlenül generált, legalább 32 bájtos kulcsot kell
+biztonságosan tárolnia a webkönyvtáron kívül; minden kiszolgálófolyamat ugyanazt
+használja. A kulcs cseréje a korábbi korlátozásokat érvényteleníti.
+A lejárt rekordokból belépésenként legfeljebb 100 törlődik; forgalom nélkül a
+régi rekordok megmaradhatnak. Az adatmegőrzést és takarítást élesítés előtt
+külön rendezni kell.
+
+A kliens IP-jét a későbbi végpont csak megbízható szerverváltozóból veheti;
+önkényes `X-Forwarded-For` fejlécet nem fogadhat el. Proxy mögött előbb külön
+megbízhatóproxy-beállítás szükséges. Nyilvános végpont és biztonságos HTTP-
+hibakezelés még nincs; az éles PHP `display_errors=Off` és
+`zend.exception_ignore_args=On` beállítást igényel. Nyers adatbázishibát,
+jelszót, hash-t vagy személyes adatot ne naplózz és ne küldj a kliensnek.
+
+## Munkamenetek
+
+A [003-account-sessions.sql](./migrations/003-account-sessions.sql) és a
+[munkamenet-modul](./lib/sessions.php) a 30 napos maximális és 7 napos
+tétlenségi lejáratot valósítja meg. A szerver adatbázisórát használ; az
+érvényes kérés a tétlenségi időt legfeljebb az eredeti maximális lejáratig
+kitolja. Csak a véletlen munkamenet- és CSRF-token hash-e tárolódik. A törölt
+fiók munkameneteit az adatbázis törli.
+
+A létrehozás és ellenőrzés hívói tranzakciót igényelnek. A hívó az ellenőrzést
+és a védett műveletet ugyanabban a tranzakcióban végezze, majd commitoljon vagy
+hiba esetén rollbackeljen. A CSRF-token cseréjét csak szigorúan ellenőrzött,
+azonos eredetű kérés után szabad meghívni; a modul önmagában nem ellenőrzi az
+HTTP-eredetet. A lejárt munkamenetekhez van legfeljebb 100 rekordos
+`cleanup_account_sessions` művelet, de automatikus ütemezés még nincs.
+
+A későbbi HTTP-rétegnek HTTPS-t, `Secure`, `HttpOnly`, `SameSite` sütit,
+helyes útvonalat, CSRF- és eredetellenőrzést, valamint kijelentkezéskori
+visszavonást kell biztosítania. Ne naplózz vagy küldj beszélgetésbe tokent,
+hash-t vagy jelszót. A `.gitignore` nem véd FTP-feltöltés vagy közvetlen webes
+hozzáférés ellen: az éles titkoknak a nyilvános webkönyvtáron kívül kell lenniük.
 
 ## Kiadás előtt
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-function open_database(array $config): PDO
+function open_database(#[SensitiveParameter] array $config): PDO
 {
     $host = $config['host'] ?? null;
     $port = $config['port'] ?? null;

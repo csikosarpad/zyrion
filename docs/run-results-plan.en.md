@@ -28,6 +28,9 @@ belongs to the level editor, not player authentication.
 - Usernames are 3–32 ASCII letters, digits, `_` or `-`; email and username
   uniqueness is case-insensitive. Passwords are at least 12 characters and at
   most 72 UTF-8 bytes.
+- After 5 failed logins the account name is limited for 15 minutes; after 30
+  failures the IP address is limited for 15 minutes.
+- Sessions last at most 30 days, with a 7-day inactivity expiry.
 
 These decisions do not authorize automatic guest/account data merging, a bonus
 or leaderboard. The technical and data-handling details of email recovery
@@ -93,9 +96,9 @@ The user reports PHP 8.5, MariaDB 10.6.17 and InnoDB on the host; production
 `pdo_mysql` and the required permissions remain unverified. An isolated local
 PHP 8.5 and MariaDB 10.6.17 test environment has been set up; its PDO
 connection and InnoDB transaction rollback were verified.
-The database connection foundation and instructions are in the
-[API guide](../api/SETUP.en.md); production deployment and the results API are
-not implemented.
+The database connection and instructions are in the [API guide](../api/SETUP.en.md).
+Account creation, authentication and the session foundation are locally tested against the database;
+public account endpoints, production deployment and the results API are not implemented.
 
 | Data | Purpose and key fields |
 | --- | --- |

@@ -26,13 +26,17 @@ PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
 - A kampány- és jutalomszabály-verziókat megőrizzük; ismeretlen verziójú
   offline futam függőben marad, amíg biztonságosan nem számolható el.
 - A meglévő helyi haladás első fiókhoz kapcsolását előnézet és jóváhagyás
-  előzi meg; meglévő fiók haladásával nincs automatikus összevonás.
-  A konfliktusok pontos feloldása még döntésre vár.
+  előzi meg. Csak még haladást és eredményt nem tartalmazó fiókba
+  importálható; máskülönben a vendégmentés és a fiók változatlanul megmarad,
+  összevonás vagy felülírás nélkül.
 - A vendég lezárt futamai automatikusan, csak helyben maradnak meg a
   böngésző adatainak törléséig. A korábban már teljesített pálya ismeretlen
   eredménye ismeretlen marad; későbbi ismétlése nem lesz hivatalos eredmény.
 - Egy e-mail-cím egy fiókhoz tartozhat. A fiók a cím megerősítése előtt is
-  használható; az e-mail megerősítésének és helyreállításának részletei még nyitottak.
+  használható. A jelszó-helyreállításhoz SMTP és egyszer használható,
+  60 percig érvényes hivatkozás szükséges; az e-mail megerősítése még nyitott.
+- A fiókos eredmények a fiók törléséig maradnak meg. A futamról nem tárolunk
+  dátumot, időpontot vagy időtartamot.
 - A felhasználónév 3–32 angol betűből, számból, `_` vagy `-` karakterből állhat;
   az e-mail és a felhasználónév egyedisége kis- és nagybetűtől független. A
   jelszó legalább 12 karakter és legfeljebb 72 UTF-8 bájt.
@@ -40,8 +44,8 @@ PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
 - A munkamenet legfeljebb 30 napig, azon belül 7 napos tétlenségig érvényes.
 
 E döntések nem írják elő a vendég- és fiókadatok automatikus összevonását,
-és nem hagynak jóvá bónuszt vagy ranglistát. Az e-mailes helyreállítás
-technikai és adatkezelési részleteit még meg kell tervezni.
+és nem hagynak jóvá bónuszt vagy ranglistát. Az SMTP éles beállítását és a
+helyreállítás biztonságos kézbesítését még meg kell valósítani.
 
 **Helyi alap:** a kampányhash, az eredmény és a jutalmak a haladással együtt,
 egy írásban mentődnek. Az előzmény a hangárban lapozható. A tárolást a böngésző
@@ -60,8 +64,7 @@ kontextus szükséges. A fiókos szinkronizálás még nincs kész.
   pontot érnek el. Másik nehézségen külön hivatalos eredmény szerezhető.
 - Példa: az első Normal/1 győzelem 78%, az ismétlés 100%. A hivatalos
   Normal/1 eredmény továbbra is 78%; a Hard/1 ettől független.
-- Egy eredmény dátumának és időpontjának, illetve a futam időtartamának
-  tárolása is felmerült; ezek végleges köre jóváhagyandó. A 100%-os
+- Az eredményhez nem tárolunk dátumot, időpontot vagy időtartamot. A 100%-os
   pluszjutalom továbbra sincs meghatározva.
 
 ## Futamelőzmény és hivatalos eredmény
@@ -79,7 +82,8 @@ Megszakított és összeomlás miatt befejezetlen futam, illetve demó nem kerü
 az előzménybe. A megszakítás továbbra sem ír jóvá jutalmat.
 
 A helyi előzmény legújabb futama látszik elöl, egyszerre 20-as lépésekben;
-szűrés nincs. A fiókos adatok megőrzési idejét és törlését el kell dönteni.
+szűrés nincs. A fiókos eredményeket a fiók törléséig őrizzük meg; a tényleges törlési
+folyamatot még meg kell valósítani.
 Az előzmény nem ranglista és nem jogosít felülírásra. Ha a későbbi
 100%-os bónusz a hivatalos eredményhez kötődik, az ismétlés 100%-a önmagában
 nem adhat ilyen bónuszt; a bónusz tényleges szabályához külön döntés kell.
@@ -109,11 +113,17 @@ Az adatbázis-kapcsolat alapja és lépései az [API útmutatóban](../api/SETUP
 szerepelnek. A fiók létrehozása, hitelesítése és a munkamenet alapja helyben
 adatbázissal tesztelhető;
 nyilvános fiókvégpont, éles telepítés és eredmény-API még nincs.
+A jelszó-helyreállítás tokenkezelése, munkamenet-visszavonása és titkosított
+SMTP-küldése helyi ál-szerverrel tesztelt. Az 5 címenkénti és 30 IP-nkénti
+kérelmet 15 percenként engedő belső korlátozó adatbázissal, párhuzamos
+kérésekkel is tesztelt; a tokenkiadással közös tranzakciója szintén. A
+nyilvános végponttal nincs összekötve. A valódi
+kézbesítés, a végpont és a teljes visszaélés elleni védelem még hiányzik.
 
 | Adat | Feladat és lényeges mezők |
 | --- | --- |
 | Játékosfiók | Belső azonosító és a választott biztonságos belépési módhoz szükséges minimális adatok. |
-| Futam | Egyedi futam-ID, játékos, nehézség, pálya-ID, állapot, pontszám, legyőzött és összes célpont, tényleges jutalmak; jóváhagyás után időadatok. |
+| Futam | Egyedi futam-ID, játékos, nehézség, pálya-ID, állapot, pontszám, legyőzött és összes célpont, tényleges jutalmak; időadat nélkül. |
 | Hivatalos teljesítés | Játékos–nehézség–pálya szerinti egyedi rekord, hivatkozással az első elfogadott győztes futamra. |
 
 - A százalékot a mentett egész `legyőzött / összes` értékből számoljuk,
@@ -121,8 +131,14 @@ nyilvános fiókvégpont, éles telepítés és eredmény-API még nincs.
   A hitelesített kampány futam eleji `contentHash` értéke azonosítsa az
   alkalmazott tartalmat. Ez nem igazolja a játékos eredményét, és önmagában
   nem őrzi meg a korábbi kampányt. A szerkesztő és a kampánytelepítő
-  konfigurálható archiválása helyben tesztelhető; az első verzió rögzítése és
-  a jutalomszabályok verziózása még hiányzik.
+  konfigurálható archiválása és az aktuális verzió kezdeti rögzítése helyben
+  tesztelhető. A futásidejű értékekből generált jutalomszabály-pillanatkép
+  és hash-ellenőrzött archívuma hitelesített, kézi archiválással helyben
+  tesztelhető. A szerveres újraszámolás alapja az archivált célpontokkal és
+  szabályokkal helyben tesztelt; a feltöltés előtti archiválás még opcionális, az
+  újraszámolás nincs tranzakciós mentéshez vagy eredmény-API-hoz kötve.
+  A futás közbeni jutalomkezelő már megőrzi a megsemmisített célpontok
+  azonosítóit és a szabálypillanatképet, de ezeket még nem menti vagy küldi el.
 - A `contentHash` **ne** legyen a hivatalos eredmény egyediségének része:
   szerveres kampányszerkesztés vagy FTP-deploy nem teremthet új hivatalos
   teljesítést ugyanarra a játékos–nehézség–pálya hármasra. A szerkeszthető
@@ -163,24 +179,22 @@ külön hitelesítési/ellenőrzési megoldás szükséges.
 
 - Az eredeti kliensoldali előrehaladás, felszerelés és futamjutalom megőrzése
   kötelező migrációs szempont, de a helyi és szerveres egyenleg egyszerű
-  összeadása dupla jutalmat okozhat. Az igazságforrást, szinkronizálást,
-  fiókhoz kapcsolást és konfliktuskezelést implementálás előtt kell eldönteni.
+  összeadása dupla jutalmat okozhat. A fiókhoz kapcsolás csak üres fiókba
+  engedélyezett, előnézettel és jóváhagyással.
 - Egy offline eszköz nem tudhatja, hogy egy másik eszköz már győzött-e. A
   kliens órájával több eszközön nem bizonyítható az abszolút első győzelem.
   A helyi eredmény a szerver elfogadásáig függő; ütközésnél a szerver által
-  először elfogadott győzelem hivatalos. Az elfogadás UTC időpontjának
-  tárolása javaslat, nem jóváhagyott időadat.
+  először elfogadott győzelem hivatalos. Elfogadási időpontot nem tárolunk.
 - Az automatikus újraküldés csak a megőrzött futam-ID-val biztonságos.
   Elutasításkor vagy   ütközéskor a játékos lássa, melyik eredmény hivatalos,
   mi történt a függővel, és mi az esetleges jutalom-/haladási konfliktus.
   Megerősítés nélkül ne vesszen el helyi mentés vagy feloldás. A fiókos
-  offline jutalom függő, vásárolni csak szinkronizálás után lehet; a jutalom-
-  és haladási ütközések pontos kezelése még nyitott.
+  offline jutalom függő, vásárolni csak szinkronizálás után lehet; a
+  jutalomütközések elszámolása a fenti szerveres szabályok szerint történik.
 
 ## Bevezetési sorrend és ellenőrzés
 
-1. A fennmaradó döntések: e-mailes fiók-helyreállítás részletei, helyi és
-   szerveres haladás ütközése, időadatok és fiókos adatmegőrzés.
+1. Az e-mail megerősítésének még nyitott részleteit tisztázni kell.
    A régi mentések Easy besorolása megvalósult a helyi nehézségi mentésmodellben.
 2. A nehézségi és eredménymodell közös megtervezése a
    [kampányterv 3–4. lépésével](./scalable-replay-plan.hu.md), a régi

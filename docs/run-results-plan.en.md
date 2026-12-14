@@ -24,13 +24,17 @@ belongs to the level editor, not player authentication.
 - Preserve campaign and reward-rule versions; offline runs with an unknown
   version remain pending until they can be reconciled safely.
 - The first link of existing local progress to an account requires a preview
-  and confirmation; existing account progress is not merged automatically.
-  Exact conflict resolution remains undecided.
+  and confirmation. Import is allowed only into an account without progress or
+  results; otherwise both the guest save and account remain unchanged, without
+  merging or overwriting.
 - Finished guest runs are saved automatically in the browser until its data
   is cleared. Results of previously completed levels remain unknown; later
   replays cannot become their official results.
 - An email address can belong to one account. The account is usable before
-  email verification; verification and recovery details remain open.
+  email verification. Password recovery uses SMTP and a single-use link valid
+  for 60 minutes; email verification remains open.
+- Account results are retained until account deletion. No run date, time or
+  duration is stored.
 - Usernames are 3–32 ASCII letters, digits, `_` or `-`; email and username
   uniqueness is case-insensitive. Passwords are at least 12 characters and at
   most 72 UTF-8 bytes.
@@ -39,8 +43,8 @@ belongs to the level editor, not player authentication.
 - Sessions last at most 30 days, with a 7-day inactivity expiry.
 
 These decisions do not authorize automatic guest/account data merging, a bonus
-or leaderboard. The technical and data-handling details of email recovery
-still need design.
+or leaderboard. Production SMTP configuration and secure recovery delivery
+still need implementation.
 
 **Local foundation:** campaign hash, result and rewards are saved together with
 progress in one write. History is available in batches in the hangar. Browser
@@ -58,8 +62,7 @@ synchronization is not implemented.
   higher score. Another difficulty has a separate official result.
 - Example: the first Normal/1 victory is 78%, then a replay reaches 100%. The
   official Normal/1 result remains 78%; Hard/1 is independent.
-- Storing the result date/time and run duration is also under consideration;
-  their final scope requires approval. The 100% bonus remains undefined.
+- No result date/time or run duration is stored. The 100% bonus remains undefined.
 
 ## Run history versus official results
 
@@ -77,7 +80,8 @@ Aborted and crash-incomplete runs and demos are excluded from history.
 Aborting still discards the run rewards.
 
 Local history shows the newest run first in batches of 20; filtering is not
-available. Account-data retention and deletion require decisions. History is
+available. Account results are retained until account deletion; the deletion
+process is not implemented yet. History is
 not a leaderboard or permission to replace a result. If a future 100% bonus is tied
 to the official result, 100% on a replay cannot by itself award that bonus;
 the actual bonus rules require a separate decision.
@@ -105,19 +109,29 @@ connection and InnoDB transaction rollback were verified.
 The database connection and instructions are in the [API guide](../api/SETUP.en.md).
 Account creation, authentication and the session foundation are locally tested against the database;
 public account endpoints, production deployment and the results API are not implemented.
+Password reset tokens, session revocation and encrypted SMTP are locally tested
+with a fake server. The internal limit of 5 requests per email and 30 per IP
+per 15 minutes is database-tested, including concurrency and atomic token
+issuance, but is not connected to a public endpoint. Real delivery, the endpoint and complete abuse protection
+are still missing.
 
 | Data | Purpose and key fields |
 | --- | --- |
 | Player account | Internal ID and the minimum data needed by the selected secure sign-in method. |
-| Run | Unique run ID, player, difficulty, level ID, status, score, defeated and total targets, actual rewards; time fields once approved. |
+| Run | Unique run ID, player, difficulty, level ID, status, score, defeated and total targets, actual rewards; no time fields. |
 | Official completion | Unique player–difficulty–level record referencing the first accepted winning run. |
 
 - Compute the displayed percentage from saved integer `defeated / total`,
   rounded down; 100% means all targets. Snapshot the validated campaign's
   `contentHash` at run start to identify the content. It does not prove the
   player result or preserve the old campaign by itself. Configurable archival
-  through the editor and campaign deploy tool is locally testable; initial
-  version registration and reward-rule versioning are not implemented yet.
+  through the editor, campaign deploy tool and initial registration is locally
+  testable. A runtime-derived reward-rule snapshot and hash-checked archive
+  are locally tested with authenticated archival. Pre-upload archival remains
+  optional. A reconciliation foundation is locally tested against archived
+  targets and rules, but has no transactional storage or results API yet.
+  The in-run reward tracker retains defeated target IDs and the rule snapshot
+  in memory, but does not yet save or submit them.
 - Do **not** include `contentHash` in official-result uniqueness: a server
   campaign edit or FTP deploy must not create another official completion for
   the same player–difficulty–level. Editable `public/levels.json` remains the
@@ -152,25 +166,22 @@ A trusted public leaderboard needs a separate verification approach.
 ## Offline and multiple devices: important limitation
 
 - Preserve existing local progression, equipment and rewards during migration,
-  but simply adding local and server balances can duplicate rewards. Decide
-  the source of truth, synchronization, account linking and conflict handling
-  before implementation.
+  but simply adding local and server balances can duplicate rewards. Allow
+  import only into an empty account after preview and confirmation.
 - An offline device cannot know whether another device has already won.
   Client clocks cannot prove the globally first victory across devices. The
   local result remains pending until server acceptance; on conflict, the first
-  server-accepted victory is official. Recording the UTC acceptance time
-  remains a proposal, not an approved time field.
+  server-accepted victory is official. No acceptance timestamp is stored.
 - Automatic retries are safe only with the retained run ID. On rejection or
   conflict, show which result is official, what happened to the pending one,
   and any reward/progression conflict. Do not silently discard local saves or
   unlocks. Offline account rewards remain pending and purchases require
-  synchronization; exact reward and progression conflict handling remains open.
+  synchronization; reward conflicts follow the server rules above.
 
 ## Delivery order and verification
 
-1. Decide email recovery details, local/server progression conflicts, time
-   fields and account-data retention. Mapping legacy saves to Easy is
-   implemented in the local difficulty save model.
+1. Decide the remaining email verification details.
+   Mapping legacy saves to Easy is implemented in the local difficulty save model.
 2. Design difficulty and result models together with
    [campaign steps 3–4](./scalable-replay-plan.en.md), preserving old credits,
    XP, equipment, unlocks and claims. Do not invent unknown historical

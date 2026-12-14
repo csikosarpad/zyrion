@@ -40,9 +40,13 @@ function authenticate_account(
     PDO $db,
     #[SensitiveParameter] string $username,
     #[SensitiveParameter] string $password,
-    #[SensitiveParameter] string $dummyHash
+    #[SensitiveParameter] string $dummyHash,
+    bool $lock = false
 ): ?array
 {
+    if ($lock && !$db->inTransaction()) {
+        throw new LogicException('Account authentication lock requires a transaction.');
+    }
     if (password_needs_rehash($dummyHash, PASSWORD_DEFAULT)) {
         throw new InvalidArgumentException('A current dummy password hash is required.');
     }
@@ -56,6 +60,7 @@ function authenticate_account(
     }
     $statement = $db->prepare(
         'SELECT id, username, password_hash, email_verified FROM zyrion_accounts WHERE username_key = :username_key'
+        . ($lock ? ' FOR UPDATE' : '')
     );
     $statement->bindValue(':username_key', $usernameKey, PDO::PARAM_STR);
     $statement->execute();

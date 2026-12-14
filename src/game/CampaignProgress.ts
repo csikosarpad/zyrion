@@ -1,7 +1,7 @@
 import { difficultyIds, type CampaignProgress, type Difficulty, type DifficultyProgress, type RunCampaign } from '@/types/game-state';
 import { GameRuleError } from '@/i18n';
 
-const enabledDifficulties: readonly Difficulty[] = ['easy'];
+const enabledDifficulties: readonly Difficulty[] = ['easy', 'normal', 'hard', 'nightmare'];
 
 export function difficultyAvailability(campaign: CampaignProgress, difficulty: Difficulty): 'ready' | 'locked' | 'pending' {
   if (!campaign.unlockedDifficulties.includes(difficulty)) return 'locked';

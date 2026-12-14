@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/accounts.php';
 require_once __DIR__ . '/sessions.php';
+require_once __DIR__ . '/rate-limit-ip.php';
 
 function login_account(
     PDO $db,
@@ -23,16 +24,7 @@ function login_account(
     if (password_needs_rehash($dummyHash, PASSWORD_DEFAULT)) {
         throw new InvalidArgumentException('A current dummy password hash is required.');
     }
-    if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
-        throw new InvalidArgumentException('A valid client IP is required.');
-    }
-    $address = inet_pton($ip);
-    if ($address === false) {
-        throw new InvalidArgumentException('A valid client IP is required.');
-    }
-    if (strlen($address) === 16 && substr($address, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
-        $address = substr($address, 12);
-    }
+    $address = rate_limit_ip($ip);
     try {
         $usernameKey = normalize_account_username($username);
     } catch (InvalidArgumentException $error) {
@@ -79,7 +71,7 @@ function login_account(
         if ($blockedUntil > $now) {
             $result = ['status' => 'rate_limited', 'retry_after' => $blockedUntil - $now];
         } else {
-            $account = authenticate_account($db, $username, $password, $dummyHash);
+            $account = authenticate_account($db, $username, $password, $dummyHash, true);
             if ($account !== null) {
                 $delete = $db->prepare('DELETE FROM zyrion_login_rate_limits WHERE scope = 0 AND subject_key = ?');
                 $delete->bindValue(1, $keys[0], PDO::PARAM_STR);

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { AudioManager } from '@/game/AudioManager';
+import { CORE_CONFIG } from '@/game/config/config';
 import { Game } from '@/game/Game';
 import { getCampaignContentHash, levels, loadLevelCatalog } from '@/game/levels';
-import { createPlaytestSession, type PlaytestSession } from '@/game/PlaytestSession';
+import { createPlaytestSession, playtestPresets, type PlaytestLoadout, type PlaytestSession } from '@/game/PlaytestSession';
 import { RunRewards } from '@/game/RunRewards';
+import { MAX_WEAPON_UPGRADE } from '@/game/rules';
 import { format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { difficultyIds, type Difficulty, type RunEarnings, type RunResult } from '@/types/game-state';
 import { isPrimaryWeapon, isSecondaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type PrimaryWeaponKind, type SecondaryWeaponKind } from '@/types/weapon';
@@ -15,6 +17,20 @@ if (!import.meta.env.DEV) throw new Error('Playtest is available only in the dev
 const difficultyLabels: Record<Difficulty, TextKey> = {
   easy: 'difficultyEasy', normal: 'difficultyNormal', hard: 'difficultyHard', nightmare: 'difficultyNightmare',
 };
+
+function TierSelect({ label, value, maximum, disabled, onChange }: {
+  label: string; value: number; maximum: number; disabled?: boolean; onChange: (value: number) => void;
+}) {
+  return <label>{label}
+    <select value={value} disabled={disabled} onChange={event => {
+      const tier = Number(event.target.value);
+      if (!Number.isInteger(tier) || tier < 0 || tier > maximum) throw new Error('Invalid playtest upgrade.');
+      onChange(tier);
+    }}>
+      {Array.from({ length: maximum + 1 }, (_, tier) => <option key={tier} value={tier}>MK.{tier + 1}</option>)}
+    </select>
+  </label>;
+}
 
 function TestRun({ session, language, onExit }: { session: PlaytestSession; language: Language; onExit: () => void }) {
   const host = useRef<HTMLDivElement>(null);
@@ -80,6 +96,11 @@ function TestRun({ session, language, onExit }: { session: PlaytestSession; lang
       <button type="button" onClick={toggleSound}>{text(language, soundEnabled ? 'soundOff' : 'soundOn')}</button>
       <span>{text(language, difficultyLabels[session.campaign.difficulty])} · {levelName(language, session.level.name)}</span>
       <span>{format(language, 'playtestRewards', earnings)}</span>
+      <span>{text(language, session.progress.primaryWeapon)} MK.{session.progress.weaponTiers[session.progress.primaryWeapon] + 1}
+        {` + ${text(language, session.progress.secondaryWeapon ?? 'noWeapon')}`}
+        {session.progress.secondaryWeapon && ` MK.${session.progress.weaponTiers[session.progress.secondaryWeapon] + 1}`}
+        {` · ${text(language, 'armor')} MK.${session.progress.armor + 1} · ${text(language, 'generator')} MK.${session.progress.generator + 1}`}
+      </span>
     </div>
     {audioBlocked && <p role="status">{text(language, 'audioBlocked')}</p>}
     {audioError && <p role="alert">{text(language, 'audioError')}</p>}
@@ -97,7 +118,7 @@ function Playtest() {
   const [error, setError] = useState<string | null>(null);
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [levelId, setLevelId] = useState(1);
-  const [advanced, setAdvanced] = useState(true);
+  const [loadout, setLoadout] = useState<PlaytestLoadout>(() => ({ ...playtestPresets.advanced }));
   const [primary, setPrimary] = useState<PrimaryWeaponKind>('plasma');
   const [secondary, setSecondary] = useState<SecondaryWeaponKind | null>('energyWave');
   const [session, setSession] = useState<PlaytestSession | null>(null);
@@ -117,8 +138,14 @@ function Playtest() {
   function start(): void {
     const level = levels.find(item => item.id === levelId);
     if (!level) { setError(text(language, 'invalidLevel')); return; }
-    setSession(createPlaytestSession(level, levels, difficulty, advanced, primary, secondary, getCampaignContentHash()));
+    setSession(createPlaytestSession(level, levels, difficulty, loadout, primary, secondary, getCampaignContentHash()));
   }
+
+  const matchesPreset = (preset: Readonly<PlaytestLoadout>): boolean =>
+    loadout.primaryTier === preset.primaryTier && loadout.secondaryTier === preset.secondaryTier
+    && loadout.armor === preset.armor && loadout.generator === preset.generator;
+  const preset = matchesPreset(playtestPresets.basic) ? 'basic'
+    : matchesPreset(playtestPresets.advanced) ? 'advanced' : 'custom';
 
   return <main className="playtest">
     <header>
@@ -151,12 +178,13 @@ function Playtest() {
         </select>
       </label>
       <label>{text(language, 'playtestLoadout')}
-        <select value={advanced ? 'advanced' : 'basic'} onChange={event => {
+        <select value={preset} onChange={event => {
           if (event.target.value !== 'advanced' && event.target.value !== 'basic') throw new Error('Invalid playtest loadout.');
-          setAdvanced(event.target.value === 'advanced');
+          setLoadout({ ...playtestPresets[event.target.value] });
         }}>
           <option value="basic">{text(language, 'playtestBasic')}</option>
           <option value="advanced">{text(language, 'playtestAdvanced')}</option>
+          <option value="custom" disabled>{text(language, 'playtestCustom')}</option>
         </select>
       </label>
       <label>{text(language, 'primaryWeapon')}
@@ -177,6 +205,18 @@ function Playtest() {
           {secondaryWeaponKinds.map(item => <option key={item} value={item}>{text(language, item)}</option>)}
         </select>
       </label>
+      <TierSelect label={format(language, 'playtestTier', { item: text(language, 'primaryWeapon') })}
+        value={loadout.primaryTier} maximum={MAX_WEAPON_UPGRADE}
+        onChange={primaryTier => setLoadout(current => ({ ...current, primaryTier }))} />
+      <TierSelect label={format(language, 'playtestTier', { item: text(language, 'secondaryWeapon') })}
+        value={loadout.secondaryTier} maximum={MAX_WEAPON_UPGRADE} disabled={secondary === null}
+        onChange={secondaryTier => setLoadout(current => ({ ...current, secondaryTier }))} />
+      <TierSelect label={format(language, 'playtestTier', { item: text(language, 'armor') })}
+        value={loadout.armor} maximum={CORE_CONFIG.upgrades.defenseLimit}
+        onChange={armor => setLoadout(current => ({ ...current, armor }))} />
+      <TierSelect label={format(language, 'playtestTier', { item: text(language, 'generator') })}
+        value={loadout.generator} maximum={CORE_CONFIG.upgrades.defenseLimit}
+        onChange={generator => setLoadout(current => ({ ...current, generator }))} />
       <button type="submit">{text(language, 'playtestStart')}</button>
       <p>{text(language, 'rulesControls')}</p>
     </form>}

@@ -78,6 +78,7 @@ interface CoreConfig {
       speed: Record<'plasma' | 'kinetic' | 'laser', number>;
       damagePerTier: number;
       baseCooldown: number;
+      minimumCooldown: number;
       cooldownReductionPerTier: number;
       doubleBarrels: number;
       tripleBarrels: number;
@@ -92,11 +93,12 @@ interface CoreConfig {
       waveHalfWidth: number;
       waveExpansionSpeed: number;
       waveProjectileSweepRadius: number;
+      waveFullIntensityTier: number;
       blastVisualDuration: number;
       bombLaunchOffset: number;
     };
   };
-  upgrades: { defenseLimit: number; weaponLimit: number; basePrice: number };
+  upgrades: { defenseLimit: number; weaponLimitByDifficulty: Record<Difficulty, number>; basePrice: number };
   progression: {
     weaponUnlockLevels: Record<PlayerWeaponKind, number>;
     calibrationUnlockLevel: number;
@@ -267,7 +269,7 @@ export const CORE_CONFIG = {
     primary: {
       baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
       speed: { plasma: 17, kinetic: 20, laser: 24 },
-      damagePerTier: 2, baseCooldown: 12, cooldownReductionPerTier: 1,
+      damagePerTier: 2, baseCooldown: 12, minimumCooldown: 7, cooldownReductionPerTier: 1,
       doubleBarrels: 2, tripleBarrels: 3, tripleBarrelTier: 2,
       plasmaSpreadAngle: 0.06, laserWidthPerTier: 0.12,
     },
@@ -278,11 +280,11 @@ export const CORE_CONFIG = {
     secondaryDamagePerTier: 0.25,
     playerSpecial: {
       waveStartRadius: 55, waveHalfWidth: 55, waveExpansionSpeed: 8,
-      waveProjectileSweepRadius: 6,
+      waveProjectileSweepRadius: 6, waveFullIntensityTier: 5,
       blastVisualDuration: 30, bombLaunchOffset: 180,
     },
   },
-  upgrades: { defenseLimit: 4, weaponLimit: 5, basePrice: 150 },
+  upgrades: { defenseLimit: 4, weaponLimitByDifficulty: { easy: 5, normal: 6, hard: 7, nightmare: 8 }, basePrice: 150 },
   progression: {
     weaponUnlockLevels: { plasma: 1, kinetic: 2, laser: 3, energyWave: 1, bomb: 1 },
     calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,

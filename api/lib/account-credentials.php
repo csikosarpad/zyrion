@@ -13,16 +13,21 @@ function normalize_account_username(#[SensitiveParameter] string $username): str
 function normalize_account_identity(#[SensitiveParameter] string $username, #[SensitiveParameter] string $email): array
 {
     $usernameKey = normalize_account_username($username);
-    if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-        throw new InvalidArgumentException('invalid_email');
-    }
-
+    $emailKey = normalize_account_email($email);
     return [
         'username' => $username,
         'username_key' => $usernameKey,
         'email' => $email,
-        'email_key' => strtolower($email),
+        'email_key' => $emailKey,
     ];
+}
+
+function normalize_account_email(#[SensitiveParameter] string $email): string
+{
+    if (strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        throw new InvalidArgumentException('invalid_email');
+    }
+    return strtolower($email);
 }
 
 function hash_account_password(#[SensitiveParameter] string $password): string

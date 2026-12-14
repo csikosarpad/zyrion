@@ -2,12 +2,10 @@
 
 [Magyar](./scalable-replay-plan.hu.md) · [Documentation index](./README.en.md)
 
-**Status:** live rewards, defeated percentage and the new reward rule for the
-current single difficulty, the difficulty save model and the foundations for
+**Status:** live rewards, defeated percentage and the reward rule, the difficulty save model and the foundations for
 per-difficulty rewards/unlocks, the hangar selector and the approved initial
 enemy blocking/evasion are implemented. Approved initial difficulty multipliers
-are implemented, but higher difficulties remain disabled pending playtesting
-and final balance approval.
+are implemented. The user accepted the current balance of all four difficulties.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -22,8 +20,8 @@ rules remain active until changed.
 - Before the first victory, a target's first claim gives full credits and XP,
   later claims give 35% of each rounded down. Completed-level replays give
   neither. The save model and rewards separate difficulty ledgers, and completing
-  the campaign unlocks the next difficulty. The selector distinguishes locked
-  and balance-pending difficulties; only Easy can currently be started.
+  the campaign unlocks the next difficulty. All four difficulties can be
+  started once unlocked.
 - Enemy claims use wave ID and member position; gates use gate ID. The first
   destroyed gate pole disables and rewards the gate once. Escaped enemies are
   not destroyed.
@@ -38,10 +36,8 @@ rules remain active until changed.
    a visible cue and low initial effectiveness that rises by level. This is not
    interception by a separate anti-air projectile.
 3. `scout` and `fighter` can physically evade shots, improving by level.
-4. Currently only **Easy** can be started. (The following difficulties are
-   **Normal → Hard → Nightmare**. Winning the complete campaign unlocks the
-   next difficulty in the save, but higher difficulties cannot be started
-   before balancing and approval, even when unlocked.)
+4. The order is **Easy → Normal → Hard → Nightmare**. Winning the complete
+   campaign unlocks the next difficulty.
 5. After the first victory for a given level and difficulty, replays of that
    pair give neither credits nor XP. A higher difficulty can reward it again.
 6. Before that victory, a retry after defeat gives **35%** credits and **35%**
@@ -109,8 +105,8 @@ rules remain active until changed.
   or partial new data blocks writing. Runs snapshot their difficulty and level
   IDs; a complete campaign unlocks the next difficulty. Previously completed
   campaigns also unlock it in memory on load, persisted on the next successful
-  save. The hangar selector currently allows only Easy; reloading the page
-  defaults to Easy.
+  save. The hangar selector permits unlocked and approved difficulties;
+  reloading the page defaults to Easy.
 
 - Add typed, stable difficulty IDs and level–difficulty completion, unlock
   and necessary claim records. Snapshot difficulty, campaign and loadout at
@@ -166,8 +162,7 @@ rules remain active until changed.
   maneuvers last up to 0.35 seconds at 5 px/delta. Prediction assumes a straight
   projectile path and downward enemy movement; evasion is not guaranteed.
 - The user accepted the current state after playing through the levels;
-  representative device performance measurement is still needed. Higher
-  difficulties remain unavailable.
+  representative device performance measurement is still needed.
 - `scout`/`fighter` evade nearby player projectiles predicted to hit, with
   limited speed and duration. Movement uses delta time and preserves existing
   bounds, collisions, pause and pool reset. Skill rises by level but must not
@@ -209,7 +204,7 @@ rules remain active until changed.
 
 ### 6. Difficulty balance and release
 
-Approved and implemented initial multipliers; higher difficulties remain disabled:
+Implemented, accepted multipliers:
 
 | Difficulty | Enemy armor and boss shield | Enemy damage | CR/XP |
 |---|---:|---:|---:|
@@ -229,8 +224,7 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   theoretical sum of all first-claim rewards is 8510 / 9619 / 10933 /
   12635 CR and the same XP respectively. This includes bosses and gates and
   assumes every target is destroyed; it is not an estimate of a typical run.
-- Combat and economy still need playtesting and final approval; accepted Easy
-  gameplay remains unchanged.
+- The user accepted the current difficulty balance; Easy gameplay remains unchanged.
 - Localize settings, state, errors and HUD in HU/EN/DE with live language
   switching. Show chosen difficulty and reward eligibility in the hangar.
 - Use approved values for balance trials and theoretical economy totals; those
@@ -243,18 +237,32 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   `playtest.html`. With an existing `pnpm dev` server, open the page at the
   address printed by Vite (for example `http://127.0.0.1:5173/playtest.html`).
   If the browser does not open, append `playtest.html` to the printed address. Choose a level,
-  difficulty and basic or advanced test loadout. Controls, HUD and audio use
+  difficulty and test loadout. Controls, HUD and audio use
   the game engine.
 - The launcher is available only through the development server and is not
-  included in the production build. Higher difficulties remain locked in the
-  normal hangar. The test neither reads nor writes player saves: each run has
+  included in the production build. The normal hangar still enforces the
+  unlock order. The test neither reads nor writes player saves: each run has
   fresh reward claims, and neither its result nor rewards are persisted.
 - All three primaries and the optional energy wave or bomb are selectable.
   The basic profile has MK.1 weapons and no defense upgrades; the advanced
   profile has an MK.6 primary, MK.4 secondary and maximum armor/generator
-  upgrades. Frontline calibration is active for both test profiles. The
+  upgrades. All four upgrade tiers can also be chosen independently; the
+  launcher does not check affordability or availability. Frontline calibration
+  is active for every test. The
   player's saved loadout, hangar purchases and repeated claims cannot be tested
   in this isolated mode.
+- For a Normal/1 comparison, start with **MK.3 laser, MK.2 wave, MK.3 armor
+  and generator**, versus the already tested **MK.6 laser, MK.4 wave, MK.5
+  armor and generator**. Their minimum costs from the initial loadout are
+  2000 and 6650 CR respectively; the laser unlocks free during the Easy
+  campaign. This does not establish a player's actual earnings: 8510 CR is
+  the theoretical sum of the first claim for every Easy target; retries after
+  defeat can award more before victory. The test does not simulate purchases
+  or previously spent credits.
+- Record defeated share, remaining armor/shield, run rewards and elapsed time
+  from boss arrival to victory separately. Record runs that end in defeat or
+  never reach the boss too; repeat trials and do not treat theoretical values
+  as playtesting.
 
 #### Isolated engine sample — 2026-12-13
 
@@ -284,13 +292,17 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   randomness, single desktop device and lack of audio leave full manual
   playtesting and representative device measurements outstanding.
 - On 2026-12-13 the user reported manually testing Easy on a desktop and
-  finding combat and reward balance acceptable. This feedback does not
-  cover the higher difficulties.
+  finding combat and reward balance acceptable.
 - In a 2026-12-14 Normal/Neon Forge playtest the user found an MK.6 laser and
   MK.4 wave loadout disproportionately strong. Formula analysis and
   the agreed direction of retaining the full loadout in new difficulty cycles
   are in the
   [weapon progression plan](./weapon-progression.en.md).
+- On 2026-12-14 the user reported testing Normal and Nightmare and accepted
+  their current balance. The device and detailed test scope are unknown;
+  this does not cover Hard.
+- On 2026-12-14 the user also accepted the current Hard balance; no separate
+  Hard playtest or its details were reported.
 
 ## Established rules and open decisions
 
@@ -298,8 +310,8 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 2. Old completions and partial claims are mapped to Easy.
 3. Measure performance of the accepted defense/evasion values on representative
    devices and revise balance if needed.
-4. Final balance after playtesting, the unlock order for added campaign levels,
-   and whether another cycle is needed after Nightmare.
+4. The unlock order for added campaign levels and whether another cycle is
+   needed after Nightmare.
 5. The value and eligibility rules for a 100% bonus remain undecided. Save
    mode, run history, accounts and offline conflicts are covered in the
    [separate plan](./run-results-plan.en.md).
@@ -311,7 +323,7 @@ Approved and implemented initial multipliers; higher difficulties remain disable
 - [x] Live run credits and XP, displayed separately from saved balances.
 - [x] Defeated share of the full level plan on the HUD and result screen;
   100% has no bonus yet; the result is saved in local history.
-- [x] On the current single difficulty, previously claimed targets award 35%
+- [x] Previously claimed targets award 35%
   credits and XP rounded down before the first victory; new targets award full
   rewards. Completed-level replays award neither credits nor XP.
 - [x] Approved direction: map old completions and claims to Easy; keep already
@@ -320,8 +332,7 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   protection and migration/reload regression tests.
 - [x] Run-start difficulty and level-list snapshot, per-difficulty rewards and
   campaign-completion unlocks, with regression tests.
-- [x] HU/EN/DE hangar difficulty selector and full/partial/no-reward indicators;
-  higher difficulties cannot be started even if unlocked.
+- [x] HU/EN/DE hangar difficulty selector and full/partial/no-reward indicators.
 - [x] Level-scaled turret/bomber blocking and scout/fighter evasion with the
   approved initial values and regression tests.
 - [x] The user played through the levels and accepted the current state.
@@ -331,18 +342,20 @@ Approved and implemented initial multipliers; higher difficulties remain disable
   four difficulties.
 - [x] Approved initial difficulty combat/reward multipliers, two-stage reward
   rounding, regression tests and theoretical economy totals.
+- [x] User acceptance of the current balance of all four difficulties; each
+  can be started when unlocked in the save.
+- [x] Progressive MK.7–9 purchase unlocks by difficulty, with save and combat
+  regressions; the new balance still needs separate playtesting.
 
 ### Remaining steps, in implementation order
 
 - [ ] Complete representative device performance measurements for the new
   defenses; rebalance if necessary. Automated demo
   samples and a synthetic microbenchmark are recorded above.
-- [ ] Design weapon/loadout progression balance across levels and difficulty
-  cycles in light of the Normal playtest: keep the acquired loadout and
-  tune the challenge on the enemy side.
-- [ ] Playtest, adjust if necessary, and give final approval to higher-difficulty
-  combat and economy balance.
-- [ ] Enable higher difficulties after combat balance approval and playtesting.
+- [ ] Record detailed manual Hard playtesting and the device used; if changes
+  are needed, retain the acquired loadout and tune the enemy side.
+- [ ] Playtest the new MK.7–9 weapon tiers and their economy according to the
+  [weapon progression plan](./weapon-progression.en.md).
 - [ ] Run results and accounts: resolve remaining synchronization decisions
   under the approved save and offline principles, then implement first-victory
   records, PHP/MySQL and client display according to the

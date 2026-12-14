@@ -10,6 +10,11 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/../api/lib/database.php';
 require __DIR__ . '/../api/lib/login.php';
 require __DIR__ . '/../api/lib/campaign-archive.php';
+require __DIR__ . '/../api/lib/reward-rules-archive.php';
+require __DIR__ . '/../api/lib/run-reconciliation.php';
+require __DIR__ . '/../api/lib/password-resets.php';
+require __DIR__ . '/../api/lib/password-reset-limits.php';
+require __DIR__ . '/../api/lib/password-recovery.php';
 
 if (isset($argv[1]) && $argv[1] === '--worker') {
     if ($argc !== 6) throw new InvalidArgumentException('Invalid test worker arguments.');
@@ -27,6 +32,26 @@ if (isset($argv[1]) && $argv[1] === '--worker') {
     $dummyHash = hash_account_password('dummy-test-password');
     $result = login_account($db, $username, 'wrong-password', $ip, $dummyHash, str_repeat('k', 32));
     echo $result['status'];
+    exit;
+}
+
+if (isset($argv[1]) && $argv[1] === '--reset-rate-worker') {
+    if ($argc !== 6) throw new InvalidArgumentException('Invalid reset limit worker arguments.');
+    $workerConfig = require $argv[2];
+    if (!is_array($workerConfig) || ($workerConfig['database'] ?? null) !== 'zyrion_test'
+        || ($workerConfig['host'] ?? null) !== '127.0.0.1'
+        || !preg_match('/\Azyrion_test_[a-f0-9]{24}\z/', $argv[3])
+        || !in_array($argv[4], ['account', 'ip'], true) || !ctype_digit($argv[5])) {
+        throw new InvalidArgumentException('Invalid isolated test configuration.');
+    }
+    $workerConfig['database'] = $argv[3];
+    $workerDb = open_database($workerConfig);
+    $email = $argv[4] === 'account' ? 'race@example.test' : 'race' . $argv[5] . '@example.test';
+    $workerDb->beginTransaction();
+    $ip = $argv[4] === 'account' ? '198.51.100.' . (100 + (int)$argv[5]) : '192.0.2.121';
+    $outcome = record_password_reset_request($workerDb, $email, $ip, str_repeat('k', 32));
+    $workerDb->commit();
+    echo $outcome['status'];
     exit;
 }
 
@@ -56,13 +81,13 @@ if ($archiveConnection === null || $archiveConnection->query('SELECT DATABASE()'
     throw new RuntimeException('Private campaign archive configuration failed.');
 }
 
-function run_login_workers(string $configPath, string $database, string $scenario, int $count): array
+function run_login_workers(string $configPath, string $database, string $scenario, int $count, string $worker = '--worker'): array
 {
     $workers = [];
     $startFailure = false;
     for ($index = 0; $index < $count; $index++) {
         $process = proc_open(
-            [PHP_BINARY, __FILE__, '--worker', $configPath, $database, $scenario, (string)$index],
+            [PHP_BINARY, __FILE__, $worker, $configPath, $database, $scenario, (string)$index],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes
         );
@@ -82,7 +107,7 @@ function run_login_workers(string $configPath, string $database, string $scenari
         fclose($stdout);
         fclose($stderr);
         $exitCode = proc_close($process);
-        if ($exitCode !== 0 || !in_array($output, ['invalid', 'rate_limited'], true)) {
+        if ($exitCode !== 0 || !in_array($output, ['invalid', 'allowed', 'rate_limited'], true)) {
             $errors[] = "exit=$exitCode stdout=$output stderr=$error";
         } else {
             $results[] = $output;
@@ -101,7 +126,9 @@ try {
     $db->exec("CREATE DATABASE `$database` CHARACTER SET utf8mb4");
     $created = true;
     $testDb = open_database(array_replace($config, ['database' => $database]));
-    foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql', '004-campaign-archive.sql'] as $file) {
+    foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql',
+        '004-campaign-archive.sql', '005-reward-rules-archive.sql', '006-password-resets.sql',
+        '007-password-reset-rate-limits.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $testDb->exec($sql);
@@ -317,6 +344,256 @@ try {
     }
     $testDb->commit();
 
+    $testDb->beginTransaction();
+    $resetAccount = create_account($testDb, 'ResetPilot', 'reset@example.test', 'old-password-12');
+    $resetSession = create_account_session($testDb, $resetAccount['id']);
+    $token = create_password_reset($testDb, $resetAccount['id']);
+    $testDb->commit();
+    $storedToken = $testDb->query('SELECT token_hash FROM zyrion_password_resets')->fetchColumn();
+    $secondsLeft = (int)$testDb->query('SELECT expires_at - UNIX_TIMESTAMP() FROM zyrion_password_resets')->fetchColumn();
+    if (!is_string($storedToken) || !hash_equals(hash('sha256', $token, true), $storedToken)
+        || str_contains($storedToken, $token) || $secondsLeft < 3570 || $secondsLeft > 3600) {
+        throw new RuntimeException('Password reset token hashing or 60-minute expiry is incorrect.');
+    }
+    $testDb->beginTransaction();
+    $replacement = create_password_reset($testDb, $resetAccount['id']);
+    if (consume_password_reset($testDb, $token, 'new-password-12')) {
+        throw new RuntimeException('A replaced password reset token was accepted.');
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    if (consume_password_reset($testDb, $replacement, 'new-password-12')
+        || !consume_password_reset($testDb, $token, 'new-password-12')) {
+        throw new RuntimeException('Password reset token rotation or rollback failed.');
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    if (authorize_account_session($testDb, $resetSession['token'], $resetSession['csrf']) === null) {
+        throw new RuntimeException('Rolled-back reset revoked an existing session.');
+    }
+    $expiry = $testDb->prepare('UPDATE zyrion_password_resets SET expires_at = UNIX_TIMESTAMP() WHERE account_id = ?');
+    $expiry->execute([$resetAccount['id']]);
+    if (consume_password_reset($testDb, $token, 'new-password-12')) {
+        throw new RuntimeException('An expired reset token was accepted.');
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    try {
+        consume_password_reset($testDb, $token, 'short');
+        throw new RuntimeException('An invalid reset password was accepted.');
+    } catch (InvalidArgumentException $error) {
+        if ($error->getMessage() !== 'invalid_password') throw $error;
+    }
+    if (!consume_password_reset($testDb, $token, 'new-password-12')
+        || consume_password_reset($testDb, $token, 'new-password-12')
+        || consume_password_reset($testDb, str_repeat('0', 64), 'new-password-12')
+        || authorize_account_session($testDb, $resetSession['token'], $resetSession['csrf']) !== null) {
+        throw new RuntimeException('Password reset did not consume the token and revoke sessions.');
+    }
+    $testDb->commit();
+    if (authenticate_account($testDb, 'ResetPilot', 'old-password-12', $dummyHash) !== null
+        || authenticate_account($testDb, 'ResetPilot', 'new-password-12', $dummyHash) !== $resetAccount) {
+        throw new RuntimeException('Password reset did not update the account password.');
+    }
+    $testDb->beginTransaction();
+    $lock = $testDb->prepare('SELECT id FROM zyrion_accounts WHERE id = ? FOR UPDATE');
+    $lock->execute([$resetAccount['id']]);
+    $otherDb = open_database(array_replace($config, ['database' => $database]));
+    $otherDb->exec('SET innodb_lock_wait_timeout = 1');
+    $otherDb->beginTransaction();
+    try {
+        authenticate_account($otherDb, 'ResetPilot', 'new-password-12', $dummyHash, true);
+        throw new RuntimeException('Locked authentication did not wait for the account row.');
+    } catch (PDOException $error) {
+        if (($error->errorInfo[1] ?? null) !== 1205) throw $error;
+    } finally {
+        $otherDb->rollBack();
+        $testDb->rollBack();
+    }
+    $testDb->beginTransaction();
+    create_password_reset($testDb, $resetAccount['id']);
+    $deleteAccount = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id = ?');
+    $deleteAccount->execute([$resetAccount['id']]);
+    $remainingReset = $testDb->prepare('SELECT COUNT(*) FROM zyrion_password_resets WHERE account_id = ?');
+    $remainingReset->execute([$resetAccount['id']]);
+    if ((int)$remainingReset->fetchColumn() !== 0) {
+        throw new RuntimeException('Deleting an account did not remove its reset token.');
+    }
+    $testDb->commit();
+    $resetRateKey = str_repeat('k', 32);
+    $resetResults = run_login_workers($argv[1], $database, 'account', 8, '--reset-rate-worker');
+    if (($resetResults['allowed'] ?? 0) !== 5 || ($resetResults['rate_limited'] ?? 0) !== 3) {
+        throw new RuntimeException('Concurrent password reset account limit was exceeded.');
+    }
+    for ($index = 0; $index < 26; $index++) {
+        $testDb->beginTransaction();
+        $outcome = record_password_reset_request($testDb, 'seed' . $index . '@example.test', '192.0.2.121', $resetRateKey);
+        $testDb->commit();
+        if ($outcome['status'] !== 'allowed') throw new RuntimeException('Reset IP limit blocked too early.');
+    }
+    $resetIpResults = run_login_workers($argv[1], $database, 'ip', 8, '--reset-rate-worker');
+    if (($resetIpResults['allowed'] ?? 0) !== 4 || ($resetIpResults['rate_limited'] ?? 0) !== 4) {
+        throw new RuntimeException('Concurrent password reset IP limit was exceeded.');
+    }
+    for ($index = 0; $index < 30; $index++) {
+        $testDb->beginTransaction();
+        $ip = $index % 2 === 0 ? '192.0.2.122' : '::ffff:192.0.2.122';
+        $outcome = record_password_reset_request($testDb, 'ip' . $index . '@example.test', $ip, $resetRateKey);
+        $testDb->commit();
+        if ($outcome['status'] !== 'allowed') throw new RuntimeException('Reset IP limit blocked too early.');
+    }
+    $testDb->beginTransaction();
+    $outcome = record_password_reset_request($testDb, 'another@example.test', '192.0.2.122', $resetRateKey);
+    $testDb->commit();
+    if ($outcome['status'] !== 'rate_limited' || $outcome['retry_after'] < 1 || $outcome['retry_after'] > 900) {
+        throw new RuntimeException('Reset IP limit did not block the 31st request.');
+    }
+    $blockedEmailHash = hash_hmac('sha256', "reset-email\0another@example.test", $resetRateKey, true);
+    $blockedEmail = $testDb->prepare(
+        'SELECT COUNT(*) FROM zyrion_password_reset_rate_limits WHERE scope = 0 AND subject_key = ?'
+    );
+    $blockedEmail->execute([$blockedEmailHash]);
+    if ((int)$blockedEmail->fetchColumn() !== 0) {
+        throw new RuntimeException('A blocked IP created an unnecessary email limit row.');
+    }
+    $emailHash = hash_hmac('sha256', "reset-email\0race@example.test", $resetRateKey, true);
+    $selectResetLimit = $testDb->prepare(
+        'SELECT requests, expires_at FROM zyrion_password_reset_rate_limits WHERE scope = 0 AND subject_key = ?'
+    );
+    $selectResetLimit->execute([$emailHash]);
+    $beforeLimit = $selectResetLimit->fetch();
+    $testDb->beginTransaction();
+    $outcome = record_password_reset_request($testDb, 'RACE@EXAMPLE.TEST', '198.51.100.1', $resetRateKey);
+    $testDb->commit();
+    $selectResetLimit->execute([$emailHash]);
+    if ($outcome['status'] !== 'rate_limited' || $selectResetLimit->fetch() !== $beforeLimit) {
+        throw new RuntimeException('Case-insensitive reset limit did not preserve its fixed window.');
+    }
+    $expireResetLimit = $testDb->prepare(
+        'UPDATE zyrion_password_reset_rate_limits SET expires_at = 0 WHERE scope = 0 AND subject_key = ?'
+    );
+    $expireResetLimit->execute([$emailHash]);
+    $testDb->beginTransaction();
+    $outcome = record_password_reset_request($testDb, 'race@example.test', '198.51.100.1', $resetRateKey);
+    $testDb->commit();
+    if ($outcome['status'] !== 'allowed') throw new RuntimeException('Expired reset limit was not renewed.');
+    $expireResetLimit->execute([$emailHash]);
+    purge_password_reset_limits($testDb);
+    $selectResetLimit->execute([$emailHash]);
+    if ($selectResetLimit->fetch() !== false) throw new RuntimeException('Expired reset limit was not purged.');
+    $testDb->beginTransaction();
+    record_password_reset_request($testDb, 'rollback@example.test', '203.0.113.1', $resetRateKey);
+    $testDb->rollBack();
+    $rollbackHash = hash_hmac('sha256', "reset-email\0rollback@example.test", $resetRateKey, true);
+    $selectResetLimit->execute([$rollbackHash]);
+    if ($selectResetLimit->fetch() !== false) throw new RuntimeException('Rolled-back reset limit persisted.');
+
+    $testDb->beginTransaction();
+    $recoveryAccount = create_account($testDb, 'RecoverPilot', 'Recover@example.test', 'old-password-12');
+    $testDb->commit();
+    $recoveryIp = '203.0.113.5';
+    if (prepare_password_recovery($testDb, 'missing@example.test', $recoveryIp, $resetRateKey) !== null
+        || prepare_password_recovery($testDb, 'invalid', $recoveryIp, $resetRateKey) !== null) {
+        throw new RuntimeException('Unknown or invalid recovery address produced delivery details.');
+    }
+    for ($index = 0; $index < 5; $index++) {
+        $delivery = prepare_password_recovery($testDb, 'RECOVER@EXAMPLE.TEST', $recoveryIp, $resetRateKey);
+        if ($delivery === null || $delivery['email'] !== 'Recover@example.test'
+            || !preg_match('/\A[0-9a-f]{64}\z/', $delivery['token']) || $testDb->inTransaction()) {
+            throw new RuntimeException('Recovery request did not commit private delivery details.');
+        }
+    }
+    $selectRecoveryToken = $testDb->prepare('SELECT token_hash FROM zyrion_password_resets WHERE account_id = ?');
+    $selectRecoveryToken->execute([$recoveryAccount['id']]);
+    $lastRecoveryHash = $selectRecoveryToken->fetchColumn();
+    if (!is_string($lastRecoveryHash) || !hash_equals(hash('sha256', $delivery['token'], true), $lastRecoveryHash)
+        || prepare_password_recovery($testDb, 'recover@example.test', $recoveryIp, $resetRateKey) !== null) {
+        throw new RuntimeException('Recovery token or account limit was not enforced.');
+    }
+    $selectRecoveryToken->execute([$recoveryAccount['id']]);
+    if ($selectRecoveryToken->fetchColumn() !== $lastRecoveryHash) {
+        throw new RuntimeException('A blocked recovery request rotated the token.');
+    }
+    $recoveryIpHash = hash_hmac('sha256', "reset-ip\0" . inet_pton($recoveryIp), $resetRateKey, true);
+    $selectRecoveryIp = $testDb->prepare(
+        'SELECT requests FROM zyrion_password_reset_rate_limits WHERE scope = 1 AND subject_key = ?'
+    );
+    $selectRecoveryIp->execute([$recoveryIpHash]);
+    if ((int)$selectRecoveryIp->fetchColumn() !== 8) {
+        throw new RuntimeException('Unknown and blocked recovery requests were not counted.');
+    }
+    $testDb->exec('RENAME TABLE zyrion_password_resets TO zyrion_reset_test_unavailable');
+    try {
+        try {
+            prepare_password_recovery($testDb, 'Recover@example.test', '203.0.113.6', str_repeat('z', 32));
+            throw new RuntimeException('Recovery succeeded without reset storage.');
+        } catch (PDOException $error) {
+            if (($error->errorInfo[1] ?? null) !== 1146 || $testDb->inTransaction()) throw $error;
+        }
+    } finally {
+        $testDb->exec('RENAME TABLE zyrion_reset_test_unavailable TO zyrion_password_resets');
+    }
+    $failedRecoveryHash = hash_hmac('sha256', "reset-email\0recover@example.test", str_repeat('z', 32), true);
+    $selectResetLimit->execute([$failedRecoveryHash]);
+    if ($selectResetLimit->fetch() !== false) throw new RuntimeException('Failed recovery did not roll back its limit.');
+
+    $rules = file_get_contents(__DIR__ . '/../public/reward-rules.json');
+    if ($rules === false) throw new RuntimeException('Could not read the generated reward rules.');
+    $rulesHash = 'sha256:' . hash('sha256', $rules);
+    try {
+        archive_reward_rules($testDb, $rules);
+        throw new RuntimeException('Reward rules archival without a transaction was accepted.');
+    } catch (LogicException $error) {
+        if ($error->getMessage() !== 'Reward rules archival requires a transaction.') throw $error;
+    }
+    $testDb->beginTransaction();
+    if (archive_reward_rules($testDb, $rules) !== $rulesHash) {
+        throw new RuntimeException('Reward rules archival returned the wrong hash.');
+    }
+    $testDb->rollBack();
+    if (archived_reward_rules($testDb, $rulesHash) !== null) {
+        throw new RuntimeException('Rolled-back reward rules were archived.');
+    }
+    $testDb->beginTransaction();
+    $rulesObject = json_decode($rules, false, 32, JSON_THROW_ON_ERROR);
+    $rulesObject->repeatCreditPercent = ($rulesObject->repeatCreditPercent + 1) % 101;
+    $changedRules = json_encode($rulesObject, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+    if (archive_reward_rules($testDb, $rules) !== $rulesHash
+        || archive_reward_rules($testDb, $rules) !== $rulesHash
+        || archive_reward_rules($testDb, $changedRules) === $rulesHash) {
+        throw new RuntimeException('Reward rules versions were not archived independently.');
+    }
+    $testDb->commit();
+    if (archived_reward_rules($testDb, $rulesHash) !== $rules
+        || archived_reward_rules($testDb, 'sha256:' . str_repeat('0', 64)) !== null
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_reward_rules_archive')->fetchColumn() !== 2) {
+        throw new RuntimeException('Archived reward rules were not preserved exactly.');
+    }
+    $rulesObject->repeatXpPercent = -1;
+    $invalidPercent = json_encode($rulesObject, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
+    foreach ([
+        str_replace('"version":1', '"version":2', $rules),
+        str_replace('"version":1', '"version":1,"version":1', $rules),
+        $invalidPercent,
+    ] as $invalidRules) {
+        try {
+            validate_reward_rules($invalidRules);
+            throw new RuntimeException('Invalid reward rules were accepted.');
+        } catch (InvalidArgumentException $error) {
+            // Expected.
+        }
+    }
+    $testDb->beginTransaction();
+    $testDb->exec("UPDATE zyrion_reward_rules_archive SET rules_json = 'corrupt'");
+    try {
+        archived_reward_rules($testDb, $rulesHash);
+        throw new RuntimeException('Corrupt archived reward rules were accepted.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Archived reward rules do not match their hash.') throw $error;
+    } finally {
+        $testDb->rollBack();
+    }
+
     $campaign = file_get_contents(__DIR__ . '/../public/levels.json');
     if ($campaign === false) throw new RuntimeException('Could not read the test campaign.');
     $campaignMeta = json_decode($campaign, true, 512, JSON_THROW_ON_ERROR)['meta'];
@@ -351,6 +628,59 @@ try {
         || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_campaign_archive')->fetchColumn() !== 1) {
         throw new RuntimeException('Archived campaign levels were not preserved exactly.');
     }
+    $level = json_decode($levelsJson, true, 512, JSON_THROW_ON_ERROR)[0];
+    $scout = 'enemy:' . $level['waves'][0]['id'] . ':0';
+    $fighter = 'enemy:' . $level['waves'][2]['id'] . ':0';
+    $gate = 'gate:' . $level['gates'][0]['id'];
+    $total = 1 + count($level['gates']);
+    foreach ($level['waves'] as $wave) $total += $wave['count'];
+    try {
+        reconcile_run_rewards($testDb, $campaignHash, $rulesHash, 1, 'easy', [], [], false);
+        throw new RuntimeException('Reconciliation without a transaction was accepted.');
+    } catch (LogicException $error) {
+        if ($error->getMessage() !== 'Run reconciliation requires a transaction.') throw $error;
+    }
+    $testDb->beginTransaction();
+    $result = reconcile_run_rewards(
+        $testDb, $campaignHash, $rulesHash, 1, 'normal', [$scout, $fighter, $gate], [$scout], false
+    );
+    if ($result !== [
+        'status' => 'ready', 'credits' => 60, 'xp' => 60,
+        'claims' => [$scout, $fighter, $gate], 'defeated' => 3, 'total' => $total,
+    ]) {
+        throw new RuntimeException('Server reconciliation disagrees with the current reward rules.');
+    }
+    $completed = reconcile_run_rewards($testDb, $campaignHash, $rulesHash, 1, 'normal', ['boss'], [$scout], true);
+    if ($completed['credits'] !== 0 || $completed['xp'] !== 0 || $completed['claims'] !== [$scout]) {
+        throw new RuntimeException('A completed level awarded or claimed rewards.');
+    }
+    $newRulesHash = 'sha256:' . hash('sha256', $changedRules);
+    $historic = reconcile_run_rewards($testDb, $campaignHash, $rulesHash, 1, 'normal', ['boss'], ['boss'], false);
+    $changed = reconcile_run_rewards($testDb, $campaignHash, $newRulesHash, 1, 'normal', ['boss'], ['boss'], false);
+    if ($historic['credits'] !== 60 || $changed['credits'] !== 61 || $changed['xp'] !== 60) {
+        throw new RuntimeException('Reconciliation did not use the requested historical rule version.');
+    }
+    if (reconcile_run_rewards($testDb, $campaignHash, 'sha256:' . str_repeat('0', 64), 1, 'easy', [], [], false)
+        !== ['status' => 'unknown_version']
+        || reconcile_run_rewards($testDb, 'sha256:' . str_repeat('0', 64), $rulesHash, 1, 'easy', [], [], false)
+        !== ['status' => 'unknown_version']) {
+        throw new RuntimeException('An unknown campaign or rule version was not left pending.');
+    }
+    foreach ([[$scout, $scout], ['enemy:not-scheduled:0'], ['enemy:' . $level['waves'][0]['id'] . ':999']] as $invalid) {
+        try {
+            reconcile_run_rewards($testDb, $campaignHash, $rulesHash, 1, 'easy', $invalid, [], false);
+            throw new RuntimeException('Invalid defeated target was accepted.');
+        } catch (InvalidArgumentException $error) {
+            if ($error->getMessage() !== 'Invalid defeated target.') throw $error;
+        }
+    }
+    try {
+        reconcile_run_rewards($testDb, $campaignHash, $rulesHash, 1, 'easy', [], ['1'], false);
+        throw new RuntimeException('Invalid server reward claims were accepted.');
+    } catch (InvalidArgumentException $error) {
+        if ($error->getMessage() !== 'Invalid server reward claims.') throw $error;
+    }
+    $testDb->rollBack();
     try {
         archived_campaign_levels($testDb, 'invalid');
         throw new RuntimeException('An invalid campaign hash was accepted.');
@@ -427,14 +757,25 @@ try {
             || archived_campaign_levels($testDb, $campaignMeta['contentHash']) !== $changedLevels) {
             throw new RuntimeException('Campaign save did not preserve both archived versions.');
         }
+        $testDb->beginTransaction();
+        $beforeEdit = reconcile_run_rewards($testDb, $campaignHash, $rulesHash, 1, 'normal', [$scout], [$scout], false);
+        $afterEdit = reconcile_run_rewards(
+            $testDb, $campaignMeta['contentHash'], $rulesHash, 1, 'normal', [$scout], [$scout], false
+        );
+        if ($beforeEdit !== $afterEdit || $afterEdit['credits'] !== 3) {
+            throw new RuntimeException('Campaign editing changed a persistent target claim.');
+        }
+        $testDb->rollBack();
 
         $apiDir = $directory . DIRECTORY_SEPARATOR . 'api';
         $libDir = $apiDir . DIRECTORY_SEPARATOR . 'lib';
         if (!mkdir($apiDir) || !mkdir($libDir)) throw new RuntimeException('Could not create HTTP test directories.');
         $httpFiles = [
             $apiDir . DIRECTORY_SEPARATOR . 'save-levels.php' => __DIR__ . '/../api/save-levels.php',
+            $apiDir . DIRECTORY_SEPARATOR . 'archive-reward-rules.php' => __DIR__ . '/../api/archive-reward-rules.php',
             $libDir . DIRECTORY_SEPARATOR . 'database.php' => __DIR__ . '/../api/lib/database.php',
             $libDir . DIRECTORY_SEPARATOR . 'campaign-archive.php' => __DIR__ . '/../api/lib/campaign-archive.php',
+            $libDir . DIRECTORY_SEPARATOR . 'reward-rules-archive.php' => __DIR__ . '/../api/lib/reward-rules-archive.php',
         ];
         $privateConfig = $directory . '-private.php';
         $editorConfig = $apiDir . DIRECTORY_SEPARATOR . 'config.php';
@@ -452,8 +793,9 @@ try {
             ], true) . ';';
             $routerBody = '<?php clearstatcache(true, __DIR__ . "/api/config.php"); '
                 . 'if (function_exists("opcache_invalidate")) opcache_invalidate(__DIR__ . "/api/config.php", true); '
-                . '$_SERVER["HTTPS"] = "on"; $_SERVER["SCRIPT_FILENAME"] = '
-                . 'realpath(__DIR__ . "/api/save-levels.php"); require $_SERVER["SCRIPT_FILENAME"];';
+                . '$_SERVER["HTTPS"] = "on"; $name = parse_url($_SERVER["REQUEST_URI"], PHP_URL_PATH) '
+                . '=== "/api/archive-reward-rules.php" ? "archive-reward-rules.php" : "save-levels.php"; '
+                . '$_SERVER["SCRIPT_FILENAME"] = realpath(__DIR__ . "/api/" . $name); require $_SERVER["SCRIPT_FILENAME"];';
             foreach ([$privateConfig => $privateBody, $editorConfig => $editorBody, $router => $routerBody] as $file => $body) {
                 if (file_put_contents($file, $body) !== strlen($body)) {
                     throw new RuntimeException('Could not prepare HTTP test configuration.');
@@ -482,12 +824,13 @@ try {
                 usleep(100000);
             }
             if (!$ready) throw new RuntimeException('Local HTTP test server did not start.');
-            $post = static function (string $body, string $base, string $token = '') use ($address): array {
+            $post = static function (string $body, string $base, string $token = '', bool $archiveOnly = false) use ($address): array {
                 if ($token === '') $token = str_repeat('t', 32);
+                $archiveHeader = $archiveOnly ? "X-Campaign-Archive-Only: 1\r\n" : '';
                 $context = stream_context_create(['http' => [
                     'method' => 'POST', 'ignore_errors' => true, 'timeout' => 10,
                     'header' => "Content-Type: application/json\r\nAuthorization: Bearer "
-                        . $token . "\r\nX-Campaign-Base: $base\r\nX-Require-Campaign-Archive: 1\r\n",
+                        . $token . "\r\nX-Campaign-Base: $base\r\nX-Require-Campaign-Archive: 1\r\n" . $archiveHeader,
                     'content' => $body,
                 ]]);
                 $response = file_get_contents('http://' . $address . '/api/save-levels.php', false, $context);
@@ -511,11 +854,53 @@ try {
                 }
                 return $headers;
             };
+            $postRules = static function (string $body, string $token = '') use ($address): array {
+                if ($token === '') $token = str_repeat('t', 32);
+                $context = stream_context_create(['http' => [
+                    'method' => 'POST', 'ignore_errors' => true, 'timeout' => 10,
+                    'header' => "Content-Type: application/json\r\nAuthorization: Bearer " . $token . "\r\n",
+                    'content' => $body,
+                ]]);
+                $response = file_get_contents('http://' . $address . '/api/archive-reward-rules.php', false, $context);
+                $headers = function_exists('http_get_last_response_headers')
+                    ? http_get_last_response_headers() : (${'http_response_header'} ?? []);
+                if ($response === false || !isset($headers[0])) {
+                    throw new RuntimeException('Local HTTP reward rules request failed.');
+                }
+                return $headers;
+            };
+            $testDb->exec('DELETE FROM zyrion_reward_rules_archive');
+            $headers = $postRules($rules, str_repeat('x', 32));
+            if (!str_contains($headers[0], ' 401 ') || archived_reward_rules($testDb, $rulesHash) !== null) {
+                throw new RuntimeException('Unauthorized reward rules archival was accepted.');
+            }
+            $headers = $postRules(str_replace('"version":1', '"version":2', $rules));
+            if (!str_contains($headers[0], ' 422 ')) {
+                throw new RuntimeException('Unknown reward rules version was accepted.');
+            }
+            $headers = $postRules($rules);
+            if (!str_contains($headers[0], ' 200 ')
+                || !in_array('X-Reward-Rules-Hash: ' . $rulesHash, $headers, true)
+                || archived_reward_rules($testDb, $rulesHash) !== $rules) {
+                throw new RuntimeException('HTTP reward rules archival failed.');
+            }
             $headers = $probe();
             if (!str_contains($headers[0], ' 200 ') || !in_array('X-Campaign-Archive: required', $headers, true)) {
                 throw new RuntimeException('HTTP archive check failed.');
             }
             $httpBase = 'sha256:' . hash('sha256', $updatedCampaign);
+            $removeArchive = $testDb->prepare('DELETE FROM zyrion_campaign_archive WHERE content_hash = ?');
+            $removeArchive->execute([hash('sha256', $changedLevels, true)]);
+            [$status] = $post($updatedCampaign, $httpBase, '', true);
+            if (!str_contains($status, ' 200 ') || file_get_contents($levelsFile) !== $updatedCampaign
+                || file_get_contents($levelsFile . '.bak') !== $campaign
+                || archived_campaign_levels($testDb, $campaignMeta['contentHash']) !== $changedLevels) {
+                throw new RuntimeException('HTTP bootstrap did not archive the current campaign without replacing it.');
+            }
+            [$status] = $post($campaign, $httpBase, '', true);
+            if (!str_contains($status, ' 409 ') || file_get_contents($levelsFile) !== $updatedCampaign) {
+                throw new RuntimeException('HTTP bootstrap accepted content that was not current.');
+            }
             [$status] = $post($campaign, $httpBase);
             if (!str_contains($status, ' 200 ') || file_get_contents($levelsFile) !== $campaign) {
                 throw new RuntimeException('HTTP campaign save did not archive and replace the file.');
@@ -539,6 +924,10 @@ try {
                 throw new RuntimeException('An unconfigured archive did not block the HTTP update: '
                     . $headers[0] . ', ' . $status);
             }
+            $headers = $postRules($changedRules);
+            if (!str_contains($headers[0], ' 503 ')) {
+                throw new RuntimeException('Unconfigured reward rules archival was accepted.');
+            }
             if (file_put_contents($editorConfig, $editorBody) !== strlen($editorBody)) {
                 throw new RuntimeException('Could not restore the test archive.');
             }
@@ -550,6 +939,15 @@ try {
                 }
             } finally {
                 $testDb->exec('RENAME TABLE zyrion_archive_test_unavailable TO zyrion_campaign_archive');
+            }
+            $testDb->exec('RENAME TABLE zyrion_reward_rules_archive TO zyrion_rules_test_unavailable');
+            try {
+                $headers = $postRules($rules);
+                if (!str_contains($headers[0], ' 503 ')) {
+                    throw new RuntimeException('Unavailable reward rules archive was accepted.');
+                }
+            } finally {
+                $testDb->exec('RENAME TABLE zyrion_rules_test_unavailable TO zyrion_reward_rules_archive');
             }
         } finally {
             if (is_resource($server)) {
@@ -570,7 +968,7 @@ try {
         if (!rmdir($directory)) throw new RuntimeException('Could not clean up the campaign test directory.');
     }
 
-    echo "PASS: concurrent login limits, account sessions and campaign archive\n";
+    echo "PASS: concurrent login and reset limits, sessions, password resets, archives and reconciliation\n";
 } finally {
     foreach ([$testDb ?? null, $secondDb ?? null] as $connection) {
         if ($connection instanceof PDO && $connection->inTransaction()) $connection->rollBack();

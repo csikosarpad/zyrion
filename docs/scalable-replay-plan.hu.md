@@ -2,12 +2,12 @@
 
 [English](./scalable-replay-plan.en.md) · [Dokumentáció áttekintése](./README.hu.md)
 
-**Állapot:** az élő jutalomkijelzés, a legyőzési arány és a jelenlegi egyetlen
-nehézségre alkalmazott új jutalomszabály, a nehézségi mentési modell és a
+**Állapot:** az élő jutalomkijelzés, a legyőzési arány és a jutalomszabály,
+a nehézségi mentési modell és a
 nehézségenkénti elszámolás/feloldás, a hangárbeli választó, valamint az
 ellenfelek jóváhagyott kezdeti védése és kitérése megvalósult.
-A jóváhagyott kezdeti nehézségi szorzók is megvalósultak, de a magasabb
-nehézségek a játékpróbáig és a végső egyensúly jóváhagyásáig nem indíthatók.
+A nehézségi szorzók is megvalósultak; a jelenlegi egyensúlyt a felhasználó
+mind a négy nehézségen elfogadta.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -23,8 +23,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 - Az első győzelem előtt egy célpont első igénye teljes, később mindig 35%
   lefelé kerekített kreditet és XP-t ad. Teljesített pályán egyik sem jár.
   A mentési modell és a jutalomelszámolás nehézségenként elkülönül, és a
-  teljes kampány feloldja a következő nehézséget. A választó jelzi a zárolt
-  és az egyensúlyozásra váró nehézségeket; jelenleg csak Easy indítható.
+  teljes kampány feloldja a következő nehézséget. Mind a négy nehézség
+  feloldás után indítható.
 - A megsemmisített hullámtag azonosítója hullám-ID és pozíció, a kapué kapu-ID;
   az első elpusztított kapuoszlop egyszer kapcsolja ki és jutalmazza a kaput.
   Az elszökött ellenfél nem számít megsemmisítettnek.
@@ -40,10 +40,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
    lövedékkel történő elfogás.
 3. A `scout` és `fighter` ténylegesen kitérhet a lövések elől; a képességük
    pályaszámmal nő.
-4. Jelenleg csak az **Easy** indítható. (A következő nehézségek:
-   **Normal → Hard → Nightmare**. A teljes kampány győzelme a mentésben
-   feloldja a következő nehézséget, de a magasabb nehézségek egyensúlyozás
-   és jóváhagyás előtt akkor sem indíthatók, ha már fel vannak oldva.)
+4. A nehézségek sorrendje **Easy → Normal → Hard → Nightmare**. A teljes
+   kampány győzelme feloldja a következőt.
 5. Az adott pálya adott nehézségen történt első győzelme után ugyanazon a
    pálya–nehézség páron nincs további kredit- vagy XP-jutalom. Magasabb
    nehézségen az adott pálya ismét jutalmazhat.
@@ -120,8 +118,8 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   pillanatképet kap a nehézségről és pályaazonosítókról; a következő nehézség
   a teljes kampány után feloldódik. Betöltéskor a korábban már teljesített
   kampány is feloldja a következő nehézséget a memóriában; ez a következő
-  sikeres mentéskor rögzül. A hangárbeli választó jelenleg csak Easy-t enged;
-  az oldal újratöltésekor Easy az alapértelmezés.
+  sikeres mentéskor rögzül. A hangár a feloldott és jóváhagyott nehézségeket
+  engedi indítani; az oldal újratöltésekor Easy az alapértelmezés.
 
 - Vezessünk be típusos, rögzített nehézségazonosítókat és pálya–nehézség
   szerinti teljesítést, feloldást és szükséges igénynyilvántartást. A futam
@@ -185,8 +183,7 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
   tart. A becslés egyenes lövedékpályával és a hajó lefelé haladásával számol,
   nem garantálja az elkerülést.
 - A felhasználó a jelenlegi állapotot a pályák végigjátszása után elfogadta;
-  reprezentatív eszközös teljesítménymérés még szükséges. A magasabb
-  nehézségek ettől még nem indíthatók.
+  reprezentatív eszközös teljesítménymérés még szükséges.
 
 - A `turret`/`bomber` találatkor, kis eséllyel védi ki a jogosult lövést.
 - A `scout`/`fighter` a közeli, várhatóan eltaláló saját lövedékre
@@ -231,7 +228,7 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
 ### 6. Nehézségi egyensúly és lezárás
 
-Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még zároltak:
+Megvalósított, elfogadott szorzók:
 
 | Nehézség | Ellenségpáncél és bosspajzs | Ellenségsebzés | CR/XP |
 |---|---:|---:|---:|
@@ -253,8 +250,8 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
   első igényének elméleti összege nehézségenként 8510 / 9619 / 10933 /
   12635 CR és ugyanennyi XP. Ez a bossokat és kapukat is számolja, minden
   célpont elpusztítását feltételezi, és nem becslés egy átlagos futamra.
-- A harci és gazdasági egyensúly további játékpróbát és végső jóváhagyást
-  igényel; az elfogadott Easy-menet változatlan.
+- A felhasználó a jelenlegi nehézségi egyensúlyt elfogadta;
+  az Easy-menet változatlan.
 - A beállítások, állapotok, hibák és HUD-szövegek HU/EN/DE nyelven, menet
   közbeni nyelvváltással működjenek. A választható nehézséget és a várható
   jutalomjogosultságot a hangárban egyértelműen jelezzük.
@@ -270,18 +267,31 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
   (például `http://127.0.0.1:5173/playtest.html`).
   Ha a böngésző nem nyílik meg, a kiírt helyi címhez fűzd hozzá a
   `playtest.html` útvonalat.
-  Válaszd ki a pályát, nehézséget és az alap vagy fejlesztett tesztfelszerelést.
+  Válaszd ki a pályát, nehézséget és a tesztfelszerelést.
   A kezelőszervek, a HUD és a hang a játékmotort használják.
 - Az indító kizárólag a fejlesztői kiszolgálón érhető el, nem része a
-  production buildnek. A normál hangárban a magasabb nehézségek továbbra is
-  zároltak. A teszt nem olvassa és nem írja a játékos mentését: minden futam
+  production buildnek. A normál hangárban továbbra is érvényes a feloldási
+  sorrend. A teszt nem olvassa és nem írja a játékos mentését: minden futam
   külön, új jutalomigényekkel indul, eredménye és jutalma nem marad meg.
 - Mindhárom főfegyver és az opcionális energiahullám vagy bomba választható.
   Az alap profil MK.1 fegyvereket és fejlesztés nélküli védelmet, a
   fejlesztett MK.6 főfegyvert, MK.4 másodlagos fegyvert és maximális
-  páncél-/generátorfejlesztést használ. Mindkét tesztprofilban a
-  frontkalibráció aktív. Saját mentett felszerelés, hangárbeli vásárlás és
+  páncél-/generátorfejlesztést használ. A négy szint egyénileg is állítható;
+  az indító a kiválasztott összeállítás elérhetőségét és árát nem ellenőrzi.
+  A frontkalibráció minden tesztben aktív. Saját mentett felszerelés, hangárbeli vásárlás és
   ismételt igények ebben az elkülönített módban nem vizsgálhatók.
+- Normal/1 összehasonlításhoz kiinduló páros: **MK.3 lézer, MK.2 hullám,
+  MK.3 páncél és generátor**, illetve a már próbált **MK.6 lézer, MK.4 hullám,
+  MK.5 páncél és generátor**. Az alapfelszerelésből számolt minimumköltségük
+  2000, illetve 6650 CR; a lézer az Easy kampányban ingyen feloldható.
+  Ez nem bizonyítja, hogy egy adott játékos ennyi kreditet szerzett: a
+  8510 CR az összes Easy-célpont egyszeri, első igényének elméleti összege;
+  győzelem előtt a vereség utáni ismétlések további jutalmat adhatnak.
+  A teszt nem szimulál vásárlást vagy korábban elköltött kreditet.
+- A próbákon külön rögzítsd a legyőzési arányt, a megmaradt páncélt/pajzsot,
+  a futam jutalmát és a boss megjelenésétől a legyőzéséig eltelt időt.
+  A bossig el nem jutó vagy vereséggel végződő menetet is jegyezd fel;
+  ismételd meg a próbákat, és ne tekintsd az elméleti értékeket játékpróbának.
 
 #### Elkülönített motorminta — 2026-12-13
 
@@ -312,11 +322,16 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
   szükséges a teljes kézi játékpróba és a reprezentatív eszközös mérés.
 - A felhasználó 2026-12-13-án jelezte, hogy az Easy nehézséget asztali
   gépen kézzel kipróbálta, és a harci és jutalmazási egyensúlyt elfogadhatónak
-  találta. A magasabb nehézségekre ez a visszajelzés nem terjed ki.
+  találta.
 - A 2026-12-14-i Normal/Neonkohó kézi próba szerint az MK.6 lézeres,
   MK.4 hullámos felszerelés aránytalanul erős volt. A képletek elemzése és
   az elfogadott, teljes felszerelést megtartó nehézségi ciklus iránya a
   [fegyverfejlesztési tervben](./weapon-progression.hu.md) szerepelnek.
+- A felhasználó 2026-12-14-én jelezte, hogy a Normal és Nightmare szintet
+  kipróbálta, és jelenlegi egyensúlyukat elfogadhatónak találja. A próba
+  eszköze és részletes terjedelme nem ismert; a Hardra ez nem terjed ki.
+- A felhasználó 2026-12-14-én a Hard jelenlegi egyensúlyát is elfogadta;
+  külön Hard-játékpróbáról és annak részleteiről nem érkezett információ.
 
 ## Rögzített szabályok és nyitott döntések
 
@@ -324,8 +339,8 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 2. A meglévő teljesítések és részleges igények Easy besorolást kapnak.
 3. Az elfogadott jelenlegi védekezési/kitérési értékek reprezentatív eszközös
    teljesítménymérése és szükség esetén újabb egyensúlyi döntés.
-4. A nehézségi szorzók játékpróba utáni véglegesítése, az új pályák
-   feloldási sorrendje, illetve a Nightmare utáni további ciklus szükségessége.
+4. Az új pályák feloldási sorrendje, illetve a Nightmare utáni további ciklus
+   szükségessége.
 5. A 100%-os bónusz sem értékben, sem megszerzési szabályban nincs
    meghatározva. A mentési mód, futamelőzmények, fiókok és offline ütközések
    további nyitott kérdései a [külön tervben](./run-results-plan.hu.md) szerepelnek.
@@ -337,7 +352,7 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - [x] Élő, a mentett egyenlegtől elkülönített futamkredit- és XP-kijelzés.
 - [x] A teljes pályatervhez viszonyított legyőzési arány a HUD-on és az
   eredményképernyőn és a helyi előzményben; a 100% még nem ad bónuszt.
-- [x] A jelenlegi, egyetlen nehézségen a korábban igényelt célpont 35%,
+- [x] A korábban igényelt célpont 35%,
   lefelé kerekített kreditet és XP-t ad az első győzelem előtt; az új célpont
   teljes jutalmat ad. Teljesített pálya ismétlése nem ad kreditet vagy XP-t.
 - [x] Jóváhagyott irány: a régi teljesítések és igények Easy besorolást kapnak,
@@ -347,7 +362,7 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - [x] Futamindítási nehézség- és pályalista-pillanatkép, nehézségenkénti
   jutalomelszámolás és kampánygyőzelemhez kötött feloldás, regressziós tesztekkel.
 - [x] HU/EN/DE hangárbeli nehézségválasztó és teljes/csökkentett/nincs
-  jutalom jelzése; a magasabb nehézségek akkor sem indíthatók, ha feloldottak.
+  jutalom jelzése.
 - [x] Pályaszámmal növekvő turret/bomber védés és scout/fighter kitérés
   a jóváhagyott kezdeti értékekkel, regressziós tesztekkel.
 - [x] A felhasználó végigjátszotta a pályákat, és elfogadta a jelenlegi állapotot.
@@ -356,19 +371,20 @@ Jóváhagyott, megvalósított kezdeti szorzók; a magasabb nehézségek még z�
 - [x] Fejlesztői, mentéstől elkülönített kézi tesztindító a négy nehézséghez.
 - [x] A jóváhagyott kezdeti nehézségi harci és jutalomszorzók, kétlépcsős
   jutalomkerekítéssel, regressziós tesztekkel és elméleti gazdasági összesítéssel.
+- [x] A négy nehézség jelenlegi egyensúlyának felhasználói elfogadása;
+  mind indítható, ha a mentésben feloldott.
+- [x] MK.7–9 nehézség szerinti fokozatos vásárlási feloldása, mentés- és
+  harci regressziókkal; az új egyensúly külön játékpróbát igényel.
 
 ### Hátralévő lépések, megvalósítási sorrendben
 
 - [ ] Az új védekezés és kitérés reprezentatív eszközös teljesítménymérése;
   szükség esetén az értékek újrahangolása.
   Az automatikus demóminták és a szintetikus mikromérés fent szerepelnek.
-- [ ] A pályák és nehézségi ciklusok közötti fegyver-/felszerelés-fejlődés
-  egyensúlyának megtervezése a Normal játékpróba alapján: a megszerzett
-  felszerelés megmarad, a kihívást az ellenfelek oldalán kell hangolni.
-- [ ] A magasabb nehézségek harci és gazdasági egyensúlyának játékpróbája,
-  szükség szerinti finomhangolása és végső jóváhagyása.
-- [ ] A magasabb nehézségek indításának engedélyezése a jóváhagyott
-  harci egyensúly és játékpróba után.
+- [ ] A Hard részletes kézi játékpróbájának és eszközének rögzítése; szükséges
+  módosításnál a megszerzett felszerelés megőrzésével az ellenfeleket kell hangolni.
+- [ ] Az új MK.7–9 fegyverszintek játékpróbája és gazdasági vizsgálata a
+  [fegyverfejlesztési terv](./weapon-progression.hu.md) szerint.
 - [ ] Futameredmények és fiókok: a jóváhagyott mentési és offline alapelvek
   mellett a fennmaradó szinkronizálási döntések, majd az első győzelmet
   megőrző nyilvántartás, PHP/MySQL és kliensoldali megjelenítés a

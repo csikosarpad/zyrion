@@ -27,6 +27,21 @@ export interface DifficultyMultipliers {
   rewardPercent: number;
 }
 
+export interface RewardRulesSnapshot {
+  version: 1;
+  algorithm: 'scaled-floor-then-repeat-floor';
+  completedRewards: 'none';
+  baseRewards: Record<'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret' | 'boss' | 'gate', number>;
+  difficultyPercent: Record<Difficulty, number>;
+  repeatCreditPercent: number;
+  repeatXpPercent: number;
+}
+
+export interface RunRewardEvidence {
+  rules: RewardRulesSnapshot;
+  defeatedTargets: string[];
+}
+
 export interface DifficultyProgress {
   rewardClaims: Partial<Record<string, RewardClaimSet>>;
   unlockedLevel: number;

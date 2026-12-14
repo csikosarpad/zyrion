@@ -40,22 +40,22 @@ measurements on a physical device.
   temporary weapon cap. Level transitions do not reset upgrades. Acquired
   upgrades must remain advantageous and earlier levels should still become
   easier to replay within the same difficulty.
-- **Next design step:** first evaluate Normal with different loadouts that
-  could realistically carry over from Easy and with freely configured
-  playtest loadouts; calibrate Hard and Nightmare afterward. Assess targeted
+- **Further verification:** record detailed Hard playtesting with different
+  loadouts carried over from earlier difficulties and freely configured loadouts.
+  If changes are needed, assess targeted
   enemy scaling separately for scout/fighter hit counts, heavy/bomber roles,
   turrets and gates, and boss armor, shield and actual encounter duration.
   Also measure survival and available credits, accounting for calibration and
   the wave's area effect. A global health-cap increase alone is not a solution.
-- Supplement theoretical calculations with playtesting. Preserve the accepted
-  Easy balance; higher difficulties remain locked. No new multipliers, target
-  values or specific mechanics have been approved.
+- On 2026-12-14 the user tested and accepted the current Normal and Nightmare
+  balance, then accepted Hard too. No separate Hard playtest details were
+  reported. Unlock order is unchanged; no new multipliers or mechanics have
+  been approved.
 
 ## Status and objective
 
-The MK.6 maximum and level-based primary weapon purchase unlocks are implemented.
-MK.10, progressive unlocking of higher MK tiers and the firing-interval floor
-remain design proposals, not implementations.
+The MK.9 maximum, difficulty-based progressive unlocks and seven-delta
+minimum firing interval are implemented. MK.10 remains unapproved.
 
 The planned longer campaign, with increasingly difficult enemies, needs more
 upgrade opportunities. Upgrades should provide a meaningful advantage and make
@@ -79,18 +79,21 @@ campaigns must be saved once in the editor before playing; automatic FTP
 deployment preserves the server campaign and does not update the PHP API.
 Local storage is not tamper-proof and cannot establish a trusted leaderboard.
 
-- All five weapons store independent MK.1–MK.6 levels in `weaponTiers`.
+- All five weapons store independent MK.1–MK.9 levels in `weaponTiers`.
+  The cap is MK.6 on Easy; unlocking Normal, Hard and Nightmare raises it to
+  MK.7, MK.8 and MK.9 respectively. Earned tiers remain usable on lower difficulties.
 - Plasma is owned initially; kinetic is granted free on unlocking level 2
   and laser on unlocking level 3, including existing saves. Previous purchases
   are not refunded. Energy wave and bomb remain available from
   level 1 for their usual prices. Weapons already owned in older saves can
   still be equipped and upgraded; replaying earlier levels does not restrict
   the loadout. Locked weapons not already owned are hidden in the hangar.
-- MK.5 → MK.6 costs 750 CR per weapon; armor and generator still stop at MK.5.
+- MK.5 → MK.6 costs 750 CR per weapon; MK.7–9 cost 900 / 1050 / 1200 CR
+  respectively. Armor and generator still stop at MK.5.
   Existing saved upgrades are preserved.
 - Primary base damage: plasma 6, kinetic 8, laser 10.
 - Each tier adds 2 damage; MK.3 replaces two barrels with three.
-- Firing interval: `12 - tier` delta units, where `tier = MK - 1`.
+- Firing interval: `max(7, 12 - tier)` delta units, where `tier = MK - 1`.
 - Plasma wing shots diverge by 0.06 radians, while kinetic and laser fire straight.
   The laser pulse visually widens by 12% per tier; collision still uses its centerline.
 - On level 2 plasma deals 30% damage; from level 3 plasma deals 15% and kinetic
@@ -119,8 +122,9 @@ Sources: [weapon and scaling rules](../src/game/rules.ts),
 
 ## Why raising the maximum alone is insufficient
 
-The current formula increases damage and firing frequency simultaneously.
-Keeping it unchanged would produce the following laser progression:
+The old formula without a floor would increase damage and firing frequency
+simultaneously. Extending it unchanged would produce the following laser
+progression; the MK.8 and MK.10 figures are not the current behavior:
 
 Calculation snapshot: **2026-12-11**. Damage/s uses damage × barrels × 60 Hz /
 delta-time cooldown. Boss time assumes continuous hits, 5000 base armor, 25%
@@ -142,21 +146,17 @@ They exclude boss entry, evasive movement and the destruction outro.
 MK.10 would deliver more than three times the current MK.6 firepower while
 the loadout-based health multiplier has already reached its cap.
 
-## Recommended direction
+## Accepted and implemented direction
 
-1. **MK.6 implemented:** a modest increase for the current four-level campaign.
-2. **MK.10 for a longer campaign:** retain independent progression for every weapon.
-3. **Limit firing acceleration:** for the later expansion, use a proposed minimum
-   interval of 6 delta units, or 0.1 seconds in the game's 60 Hz delta-time units.
-   The proposed formula is `max(6, 12 - tier)`; damage progression and barrel counts stay unchanged.
-   This would give the MK.10 laser 840 damage/s instead of 1680, approximately
-   twice the former MK.5 firepower, or approximately 1.6 times the current MK.6.
-4. **Progressive unlocking:** MK.5–6 in the early campaign, MK.7–8 later,
-   and MK.9–10 in the later campaign portion. Exact level boundaries remain undecided.
-   Unlocked and purchased tiers remain available when replaying earlier levels.
-5. **Secondary weapons:** retain the current +25% of base damage per tier.
-   At MK.10, energy waves would deal 97.5 and bombs 260 damage per activation,
-   with unchanged range and cooldown.
+- MK.7–9 become purchasable as successive difficulties unlock. Each weapon
+  keeps its own tier, including on earlier levels and lower difficulties.
+- Primary fire remains at MK.6's seven-delta interval; each tier still adds
+  two base damage. Secondaries continue to gain 25% of base damage per tier,
+  without changing range or cooldown.
+- Existing enemy, gate and difficulty values are unchanged. For the level 3
+  boss, a calibrated laser without a secondary and with continuous hits from
+  all barrels gives theoretical times of Easy/MK.6 21.9, Normal/MK.7 24.9,
+  Hard/MK.8 27.3 and Nightmare/MK.9 30.3 seconds. These are not playtests.
 
 ## Enemies and economy
 
@@ -180,12 +180,10 @@ the loadout-based health multiplier has already reached its cap.
 
 ## Open decisions and verification
 
-- MK.6 is implemented; the long-term MK.10 maximum still needs approval.
-- A stronger bomb and a new effect need separate design and approval; current
-  damage and visuals remain unchanged.
-- Decide the level boundaries and conditions for unlocking higher tiers.
-- Playtest the 6-delta minimum and later enemy/reward values; the theoretical
-  defeat times above are not a substitute for playtesting.
+- The long-term MK.10 maximum still needs approval.
+- A new bomb effect needs separate design; MK.7–9 use the existing damage formula.
+- Playtest the seven-delta minimum, the economy of the new tiers and difficulty
+  balance; the theoretical defeat times above are not a substitute for playtesting.
 - Preserve saves and independent weapon tiers during implementation.
   Segments, buttons, purchase limits and validation must follow the shared
   weapon maximum, independently of armor/generator limits.

@@ -11,10 +11,10 @@ Az eredeti [favicon.jpg](./plan/images/favicon.jpg) alapján készült többmér
   [Documentation index](./docs/README.en.md): útmutatók, aktív tervek és
   felülvizsgálatra megőrzött archív anyagok.
 - [Fegyverfejlesztés és kampányskálázás](./docs/weapon-progression.hu.md):
-  magyar tervezési javaslat a fejlesztési maximum, a tüzelési ütem,
+  magyar állapot és terv a fejlesztési maximum, a tüzelési ütem,
   az ellenfelek és a gazdaság hosszabb kampányhoz igazításáról.
 - [Weapon progression and campaign scaling](./docs/weapon-progression.en.md):
-  English design proposal for adapting upgrade limits, firing intervals,
+  English status and plan for adapting upgrade limits, firing intervals,
   enemies and the economy to a longer campaign.
 - [Sprite-atlasz optimalizáció](./docs/sprite-atlas-optimization-plan.hu.md):
   a runtime sprite-betöltés és atlaszösszevonás magyar terv- és állapotdokumentuma.
@@ -85,6 +85,7 @@ pnpm run deploy:ftp:only --dry-run
 pnpm run deploy:ftp:only --create-target
 pnpm run deploy:ftp --prune-assets
 pnpm run deploy:ftp --update-levels
+pnpm run deploy:ftp --archive-reward-rules
 pnpm run deploy:api:ftp --dry-run
 pnpm run deploy:api:ftp
 ```
@@ -109,6 +110,9 @@ A már létező szerveres `levels.json` normál telepítéskor megmarad; a
 `--update-levels` a szerkesztő HTTPS-végpontján frissíti a buildelt helyi
 változattal. Ehhez a `DEPLOY_PUBLIC_URL` és a szerkesztő tokenjét tartalmazó
 `DEPLOY_EDITOR_TOKEN` szükséges; a token ne kerüljön Gitbe vagy beszélgetésbe.
+A `--archive-reward-rules` frontend-feltöltés előtt archiválja a build
+jutalomszabályait; hiba esetén nem kezd feltöltést. Az archiválás egyelőre
+opcionális, csak külön tesztkörnyezetben használd.
 A telepítő csak a szerveren bekapcsolt, elérhető kampányarchívummal folytatja;
 ennek tesztlépéseit az [API-útmutató](./api/SETUP.hu.md) tartalmazza.
 A szerver készíti a `.bak` fájlt. Hiányzó kampánynál meglévő célmappába a
@@ -140,8 +144,7 @@ pnpm run test:deploy
   a fejlécükre kattintva vagy Enter/Space billentyűvel nyithatók és zárhatók.
   Alapértelmezésben nyitva vannak; összecsukásuk nem módosítja a beállításokat.
 - A hangárban megnyitható a játékszabályok és a teljes stáblista ablaka.
-  A játékszabály jelzi, hogy jelenleg csak a Könnyű nehézség indítható;
-  a magasabb nehézségek egyensúlyozásra várnak.
+  A játékszabály ismerteti a nehézségek feloldási sorrendjét.
   A tartalom rövid várakozás után lassan görög; egérrel, érintéssel vagy a
   görgetőbillentyűkkel beavatkozva az automatikus görgetés leáll. ESC vagy
   az X bezárja az ablakot. Csökkentett mozgás esetén nincs automatikus görgetés.
@@ -238,9 +241,9 @@ pnpm run test:deploy
   A teljes kampány győzelme feloldja a következő nehézséget; a már teljes
   régi kampány feloldása betöltéskor rendeződik, majd a következő mentéskor
   rögzül. A hangár választója és a pályák jutalomjogosultsága HU/EN/DE
-  nyelven látható; a magasabb nehézségek az egyensúly jóváhagyásáig nem
-  indíthatók, így jelenleg csak Easy választható. Hibás vagy részleges új
-  mentést a játék nem ír felül.
+  nyelven látható. Mind a négy nehézség feloldás után indítható; a Nightmare
+  továbbra is csak a Hard teljesítése után érhető el. Hibás vagy
+  részleges új mentést a játék nem ír felül.
 - A későbbi nehézségek jóváhagyott kezdeti szorzói már a számításokban vannak:
   Easy 1,00×/1,00×/1,00×, Normal 1,25×/1,10×/1,15×, Hard
   1,50×/1,25×/1,30×, Nightmare 1,80×/1,40×/1,50×
@@ -248,7 +251,7 @@ pnpm run test:deploy
   Ezek a meglévő skálázásra rakódnak; a kapu harci tulajdonságai és a
   pontszám nem változnak. A szorzott célpontjutalom előbb lefelé kerekül,
   és a korábban igényelt jutalom 35%-a ebből, külön lefelé kerekítve jár.
-  A magasabb nehézségek továbbra is zároltak, játékpróbájuk még hátravan.
+  A felhasználó a jelenlegi nehézségi egyensúlyt elfogadta.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták
@@ -278,7 +281,9 @@ pnpm run test:deploy
   már megvásárolt fegyverek minden mentésben használhatók és fejleszthetők,
   a feloldott felszerelés pedig a korábbi pályák újrajátszásakor is megmarad.
   A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
-  Mind az öt fegyver külön MK.1–MK.6 szinttel rendelkezik. A plazma/lövedék/lézer
+  Mind az öt fegyver külön MK.1–MK.9 szinttel rendelkezik. Az MK.7, MK.8 és
+  MK.9 rendre a Normal, Hard és Nightmare feloldásával válik megvásárolhatóvá;
+  az elért szint minden nehézségen használható. A plazma/lövedék/lézer
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
   A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
   három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
@@ -291,8 +296,8 @@ pnpm run test:deploy
   A küldetéslista jelzi a választott főfegyverre érvényes csökkentést.
 - A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
   üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
-  csere és újrajátszás után is megmaradnak. Az öt fejlesztés ára fegyverenként
-  150 / 300 / 450 / 600 / 750 CR; az újonnan vásárolt fegyver MK.1-ről indul.
+  csere és újrajátszás után is megmaradnak. A nyolc fejlesztés ára fegyverenként
+  150 / 300 / 450 / 600 / 750 / 900 / 1050 / 1200 CR; az újonnan vásárolt fegyver MK.1-ről indul.
   A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
   pajzsgenerátor határától függetlenül.
   A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
@@ -314,7 +319,7 @@ pnpm run test:deploy
   bomba nem robban és nem sebez. Ez minden hullámirányra igaz.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
   robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
-  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;
+  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.9-nél 90 / 240 sebzésig;
   a hatótáv, késleltetés és újratöltés változatlan. A menet elején számított
   fegyverkonfigurációt használjuk, nem hozunk létre új konfigurációt képkockánként.
   Mindkettő a légi/földi ellenfeleket és a bosst sebzi, pajzsra először,

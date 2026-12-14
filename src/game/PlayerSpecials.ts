@@ -30,7 +30,7 @@ export class PlayerSpecials extends Container {
   constructor(renderer: Pick<Renderer, 'generateTexture'>, targetCapacity: number = ENEMY_TARGET_CAPACITY, waveTier = 0) {
     super();
     // Higher energy-wave tiers render a stronger, deeper blue arc.
-    const intensity = Math.min(1, waveTier / CORE_CONFIG.upgrades.weaponLimit);
+    const intensity = Math.min(1, waveTier / CORE_CONFIG.weapons.playerSpecial.waveFullIntensityTier);
     const mix = (from: number, to: number): number => Math.round(from + (to - from) * intensity);
     const waveColor = (mix(0x83, 0x46) << 16) | (mix(0xdd, 0xb4) << 8) | 0xff;
     const wave = new Graphics();

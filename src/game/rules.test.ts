@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Container, DOMAdapter, Graphics, Sprite, Texture, TextureSource, type Renderer } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
@@ -10,8 +11,9 @@ import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
+import { rewardRulesSnapshot, serializeRewardRules } from '@/game/RewardRules';
 import { RunDefeats } from '@/game/RunDefeats';
-import { createPlaytestSession } from '@/game/PlaytestSession';
+import { createPlaytestSession, playtestPresets } from '@/game/PlaytestSession';
 import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
@@ -25,7 +27,7 @@ import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/SpectralWaves';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
-import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, weaponAvailable } from '@/game/rules';
+import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, unlockedWeaponUpgrade, weaponAvailable } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
@@ -2693,6 +2695,8 @@ test('difficulty unlocks require every snapshotted level and remain unlocked aft
   const full = completedProgress(finalFirst, 2, easyRun);
   assert.deepEqual(full.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
   assert.deepEqual(full.campaignProgress.difficulties.normal.completedLevels, []);
+  assert.equal(difficultyAvailability(full.campaignProgress, 'normal'), 'ready');
+  assert.equal(difficultyAvailability(full.campaignProgress, 'hard'), 'locked');
 
   const expanded: RunCampaign = { ...easyRun, levelIds: [...easyRun.levelIds, 5] };
   const replay = completedProgress(full, 1, expanded);
@@ -2705,15 +2709,26 @@ test('difficulty unlocks require every snapshotted level and remain unlocked aft
     const run: RunCampaign = { ...easyRun, difficulty, levelIds: [1, 2] };
     campaign = completedProgress(campaign, 1, run);
     campaign = completedProgress(campaign, 2, run);
+    if (difficulty === 'normal') {
+      assert.equal(difficultyAvailability(campaign.campaignProgress, 'hard'), 'ready');
+      assert.equal(difficultyAvailability(campaign.campaignProgress, 'nightmare'), 'locked');
+    }
+    if (difficulty === 'hard') assert.equal(difficultyAvailability(campaign.campaignProgress, 'nightmare'), 'ready');
   }
   assert.deepEqual(campaign.campaignProgress.unlockedDifficulties, ['easy', 'normal', 'hard', 'nightmare']);
 });
 
-test('hangar eligibility distinguishes campaign locks, balance gating and reward claims', () => {
+test('hangar eligibility respects campaign unlocks and reward claims', () => {
   const campaign = newCampaignProgress();
   assert.equal(difficultyAvailability(campaign, 'easy'), 'ready');
   assert.equal(difficultyAvailability(campaign, 'normal'), 'locked');
-  assert.equal(difficultyAvailability({ ...campaign, unlockedDifficulties: ['easy', 'normal'] }, 'normal'), 'pending');
+  assert.equal(difficultyAvailability(campaign, 'nightmare'), 'locked');
+  const unlocked = newCampaignProgress();
+  unlocked.unlockedDifficulties = ['easy', 'normal'];
+  assert.equal(difficultyAvailability(unlocked, 'normal'), 'ready');
+  unlocked.unlockedDifficulties = ['easy', 'normal', 'hard', 'nightmare'];
+  assert.equal(difficultyAvailability(unlocked, 'hard'), 'ready');
+  assert.equal(difficultyAvailability(unlocked, 'nightmare'), 'ready');
   const easy = campaign.difficulties.easy;
   assert.equal(levelRewardEligibility(easy, 1), 'full');
   assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 1: {} } }, 1), 'full');
@@ -2722,13 +2737,13 @@ test('hangar eligibility distinguishes campaign locks, balance gating and reward
   assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 2: { boss: 1 } } }, 1), 'full');
 });
 
-test('isolated playtest uses fresh rewards and presets without unlocking normal gameplay', () => {
+test('isolated playtest uses fresh rewards and presets without changing campaign unlocks', () => {
   const level = levels[3]!;
-  const advanced = createPlaytestSession(level, levels, 'nightmare', true, 'laser', 'bomb', easyRun.contentHash);
+  const advanced = createPlaytestSession(level, levels, 'nightmare', playtestPresets.advanced, 'laser', 'bomb', easyRun.contentHash);
   assert.equal(advanced.campaign.contentHash, easyRun.contentHash);
   assert.equal(advanced.campaign.difficulty, 'nightmare');
   assert.deepEqual(advanced.campaign.levelIds, levels.map(item => item.id));
-  assert.equal(difficultyAvailability(advanced.progress.campaignProgress, 'nightmare'), 'pending');
+  assert.equal(difficultyAvailability(advanced.progress.campaignProgress, 'nightmare'), 'ready');
   assert.equal(frontlineCalibrationUnlocked(advanced.progress), true);
   assert.equal(advanced.progress.primaryWeapon, 'laser');
   assert.equal(advanced.progress.secondaryWeapon, 'bomb');
@@ -2739,12 +2754,42 @@ test('isolated playtest uses fresh rewards and presets without unlocking normal 
   assert.deepEqual(rewards.award('enemy:test:0', 15), { credits: 22, xp: 22 });
   assert.deepEqual(advanced.progress.campaignProgress.difficulties.nightmare.rewardClaims, {});
 
-  const basic = createPlaytestSession(level, levels, 'nightmare', false, 'plasma', null, easyRun.contentHash);
+  const basic = createPlaytestSession(level, levels, 'nightmare', playtestPresets.basic, 'plasma', null, easyRun.contentHash);
   assert.equal(basic.progress.secondaryWeapon, null);
   assert.equal(basic.progress.weaponTiers.plasma, 0);
   assert.equal(basic.progress.armor, 0);
   assert.deepEqual(new RunRewards(level.id, basic.progress, basic.campaign).award('enemy:test:0', 15), { credits: 22, xp: 22 });
-  assert.throws(() => createPlaytestSession({ ...level, id: 999 }, levels, 'easy', false, 'plasma', null, easyRun.contentHash), /not in the campaign/);
+  assert.throws(() => createPlaytestSession({ ...level, id: 999 }, levels, 'easy', playtestPresets.basic, 'plasma', null, easyRun.contentHash), /not in the campaign/);
+});
+
+test('playtest accepts independent upgrade tiers without changing presets or other weapons', () => {
+  const loadout = { primaryTier: 2, secondaryTier: 4, armor: 1, generator: 3 };
+  const session = createPlaytestSession(levels[0]!, levels, 'normal', loadout, 'kinetic', 'energyWave', easyRun.contentHash);
+  loadout.primaryTier = 0;
+  assert.equal(session.progress.weaponTiers.kinetic, 2);
+  assert.equal(session.progress.weaponTiers.energyWave, 4);
+  assert.equal(session.progress.weaponTiers.laser, 0);
+  assert.equal(session.progress.armor, 1);
+  assert.equal(session.progress.generator, 3);
+  assert.equal(playtestPresets.advanced.primaryTier, 5);
+  assert.equal(difficultyAvailability(session.progress.campaignProgress, 'normal'), 'ready');
+  const noSecondary = createPlaytestSession(levels[0]!, levels, 'normal',
+    { ...playtestPresets.advanced, secondaryTier: 4 }, 'laser', null, easyRun.contentHash);
+  assert.equal(noSecondary.progress.secondaryWeapon, null);
+  assert.equal(noSecondary.progress.weaponTiers.energyWave, 0);
+  assert.equal(noSecondary.progress.weaponTiers.bomb, 0);
+  const maximum = createPlaytestSession(levels[0]!, levels, 'easy',
+    { ...playtestPresets.basic, primaryTier: 8, secondaryTier: 8 }, 'laser', 'bomb', easyRun.contentHash);
+  assert.equal(maximum.progress.weaponTiers.laser, 8);
+  assert.equal(maximum.progress.weaponTiers.bomb, 8);
+
+  for (const invalid of [
+    { ...playtestPresets.basic, primaryTier: -1 }, { ...playtestPresets.basic, secondaryTier: 9 },
+    { ...playtestPresets.basic, armor: 1.5 }, { ...playtestPresets.basic, generator: 5 },
+  ]) {
+    assert.throws(() => createPlaytestSession(levels[0]!, levels, 'normal', invalid, 'plasma', null, easyRun.contentHash),
+      /Invalid playtest upgrade/);
+  }
 });
 
 test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {
@@ -2777,6 +2822,42 @@ test('repeat rewards are reduced until victory and completed-level replays earn 
   const afterAbort = new RunRewards(1, progress, easyRun);
   afterAbort.award('enemy:0:0', 15);
   assert.equal(afterAbort.earnings().credits, 15);
+});
+
+test('a run retains its reward percentages when the source configuration changes', () => {
+  const snapshot = rewardRulesSnapshot();
+  const saved = withEasy(progress, { rewardClaims: { 1: { 'enemy:test:0': 1 } } });
+  const rewards = new RunRewards(1, saved, easyRun);
+  const oldCredit = CORE_CONFIG.progression.repeatCreditPercent;
+  const oldXp = CORE_CONFIG.progression.repeatXpPercent;
+  try {
+    CORE_CONFIG.progression.repeatCreditPercent = 0;
+    CORE_CONFIG.progression.repeatXpPercent = 0;
+    const scaled = Math.floor(snapshot.baseRewards.fighter * snapshot.difficultyPercent.easy / 100);
+    assert.deepEqual(rewards.award('enemy:test:0', snapshot.baseRewards.fighter), {
+      credits: Math.floor(scaled * snapshot.repeatCreditPercent / 100),
+      xp: Math.floor(scaled * snapshot.repeatXpPercent / 100),
+    });
+    assert.deepEqual(rewards.evidence().rules, snapshot);
+    assert.notEqual(rewardRulesSnapshot().repeatCreditPercent, snapshot.repeatCreditPercent);
+  } finally {
+    CORE_CONFIG.progression.repeatCreditPercent = oldCredit;
+    CORE_CONFIG.progression.repeatXpPercent = oldXp;
+  }
+});
+
+test('reward evidence retains defeated targets on completed-level replays without exposing mutable state', () => {
+  const replay = new RunRewards(1, completedProgress(progress, 1, easyRunFor(2)), easyRun);
+  replay.award('enemy:test:0', CORE_CONFIG.enemies.profiles.scout.reward);
+  replay.award('gate:test', CORE_CONFIG.gates.reward);
+  const evidence = replay.evidence();
+  assert.equal(serializeRewardRules(evidence.rules), readFileSync(new URL('../../public/reward-rules.json', import.meta.url), 'utf8'));
+  assert.deepEqual(evidence.defeatedTargets, ['enemy:test:0', 'gate:test']);
+  assert.equal(replay.earnings().credits, 0);
+  evidence.defeatedTargets.pop();
+  evidence.rules.baseRewards.scout = 0;
+  assert.deepEqual(replay.evidence().defeatedTargets, ['enemy:test:0', 'gate:test']);
+  assert.equal(replay.evidence().rules.baseRewards.scout, CORE_CONFIG.enemies.profiles.scout.reward);
 });
 
 test('difficulty rewards scale before retry rounding and remain isolated per level and difficulty', () => {
@@ -2870,7 +2951,7 @@ test('level 4 unlock grants combat calibration without changing credits or upgra
 
 test('purchases cannot overspend or exceed the upgrade cap', () => {
   assert.throws(() => purchase({ ...progress, credits: 149 }, 'weapon'), /kredit/);
-  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, 'weapon'), /maximális/);
+  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, 'weapon'), /nehézséget/);
   assert.equal(progress.weaponTiers.plasma, 0);
   assert.throws(() => purchase(progress, 'secondaryWeapon'), /fegyvert/);
 });
@@ -2964,7 +3045,7 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   const newlyPurchased = purchaseWeapon(withEasy({ ...progress, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, { unlockedLevel: 3 }), 'laser');
   assert.equal(newlyPurchased.weaponTiers.laser, 0);
   assert.equal(newlyPurchased.weaponTiers.plasma, 4);
-  assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /maximális/);
+  assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /nehézséget/);
   assert.throws(() => purchase({ ...loadout, credits: 299 }, 'secondaryWeapon'), /kredit/);
 });
 
@@ -2977,18 +3058,66 @@ test('MK.6 upgrades cost 750 credits per selected weapon without raising defense
     assert.equal(upgraded.weaponTiers[kind], 5);
     assert.equal(upgraded.credits, 0);
     assert.equal(loadout.weaponTiers[kind], 4);
-    assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /maximális/);
+    assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /nehézséget/);
     assert.throws(() => purchase(equipWeapon({ ...loadout, credits: 749 }, kind), upgrade), /kredit/);
   }
   assert.throws(() => purchase({ ...progress, credits: 10000, armor: 4 }, 'armor'), /maximális/);
   assert.throws(() => purchase({ ...progress, credits: 10000, generator: 4 }, 'generator'), /maximális/);
 });
 
+test('campaign difficulty unlocks MK.7 to MK.9 for each selected weapon and preserves earlier replays', () => {
+  let state: Progress = {
+    ...progress, credits: 20000, primaryWeapon: 'laser', secondaryWeapon: 'energyWave',
+    ownedWeapons: ['plasma', 'laser', 'energyWave'],
+    weaponTiers: { ...progress.weaponTiers, laser: 5, energyWave: 5 },
+  };
+  assert.equal(unlockedWeaponUpgrade(state), 5);
+  for (const [difficulty, tier, price] of [
+    ['easy', 6, 900], ['normal', 7, 1050], ['hard', 8, 1200],
+  ] as const) {
+    assert.throws(() => purchase(state, 'weapon'), /nehézséget/);
+    assert.throws(() => purchase(state, 'secondaryWeapon'), /nehézséget/);
+    state = completedProgress(state, 1, { ...easyRunFor(1), difficulty });
+    assert.equal(unlockedWeaponUpgrade(state), tier);
+    const credits = state.credits;
+    state = purchase(purchase(state, 'weapon'), 'secondaryWeapon');
+    assert.equal(state.weaponTiers.laser, tier);
+    assert.equal(state.weaponTiers.energyWave, tier);
+    assert.equal(state.credits, credits - price * 2);
+    assert.equal(state.weaponTiers.plasma, 0);
+    assert.equal(completedProgress(state, 1, easyRunFor(1)).weaponTiers.laser, tier);
+  }
+  assert.throws(() => purchase(state, 'weapon'), /maximális/);
+  assert.throws(() => purchase(state, 'secondaryWeapon'), /maximális/);
+});
+
+test('approved difficulty tiers progressively lengthen the theoretical calibrated level 3 boss fight', () => {
+  const calibrated = withEasy(progress, { unlockedLevel: 4 });
+  let previousTime = 0;
+  for (const [difficulty, tier, expectedSeconds] of [
+    ['easy', 5, 21.88], ['normal', 6, 24.86], ['hard', 7, 27.34], ['nightmare', 8, 30.29],
+  ] as const) {
+    const loadout: Progress = {
+      ...calibrated, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'laser'],
+      weaponTiers: { ...calibrated.weaponTiers, laser: tier },
+    };
+    const scaling = enemyScalingFor(loadout, 0, levels[2]!.duration, 'boss', 3);
+    const armor = Math.ceil(levels[2]!.bossHealth * scaling.healthMultiplier
+      * CORE_CONFIG.difficulties[difficulty].healthPercent / 100);
+    const shield = Math.ceil(armor * CORE_CONFIG.boss.shieldFraction);
+    const seconds = (armor + shield) / loadoutDps(loadout).primary;
+    assert.ok(Math.abs(seconds - expectedSeconds) < 0.01);
+    assert.ok(seconds > previousTime);
+    previousTime = seconds;
+  }
+});
+
 test('weapon strength progresses by type and independent tier without altering secondary range or cadence', () => {
-  for (let tier = 0; tier <= 5; tier++) {
+  for (let tier = 0; tier <= 8; tier++) {
     assert.equal(weaponFor(tier, 'plasma').damage, 6 + tier * 2);
     assert.equal(weaponFor(tier, 'kinetic').damage, 8 + tier * 2);
     assert.equal(weaponFor(tier, 'laser').damage, 10 + tier * 2);
+    assert.equal(weaponFor(tier, 'laser').cooldown, Math.max(7, 12 - tier));
     assert.ok(playerWeaponPower('plasma', tier) < playerWeaponPower('kinetic', tier));
     assert.ok(playerWeaponPower('kinetic', tier) < playerWeaponPower('laser', tier));
     assert.equal(secondaryWeaponFor('energyWave', tier).damage, 30 * (1 + tier * 0.25));
@@ -2999,8 +3128,8 @@ test('weapon strength progresses by type and independent tier without altering s
       assert.deepEqual({ ...upgraded, damage: base.damage }, base);
     }
   }
-  assert.equal(playerWeaponPowerFraction('laser', 5), 1);
-  assert.equal(playerWeaponPowerFraction('bomb', 5), 1);
+  assert.equal(playerWeaponPowerFraction('laser', 8), 1);
+  assert.equal(playerWeaponPowerFraction('bomb', 8), 1);
   assert.ok(playerWeaponPowerFraction('plasma', 4) > playerWeaponPowerFraction('laser', 0));
   assert.ok(playerWeaponPowerFraction('energyWave', 4) < playerWeaponPowerFraction('bomb', 0));
 });
@@ -3686,6 +3815,20 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const mk6Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk6-reload', import.meta.url).href);
     assert.deepEqual(mk6Reload.useGameStore.getState().progress, mk6);
     assert.equal(mk6Reload.useGameStore.getState().saveBlocked, false);
+    mk6Reload.useGameStore.setState({ progress: { ...mk6, credits: 6300, campaignProgress: {
+      ...mk6.campaignProgress, unlockedDifficulties: ['easy', 'normal', 'hard', 'nightmare'],
+    } } });
+    for (let tier = 6; tier <= 8; tier++) {
+      mk6Reload.useGameStore.getState().buy('weapon');
+      mk6Reload.useGameStore.getState().buy('secondaryWeapon');
+    }
+    const mk9 = mk6Reload.useGameStore.getState().progress;
+    assert.equal(mk9.weaponTiers.laser, 8);
+    assert.equal(mk9.weaponTiers.energyWave, 8);
+    assert.equal(mk9.credits, 0);
+    const mk9Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk9-reload', import.meta.url).href);
+    assert.deepEqual(mk9Reload.useGameStore.getState().progress, mk9);
+    assert.equal(mk9Reload.useGameStore.getState().saveBlocked, false);
     const earlyLegacy = withEasy({ ...mk6, credits: 1000 }, { unlockedLevel: 1, completedLevels: [] });
     data.set('zyrion.progress.v1', JSON.stringify(earlyLegacy));
     const earlyLegacyModule: typeof import('../store.ts') = await import(
@@ -3716,7 +3859,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         { weaponTiers: null }, { weaponTiers: { ...purchased.weaponTiers, plasma: undefined } },
         { weaponTiers: { ...purchased.weaponTiers, plasma: 1.5 } },
         { weaponTiers: { ...purchased.weaponTiers, energyWave: -1 } },
-        { weaponTiers: { ...purchased.weaponTiers, laser: 6 } },
+        { weaponTiers: { ...purchased.weaponTiers, laser: 9 } },
         { weaponTiers: { ...purchased.weaponTiers, bomb: 1 } },
       ];
       for (let i = 0; i < invalid.length; i++) {

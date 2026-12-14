@@ -11,7 +11,7 @@ export type { EnemyProfile } from '@/game/config/config';
 export const WIDTH = CORE_CONFIG.viewport.width;
 export const HEIGHT = CORE_CONFIG.viewport.height;
 export const MAX_UPGRADE = CORE_CONFIG.upgrades.defenseLimit;
-export const MAX_WEAPON_UPGRADE = CORE_CONFIG.upgrades.weaponLimit;
+export const MAX_WEAPON_UPGRADE = CORE_CONFIG.upgrades.weaponLimitByDifficulty.nightmare;
 export const MAX_ENEMY_POOL_SIZE = CORE_CONFIG.pools.enemies;
 export const ENEMY_TARGET_CAPACITY = MAX_ENEMY_POOL_SIZE + 1;
 export const ENEMY_ESCAPE_Y = HEIGHT + 80;
@@ -370,7 +370,7 @@ export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Wea
   return {
     projectile: kind === 'plasma' ? 'playerPlasma' : kind === 'kinetic' ? 'playerKinetic' : 'playerLaser',
     damage: config.baseDamage[kind] + tier * config.damagePerTier,
-    cooldown: config.baseCooldown - tier * config.cooldownReductionPerTier, speed: config.speed[kind],
+    cooldown: Math.max(config.minimumCooldown, config.baseCooldown - tier * config.cooldownReductionPerTier), speed: config.speed[kind],
     barrels: tier >= config.tripleBarrelTier ? config.tripleBarrels : config.doubleBarrels,
     sound: kind === 'laser' ? 'enemyLaser' : tier >= config.tripleBarrelTier ? 'triplePlasma' : 'plasma',
   };
@@ -475,12 +475,18 @@ export function upgradePrice(tier: number): number {
   return CORE_CONFIG.upgrades.basePrice * (tier + 1);
 }
 
+export function unlockedWeaponUpgrade(progress: Progress): number {
+  return Math.max(...progress.campaignProgress.unlockedDifficulties.map(
+    difficulty => CORE_CONFIG.upgrades.weaponLimitByDifficulty[difficulty]));
+}
+
 export function purchase(progress: Progress, upgrade: Upgrade): Progress {
   const kind = upgrade === 'weapon' ? progress.primaryWeapon : upgrade === 'secondaryWeapon' ? progress.secondaryWeapon : null;
   if (upgrade === 'secondaryWeapon' && kind === null) throw new GameRuleError('weaponNotOwned');
   const tier = kind ? progress.weaponTiers[kind] : progress[upgrade === 'armor' ? 'armor' : 'generator'];
   const price = upgradePrice(tier);
   if (tier >= (kind ? MAX_WEAPON_UPGRADE : MAX_UPGRADE)) throw new GameRuleError('maxUpgrade');
+  if (kind && tier >= unlockedWeaponUpgrade(progress)) throw new GameRuleError('weaponUpgradeLocked');
   if (progress.credits < price) throw new GameRuleError('insufficientCredits');
   if (kind) {
     if (!progress.ownedWeapons.includes(kind)) throw new GameRuleError('weaponNotOwned');

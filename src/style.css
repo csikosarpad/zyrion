@@ -58,6 +58,8 @@ h2 { margin: 0; }.section-heading h2 { font-size: 11px; letter-spacing: 2px; }.s
 .sidebar-block > .section-heading > span { margin-left: auto; }
 .sidebar-block:not([open]) > summary { margin-bottom: 0; }
 .run-history p { color: #9bafbf; font-size: 13px; }
+.run-history-content { max-height: min(320px, 40svh); overflow-y: auto; overscroll-behavior: contain; }
+.run-history-content:focus-visible { outline: 2px solid #5aeeff; outline-offset: -2px; }
 .run-history ol { list-style: none; padding: 0; margin: 0; }
 .run-history li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid #284152; font-size: 12px; }
 .run-history li span { color: #9bafbf; }

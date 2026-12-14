@@ -13,7 +13,7 @@ import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import { difficultyIds, type Difficulty, type Level, type Progress, type RunCampaign, type RunEarnings, type RunPhase, type RunResult, type Skin, type Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, upgradePrice, weaponAvailable } from '@/game/rules';
+import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, unlockedWeaponUpgrade, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { InfoDialog } from '@/InfoDialog';
@@ -134,6 +134,7 @@ export function App() {
   const power = loadoutDps(progress);
   const damageMultiplier = playerDamageMultiplier(progress);
   const calibrationUnlocked = frontlineCalibrationUnlocked(progress);
+  const weaponUpgradeLimit = unlockedWeaponUpgrade(progress);
   const upgrades: { key: Upgrade; label: string; tier: number; maximum: number }[] = [
     { key: 'weapon', label: t(`${progress.primaryWeapon}Upgrade`),
       tier: progress.weaponTiers[progress.primaryWeapon], maximum: MAX_WEAPON_UPGRADE },
@@ -410,13 +411,20 @@ export function App() {
                 })}
               </div>
             </div>)}
-          {upgrades.map(({ key, label, tier, maximum }) =>
-            <div className="upgrade" key={key}>
+          {upgrades.map(({ key, label, tier, maximum }) => {
+            const locked = (key === 'weapon' || key === 'secondaryWeapon')
+              && tier < maximum && tier >= weaponUpgradeLimit;
+            const required = locked
+              ? difficultyIds.find(id => CORE_CONFIG.upgrades.weaponLimitByDifficulty[id] > tier) : undefined;
+            const buttonLabel = required ? format(language, 'upgradeNeedsDifficulty', { difficulty: t(difficultyLabels[required]) })
+              : tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`;
+            return <div className="upgrade" key={key}>
               <div><strong>{label}</strong><small>MK.{tier + 1}<TierIndicator tier={tier} maximum={maximum} /></small></div>
-              <button aria-label={`${label}: ${tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR`}`}
-                disabled={run !== null || tier >= maximum || progress.credits < upgradePrice(tier)}
-                onClick={() => buy(key)}>{tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`}</button>
-            </div>)}
+              <button aria-label={`${label}: ${buttonLabel}`} title={buttonLabel}
+                disabled={run !== null || locked || tier >= maximum || progress.credits < upgradePrice(tier)}
+                onClick={() => buy(key)}>{buttonLabel}</button>
+            </div>;
+          })}
           <div className={`upgrade calibration ${calibrationUnlocked ? 'active' : ''}`} role="status">
             <div><strong>{t('frontlineCalibration')}</strong>
               <small>{t(calibrationUnlocked ? 'calibrationActive' : 'calibrationLocked')}</small></div>
@@ -430,21 +438,23 @@ export function App() {
         </details>
         <details className="sidebar-block run-history">
           <summary className="section-heading"><h2>{t('runHistory')}</h2><span>{history.length}</span></summary>
-          <p>{t('runHistoryLocal')}</p>
-          {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
-          {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
-          {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
-            {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
-              <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
-              {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
-              <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
-              <span>{formatDefeats(language, record.defeats)}</span>
-              <span>{format(language, 'runHistoryRewards', {
-                credits: record.credits.toLocaleString(language), xp: record.xp.toLocaleString(language),
-              })}</span>
-            </li>)}
-          </ol>}
-          {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
+          <div className="run-history-content" role="region" aria-label={t('runHistory')} tabIndex={0}>
+            <p>{t('runHistoryLocal')}</p>
+            {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
+            {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
+            {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
+              {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
+                <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
+                {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
+                <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
+                <span>{formatDefeats(language, record.defeats)}</span>
+                <span>{format(language, 'runHistoryRewards', {
+                  credits: record.credits.toLocaleString(language), xp: record.xp.toLocaleString(language),
+                })}</span>
+              </li>)}
+            </ol>}
+            {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
+          </div>
         </details>
         <details className="sidebar-block audio-controls" open>
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>

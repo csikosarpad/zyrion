@@ -231,6 +231,11 @@ kötelező státuszellenőrzésként van beállítva, és a PR-en sikeresen lefu
 
 #### Közös lövedékpool: szintetikus terhelésvizsgálat
 
+**2026-12-14:** a mérőprogram a jelenlegi mentésmodellel és MK.9 főfegyverekkel
+ismét futtatható. A 72 ütközés nélküli, statikus forgatókönyv legnagyobb
+foglaltsága 178/320 volt, eldobott lövedék nélkül. Ez szintetikus poolvizsgálat,
+nem valós játékbeli teljesítmény- vagy egyensúlymérés.
+
 **2026-12-11; módszer:** `pnpm run measure:projectiles`, determinisztikus Node/Pixi
 headless szimuláció, nem valós eszközön végzett játékmeneti vagy
 teljesítménymérés. A jelenlegi validált kampány négy flottájának fegyvereit,

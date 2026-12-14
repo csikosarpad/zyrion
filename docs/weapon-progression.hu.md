@@ -43,23 +43,23 @@ nem játékpróbák vagy valós eszközön végzett mérések.
   fegyverprofil vagy ideiglenes fegyverkorlát. A pályaváltás nem nullázza
   a fejlesztéseket. A megszerzett előnynek és az adott nehézségen a korábbi
   pályák könnyebb újrajátszásának továbbra is érvényesülnie kell.
-- **Következő tervezési lépés:** először a Normalt vizsgáljuk különböző,
-  Easy után reálisan megmaradó és a tesztben szabadon összeállítható
-  felszerelésekkel; a Hard és Nightmare kalibrálása ezt követi. A célzott
+- **További ellenőrzés:** a Hard részletes játékpróbáját rögzítsük különböző,
+  korábbi nehézségek után megmaradó és a tesztben szabadon összeállítható
+  felszerelésekkel. Szükséges módosítás esetén a célzott
   ellenfél-skálázásnál külön értékelendők a scout/fighter találatszámok,
   heavy/bomber szerepek, tornyok és kapuk, valamint a boss páncélja,
   pajzsa és tényleges harcideje. Mérni kell a túlélést és az elérhető
   krediteket is, figyelembe véve a kalibrációt és a hullám területi hatását.
   Egy globális életerőplafon-emelés önmagában nem tekinthető megoldásnak.
-- Az elméleti számításokat játékpróbával kell kiegészíteni. Az elfogadott
-  Easy-egyensúly megőrzendő; a magasabb nehézségek maradnak zárolva.
-  Új szorzók, célértékek vagy konkrét mechanika még nincsenek jóváhagyva.
+- A felhasználó 2026-12-14-én kipróbálta és elfogadta a Normal és Nightmare
+  jelenlegi egyensúlyát, majd a Hardot is elfogadta. A Hard külön próbájáról
+  nem közölt részleteket. A feloldási sorrend nem változott, új szorzó vagy
+  mechanika nincs jóváhagyva.
 
 ## Állapot és cél
 
-Az MK.6 maximum és a főfegyverek pályák szerinti ingyenes feloldása megvalósult.
-Az MK.10, a magasabb MK-szintek fokozatos feloldása és a tüzelési időköz
-korlátozása továbbra is tervezési javaslat, nem implementáció.
+Az MK.9 maximum, a nehézség szerinti fokozatos feloldás és a 7 deltaegységes
+minimális tüzelési időköz megvalósult. Az MK.10 továbbra sem jóváhagyott.
 
 A tervezett hosszabb kampány egyre nehezebb ellenfeleihez több fejlesztési
 lehetőség szükséges. A cél, hogy a fejlesztések érezhető előnyt adjanak, a korábbi
@@ -67,7 +67,9 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 
 ## Jelenlegi működés
 
-- Mind az öt fegyver saját MK.1–MK.6 szintet tárol a `weaponTiers` mezőben.
+- Mind az öt fegyver saját MK.1–MK.9 szintet tárol a `weaponTiers` mezőben.
+  A maximum Easy esetén MK.6, a Normal, Hard és Nightmare feloldásával rendre
+  MK.7, MK.8, MK.9. Az elért szint alacsonyabb nehézségen is megmarad.
 - A plazma alapból megvan; a lövedékes fegyver a 2., a lézer a 3. pálya
   feloldásakor ingyen jár, régi mentésekben is. Korábbi vásárlásért nem jár
   visszatérítés. Az energia-hullám és a bomba változatlanul az
@@ -75,11 +77,12 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
   fegyverek korlátozás nélkül felszerelhetők és fejleszthetők; a korábbi pályák
   újrajátszása sem korlátozza a felszerelést. A még fel nem oldott, nem birtokolt
   fegyverek nem láthatók a hangárban.
-- Az MK.5 → MK.6 fejlesztés ára fegyverenként 750 CR; a páncél és a generátor
+- Az MK.5 → MK.6 ára 750 CR, az MK.7–9 ára rendre 900 / 1050 / 1200 CR
+  fegyverenként; a páncél és a generátor
   maximuma továbbra is MK.5. A meglévő mentések fejlesztései megmaradnak.
 - Főfegyverek alapsebzése: plazma 6, lövedék 8, lézer 10.
 - Szintenként +2 sebzés; két cső helyett MK.3-tól három cső.
-- Tüzelési időköz: `12 - tier` deltaegység, ahol `tier = MK - 1`.
+- Tüzelési időköz: `max(7, 12 - tier)` deltaegység, ahol `tier = MK - 1`.
 - A plazma szélső csövei 0,06 radiánnal széttartanak, a lövedék és a lézer
   egyenes. A lézerimpulzus látható szélessége szintenként 12%-kal nő; az
   ütközésvizsgálat továbbra is a lövedék középvonalát használja.
@@ -109,8 +112,9 @@ Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
 
 ## Miért nem elég a maximumot átírni?
 
-A jelenlegi képlet egyszerre növeli a sebzést és gyorsítja a tüzelést.
-Változatlan képlettel a lézer a következőképpen erősödne:
+Az eredeti, minimum nélküli képlet egyszerre növelné a sebzést és gyorsítaná
+a tüzelést. Változatlanul továbbvezetve a lézer így erősödött volna; az
+MK.8 és MK.10 alábbi értékei nem a jelenlegi működést mutatják:
 
 Számítási állapot: **2026-12-11**. A sebzés/mp érték a sebzés × csövek ×
 60 Hz / delta-idős újratöltés képlettel készült; a boss-idő folyamatos találatot,
@@ -132,21 +136,18 @@ Nem tartalmazza a boss beérkezését, a kitérő manővereket és a megsemmisí
 Az MK.10 több mint háromszoros tűzerőt adna a jelenlegi MK.6-hoz képest, miközben
 a felszerelésfüggő életerőszorzó már eléri a korlátját.
 
-## Ajánlott irány
+## Elfogadott és megvalósított irány
 
-1. **MK.6 megvalósítva:** a jelenlegi négypályás kampányhoz mérsékelt emelés.
-2. **Hosszabb kampányhoz MK.10:** minden fegyvernél továbbra is önálló szintekkel.
-3. **A tüzelési gyorsulás korlátozása:** a későbbi bővítésnél javasolt minimum
-   6 deltaegység két lövés között, azaz 0,1 mp a játék 60 Hz-es deltaidő-egységében.
-   A javasolt képlet `max(6, 12 - tier)`; a sebzésnövekedés és a csőszám megmarad.
-   Ezzel az MK.10 lézer 840 sebzés/mp lenne, nem 1680: körülbelül kétszeres
-   tűzerő a korábbi MK.5-höz képest, a jelenlegi MK.6-nak körülbelül 1,6-szerese.
-4. **Fokozatos feloldás:** a korai kampányrészben MK.5–6, később MK.7–8,
-   a kampány későbbi részében MK.9–10. A konkrét pályahatárok még nincsenek eldöntve.
-   A feloldott és megvásárolt szintek a korábbi pályák újrajátszásakor is megmaradnak.
-5. **Másodlagos fegyverek:** a jelenlegi, szintenként +25% alapsebzés megtartható.
-   MK.10-nél az energiahullám 97,5, a bomba 260 sebzést okozna aktiválásonként,
-   változatlan hatótávval és újratöltéssel.
+- Az MK.7–9 fokozatosan a következő nehézség feloldásával vásárolható meg.
+  A fegyverek szintjei függetlenek, az elért szint korábbi pályákon és
+  alacsonyabb nehézségen is megmarad.
+- A főfegyvereknél az MK.6-os, 7 deltaegységes időköz nem csökken tovább;
+  a +2 alapsebzés szintenként megmarad. A másodlagosok továbbra is szintenként
+  +25% alapsebzést kapnak, változatlan hatótávval és újratöltéssel.
+- A meglévő ellenség-, kapu- és nehézségi értékek nem változtak. A 3. pálya
+  bossára, kalibrált lézerrel, másodlagos fegyver nélkül, minden cső folyamatos
+  találatával számolt elméleti idők: Easy/MK.6 21,9; Normal/MK.7 24,9;
+  Hard/MK.8 27,3; Nightmare/MK.9 30,3 másodperc. Ez nem játékpróba.
 
 ## Ellenfelek és gazdaság
 
@@ -185,12 +186,10 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 
 ## Nyitott döntések és ellenőrzés
 
-- Az MK.6 megvalósult; az MK.10 hosszú távú maximum még jóváhagyásra vár.
-- A bomba későbbi erősítése és új effektje külön tervezendő; a sebzés és a
-  grafika még nincs jóváhagyva, a jelenlegi működés változatlan.
-- El kell dönteni a magasabb szintek feloldásának pályahatárait és feltételeit.
-- A 6 deltaegységes minimumot és a későbbi ellenfél-/jutalomértékeket
-  játékpróbával kell ellenőrizni; a fenti harcidők nem helyettesítik ezt.
+- Az MK.10 hosszú távú maximum még jóváhagyásra vár.
+- Új bomba-effekt külön tervezendő; az MK.7–9 a meglévő sebzési képletet követi.
+- A 7 deltaegységes minimumot, az új szintek gazdaságát és a nehézségi
+  egyensúlyt játékpróbával kell ellenőrizni; a fenti harcidők ezt nem helyettesítik.
 - A megvalósítás őrizze meg a mentéseket és az önálló fegyverszinteket.
   A szegmensek, gombok, vásárlási korlátok és validálás kövessék a közös
   fegyvermaximumot, a páncél/generátor határától függetlenül.

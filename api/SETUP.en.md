@@ -36,7 +36,7 @@ must be implemented before deployment.
 
 **Do not run this on the production database yet:** account functionality and
 the complete release, backup and recovery procedures are not ready. These
-commands create the current four tables, not the complete planned results API.
+commands create the current seven tables, not the complete planned results API.
 
 First create a separate **test database** and access in DirectAdmin. Check the
 selected database and that none of the tables exists:
@@ -45,7 +45,7 @@ selected database and that none of the tables exists:
 SELECT DATABASE();
 SELECT TABLE_NAME FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
-  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions', 'zyrion_campaign_archive');
+  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions', 'zyrion_campaign_archive', 'zyrion_reward_rules_archive', 'zyrion_password_resets', 'zyrion_password_reset_rate_limits');
 ```
 
 If the second query returns any table, stop and inspect the state. Creation
@@ -56,7 +56,7 @@ an error.
 ### phpMyAdmin: paste SQL
 
 1. Select the test database and open the **SQL** tab.
-2. Run the following four blocks separately, in order. Stop on any error.
+2. Run the following seven blocks separately, in order. Stop on any error.
 
 **1. Accounts** — [001-accounts.sql](./migrations/001-accounts.sql):
 
@@ -118,6 +118,44 @@ CREATE TABLE zyrion_campaign_archive (
 ) ENGINE=InnoDB;
 ```
 
+**5. Reward rules archive** — [005-reward-rules-archive.sql](./migrations/005-reward-rules-archive.sql):
+
+```sql
+CREATE TABLE zyrion_reward_rules_archive (
+    content_hash BINARY(32) NOT NULL,
+    rules_json BLOB NOT NULL,
+    PRIMARY KEY (content_hash)
+) ENGINE=InnoDB;
+```
+
+**6. Password recovery** — [006-password-resets.sql](./migrations/006-password-resets.sql):
+
+```sql
+CREATE TABLE zyrion_password_resets (
+    account_id BIGINT UNSIGNED NOT NULL,
+    token_hash BINARY(32) NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (account_id),
+    UNIQUE KEY zyrion_password_resets_token_hash (token_hash),
+    CONSTRAINT zyrion_password_resets_account_fk
+        FOREIGN KEY (account_id) REFERENCES zyrion_accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+```
+
+**7. Recovery limits** — [007-password-reset-rate-limits.sql](./migrations/007-password-reset-rate-limits.sql):
+
+```sql
+CREATE TABLE zyrion_password_reset_rate_limits (
+    scope TINYINT UNSIGNED NOT NULL,
+    subject_key BINARY(32) NOT NULL,
+    requests SMALLINT UNSIGNED NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (scope, subject_key),
+    KEY zyrion_password_reset_rate_limits_expiry (expires_at),
+    CONSTRAINT zyrion_password_reset_rate_limits_scope_check CHECK (scope IN (0, 1))
+) ENGINE=InnoDB;
+```
+
 These blocks match the linked migrations. When changing them, update the
 migrations and both language versions of this guide together.
 
@@ -137,7 +175,10 @@ $migrations = @(
     '.\api\migrations\001-accounts.sql',
     '.\api\migrations\002-login-rate-limits.sql',
     '.\api\migrations\003-account-sessions.sql',
-    '.\api\migrations\004-campaign-archive.sql'
+    '.\api\migrations\004-campaign-archive.sql',
+    '.\api\migrations\005-reward-rules-archive.sql',
+    '.\api\migrations\006-password-resets.sql',
+    '.\api\migrations\007-password-reset-rate-limits.sql'
 )
 foreach ($migration in $migrations) {
     $sql = Get-Content -Raw -Encoding UTF8 -LiteralPath $migration -ErrorAction Stop
@@ -154,14 +195,112 @@ SHOW CREATE TABLE zyrion_accounts;
 SHOW CREATE TABLE zyrion_login_rate_limits;
 SHOW CREATE TABLE zyrion_account_sessions;
 SHOW CREATE TABLE zyrion_campaign_archive;
+SHOW CREATE TABLE zyrion_reward_rules_archive;
+SHOW CREATE TABLE zyrion_password_resets;
+SHOW CREATE TABLE zyrion_password_reset_rate_limits;
 ```
 
 The [campaign archive module](./lib/campaign-archive.php) validates and stores
 the exact `levels` JSON under its `contentHash` in a transaction; reads verify
 the hash again. Identical content shares an entry. Validation does not prove a
 campaign comes from a trusted source: only the future trusted editing/deployment
-process may archive it. Complete handling of offline runs with missing versions
-is not implemented yet.
+process may archive it.
+
+The [reward rules archive](./lib/reward-rules-archive.php) stores the exact
+generated JSON including its final newline in a transaction and checks its hash
+on reads. `pnpm run generate:reward-rules` generates the snapshot from the
+runtime configuration; the build checks it matches. Regenerate it when values
+change; algorithm changes also require new backward-compatible version handling.
+Validation does not establish trusted provenance: only a trusted operator may
+archive rules. Archival is opt-in, and the results API and handling
+offline runs with unknown versions are not implemented yet.
+
+The [server reconciliation module](./lib/run-reconciliation.php) is a locally
+tested foundation: it requires 64-bit PHP, uses targets from the archived
+campaign and server-owned claims, and does not calculate for unknown hashes.
+It has no public endpoint or transactional run storage yet; its future caller
+must lock and save the run, reward and claims together. Client-reported
+destructions are not proof of actual gameplay.
+
+The [password recovery foundation](./lib/password-resets.php) stores only a
+token hash, issues a single-use token valid for 60 minutes, and revokes all
+account sessions on successful password change. A new token invalidates the
+previous one; changes roll back transactionally.
+
+The [request limiter](./lib/password-reset-limits.php) uses HMAC identifiers
+in a separate table to allow at most 5 requests per email address and 30 per IP
+per 15 minutes. Use a separate, random key of at least 32 bytes, identical
+across server processes and stored outside the web root; rotation invalidates
+existing limits. Use the direct connection's IP unless an explicitly trusted
+proxy is configured. The [internal preparation function](./lib/password-recovery.php)
+cleans expired rows outside the transaction, then records limits and issues
+any token atomically. It commits counters for blocked
+and unknown addresses. Its returned address and token are for internal delivery
+only, never for responses or logs. Delivery must happen after commit; SMTP
+failures must not roll back the recorded request. The future public response's
+content and timing must not reveal account existence or the applicable limit;
+this still requires a secure delivery design. A public endpoint and actual SMTP delivery are not
+implemented yet. Do not put tokens or SMTP passwords in Git, the web root,
+logs or conversations.
+
+### Test SMTP locally
+
+1. Enable the `openssl` extension in development PHP and install
+   [Composer](https://getcomposer.org/download/). `api/composer.lock` pins the
+   PHPMailer version and records its license.
+2. From the project root run:
+
+   ```powershell
+   composer --working-dir=api install --no-dev --no-scripts --no-plugins
+   pnpm run test:smtp
+   ```
+
+   The test uses a temporary certificate and a local fake SMTP server only;
+   it does not send real mail. It checks all three languages, STARTTLS/SMTPS,
+   and rejection of invalid certificates and plaintext downgrades.
+3. The [example](./smtp-config.example.php) shows the fields for a future
+   private SMTP configuration. Real credentials belong outside the web root;
+   a Git ignore rule is not access control. Install the server dependencies and
+   Composer autoloader outside the web root and load them from trusted
+   configuration; that integration is not implemented yet.
+4. `reset_url` is a fixed HTTPS URL; the token is placed in the `#token=...`
+   fragment, which is not sent to the web server. The future page must remove
+   the fragment from the browser address, load no third-party resources and
+   never log the token. The recovery page, endpoint, limit integration and live
+   SMTP test are not implemented yet.
+
+### Archive reward rules in a separate test environment
+
+1. Create the fifth table in the test database above. Configure the private
+   database file outside the web root and the editor token as described in the
+   campaign archival section below.
+2. Copy [archive-reward-rules.php](./archive-reward-rules.php),
+   [save-levels.php](./save-levels.php), [database.php](./lib/database.php) and
+   [reward-rules-archive.php](./lib/reward-rules-archive.php) to the test site's
+   `api` directory and its `lib` subdirectory. Do not upload or overwrite the
+   server's `config.php` or private database configuration.
+3. In local `.env.deploy.local`, set `DEPLOY_PUBLIC_URL` to the test site's
+   HTTPS URL with a trailing `/`, and `DEPLOY_EDITOR_TOKEN` to the editor token.
+   Do not publish this file.
+4. From the project root run:
+
+   ```powershell
+   pnpm run validate:reward-rules
+   pnpm run archive:reward-rules
+   ```
+
+   The second command also validates the snapshot, sends an authenticated
+   HTTPS request and checks the returned hash against the local file. Repeating
+   it does not create another row. On failure stop; do not substitute a manual
+   database write or client-submitted rules.
+5. **Before** changing rule values, archive the old build's snapshot. After
+   the change, run `pnpm run generate:reward-rules` and archive the new
+   snapshot too; deploy the new build only after verification succeeds. In
+   testing, `pnpm run deploy:ftp --archive-reward-rules` archives the new
+   build before upload and stops if archival fails. The prebuilt
+   `deploy:ftp:only --archive-reward-rules` checks that the build snapshot
+   matches the source. `--dry-run` does not test the HTTPS request. The flag is
+   optional for now; make it mandatory before enabling results synchronization.
 
 ### Test archival in a separate environment
 
@@ -180,17 +319,33 @@ is not implemented yet.
 4. Configure the test website's HTTPS address as `DEPLOY_PUBLIC_URL` and its
    editor token as `DEPLOY_EDITOR_TOKEN` in local `.env.deploy.local`. Do not
    share the token.
-5. Save a valid test campaign. The server archives both versions before file
+5. Archive the current server campaign without replacing its file:
+
+   ```powershell
+   node scripts\deploy-ftp.mjs --archive-current
+   ```
+
+   The command downloads the server file and checks that it has not changed.
+   It can be repeated; on conflict, stop and retry.
+6. Save a valid test campaign. The server archives both versions before file
    replacement; database or validation failures leave the file unchanged. The
    campaign deploy command verifies that archival is available and uses the
    same HTTPS endpoint rather than uploading an existing campaign directly.
 
-The current version must also be registered before account play starts; that
-bootstrap, reward-rule versioning and handling unknown versions are not ready.
-Manual FTP replacement bypasses protection and must not be used. **Production
-release is not yet approved.**
+The current version must be registered before account play starts. Reward-rule
+versioning and handling unknown versions are not ready. Manual FTP replacement
+bypasses protection and must not be used. **Production release is not yet
+approved.**
 
 ## Local test on Windows
+
+On this machine, the separate `zyrion_local` database on MariaDB
+`127.0.0.1:13316` has migrations 001–007 and archived snapshots of the campaign
+and reward rules at setup time. Its private configuration is
+`%LOCALAPPDATA%\Zyrion\test-tools\database-local-config.php`; it uses local test
+privileges and is not for production. Do not rerun these migrations on this
+database. The archive does not automatically track later file changes, and the
+application is not connected to this database yet.
 
 These commands use the separately prepared local test environment; they do not
 connect to the production host.
@@ -216,7 +371,8 @@ connect to the production host.
    separate randomly named test database and needs local database-creation
    permission. Do not run it on a production server. `test:php` runs the
    campaign validator and account credential tests.
-3. Stop the database after testing:
+3. Stop the database server after testing; this also stops access to other
+   local databases on the same server:
 
    ```powershell
    & "$env:LOCALAPPDATA\Zyrion\test-tools\stop-db.ps1"

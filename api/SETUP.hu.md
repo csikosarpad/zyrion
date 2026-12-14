@@ -37,7 +37,7 @@ tanúsítványt ellenőrző TLS-támogatás szükséges.
 
 **Éles adatbázison még ne futtasd:** a fiókkezelés és a teljes kiadási,
 mentési és helyreállítási eljárás még nem készült el. Az alábbiak a jelenlegi
-négy táblát hozzák létre, nem a teljes tervezett eredmény-API adatbázisát.
+hét táblát hozzák létre, nem a teljes tervezett eredmény-API adatbázisát.
 
 A DirectAdminban előbb hozz létre külön **tesztadatbázist** és hozzáférést.
 Ellenőrizd a kiválasztott adatbázist és hogy egyik tábla sem létezik:
@@ -46,7 +46,7 @@ Ellenőrizd a kiválasztott adatbázist és hogy egyik tábla sem létezik:
 SELECT DATABASE();
 SELECT TABLE_NAME FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
-  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions', 'zyrion_campaign_archive');
+  AND TABLE_NAME IN ('zyrion_accounts', 'zyrion_login_rate_limits', 'zyrion_account_sessions', 'zyrion_campaign_archive', 'zyrion_reward_rules_archive', 'zyrion_password_resets', 'zyrion_password_reset_rate_limits');
 ```
 
 Ha a második lekérdezés bármelyik táblát visszaadja, állj meg és vizsgáld meg
@@ -57,7 +57,7 @@ tranzakcióval. Ne törölj adatot hibaelhárításként.
 ### phpMyAdmin: SQL bemásolása
 
 1. Válaszd ki a tesztadatbázist, majd nyisd meg az **SQL** lapot.
-2. A következő négy blokkot külön-külön, a megadott sorrendben futtasd.
+2. A következő hét blokkot külön-külön, a megadott sorrendben futtasd.
    Hiba esetén ne folytasd a következővel.
 
 **1. Fiókok** — [001-accounts.sql](./migrations/001-accounts.sql):
@@ -120,6 +120,44 @@ CREATE TABLE zyrion_campaign_archive (
 ) ENGINE=InnoDB;
 ```
 
+**5. Jutalomszabály-archívum** — [005-reward-rules-archive.sql](./migrations/005-reward-rules-archive.sql):
+
+```sql
+CREATE TABLE zyrion_reward_rules_archive (
+    content_hash BINARY(32) NOT NULL,
+    rules_json BLOB NOT NULL,
+    PRIMARY KEY (content_hash)
+) ENGINE=InnoDB;
+```
+
+**6. Jelszó-helyreállítás** — [006-password-resets.sql](./migrations/006-password-resets.sql):
+
+```sql
+CREATE TABLE zyrion_password_resets (
+    account_id BIGINT UNSIGNED NOT NULL,
+    token_hash BINARY(32) NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (account_id),
+    UNIQUE KEY zyrion_password_resets_token_hash (token_hash),
+    CONSTRAINT zyrion_password_resets_account_fk
+        FOREIGN KEY (account_id) REFERENCES zyrion_accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+```
+
+**7. Helyreállítási korlátozások** — [007-password-reset-rate-limits.sql](./migrations/007-password-reset-rate-limits.sql):
+
+```sql
+CREATE TABLE zyrion_password_reset_rate_limits (
+    scope TINYINT UNSIGNED NOT NULL,
+    subject_key BINARY(32) NOT NULL,
+    requests SMALLINT UNSIGNED NOT NULL,
+    expires_at BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (scope, subject_key),
+    KEY zyrion_password_reset_rate_limits_expiry (expires_at),
+    CONSTRAINT zyrion_password_reset_rate_limits_scope_check CHECK (scope IN (0, 1))
+) ENGINE=InnoDB;
+```
+
 Ezek a blokkok azonosak a hivatkozott migrációkkal. Változtatáskor a
 migrációkat és mindkét nyelvű útmutatót együtt kell frissíteni.
 
@@ -140,7 +178,10 @@ $migrations = @(
     '.\api\migrations\001-accounts.sql',
     '.\api\migrations\002-login-rate-limits.sql',
     '.\api\migrations\003-account-sessions.sql',
-    '.\api\migrations\004-campaign-archive.sql'
+    '.\api\migrations\004-campaign-archive.sql',
+    '.\api\migrations\005-reward-rules-archive.sql',
+    '.\api\migrations\006-password-resets.sql',
+    '.\api\migrations\007-password-reset-rate-limits.sql'
 )
 foreach ($migration in $migrations) {
     $sql = Get-Content -Raw -Encoding UTF8 -LiteralPath $migration -ErrorAction Stop
@@ -157,6 +198,9 @@ SHOW CREATE TABLE zyrion_accounts;
 SHOW CREATE TABLE zyrion_login_rate_limits;
 SHOW CREATE TABLE zyrion_account_sessions;
 SHOW CREATE TABLE zyrion_campaign_archive;
+SHOW CREATE TABLE zyrion_reward_rules_archive;
+SHOW CREATE TABLE zyrion_password_resets;
+SHOW CREATE TABLE zyrion_password_reset_rate_limits;
 ```
 
 A [kampányarchívum modulja](./lib/campaign-archive.php) tranzakcióban,
@@ -164,8 +208,107 @@ validálás után a `contentHash` alatt megőrzi a pontos `levels` JSON-t; olvas
 újra ellenőrzi a hash-t. Azonos tartalom nem hoz létre új bejegyzést. A
 validálás nem igazolja, hogy a kampány megbízható forrásból származik:
 archiválást csak a későbbi megbízható szerkesztési/telepítési folyamat végezhet.
-A jutalomszabályok verziózása és a hiányzó verziójú offline futamok teljes
-kezelése még nincs kész.
+A [jutalomszabály-archívum](./lib/reward-rules-archive.php) tranzakcióban
+tárolja és hash alapján ellenőrzi a pontos generált JSON-t, a záró újsorral
+együtt. A pillanatképet a futásidejű konfigurációból a
+`pnpm run generate:reward-rules` készíti; a build ellenőrzi az egyezést.
+Értékváltozáskor újra kell generálni, algoritmusváltozáskor pedig új,
+visszafelé kompatibilis verziókezelés is szükséges. A validálás itt sem
+bizonyít megbízható eredetet: csak a megbízható üzemeltető archiválhat.
+Az archiválás csak külön kérésre történik; az eredmény-API és az ismeretlen
+verziójú offline futamok kezelése még nincs kész.
+
+A [szerveres újraszámoló](./lib/run-reconciliation.php) helyi tesztalap:
+64 bites PHP-t igényel, az archív kampányban szereplő célpontokat és a
+szerveroldali igényeket használja, ismeretlen hash esetén nem számol. Még
+nincs nyilvános végpontja vagy tranzakciós futammentése; a későbbi hívónak
+a futamot, a jutalmat és az igényeket együtt, zárolással kell mentenie. A
+kliens által jelentett megsemmisítések ettől nem válnak hiteles bizonyítékká.
+
+A [jelszó-helyreállítási alap](./lib/password-resets.php) csak tokenhash-t
+tárol, 60 percig érvényes, egyszer használható tokent ad, és sikeres
+jelszócsere esetén az összes fiókos munkamenetet visszavonja. Az új token
+érvényteleníti az előzőt; a változások tranzakcióban visszagörgethetők.
+A [kérelemkorlátozó](./lib/password-reset-limits.php) külön táblában,
+HMAC-azonosítókkal legfeljebb 5 címenkénti és 30 IP-nkénti kérést enged
+15 percenként. A HMAC-hoz külön, véletlen, legalább 32 bájtos, minden
+szerverfolyamatban azonos kulcs kell a webgyökéren kívül; cseréje
+érvényteleníti a korábbi korlátozásokat. IP-ként a közvetlen kapcsolat címét
+használd, proxy mögött csak kifejezetten megbízható proxy konfigurálása után
+fogadj el továbbított címet. A [belső előkészítő](./lib/password-recovery.php)
+a lejárt sorokat tranzakción kívül takarítja, a korlátozást és a token
+kiadását közös tranzakcióban kezeli. Az elutasított
+vagy ismeretlen című kérelmek számlálóit is menti. A visszaadott cím és token
+csak belső kézbesítésre szolgál, válaszba vagy naplóba nem kerülhet. A
+kézbesítés a tranzakció után történjen, SMTP-hiba ne vonja vissza a kérelmet.
+A későbbi nyilvános válasz tartalma és időzítése se árulja el, létezik-e a cím
+vagy melyik korlát lépett életbe; ehhez még biztonságos kézbesítési megoldás
+szükséges. A nyilvános végpont
+és a tényleges SMTP-kézbesítés még nincs kész. Tokent vagy SMTP-jelszót ne
+tegyél Gitbe, webgyökérbe, naplóba vagy beszélgetésbe.
+
+### SMTP kipróbálása helyben
+
+1. A fejlesztői PHP-ban engedélyezd az `openssl` bővítményt, és telepítsd a
+   [Composer](https://getcomposer.org/download/) eszközt. Az `api/composer.lock`
+   rögzíti a PHPMailer verzióját és licencét.
+2. A projekt gyökeréből futtasd:
+
+   ```powershell
+   composer --working-dir=api install --no-dev --no-scripts --no-plugins
+   pnpm run test:smtp
+   ```
+
+   A teszt ideiglenes tanúsítványt és kizárólag helyi ál-SMTP-szervert használ;
+   nem küld valódi levelet. Ellenőrzi a három nyelvet, a STARTTLS/SMTPS
+   kapcsolatot, valamint a hibás tanúsítvány és a titkosítás nélküli kapcsolat
+   elutasítását.
+3. A [minta](./smtp-config.example.php) a későbbi privát SMTP-konfiguráció
+   mezőit mutatja. Éles adat csak a webgyökéren kívül lehet; a Git-kizárás
+   önmagában nem hozzáférés-védelem. A szerveroldali függőségeket és a
+   Composer autoloaderét is a webgyökéren kívül kell telepíteni és megbízható
+   konfigurációból betölteni; ez a bekötés még nem készült el.
+4. A `reset_url` rögzített HTTPS-cím; a token a `#token=...` fragmentumba
+   kerül, így nem része a webkiszolgálóhoz küldött URL-nek. A későbbi oldal
+   távolítsa el a fragmentumot a böngésző címéből, ne töltsön külső
+   erőforrásokat és ne naplózza a tokent. A jelszó-helyreállítási oldal,
+   végpont, a korlátozás HTTP-integrációja és éles SMTP-próba még hiányzik.
+
+### Jutalomszabályok archiválása külön tesztkörnyezetben
+
+1. Hozd létre az ötödik táblát is a fenti tesztadatbázisban. Állítsd be az
+   alábbi kampányarchiválási rész szerint a webgyökéren kívüli privát
+   adatbázis-konfigurációt és az editor tokent.
+2. A tesztwebhely `api` könyvtárába másold fel az
+   [archive-reward-rules.php](./archive-reward-rules.php),
+   [save-levels.php](./save-levels.php), [database.php](./lib/database.php) és
+   [reward-rules-archive.php](./lib/reward-rules-archive.php) fájlokat a
+   megfelelő `lib` alkönyvtárral. A szerveren lévő `config.php` és a privát
+   adatbázis-konfiguráció nem része a feltöltésnek; ne írd felül őket.
+3. A helyi `.env.deploy.local` fájlban add meg a tesztwebhely HTTPS-címét
+   `DEPLOY_PUBLIC_URL` néven, záró `/` jellel, és a szerkesztő tokenjét
+   `DEPLOY_EDITOR_TOKEN` néven. A fájlt ne tedd közzé.
+4. A projekt gyökeréből futtasd:
+
+   ```powershell
+   pnpm run validate:reward-rules
+   pnpm run archive:reward-rules
+   ```
+
+   A második parancs is ellenőrzi a pillanatképet, majd hitelesített
+   HTTPS-kérést küld, és összeveti a szerver által visszaadott hash-t a helyi
+   fájl hash-ével. Ismétlése nem hoz létre új sort. Hibánál állj meg; ne
+   helyettesítsd kézi adatbázis-írással vagy kliensoldalról küldött adattal.
+5. Szabályérték-változtatás **előtt** archiváld a régi buildhez tartozó
+   pillanatképet. A módosítás után futtasd a `pnpm run generate:reward-rules`
+   parancsot, majd archiváld az újat is; csak sikeres ellenőrzés után
+   telepítsd az új buildet. Tesztkörnyezetben az új build archiválását és
+   feltöltését egyben is kérheted: `pnpm run deploy:ftp --archive-reward-rules`.
+   A feltöltés archívumhiba esetén nem indul el; a már felépített buildet
+   használó `deploy:ftp:only --archive-reward-rules` ellenőrzi a forrás és a
+   build pillanatképének egyezését. A `--dry-run` nem teszteli a HTTPS-kérést.
+   A kapcsoló használata egyelőre opcionális; eredményszinkronizálás előtt
+   kötelezővé kell tenni.
 
 ### Archiválás kipróbálása külön tesztkörnyezetben
 
@@ -186,21 +329,37 @@ kezelése még nincs kész.
 4. A kampányfrissítő telepítőhöz állítsd be a tesztwebhely HTTPS-címét
    `DEPLOY_PUBLIC_URL` és a szerkesztő tokenjét `DEPLOY_EDITOR_TOKEN` néven
    a helyi `.env.deploy.local` fájlban. Ne oszd meg a token értékét.
-5. Próbálj menteni egy érvényes tesztkampányt. A szerver a régi és új
+5. Az aktuális szerveres kampányt fájlcsere nélkül archiválhatod:
+
+   ```powershell
+   node scripts\deploy-ftp.mjs --archive-current
+   ```
+
+   A parancs a szerverfájlt tölti le, és ellenőrzi, hogy a szerver közben
+   nem módosította. Ismételhető; ütközésnél állj meg és próbáld újra.
+6. Próbálj menteni egy érvényes tesztkampányt. A szerver a régi és új
    változatot a fájl cseréje előtt archiválja; adatbázis- vagy validációs
    hiba esetén nem cseréli ki a fájlt. A kampányfrissítő parancs ugyanazt a
    HTTPS-végpontot használja, és csak az archívum igazolt rendelkezésre
    állásakor folytatja; nem tölti fel közvetlenül a meglévő kampányt.
 
-Az első mentés előtti aktuális verziót is rögzíteni kell a fiókos játék
-indítása előtt; ez a bootstrap, a jutalomszabályok verziózása és az ismeretlen
-verziójú futamok kezelése még nincs kész. Kézi FTP-felülírás megkerüli a
-védelmet, ezért nem használható. **Élesítés még nem jóváhagyott.**
+Az aktuális verziót a fiókos játék indítása előtt rögzíteni kell. A
+jutalomszabályok verziózása és az ismeretlen verziójú futamok kezelése még
+nincs kész. Kézi FTP-felülírás megkerüli a védelmet, ezért nem használható.
+**Élesítés még nem jóváhagyott.**
 
 ## Helyi teszt Windows alatt
 
 Az alábbiak a külön létrehozott helyi tesztkörnyezetre vonatkoznak; az éles
 tárhelyet nem érik el.
+
+A jelen gépen a `127.0.0.1:13316` MariaDB-ben létrejött a külön `zyrion_local`
+adatbázis az 001–007 migrációkkal, valamint az akkori kampány és jutalomszabályok
+archív példányával. Privát konfigurációja a
+`%LOCALAPPDATA%\Zyrion\test-tools\database-local-config.php` fájlban van;
+helyi tesztjogosultságokat használ, éles környezethez nem való. A migrációkat
+ezen az adatbázison ne futtasd újra. Az archívum nem követi automatikusan a
+későbbi fájlváltozásokat, és az alkalmazás még nincs ehhez az adatbázishoz kötve.
 
 1. Indítsd az adatbázist egy PowerShell-ablakban:
 
@@ -224,7 +383,8 @@ tárhelyet nem érik el.
    tesztadatbázist létrehoz, majd töröl; ehhez helyi adatbázis-létrehozási
    jogosultság kell. Ne futtasd éles kiszolgálón. A `test:php` a kampányvalidátor
    és a fiókadatok validálásának tesztjeit futtatja.
-3. A teszt végén állítsd le az adatbázist:
+3. A teszt végén állítsd le az adatbázis-kiszolgálót; ez az ugyanazon
+   kiszolgálón futó többi helyi adatbázist is leállítja:
 
    ```powershell
    & "$env:LOCALAPPDATA\Zyrion\test-tools\stop-db.ps1"

@@ -1,6 +1,6 @@
-import type { EnergyGateWave, Progress, RewardClaimSet, RunCampaign, RunEarnings, Wave } from '@/types/game-state';
-import { CORE_CONFIG } from '@/game/config/config';
+import type { EnergyGateWave, Progress, RewardClaimSet, RewardRulesSnapshot, RunCampaign, RunEarnings, RunRewardEvidence, Wave } from '@/types/game-state';
 import { assertPlayable } from '@/game/CampaignProgress';
+import { rewardRulesSnapshot } from '@/game/RewardRules';
 
 export function waveRewardId(wave: Wave, slot: number): string {
   if (!wave.id) throw new Error('Missing wave reward identity');
@@ -16,7 +16,8 @@ export class RunRewards {
   private readonly completed: boolean;
   private readonly seen = new Set<string>();
   private readonly claims: RewardClaimSet;
-  private readonly rewardPercent: number;
+  private readonly rules: RewardRulesSnapshot;
+  private readonly difficulty: RunCampaign['difficulty'];
   private credits = 0;
   private xp = 0;
 
@@ -25,7 +26,8 @@ export class RunRewards {
     const difficulty = progress.campaignProgress.difficulties[run.difficulty];
     this.completed = difficulty.completedLevels.includes(level);
     this.claims = { ...difficulty.rewardClaims[level] };
-    this.rewardPercent = CORE_CONFIG.difficulties[run.difficulty].rewardPercent;
+    this.rules = rewardRulesSnapshot();
+    this.difficulty = run.difficulty;
   }
 
   award(id: string, value: number): Pick<RunEarnings, 'credits' | 'xp'> {
@@ -33,9 +35,10 @@ export class RunRewards {
     this.seen.add(id);
     if (!this.completed) {
       const previous = this.claims[id];
-      const reward = this.rewardPercent === 100 ? value : Math.floor(value * this.rewardPercent / 100);
-      this.credits += previous === undefined ? reward : Math.floor(reward * CORE_CONFIG.progression.repeatCreditPercent / 100);
-      this.xp += previous === undefined ? reward : Math.floor(reward * CORE_CONFIG.progression.repeatXpPercent / 100);
+      const percent = this.rules.difficultyPercent[this.difficulty];
+      const reward = percent === 100 ? value : Math.floor(value * percent / 100);
+      this.credits += previous === undefined ? reward : Math.floor(reward * this.rules.repeatCreditPercent / 100);
+      this.xp += previous === undefined ? reward : Math.floor(reward * this.rules.repeatXpPercent / 100);
       if (previous === undefined) this.claims[id] = 1;
     }
     return { credits: this.credits, xp: this.xp };
@@ -43,5 +46,16 @@ export class RunRewards {
 
   earnings(): RunEarnings {
     return { credits: this.credits, xp: this.xp, claims: { ...this.claims } };
+  }
+
+  evidence(): RunRewardEvidence {
+    return {
+      rules: {
+        ...this.rules,
+        baseRewards: { ...this.rules.baseRewards },
+        difficultyPercent: { ...this.rules.difficultyPercent },
+      },
+      defeatedTargets: [...this.seen],
+    };
   }
 }

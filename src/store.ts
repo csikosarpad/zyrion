@@ -6,6 +6,7 @@ import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, 
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
 import { levels } from '@/game/levels';
 import { createRunRecord, parseRunHistory } from '@/game/RunHistory';
+import { CORE_CONFIG } from '@/game/config/config';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
@@ -72,7 +73,7 @@ function load(): { progress: Progress; history: LocalRunRecord[]; error: TextKey
     } else {
       if (restored.campaignProgress) throw new Error('Missing saved weapon tiers.');
       if (!('weapon' in restored) || !Number.isInteger(restored.weapon)
-        || Number(restored.weapon) < 0 || Number(restored.weapon) > MAX_WEAPON_UPGRADE) {
+        || Number(restored.weapon) < 0 || Number(restored.weapon) > CORE_CONFIG.upgrades.weaponLimitByDifficulty.easy) {
         throw new Error('Invalid legacy weapon tier.');
       }
       weaponTiers = { ...defaultWeapons.weaponTiers };

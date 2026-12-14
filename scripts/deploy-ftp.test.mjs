@@ -86,7 +86,23 @@ function run(args = [], overrides = {}) {
   `;
   const loader = `
     import { registerHooks } from 'node:module';
+    if (process.env.TEST_STALE_RULES === 'true') {
+      const fs = await import('node:fs');
+      const original = fs.default.readFileSync;
+      fs.default.readFileSync = (path, ...args) =>
+        path === ${JSON.stringify(join(root, 'dist', 'reward-rules.json'))}
+          ? Buffer.from('stale') : original(path, ...args);
+      (await import('node:module')).syncBuiltinESMExports();
+    }
     globalThis.fetch = async (url, options = {}) => {
+      if (String(url).endsWith('/api/archive-reward-rules.php')) {
+        const hash = 'sha256:' + (await import('node:crypto')).createHash('sha256').update(options.body).digest('hex');
+        console.log('FTP_TEST ' + JSON.stringify({ action: 'rules-post', path: String(url),
+          authenticated: options.headers.Authorization === 'Bearer ' + process.env.DEPLOY_EDITOR_TOKEN,
+          redirect: options.redirect }));
+        return { ok: process.env.TEST_RULES_REJECT !== 'true', status: 503,
+          headers: { get: () => process.env.TEST_RULES_BAD_HASH === 'true' ? null : hash } };
+      }
       if (options.headers?.Authorization && options.method !== 'POST') {
         console.log('FTP_TEST ' + JSON.stringify({ action: 'campaign-check', path: String(url),
           authenticated: options.headers.Authorization === 'Bearer ' + process.env.DEPLOY_EDITOR_TOKEN }));
@@ -101,6 +117,7 @@ function run(args = [], overrides = {}) {
           authenticated: options.headers.Authorization === 'Bearer ' + process.env.DEPLOY_EDITOR_TOKEN,
           redirect: options.redirect,
           requireArchive: options.headers['X-Require-Campaign-Archive'],
+          archiveOnly: options.headers['X-Campaign-Archive-Only'] === '1',
         }));
         if (process.env.TEST_POST_ERROR === 'true') throw new Error('Network failed');
         return { ok: process.env.TEST_POST_REJECT !== 'true', status: 503 };
@@ -126,6 +143,8 @@ function run(args = [], overrides = {}) {
       DEPLOY_EDITOR_TOKEN: 'test-editor-token-that-is-at-least-32-characters',
       TEST_HTTP_ERROR: 'false', TEST_HTTP_REJECT: 'false', TEST_MISSING_ARCHIVE: 'false',
       TEST_POST_ERROR: 'false', TEST_POST_REJECT: 'false',
+      TEST_RULES_REJECT: 'false', TEST_RULES_BAD_HASH: 'false',
+      TEST_STALE_RULES: 'false',
       TEST_LIST_ERROR: 'false', TEST_NEW_TARGET: 'false', TEST_BACKUP_ERROR: 'false',
       TEST_MISSING_API: 'false', TEST_MISSING_API_ENDPOINT: 'false', TEST_API_LIST_ERROR: 'false',
       TEST_MISSING_LEVELS: 'false', TEST_SYMLINK_PARENT: 'false', TEST_HIDDEN_TARGET: 'false',
@@ -168,6 +187,27 @@ test('uploads assets before HTML, skips unchanged hashes and prunes only stale a
     [{ action: 'remove', path: '/public_html/zyrion/assets/old-build.js' }]);
 });
 
+test('archives build reward rules before uploading and stops if archival is unconfirmed', () => {
+  const result = run(['--archive-reward-rules']);
+  assert.equal(result.status, 0, result.stderr);
+  const archive = result.operations.findIndex(op => op.action === 'rules-post');
+  const upload = result.operations.findIndex(op => op.action === 'upload');
+  assert.ok(archive >= 0 && upload > archive);
+  assert.equal(result.operations[archive].authenticated, true);
+  assert.equal(result.operations[archive].redirect, 'error');
+  for (const overrides of [{ TEST_RULES_REJECT: 'true' }, { TEST_RULES_BAD_HASH: 'true' }]) {
+    const failed = run(['--archive-reward-rules'], overrides);
+    assert.notEqual(failed.status, 0);
+    assert.ok(!failed.operations.some(op => ['access', 'upload', 'mkdir'].includes(op.action)));
+  }
+  const stale = run(['--archive-reward-rules'], { TEST_STALE_RULES: 'true' });
+  assert.notEqual(stale.status, 0);
+  assert.ok(!stale.operations.some(op => ['rules-post', 'access', 'upload'].includes(op.action)));
+  const dryRun = run(['--archive-reward-rules', '--dry-run']);
+  assert.equal(dryRun.status, 0, dryRun.stderr);
+  assert.ok(!dryRun.operations.some(op => op.action === 'rules-post' || op.action === 'upload'));
+});
+
 test('preserves a server-edited campaign unless explicitly requested', () => {
   const normal = run();
   assert.equal(normal.status, 0, normal.stderr);
@@ -200,6 +240,7 @@ test('updates only the campaign through the authenticated HTTPS editor', () => {
   assert.equal(post.authenticated, true);
   assert.equal(post.redirect, 'error');
   assert.equal(post.requireArchive, '1');
+  assert.equal(post.archiveOnly, false);
   assert.ok(!result.stdout.includes('test-editor-token-that-is-at-least-32-characters'));
 
   const missingConfirmation = run(['--levels-only']);
@@ -210,6 +251,22 @@ test('updates only the campaign through the authenticated HTTPS editor', () => {
   assert.equal(missingRemoteCampaign.status, 1);
   assert.match(missingRemoteCampaign.stderr, /Nem található távoli levels\.json/);
   assert.ok(!missingRemoteCampaign.operations.some(op => op.action === 'upload'));
+});
+
+test('archives the current server campaign without replacing it', () => {
+  const result = run(['--archive-current']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.operations.filter(op => op.action === 'upload'), []);
+  const post = result.operations.find(op => op.action === 'campaign-post');
+  assert.equal(post.archiveOnly, true);
+  assert.equal(post.requireArchive, '1');
+  assert.equal(post.base, 'sha256:' + createHash('sha256').update('previous remote campaign').digest('hex'));
+  const dryRun = run(['--archive-current', '--dry-run']);
+  assert.equal(dryRun.status, 0, dryRun.stderr);
+  assert.ok(!dryRun.operations.some(op => ['download', 'upload', 'campaign-post'].includes(op.action)));
+  const badFlags = run(['--archive-current', '--update-levels']);
+  assert.equal(badFlags.status, 1);
+  assert.equal(badFlags.operations.length, 0);
 });
 
 test('aborts campaign replacement on download, configuration or HTTPS failure', () => {

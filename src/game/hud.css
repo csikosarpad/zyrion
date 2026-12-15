@@ -17,22 +17,57 @@
   font-family: var(--hud-font);
   font-size: 21px;
 }
+.game-hud, .game-hud * { box-sizing: border-box; }
 .hud-content { position: absolute; inset: 0; }
-.hud-header { position: absolute; inset: 0 0 auto; padding: 20px 24px; background: var(--hud-background); }
-.hud-header-line { display: flex; justify-content: space-between; gap: 20px; line-height: 30px; }
-.hud-header-line--loadout { gap: 12px; }
+.hud-header {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 20px 24px;
+  background: linear-gradient(180deg, #102637f2, var(--hud-background));
+  border-bottom: 1px solid #65c6d780;
+  box-shadow: inset 0 1px #b5f7ff40, 0 3px 12px #020a10a0;
+}
+.hud-header::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 34%;
+  right: 34%;
+  height: 2px;
+  background: #6ad8e9;
+  box-shadow: 0 0 7px #65d8e990;
+}
+.hud-header-line { display: flex; justify-content: space-between; gap: 20px; font-size: max(21px, calc(9px / var(--hud-scale))); line-height: 30px; }
+.hud-header-line:first-child { font-weight: bold; letter-spacing: .5px; }
+.hud-header-line--loadout { gap: 6px; font-size: max(19px, calc(8px / var(--hud-scale))); }
+.hud-header-line--loadout > span { white-space: nowrap; }
 .hud-defeats { line-height: 30px; color: var(--hud-frame-color); font-size: max(20px, calc(11px / var(--hud-scale))); }
-.hud-firepower { font-size: 16px; color: var(--hud-frame-color); white-space: nowrap; }
+.hud-firepower { font-size: max(16px, calc(7px / var(--hud-scale))); color: var(--hud-frame-color); white-space: nowrap; }
 .hud-player-defense, .hud-boss-defense {
   position: absolute;
   width: 100%;
   padding: 12px 120px;
   background: var(--hud-background);
 }
-.hud-player-defense { bottom: 0; height: 90px; }
-.hud-secondary { position: absolute; right: 8px; bottom: 18px; width: 105px; font-size: 13px; line-height: 20px; white-space: pre-line; text-align: center; }
+.hud-player-defense {
+  bottom: 0;
+  height: 90px;
+  background: linear-gradient(180deg, #123241ee, var(--hud-background) 55%);
+  border-top: 1px solid #69c5d5a0;
+  box-shadow: inset 0 3px 12px #5fe2f01a, 0 -3px 12px #020a10a0;
+}
+.hud-player-defense::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 22%;
+  right: 22%;
+  border-top: 2px solid #6ad8e9;
+  box-shadow: 0 0 7px #65d8e990;
+}
+.hud-secondary { position: absolute; right: 8px; bottom: 18px; width: 105px; color: #b6eaf1; font-size: max(13px, calc(8px / var(--hud-scale))); line-height: max(20px, calc(9px / var(--hud-scale))); white-space: pre-line; text-align: center; }
 .hud-controls { position: absolute; left: 12px; right: 12px; bottom: 105px; display: flex; justify-content: space-between; gap: 12px; }
-.hud-control-button { min-width: calc(45px / var(--hud-scale)); min-height: calc(45px / var(--hud-scale)); padding: 8px 12px; color: var(--hud-text-color); background: var(--hud-background); border: 1px solid var(--hud-frame-color); font: inherit; font-size: max(15px, calc(12px / var(--hud-scale))); white-space: pre-line; pointer-events: auto; touch-action: none; }
+.hud-control-button { min-width: calc(45px / var(--hud-scale)); min-height: calc(45px / var(--hud-scale)); padding: 8px 12px; color: var(--hud-text-color); background: linear-gradient(145deg, #173749ee, var(--hud-background)); border: 1px solid var(--hud-frame-color); border-radius: 5px; box-shadow: inset 0 1px #a1e9f02e, 0 0 9px #57dbe52e; font: inherit; font-size: max(15px, calc(12px / var(--hud-scale))); white-space: pre-line; pointer-events: auto; touch-action: none; }
 .hud-control-button--icon { font-size: max(24px, calc(18px / var(--hud-scale))); line-height: 1.05; }
 .hud-control-button[hidden] { display: none; }
 .hud-boss-defense {
@@ -42,11 +77,13 @@
   width: 520px;
   padding: 8px 24px;
   border: 1px solid var(--hud-frame-color);
+  background: linear-gradient(180deg, #102c3bee, var(--hud-background));
+  box-shadow: inset 0 1px #b5f7ff33, 0 2px 10px #020a10a0;
 }
-.hud-boss-title { font-size: 16px; letter-spacing: 2px; text-align: center; margin-bottom: 5px; }
-.hud-defense { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 12px; align-items: center; margin: 6px 0; }
-.hud-defense-label { font-size: 15px; white-space: nowrap; }
-.hud-defense-track { height: 14px; background: #223344; outline: 1px solid var(--hud-frame-color); padding: 2px; }
+.hud-boss-title { color: #b3eaf1; font-size: max(16px, calc(8px / var(--hud-scale))); letter-spacing: 2px; text-align: center; margin-bottom: 5px; }
+.hud-defense { display: grid; grid-template-columns: max(140px, calc(70px / var(--hud-scale))) minmax(0, 1fr); gap: 12px; align-items: center; margin: 6px 0; }
+.hud-defense-label { font-size: max(15px, calc(8px / var(--hud-scale))); white-space: nowrap; }
+.hud-defense-track { height: 14px; background: #102331; outline: 1px solid #5b9eab; padding: 2px; }
 .hud-defense-fill {
   height: 100%;
   background: repeating-linear-gradient(90deg, var(--defense-color) 0 5px, transparent 5px 7px);

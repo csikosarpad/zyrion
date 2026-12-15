@@ -161,6 +161,10 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   biztonságos szélek ellenőrzése még hátravan.
 - [ ] Alakítsd át a középső konzolt és a felső/alsó HUD-ot a meglévő
   kijelzések, színek, méretezés és kezelők megőrzésével.
+  Részben kész: technikai panelek, védelmi sávok és kezelők új stílusa,
+  kisebb nézetben nagyobb feliratok; a játékpróba sávjainak méretezése
+  javítva. Hullám- és bombavezérlés böngészőben, boss-sávok elkülönített
+  HUD-állapottal ellenőrizve. További vizuális és eszközös ellenőrzés szükséges.
 - [ ] Vizsgáld meg a dekoratív hajóábra kinyerhetőségét; megfelelő
   eredménynél kösd a jelöléseket a tényleges felszereléshez, egyébként
   egyeztesd az alternatívát.

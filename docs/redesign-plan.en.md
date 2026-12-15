@@ -156,6 +156,10 @@ ran next to the relevant item.
   safe-area verification remain.
 - [ ] Update the central console and upper/lower HUD while preserving
   existing displays, colors, scaling and controls.
+  Partially complete: technical panels, defense bars and control styling,
+  larger labels at small scales; fixed bar sizing in playtest. Wave and bomb
+  controls checked in a browser, boss bars with an isolated HUD state. Further
+  visual and device checks remain.
 - [ ] Check whether the decorative ship can be extracted; if suitable, tie
   its markers to actual equipment; otherwise agree on an alternative.
 - [ ] Add focused regression tests for changed behavior and verify that

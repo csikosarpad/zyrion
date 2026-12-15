@@ -23,6 +23,7 @@ const hu = {
   defeatedTargets: 'LEGYŐZVE {defeated}/{total} · {percent}%',
   locked: 'ZÁROLT', completed: 'TELJESÍTVE', replayCredits: 'ÚJRAJÁTSZÁS · NINCS KREDIT VAGY XP', missionResistance: 'FŐFEGYVER-SEBZÉS: {percent}%', experience: 'TAPASZTALATI PONT', hangar: 'HANGÁR', upgrades: 'FEJLESZTÉSEK', settings: 'BEÁLLÍTÁSOK', mobileNavigation: 'Mobilmenü', modules: 'MODULOK',
   weapon: 'Főfegyver fejlesztése', armor: 'Páncélzat', generator: 'Pajzsgenerátor', paint: 'FESTÉS',
+  schematicTitle: 'FELSZERELÉS ÁTTEKINTÉSE', schematicHint: 'Szemléltető hajóábra; a felszerelés adatai a saját hajódat mutatják.',
   plasmaUpgrade: 'Plazma fejlesztése', kineticUpgrade: 'Lövedék fejlesztése', laserUpgrade: 'Lézer fejlesztése',
   energyWaveUpgrade: 'Energiahullám fejlesztése', bombUpgrade: 'Bomba fejlesztése',
   primaryPower: '{power} sebzés/mp', secondaryPower: '{power} sebzés/aktiválás',

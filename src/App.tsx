@@ -12,12 +12,14 @@ import { getCampaignContentHash, levels } from '@/game/levels';
 import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
 import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
+import loadoutSchematic from '@/assets/loadout-schematic.png';
 import { difficultyIds, type Difficulty, type Level, type Progress, type RunCampaign, type RunEarnings, type RunPhase, type RunResult, type Skin, type Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
 import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, unlockedWeaponUpgrade, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
 import { biomeName, format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { InfoDialog } from '@/InfoDialog';
+import { LoadoutSummary } from '@/LoadoutSummary';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
@@ -487,6 +489,14 @@ export function App() {
               onClick={() => setRightPanel(panel)}>{t(panel)}</button>)}
         </div>
         <div hidden={rightPanel === 'settings'}>
+        <section className="sidebar-block ship-schematic">
+          <div className="section-heading"><h2>{t('schematicTitle')}</h2></div>
+          <div className="schematic-art"><div className="schematic-stage">
+            <img src={loadoutSchematic} alt="" />
+            <LoadoutSummary loadout={progress} language={language} />
+          </div></div>
+          <p>{t('schematicHint')}</p>
+        </section>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t(rightPanel === 'upgrades' ? 'upgrades' : 'hangar')}</h2><span>{t('modules')}</span></summary>
           <div hidden={rightPanel !== 'hangar'}>

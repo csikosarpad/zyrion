@@ -12,6 +12,10 @@ Konzeptkunst, Sprites und Umgebungstexturen
 - Werkzeug: Nano Banana 2 (Google AI-Bildgenerator)
 - Verwendung: Raumschiff- und Boss-Designs, gegnerische Einheiten, modulare Geländeobjekte, Biom-Hintergrundtexturen und Hangar-Konzeptkunst
 
+Hangar-Ausrüstungsskizze
+- Quelle: vom Nutzer bereitgestellte plan/new-design.jpg
+- Datei: loadout-schematic.png — freigestellter Ausschnitt
+
 --------------------------------------------------------------------
 
 [ MUSIK ]

@@ -25,6 +25,7 @@ const en: Translations = {
   defeatedTargets: 'DEFEATED {defeated}/{total} · {percent}%',
   locked: 'LOCKED', completed: 'COMPLETED', replayCredits: 'REPLAY · NO CREDITS OR XP', missionResistance: 'PRIMARY DAMAGE: {percent}%', experience: 'EXPERIENCE', hangar: 'HANGAR', upgrades: 'UPGRADES', settings: 'SETTINGS', mobileNavigation: 'Mobile menu', modules: 'MODULES',
   weapon: 'Primary weapon upgrade', armor: 'Armor', generator: 'Shield generator', paint: 'PAINT',
+  schematicTitle: 'LOADOUT OVERVIEW', schematicHint: 'Illustrative ship; the loadout details describe your own ship.',
   plasmaUpgrade: 'Plasma upgrade', kineticUpgrade: 'Kinetic upgrade', laserUpgrade: 'Laser upgrade',
   energyWaveUpgrade: 'Energy wave upgrade', bombUpgrade: 'Bomb upgrade',
   primaryPower: '{power} damage/s', secondaryPower: '{power} damage/activation',

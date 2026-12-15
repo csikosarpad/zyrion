@@ -78,6 +78,18 @@ summary:focus-visible { outline: 2px solid #5aeeff; outline-offset: 4px; }
 .panel-tabs button { flex: 1; min-width: 0; padding: 10px 4px; border: 1px solid #31576a; background: #0b1828; color: #a4bdc9; font-size: 10px; }
 .panel-tabs button[aria-pressed="true"] { border-color: #64e4ef; color: #8af2fa; box-shadow: inset 0 0 12px #58dfeb20; }
 .mobile-menu-header, .mobile-navigation { display: none; }
+.schematic-art { display: grid; place-items: center; min-height: 154px; padding: 8px; border: 1px solid #264a59; background: linear-gradient(#31657518 1px, transparent 1px), linear-gradient(90deg, #31657518 1px, transparent 1px), #091925; background-size: 20px 20px; }
+.schematic-stage { position: relative; width: 100%; max-width: 290px; aspect-ratio: 290 / 220; }
+.schematic-stage img { position: absolute; width: 70.69%; height: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); filter: drop-shadow(0 0 5px #55dceb60); }
+.schematic-connectors { position: absolute; inset: 0; width: 100%; height: 100%; fill: #8befff; stroke: #70dce9; stroke-width: 1; }
+.schematic-connectors path { fill: none; }
+.ship-schematic p { margin: 8px 0; color: #9bafbf; font-size: 11px; line-height: 1.5; }
+.schematic-loadout { position: absolute; inset: 0; margin: 0; pointer-events: none; }
+.schematic-callout { position: absolute; max-width: 48%; padding: 4px 6px; border: 1px solid #426e80; border-radius: 3px; background: #102b3bf2; box-shadow: 0 0 8px #5fe4f222; }
+.schematic-primary { right: 0; bottom: 0; text-align: right; }
+.schematic-secondary { left: 0; top: 0; }
+.schematic-loadout dt { color: #97becb; font-size: 9px; letter-spacing: .3px; }
+.schematic-loadout dd { margin: 2px 0 0; color: #c0f6fa; font-size: 11px; line-height: 1.25; overflow-wrap: anywhere; }
 .upgrade { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; margin: 8px 0; border: 1px solid #2b5061; border-radius: 4px; background: #102331; }
 .upgrade-info { display: flex; align-items: center; min-width: 0; gap: 8px; }
 .upgrade-info > div { min-width: 0; }

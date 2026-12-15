@@ -160,8 +160,14 @@ ran next to the relevant item.
   larger labels at small scales; fixed bar sizing in playtest. Wave and bomb
   controls checked in a browser, boss bars with an isolated HUD state. Further
   visual and device checks remain.
-- [ ] Check whether the decorative ship can be extracted; if suitable, tie
+- [x] Check whether the decorative ship can be extracted; if suitable, tie
   its markers to actual equipment; otherwise agree on an alternative.
+  The 205×154 illustration extracted from the reference is not the actual
+  ship; primary and secondary weapon names and MK tiers reflect the current
+  loadout. The labels connect to the illustration with callout lines. The
+  existing Pixi ship preview remains unchanged. Checked all three languages,
+  empty and equipped secondary slots, upgrading, run-time
+  disabling, and 320×568 and 390×844 browser sizes; not on a physical device.
 - [ ] Add focused regression tests for changed behavior and verify that
   gameplay, saving, upgrades and language switching are preserved.
   `pnpm verify` passed; dedicated automated UI tests are still missing.

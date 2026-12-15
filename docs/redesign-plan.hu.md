@@ -165,9 +165,16 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   kisebb nézetben nagyobb feliratok; a játékpróba sávjainak méretezése
   javítva. Hullám- és bombavezérlés böngészőben, boss-sávok elkülönített
   HUD-állapottal ellenőrizve. További vizuális és eszközös ellenőrzés szükséges.
-- [ ] Vizsgáld meg a dekoratív hajóábra kinyerhetőségét; megfelelő
+- [x] Vizsgáld meg a dekoratív hajóábra kinyerhetőségét; megfelelő
   eredménynél kösd a jelöléseket a tényleges felszereléshez, egyébként
   egyeztesd az alternatívát.
+  A referenciából kivágott, 205×154 pixeles illusztráció nem a valódi hajó;
+  az elsődleges és másodlagos fegyver neve és MK-szintje az aktuális
+  felszerelésből jelenik meg. A meglévő Pixi-hajóelőnézet változatlan.
+  A feliratok vonalas jelöléssel kapcsolódnak az ábra megfelelő részeihez.
+  Három nyelv, üres és felszerelt másodlagos fegyver, fejlesztés, futam közbeni
+  tiltás, valamint 320×568 és 390×844 böngészőméret ellenőrizve; valódi
+  mobileszközön még nem.
 - [ ] Adj célzott regressziós teszteket a megváltozott viselkedéshez, és
   ellenőrizd a játékmenet, a mentés, a fejlesztések és a nyelvváltás
   megőrzését.

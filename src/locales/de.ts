@@ -25,6 +25,7 @@ const de: Translations = {
   defeatedTargets: 'BESIEGT {defeated}/{total} · {percent}%',
   locked: 'GESPERRT', completed: 'ABGESCHLOSSEN', replayCredits: 'WIEDERHOLUNG · KEINE CREDITS ODER XP', missionResistance: 'HAUPTWAFFENSCHADEN: {percent}%', experience: 'ERFAHRUNGSPUNKTE', hangar: 'HANGAR', upgrades: 'AUSBAU', settings: 'EINSTELLUNGEN', mobileNavigation: 'Mobilmenü', modules: 'MODULE',
   weapon: 'Hauptwaffen-Ausbau', armor: 'Panzerung', generator: 'Schildgenerator', paint: 'LACKIERUNG',
+  schematicTitle: 'AUSRÜSTUNGSÜBERSICHT', schematicHint: 'Schematische Schiffsabbildung; die Ausrüstung entspricht deinem Schiff.',
   plasmaUpgrade: 'Plasma-Ausbau', kineticUpgrade: 'Projektil-Ausbau', laserUpgrade: 'Laser-Ausbau',
   energyWaveUpgrade: 'Energiewellen-Ausbau', bombUpgrade: 'Bomben-Ausbau',
   primaryPower: '{power} Schaden/s', secondaryPower: '{power} Schaden/Aktivierung',

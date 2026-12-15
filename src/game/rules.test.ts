@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { LoadoutSummary } from '@/LoadoutSummary';
 import { Container, DOMAdapter, Graphics, Sprite, Texture, TextureSource, type Renderer } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
@@ -65,6 +68,25 @@ function asLegacy(value: Progress) {
   const { campaignProgress, ...shared } = value;
   return { ...shared, ...campaignProgress.difficulties.easy };
 }
+
+test('loadout summary reflects equipped weapons, independent tiers and language', () => {
+  const render = (loadout: Progress, language: 'hu-HU' | 'en-US' | 'de-DE') =>
+    renderToStaticMarkup(createElement(LoadoutSummary, { loadout, language }));
+  for (const language of languages) {
+    const empty = render(progress, language);
+    assert.ok(empty.includes(text(language, progress.primaryWeapon)));
+    assert.ok(empty.includes('MK.1'));
+    assert.ok(empty.includes(text(language, 'noWeapon')));
+
+    const equipped = render({
+      ...progress, primaryWeapon: 'laser', secondaryWeapon: 'bomb',
+      weaponTiers: { ...progress.weaponTiers, laser: 2, bomb: 4 },
+    }, language);
+    assert.ok(equipped.includes(`class="schematic-callout schematic-primary"><dt>${text(language, 'primaryWeapon')}</dt><dd>${text(language, 'laser')} · MK.3`));
+    assert.ok(equipped.includes(`class="schematic-callout schematic-secondary"><dt>${text(language, 'secondaryWeapon')}</dt><dd>${text(language, 'bomb')} · MK.5`));
+    assert.ok(!equipped.includes(text(language, 'noWeapon')));
+  }
+});
 
 test('quick stats count all available history, including replays but not defeats', () => {
   const record: LocalRunRecord = {

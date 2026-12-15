@@ -12,6 +12,10 @@ Látványtervek, sprite-ok és környezeti textúrák
 - Eszköz: Nano Banana 2 (Google AI képgenerátor)
 - Felhasználás: Űrhajó- és főellenfél-koncepciók, ellenséges egységek, moduláris tereptárgyak, bióm-háttértextúrák és hangár látványterv
 
+Hangári felszerelésvázlat
+- Forrás: felhasználó által rendelkezésre bocsátott plan/new-design.jpg
+- Fájl: loadout-schematic.png — kivágott, átlátszó hátterű részlet
+
 --------------------------------------------------------------------
 
 [ ZENE (MUSIC) ]

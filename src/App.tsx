@@ -112,6 +112,8 @@ export function App() {
   const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const [rightPanel, setRightPanel] = useState<'hangar' | 'upgrades' | 'settings'>('hangar');
+  const [mobileMenu, setMobileMenu] = useState<'missions' | 'hangar' | 'upgrades' | 'settings' | null>(null);
   const [historyLimit, setHistoryLimit] = useState(20);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
@@ -127,6 +129,8 @@ export function App() {
   const abortDialog = useRef<HTMLDialogElement>(null);
   const wasPausedBeforeAbort = useRef(false);
   const game = useRef<Game | null>(null);
+  const mobileClose = useRef<HTMLButtonElement>(null);
+  const mobileTrigger = useRef<HTMLButtonElement | null>(null);
   const [demoPrompt, setDemoPrompt] = useState(false);
   const demoPromptPending = useRef(false);
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
@@ -173,6 +177,38 @@ export function App() {
     audio.current?.setPaused(run !== null && paused);
   }, [run, phase, result, engineError, paused]);
   useEffect(() => { audio.current?.setVolumes(musicVolume, effectsVolume); }, [musicVolume, effectsVolume]);
+  useEffect(() => {
+    if (!mobileMenu) {
+      mobileTrigger.current?.focus();
+      mobileTrigger.current = null;
+      return;
+    }
+    mobileClose.current?.focus();
+    const keydown = (event: KeyboardEvent): void => {
+      if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
+      if (event.code === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setMobileMenu(null);
+      } else if (event.code === 'KeyP') {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', keydown, true);
+    return () => window.removeEventListener('keydown', keydown, true);
+  }, [mobileMenu]);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 700px)');
+    const change = (): void => { if (!media.matches) setMobileMenu(null); };
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
+  }, []);
+  useEffect(() => {
+    if (!run || !window.matchMedia('(max-width: 700px)').matches) return;
+    const frame = requestAnimationFrame(() => window.scrollTo({ top: 0 }));
+    return () => cancelAnimationFrame(frame);
+  }, [run]);
   useEffect(() => {
     const keydown = (event: KeyboardEvent): void => {
       if (event.code !== 'KeyM' || event.repeat) return;
@@ -279,6 +315,7 @@ export function App() {
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
+    setMobileMenu(null);
     setRun({ level, loadout: { ...progress }, campaign: {
       difficulty, levelIds: levels.map(item => item.id), contentHash: getCampaignContentHash(),
     }, demo: false, id: 0 });
@@ -309,12 +346,28 @@ export function App() {
     if (!wasPausedBeforeAbort.current && !document.hidden && document.hasFocus()) game.current?.setPaused(false);
   }
 
+  function openMobileMenu(section: 'missions' | 'hangar' | 'upgrades' | 'settings', trigger: HTMLButtonElement): void {
+    mobileTrigger.current = trigger;
+    if (section !== 'missions') setRightPanel(section);
+    if (run) game.current?.setPaused(true);
+    setMobileMenu(section);
+  }
+
+  function closeMobileMenu(): void {
+    setMobileMenu(null);
+  }
+
   const pending = run && !run.demo && !result && !engineError ? pendingEarnings : null;
   const pendingLabel = pending && `${t('pendingRewards')}: +${pending.credits.toLocaleString(language)} CR · +${pending.xp.toLocaleString(language)} XP`;
 
   return (
     <main className="app">
-      <aside className="sidebar">
+      <aside id="mobile-menu" className="sidebar" data-mobile-menu={mobileMenu ?? 'closed'}>
+        <div className="mobile-menu-header">
+          <strong>{mobileMenu ? t(mobileMenu) : ''}</strong>
+          <button ref={mobileClose} type="button" onClick={closeMobileMenu} aria-label={t('close')}>×</button>
+        </div>
+        <div className="left-column">
         <div className="brand-row">
           <a className="brand" href="./" aria-label={t('home')}>ZYR<span>I</span>ON<span className="brand-dot">.</span></a>
           <div className="language-switch" role="group" aria-label={t('languageLabel')}>
@@ -326,6 +379,7 @@ export function App() {
         <h1>{t('headline1')}<br />{t('headline2')}<br /><em>{t('headline3')}</em></h1>
         <p className="intro">{t('intro1')}<br />{t('intro2')}</p>
         <div className="wallet">
+          <h2 className="panel-title">{t('playerStatus')}</h2>
           <div className="wallet-row"><span>{t('credits')}</span>
             <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
           <div className="wallet-row"><span>{t('experience')}</span>
@@ -358,30 +412,65 @@ export function App() {
           {levels.map(level => {
             const difficultyProgress = progress.campaignProgress.difficulties[difficulty];
             const locked = level.id > difficultyProgress.unlockedLevel;
-            if (locked) {
-              return null;
-            }
+            const completed = difficultyProgress.completedLevels.includes(level.id);
             const eligibility = levelRewardEligibility(difficultyProgress, level.id);
             const rewardLabel = eligibility === 'none' ? t('replayCredits') : eligibility === 'full'
               ? t('rewardFull') : format(language, 'rewardPartial', {
                 credit: CORE_CONFIG.progression.repeatCreditPercent, xp: CORE_CONFIG.progression.repeatXpPercent,
               });
-            return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
+            return <button key={level.id} className={`mission ${locked ? 'mission--locked' : ''} ${run?.level.id === level.id ? 'selected' : ''}`}
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
-                <small className="mission-reward">{rewardLabel}</small>
-                {difficultyProgress.completedLevels.includes(level.id)
+                {!locked && <small className="mission-reward">{rewardLabel}</small>}
+                {completed
                   && !history.some(record => record.official && record.level === level.id && record.difficulty === difficulty)
                   && <small>{t('runHistoryUnknown')}</small>}
-                {primaryDamageMultiplier(progress.primaryWeapon, level.id) < 1 &&
+                {!locked && primaryDamageMultiplier(progress.primaryWeapon, level.id) < 1 &&
                   <small>{format(language, 'missionResistance', { percent: Math.round(primaryDamageMultiplier(progress.primaryWeapon, level.id) * 100) })}</small>}</span>
-              <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
+              <span className="mission-arrow">
+                {locked ? <span aria-label={t('locked')} title={t('locked')}>
+                  <svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="none">
+                    <rect x="2" y="7" width="10" height="8" rx="1" stroke="currentColor" />
+                    <path d="M4 7V5a3 3 0 0 1 6 0v2M7 10v2" stroke="currentColor" />
+                  </svg>
+                </span>
+                  : completed ? <span aria-label={t('completed')} title={t('completed')}>✓</span> : '→'}
+              </span>
             </button>;
           })}
         </details>
+        <details className="sidebar-block run-history">
+          <summary className="section-heading"><h2>{t('runHistory')}</h2><span>{history.length}</span></summary>
+          <div className="run-history-content" role="region" aria-label={t('runHistory')} tabIndex={0}>
+            <p>{t('runHistoryLocal')}</p>
+            {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
+            {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
+            {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
+              {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
+                <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
+                {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
+                <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
+                <span>{formatDefeats(language, record.defeats)}</span>
+                <span>{format(language, 'runHistoryRewards', {
+                  credits: record.credits.toLocaleString(language), xp: record.xp.toLocaleString(language),
+                })}</span>
+              </li>)}
+            </ol>}
+            {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
+          </div>
+        </details>
+        </div>
+        <div className="right-column">
+        <div className="panel-tabs" role="group" aria-label={t('hangar')}>
+          {(['hangar', 'upgrades', 'settings'] as const).map(panel =>
+            <button key={panel} type="button" aria-pressed={rightPanel === panel}
+              onClick={() => setRightPanel(panel)}>{t(panel)}</button>)}
+        </div>
+        <div hidden={rightPanel === 'settings'}>
         <details className="sidebar-block" open>
-          <summary className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></summary>
+          <summary className="section-heading"><h2>{t(rightPanel === 'upgrades' ? 'upgrades' : 'hangar')}</h2><span>{t('modules')}</span></summary>
+          <div hidden={rightPanel !== 'hangar'}>
           {(['primaryWeapon', 'secondaryWeapon'] as const).map(slot =>
             <div className="weapon-slot" key={slot} role="group" aria-label={t(slot)}>
               <strong>{t(slot)}<span className="weapon-slot-power" title={t('firepowerHint')}>
@@ -411,6 +500,14 @@ export function App() {
                 })}
               </div>
             </div>)}
+          <div className="skins"><span>{t('paint')} · 100 CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
+            <button key={skin} className={`swatch ${skin} ${progress.skin === skin ? 'active' : ''}`}
+              aria-label={`${format(language, 'skinLabel', { color: t(skin) })}${progress.skins.includes(skin) ? '' : t('skinCost')}`}
+              title={progress.skins.includes(skin) ? t('select') : '100 CR'}
+              disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
+              onClick={() => selectSkin(skin)} />)}</div>
+          </div>
+          <div hidden={rightPanel !== 'upgrades'}>
           {upgrades.map(({ key, label, tier, maximum }) => {
             const locked = (key === 'weapon' || key === 'secondaryWeapon')
               && tier < maximum && tier >= weaponUpgradeLimit;
@@ -429,33 +526,10 @@ export function App() {
             <div><strong>{t('frontlineCalibration')}</strong>
               <small>{t(calibrationUnlocked ? 'calibrationActive' : 'calibrationLocked')}</small></div>
           </div>
-          <div className="skins"><span>{t('paint')} · 100 CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
-            <button key={skin} className={`swatch ${skin} ${progress.skin === skin ? 'active' : ''}`}
-              aria-label={`${format(language, 'skinLabel', { color: t(skin) })}${progress.skins.includes(skin) ? '' : t('skinCost')}`}
-              title={progress.skins.includes(skin) ? t('select') : '100 CR'}
-              disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
-              onClick={() => selectSkin(skin)} />)}</div>
-        </details>
-        <details className="sidebar-block run-history">
-          <summary className="section-heading"><h2>{t('runHistory')}</h2><span>{history.length}</span></summary>
-          <div className="run-history-content" role="region" aria-label={t('runHistory')} tabIndex={0}>
-            <p>{t('runHistoryLocal')}</p>
-            {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
-            {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
-            {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
-              {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
-                <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
-                {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
-                <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
-                <span>{formatDefeats(language, record.defeats)}</span>
-                <span>{format(language, 'runHistoryRewards', {
-                  credits: record.credits.toLocaleString(language), xp: record.xp.toLocaleString(language),
-                })}</span>
-              </li>)}
-            </ol>}
-            {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
           </div>
         </details>
+        </div>
+        <div hidden={rightPanel !== 'settings'}>
         <details className="sidebar-block audio-controls" open>
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
           <button className="sound-toggle" aria-pressed={audioEnabled} onClick={toggleSound}>{t(audioEnabled ? 'soundOff' : 'soundOn')}</button>
@@ -491,8 +565,10 @@ export function App() {
           </InfoDialog>
         </div>
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
+        </div>
+        </div>
       </aside>
-      <section className="arena" aria-label={t('canvasLabel')}>
+      <section className="arena" aria-label={t('canvasLabel')} inert={mobileMenu !== null}>
         <div className="arena-top"><span>{t(run?.demo ? 'demoLabel' : 'combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span>
           {pendingLabel && <span className="arena-rewards">{pendingLabel}</span>}</div>
         <div className="viewport">
@@ -525,6 +601,11 @@ export function App() {
           </div>}
         </div>
         <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={requestAbort}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
+        <nav className="mobile-navigation" aria-label={t('mobileNavigation')}>
+          {(['hangar', 'upgrades', 'missions', 'settings'] as const).map(section =>
+            <button key={section} type="button" aria-controls="mobile-menu" aria-expanded={mobileMenu === section}
+              onClick={event => openMobileMenu(section, event.currentTarget)}>{t(section)}</button>)}
+        </nav>
       </section>
       <dialog className="demo-dialog" ref={abortDialog} aria-labelledby="abort-heading"
         onCancel={event => { event.preventDefault(); cancelAbort(); }}

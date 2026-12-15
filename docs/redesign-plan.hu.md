@@ -2,7 +2,7 @@
 
 [English](./redesign-plan.en.md) · [Dokumentáció áttekintése](./README.hu.md)
 
-**Állapot:** megvalósításra váró terv, 2026-12-15. A képek vizuális
+**Állapot:** megvalósítás folyamatban, 2026-12-15. A képek vizuális
 referenciák, nem a játék aktuális képernyői. A cél a meglévő működés
 megőrzése és a felület korszerűsítése, nem a képek pixelpontos másolása.
 
@@ -104,9 +104,9 @@ szükség van, azt megvalósítás előtt egyeztetni kell.
 - A meglévő, reprodukált mobilos indítási hibát kezelni kell: a hangár
   indítógombja után a futó játék ne kerüljön a látható képernyőn kívülre.
 - Az esetleges alsó navigáció ne takarja a játékot, és ne akadályozza a hajó
-  húzással történő mozgatását vagy tüzelését. A futam közbeni menünyitás
-  és szüneteltetés pontos viselkedése külön döntést igényel; vásárlás és
-  felszereléscsere továbbra sem történhet aktív futamban.
+  húzással történő mozgatását vagy tüzelését. A menü megnyitása
+  szünetelteti a futamot; bezárás után a játékos külön folytatja.
+  Vásárlás és felszereléscsere aktív futamban nem lehetséges.
 - A kezelők maradjanak billentyűzettel és érintéssel használhatók; az ikonok
   kapjanak lokalizált akadálymentes neveket. A három nyelv és a hosszabb
   feliratok se törjenek le vagy fedjenek fontos információt.
@@ -134,24 +134,31 @@ eredménytárolást. Ezek jelenlegi állapotát és további tervét a
 
 ## TODO — követhető megvalósítás
 
-A lista a folytatás kiindulópontja; jelenleg minden feladat nyitott. Egy
+A lista a folytatás kiindulópontja. Egy
 feladatot csak a hozzá tartozó ellenőrzéssel együtt jelölj késznek. A
 magyar és angol lista állapotát tartsd szinkronban; megszakításkor az érintett
 pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések futottak.
 
-- [ ] Ellenőrizd a kiinduló kódot, a kampányt és a meglévő indítási,
+- [x] Ellenőrizd a kiinduló kódot, a kampányt és a meglévő indítási,
   mentési, szüneteltetési, megszakítási és hangárfolyamatokat.
-- [ ] Tisztázd a megvalósításhoz szükséges nyitott döntéseket: ha a
-  pályakiválasztás módja változna, annak kezelését, illetve a mobilmenü
-  futam közbeni megnyitását és a szüneteltetést.
-- [ ] Készítsd el az asztali háromrészes elrendezést és a referencia szerinti
+  Kiindulás: `pnpm test` 136/136; az indítás és megszakítás böngészőben is ellenőrizve.
+- [ ] Tisztázd a szükséges döntéseket, ha a pályakiválasztás módja változna.
+  A mobilmenü megnyitása szüneteltet, bezárása nem folytatja a futamot.
+- [x] Készítsd el az asztali háromrészes elrendezést és a referencia szerinti
   panelkereteket, különös tekintettel a Player Status dobozra.
 - [ ] Rendezd át a Player Status, Mission Selection és Quick Stats blokkokat
   valós adatokkal, pipa-/lakatjelöléssel és görgethető futamelőzménnyel.
+  Részben kész: a meglévő előzmény, valamint a tényleges pipa és lakat látható;
+  a Quick Stats végleges kialakítása még hátravan.
 - [ ] Készítsd el a Hangar / Upgrades / Settings füleket és a meglévő
   fejlesztési, hang-, vezérlési és információs funkciók új elrendezését.
+  Részben kész: a három kapcsoló és a meglévő funkciók szétválasztása
+  működik; a végleges látvány még hátravan.
 - [ ] Alakítsd ki a mobilnézetet és navigációt; javítsd a reprodukált
   indítási/görgetési hibát, és ellenőrizd a biztonságos széleket.
+  Részben kész: négy menüpont, automatikus szünet és látható játékindítás;
+  320×568 és 390×844 böngészőméreten ellenőrizve. Valódi eszköz és
+  biztonságos szélek ellenőrzése még hátravan.
 - [ ] Alakítsd át a középső konzolt és a felső/alsó HUD-ot a meglévő
   kijelzések, színek, méretezés és kezelők megőrzésével.
 - [ ] Vizsgáld meg a dekoratív hajóábra kinyerhetőségét; megfelelő
@@ -160,6 +167,7 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
 - [ ] Adj célzott regressziós teszteket a megváltozott viselkedéshez, és
   ellenőrizd a játékmenet, a mentés, a fejlesztések és a nyelvváltás
   megőrzését.
+  A `pnpm verify` sikeres; külön automatizált felületi teszt még nincs.
 - [ ] Ellenőrizd böngészőben az asztali és mobilméreteket, az érintést,
   billentyűzetet, HUD-ot és hozzáférhetőséget; lehetőség szerint valódi
   mobileszközön is.

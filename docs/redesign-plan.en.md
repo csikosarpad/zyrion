@@ -2,7 +2,7 @@
 
 [Magyar](./redesign-plan.hu.md) · [Documentation index](./README.en.md)
 
-**Status:** implementation plan, 2026-12-15. The images are visual
+**Status:** implementation in progress, 2026-12-15. The images are visual
 references, not screenshots of the current game. The goal is to preserve
 existing behavior and modernize the interface, not to copy the images pixel
 for pixel.
@@ -100,9 +100,9 @@ agree on it before implementation.
 - Fix the existing reproduced mobile-start issue: after using the hangar
   start button, the running game must not be outside the visible viewport.
 - Any bottom navigation must not cover the game or interfere with dragging
-  to move and fire. The exact behavior of opening menus and pausing during a
-  run requires a separate decision; purchasing and equipment changes must
-  remain unavailable during an active run.
+  to move and fire. Opening the menu pauses the run; after closing it, the
+  player resumes explicitly. Purchasing and equipment changes remain
+  unavailable during an active run.
 - Controls must remain usable by keyboard and touch, with localized
   accessible names for icons. All three languages and longer labels must
   fit without clipping or covering important information.
@@ -128,31 +128,39 @@ result storage. Their current status and future plans are documented in
 
 ## TODO — implementation tracking
 
-This list is the starting point for resuming work; all tasks are currently
-open. Mark a task complete only after its associated verification. Keep the
+This list is the starting point for resuming work. Mark a task complete only
+after its associated verification. Keep the
 Hungarian and English checklist statuses synchronized; if work is
 interrupted, briefly record what was completed, what remains and which checks
 ran next to the relevant item.
 
-- [ ] Check the baseline code and campaign and the existing start, save,
+- [x] Check the baseline code and campaign and the existing start, save,
   pause, abort and hangar flows.
-- [ ] Resolve the decisions needed for implementation: level-selection
-  behavior if it changes, and opening and pausing the mobile menu during a
-  run.
-- [ ] Implement the three-part desktop layout and reference-inspired panel
+  Baseline: `pnpm test` 136/136; start and abort also checked in a browser.
+- [ ] Resolve any decisions needed if level-selection behavior changes.
+  Opening the mobile menu pauses the run; closing it does not resume it.
+- [x] Implement the three-part desktop layout and reference-inspired panel
   frames, especially the Player Status box.
 - [ ] Reorganize Player Status, Mission Selection and Quick Stats with real
   data, check/padlock indicators and scrollable run history.
+  Partially complete: existing history and actual check/padlock indicators
+  are visible; the final Quick Stats presentation remains.
 - [ ] Implement Hangar / Upgrades / Settings tabs and the new layout for
   existing upgrade, audio, control and informational features.
+  Partially complete: the three switches and existing feature groups work;
+  final visual styling remains.
 - [ ] Implement the mobile layout and navigation; fix the reproduced
   start/scroll issue and check safe areas.
+  Partially complete: four menu entries, automatic pause and visible game
+  start; checked at 320×568 and 390×844 in a browser. Physical-device and
+  safe-area verification remain.
 - [ ] Update the central console and upper/lower HUD while preserving
   existing displays, colors, scaling and controls.
 - [ ] Check whether the decorative ship can be extracted; if suitable, tie
   its markers to actual equipment; otherwise agree on an alternative.
 - [ ] Add focused regression tests for changed behavior and verify that
   gameplay, saving, upgrades and language switching are preserved.
+  `pnpm verify` passed; dedicated automated UI tests are still missing.
 - [ ] Check desktop and mobile sizes, touch, keyboard, HUD and accessibility
   in a browser and, where possible, on a physical mobile device.
 - [ ] Update related HU/EN documentation, run the `pnpm verify` gate and

@@ -20,6 +20,7 @@ const hu = {
   rewardFull: 'JUTALOM · TELJES KREDIT ÉS XP',
   rewardPartial: 'JUTALOM · ÚJ: TELJES; KORÁBBI: {credit}% CR / {xp}% XP',
   pendingRewards: 'FUTAMJUTALOM · MÉG NINCS MENTVE',
+  enterFullscreen: 'TELJES KÉPERNYŐ', exitFullscreen: 'KILÉPÉS', fullscreenError: 'A teljes képernyős mód nem érhető el vagy a böngésző elutasította.',
   defeatedTargets: 'LEGYŐZVE {defeated}/{total} · {percent}%',
   locked: 'ZÁROLT', completed: 'TELJESÍTVE', replayCredits: 'ÚJRAJÁTSZÁS · NINCS KREDIT VAGY XP', missionResistance: 'FŐFEGYVER-SEBZÉS: {percent}%', experience: 'TAPASZTALATI PONT', hangar: 'HANGÁR', upgrades: 'FEJLESZTÉSEK', settings: 'BEÁLLÍTÁSOK', mobileNavigation: 'Mobilmenü', modules: 'MODULOK',
   weapon: 'Főfegyver fejlesztése', armor: 'Páncélzat', generator: 'Pajzsgenerátor', paint: 'FESTÉS',

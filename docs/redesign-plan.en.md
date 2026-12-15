@@ -98,6 +98,10 @@ agree on it before implementation.
 - Replace the three desktop columns with an adaptive mobile layout and
   accessible navigation similar to the second reference. Keep the playfield
   proportional, accounting for browser controls and device safe areas.
+- On mobile, credits and XP are also visible in the hangar, and language
+  selection is in Settings. The bottom navigation's fullscreen toggle
+  requires browser support and reports unsupported or rejected requests.
+  The 9:16 aspect ratio may leave unused space at the sides.
 - Fix the existing reproduced mobile-start issue: after using the hangar
   start button, the running game must not be outside the visible viewport.
 - Any bottom navigation must not cover the game or interfere with dragging

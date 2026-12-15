@@ -22,6 +22,7 @@ const en: Translations = {
   rewardFull: 'REWARDS · FULL CREDITS AND XP',
   rewardPartial: 'REWARDS · NEW: FULL; PREVIOUS: {credit}% CR / {xp}% XP',
   pendingRewards: 'RUN REWARDS · NOT YET SAVED',
+  enterFullscreen: 'FULL SCREEN', exitFullscreen: 'EXIT FULL SCREEN', fullscreenError: 'Full screen is unavailable or was rejected by the browser.',
   defeatedTargets: 'DEFEATED {defeated}/{total} · {percent}%',
   locked: 'LOCKED', completed: 'COMPLETED', replayCredits: 'REPLAY · NO CREDITS OR XP', missionResistance: 'PRIMARY DAMAGE: {percent}%', experience: 'EXPERIENCE', hangar: 'HANGAR', upgrades: 'UPGRADES', settings: 'SETTINGS', mobileNavigation: 'Mobile menu', modules: 'MODULES',
   weapon: 'Primary weapon upgrade', armor: 'Armor', generator: 'Shield generator', paint: 'PAINT',

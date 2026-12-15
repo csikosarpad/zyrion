@@ -102,6 +102,10 @@ szükség van, azt megvalósítás előtt egyeztetni kell.
   tervhez hasonló, könnyen elérhető navigációval. A pályanézet maradjon
   arányos; a böngésző kezelősávjait és a készülék biztonságos széleit is
   figyelembe kell venni.
+- Mobilon a hangárban is látható a kredit és XP, a nyelvválasztó a
+  Beállításokban található. Az alsó navigáció teljes képernyős kapcsolója
+  csak támogató böngészőben működik; elutasításakor vagy támogatás hiányában
+  hibaüzenet jelenik meg. A 9:16-os képarány miatt maradhat oldalsó üres tér.
 - A meglévő, reprodukált mobilos indítási hibát kezelni kell: a hangár
   indítógombja után a futó játék ne kerüljön a látható képernyőn kívülre.
 - Az esetleges alsó navigáció ne takarja a játékot, és ne akadályozza a hajó

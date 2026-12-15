@@ -50,6 +50,10 @@ test('short screens keep a started game visible and mobile menus pause it', { ti
           && Math.abs(rect.height - expectedHeight) < 0.1
           && Math.abs(rect.width / rect.height - 720 / 1280) < 0.001;
       });
+      if (width === 320) {
+        const box = await canvas.boundingBox();
+        assert.ok(box.width >= 235, `320px viewport canvas width: ${box.width}`);
+      }
     }
 
     await canvas.evaluate(element => {
@@ -98,7 +102,7 @@ test('mobile navigation and settings remain usable in each language', { timeout:
       ['DE', 'EINSTELLUNGEN', 'Musik'],
     ]) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.locator('.language-switch').getByRole('button', { name: language }).click();
+      await page.locator('.brand-row .language-switch').getByRole('button', { name: language }).click();
       const settingsTab = page.locator('.panel-tabs').getByRole('button', { name: settings });
       await settingsTab.click();
       assert.equal(await settingsTab.getAttribute('aria-pressed'), 'true');
@@ -122,7 +126,7 @@ test('mobile navigation and settings remain usable in each language', { timeout:
       await page.keyboard.press('Enter');
       await page.setViewportSize({ width: 320, height: 568 });
       const buttons = page.locator('.mobile-navigation button');
-      assert.equal(await buttons.count(), 3);
+      assert.equal(await buttons.count(), 4);
       for (const button of await buttons.all()) {
         const box = await button.boundingBox();
         assert.ok(box && box.width >= 44 && box.height >= 44);
@@ -130,6 +134,7 @@ test('mobile navigation and settings remain usable in each language', { timeout:
       }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
       await buttons.getByText(settings, { exact: true }).tap();
+      assert.equal(await page.locator('.mobile-language-switch .language-switch').isVisible(), true);
       const slider = page.getByRole('slider', { name: music });
       const previous = Number(await slider.inputValue());
       await slider.focus();
@@ -140,6 +145,68 @@ test('mobile navigation and settings remain usable in each language', { timeout:
       await page.keyboard.press('ArrowLeft');
       await page.locator('.mobile-menu-header button').tap();
     }
+  } finally {
+    await context.close();
+  }
+});
+
+test('mobile hangar shows current funds and fullscreen follows browser state', { timeout: 60000 }, async () => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
+  try {
+    const page = await context.newPage();
+    await page.goto(baseUrl);
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.setState(state => ({ progress: { ...state.progress, credits: 500, xp: 123 } }));
+    });
+    const nav = page.locator('.mobile-navigation');
+    await nav.getByRole('button', { name: 'HANGÁR' }).tap();
+    const wallet = page.locator('.mobile-hangar-wallet');
+    assert.match(await wallet.innerText(), /500\s+CR/);
+    assert.match(await wallet.innerText(), /123\s+XP/);
+    await page.locator('.swatch.violet').tap();
+    assert.match(await wallet.innerText(), /400\s+CR/);
+    await page.locator('.mobile-menu-header button').tap();
+
+    await nav.getByRole('button', { name: 'BEÁLLÍTÁSOK' }).tap();
+    await page.locator('.mobile-language-switch').getByRole('button', { name: 'EN' }).tap();
+    assert.equal(await page.locator('.mobile-language-switch button[aria-pressed="true"]').innerText(), 'EN');
+    await page.locator('.mobile-menu-header button').tap();
+    await nav.getByRole('button', { name: 'HANGAR' }).tap();
+    assert.match(await wallet.innerText(), /AVAILABLE CREDITS/);
+    await page.locator('.mobile-menu-header button').tap();
+
+    const fullscreen = nav.locator('.fullscreen-toggle');
+    await fullscreen.tap();
+    await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
+    assert.equal(await fullscreen.getAttribute('aria-pressed'), 'true');
+    await fullscreen.tap();
+    await page.waitForFunction(() => document.fullscreenElement === null);
+
+    await page.evaluate(() => {
+      let active = null;
+      Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => active });
+      document.documentElement.requestFullscreen = async () => {
+        active = document.documentElement;
+        document.dispatchEvent(new Event('fullscreenchange'));
+      };
+      document.exitFullscreen = async () => {
+        active = null;
+        document.dispatchEvent(new Event('fullscreenchange'));
+      };
+    });
+    await fullscreen.tap();
+    assert.equal(await fullscreen.getAttribute('aria-pressed'), 'true');
+    assert.equal(await fullscreen.innerText(), 'EXIT FULL SCREEN');
+    await page.evaluate(() => document.exitFullscreen());
+    assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+    await page.evaluate(() => {
+      document.documentElement.requestFullscreen = async () => { throw new Error('denied'); };
+    });
+    await fullscreen.tap();
+    assert.equal(await page.getByRole('alert').getByText(/Full screen is unavailable/).isVisible(), true);
+    await page.locator('.fullscreen-error button').tap();
+    assert.equal(await page.locator('.fullscreen-error').count(), 0);
   } finally {
     await context.close();
   }
@@ -252,8 +319,8 @@ test('hangar equipment and upgrades persist and stay locked during a run', { tim
     assert.equal(await page.locator('.schematic-primary dd').textContent(), 'PLAZMA · MK.1');
     await page.reload();
     assert.equal(await page.locator('.schematic-secondary dd').textContent(), 'ENERGIAHULLÁM · MK.2');
-    assert.match(await page.locator('.wallet').innerText(), /2\s?350 CR/);
-    await page.locator('.language-switch').getByRole('button', { name: 'DE' }).click();
+    assert.match(await page.locator('.left-column .wallet').innerText(), /2\s?350 CR/);
+    await page.locator('.brand-row .language-switch').getByRole('button', { name: 'DE' }).click();
     assert.equal(await page.locator('.schematic-secondary dd').textContent(), 'ENERGIEWELLE · MK.2');
     await page.reload();
     assert.equal(await page.locator('.schematic-secondary dd').textContent(), 'ENERGIEWELLE · MK.2');
@@ -278,7 +345,7 @@ test('pending rewards do not change panel or canvas geometry as amounts grow', {
 
     for (const language of ['HU', 'EN', 'DE']) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.locator('.language-switch').getByRole('button', { name: language }).click();
+      await page.locator('.brand-row .language-switch').getByRole('button', { name: language }).click();
       for (const [width, height] of [[1440, 900], [320, 568]]) {
         await page.setViewportSize({ width, height });
         if (width === 320) await page.locator('.mobile-navigation button').first().click();

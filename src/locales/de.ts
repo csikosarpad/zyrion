@@ -22,6 +22,7 @@ const de: Translations = {
   rewardFull: 'BELOHNUNG · VOLLE CREDITS UND XP',
   rewardPartial: 'BELOHNUNG · NEU: VOLL; BEREITS BESIEGT: {credit}% CR / {xp}% XP',
   pendingRewards: 'LAUFBELOHNUNG · NOCH NICHT GESPEICHERT',
+  enterFullscreen: 'VOLLBILD', exitFullscreen: 'VOLLBILD BEENDEN', fullscreenError: 'Der Vollbildmodus ist nicht verfügbar oder wurde vom Browser abgelehnt.',
   defeatedTargets: 'BESIEGT {defeated}/{total} · {percent}%',
   locked: 'GESPERRT', completed: 'ABGESCHLOSSEN', replayCredits: 'WIEDERHOLUNG · KEINE CREDITS ODER XP', missionResistance: 'HAUPTWAFFENSCHADEN: {percent}%', experience: 'ERFAHRUNGSPUNKTE', hangar: 'HANGAR', upgrades: 'AUSBAU', settings: 'EINSTELLUNGEN', mobileNavigation: 'Mobilmenü', modules: 'MODULE',
   weapon: 'Hauptwaffen-Ausbau', armor: 'Panzerung', generator: 'Schildgenerator', paint: 'LACKIERUNG',

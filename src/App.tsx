@@ -138,6 +138,8 @@ export function App() {
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [rightPanel, setRightPanel] = useState<'hangar' | 'settings'>('hangar');
   const [mobileMenu, setMobileMenu] = useState<'missions' | 'hangar' | 'settings' | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState(false);
   const [historyLimit, setHistoryLimit] = useState(20);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
@@ -196,6 +198,13 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+  useEffect(() => {
+    const updateFullscreen = (): void => {
+      setFullscreen(document.fullscreenElement === document.documentElement);
+    };
+    document.addEventListener('fullscreenchange', updateFullscreen);
+    return () => document.removeEventListener('fullscreenchange', updateFullscreen);
+  }, []);
   useEffect(() => {
     const scene: AudioScene = !run ? 'hangar' : result || engineError ? 'silent' : phase === 'outro' ? 'outro' : phase === 'boss' ? 'boss' : 'gameplay';
     audio.current?.setScene(scene);
@@ -382,10 +391,34 @@ export function App() {
     setMobileMenu(null);
   }
 
+  async function toggleFullscreen(): Promise<void> {
+    setFullscreenError(false);
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      else throw new Error('Fullscreen API is unavailable');
+    } catch (error) {
+      console.error('Zyrion fullscreen request failed', error);
+      setFullscreenError(true);
+    }
+  }
+
   const pending = run && !run.demo && !result && !engineError ? pendingEarnings : null;
   const pendingLabel = pending && <>{t('pendingRewards')}:<span className="pending-amounts">
     +{pending.credits.toLocaleString(language)} CR · +{pending.xp.toLocaleString(language)} XP
   </span></>;
+  const wallet = () => <div className="wallet">
+    <h2 className="panel-title">{t('playerStatus')}</h2>
+    <div className="wallet-row"><span>{t('credits')}</span>
+      <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
+    <div className="wallet-row"><span>{t('experience')}</span>
+      <strong>{progress.xp.toLocaleString(language)} <small>XP</small></strong></div>
+    {pendingLabel && <div className="wallet-pending">{pendingLabel}</div>}
+  </div>;
+  const languageSwitch = () => <div className="language-switch" role="group" aria-label={t('languageLabel')}>
+    {languages.map(value => <button key={value} aria-pressed={language === value}
+      onClick={() => setLanguage(value)}>{languageLabels[value]}</button>)}
+  </div>;
 
   return (
     <main className="app">
@@ -397,22 +430,12 @@ export function App() {
         <div className="left-column">
         <div className="brand-row">
           <a className="brand" href="./" aria-label={t('home')}>ZYR<span>I</span>ON<span className="brand-dot">.</span></a>
-          <div className="language-switch" role="group" aria-label={t('languageLabel')}>
-            {languages.map(value => <button key={value} aria-pressed={language === value}
-              onClick={() => setLanguage(value)}>{languageLabels[value]}</button>)}
-          </div>
+          {languageSwitch()}
         </div>
         <div className="eyebrow">{t('program')}</div>
         <h1>{t('headline1')}<br />{t('headline2')}<br /><em>{t('headline3')}</em></h1>
         {/* <p className="intro">{t('intro1')}<br />{t('intro2')}</p> */}
-        <div className="wallet">
-          <h2 className="panel-title">{t('playerStatus')}</h2>
-          <div className="wallet-row"><span>{t('credits')}</span>
-            <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
-          <div className="wallet-row"><span>{t('experience')}</span>
-            <strong>{progress.xp.toLocaleString(language)} <small>XP</small></strong></div>
-          {pendingLabel && <div className="wallet-pending">{pendingLabel}</div>}
-        </div>
+        {wallet()}
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
           <label className="difficulty-select">
@@ -501,6 +524,7 @@ export function App() {
               onClick={() => setRightPanel(panel)}>{t(panel)}</button>)}
         </div>
         <div hidden={rightPanel === 'settings'}>
+        <div className="mobile-hangar-wallet">{wallet()}</div>
         <section className="sidebar-block ship-schematic">
           <div className="section-heading"><h2>{t('schematicTitle')}</h2></div>
           <div className="schematic-art"><div className="schematic-stage">
@@ -569,6 +593,7 @@ export function App() {
         </details>
         </div>
         <div hidden={rightPanel !== 'settings'}>
+        <div className="mobile-language-switch">{languageSwitch()}</div>
         <details className="sidebar-block audio-controls" open>
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
           <button className="sound-toggle" aria-pressed={audioEnabled} onClick={toggleSound}>{t(audioEnabled ? 'soundOff' : 'soundOn')}</button>
@@ -653,6 +678,14 @@ export function App() {
               onClick={event => openMobileMenu(section, event.currentTarget)}>
               <MobileNavigationIcon section={section} /><span>{t(section)}</span>
             </button>)}
+          <button type="button" className="fullscreen-toggle" aria-pressed={fullscreen}
+            onClick={() => void toggleFullscreen()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+              <path d={fullscreen ? 'M9 3v6H3M15 3v6h6M9 21v-6H3M15 21v-6h6' : 'M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6'} />
+            </svg>
+            <span>{t(fullscreen ? 'exitFullscreen' : 'enterFullscreen')}</span>
+          </button>
         </nav>
       </section>
       <dialog className="demo-dialog" ref={abortDialog} aria-labelledby="abort-heading"
@@ -681,6 +714,9 @@ export function App() {
         </div>
       </dialog>
       {(error || audioError || previewError) && <div className="notification" role="alert">{error && <div>{t(error)}</div>}{audioError && <div>{t('audioError')}</div>}{previewError && <div>{t(previewError)}</div>}</div>}
+      {fullscreenError && <div className="notification fullscreen-error" role="alert">
+        <span>{t('fullscreenError')}</span><button type="button" onClick={() => setFullscreenError(false)} aria-label={t('close')}>×</button>
+      </div>}
     </main>
   );
 }

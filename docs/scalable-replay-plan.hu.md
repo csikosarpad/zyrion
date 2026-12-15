@@ -7,7 +7,8 @@ a nehézségi mentési modell és a
 nehézségenkénti elszámolás/feloldás, a hangárbeli választó, valamint az
 ellenfelek jóváhagyott kezdeti védése és kitérése megvalósult.
 A nehézségi szorzók is megvalósultak; a felhasználó az MK.7–9 bővítés előtti
-egyensúlyt mind a négy nehézségen elfogadta.
+egyensúlyt mind a négy nehézségen elfogadta, majd 2026-12-15-én új harci
+szorzókat adott meg. Az új értékek játékpróbája még szükséges.
 A kért szabályokat és a javasolt technikai megoldást külön jelöljük. Az új
 játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
@@ -233,25 +234,29 @@ Megvalósított, elfogadott szorzók:
 | Nehézség | Ellenségpáncél és bosspajzs | Ellenségsebzés | CR/XP |
 |---|---:|---:|---:|
 | Easy | 1,00× | 1,00× | 1,00× |
-| Normal | 1,25× | 1,10× | 1,15× |
-| Hard | 1,50× | 1,25× | 1,30× |
-| Nightmare | 1,80× | 1,40× | 1,50× |
+| Normal | 2,00× | 1,85× | 1,15× |
+| Hard | 3,20× | 3,00× | 1,30× |
+| Nightmare | 4,40× | 4,10× | 1,50× |
 
 - A szorzók az ellenfelek, turret és boss meglévő felszerelés-, pályaszám-
   és pályán belüli skálázására rakódnak. A boss pajzsa a felfelé kerekített
   páncél 25%-a, szintén felfelé kerekítve. Nightmare esetén a felszereléses
-  páncélszorzó 2,25×-es korlátjával együtt 4,05× adódik, és a kis hajók
+  páncélszorzó 2,25×-es korlátjával együtt 9,90× adódik, és a kis hajók
   pályán belüli növekedése ezen felül hat.
 - A kapuoszlopok életereje és a sugár sebzése, valamint a kivédési/kitérési
   esélyek nem változnak; a kapu jutalma viszont megkapja a CR/XP-szorzót.
   Előbb a szorzott célpontjutalom, majd ismételt igénynél annak 35%-a
   kerekül lefelé. A pontszám nem kap szorzót.
-- A jelenlegi, `e0ef19c7` hash-kezdetű négy pályán az összes célpont
+- A korábbi, `e0ef19c7` hash-kezdetű négy pályán az összes célpont
   első igényének elméleti összege nehézségenként 8510 / 9619 / 10933 /
   12635 CR és ugyanennyi XP. Ez a bossokat és kapukat is számolja, minden
   célpont elpusztítását feltételezi, és nem becslés egy átlagos futamra.
-- A felhasználó a jelenlegi nehézségi egyensúlyt elfogadta;
-  az Easy-menet változatlan.
+- A 2026-12-15-én másodszor megemelt harci szorzók játékpróbája még hátravan;
+  az Easy-menet és a jutalomszorzók változatlanok.
+- Maximális, kalibrált védelemnél a 456 összes páncél és pajzs mellett a
+  Nightmare boss érintési sebzése elméletileg 553,5/mp; ez megközelítőleg
+  0,82 másodperc folyamatos érintkezés alatt kimeríti a védelmet. Ez számítás,
+  nem játékpróba, és a pajzs regenerációját nem számolja.
 - A beállítások, állapotok, hibák és HUD-szövegek HU/EN/DE nyelven, menet
   közbeni nyelvváltással működjenek. A választható nehézséget és a várható
   jutalomjogosultságot a hangárban egyértelműen jelezzük.

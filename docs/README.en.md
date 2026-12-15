@@ -15,6 +15,7 @@ current code, campaign or tests.
 | [Senior-readiness roadmap](./senior-readiness-roadmap.hu.md) (HU) | Active quality roadmap; the audit and measurements are dated snapshots. |
 | [Sprite atlas optimization](./sprite-atlas-optimization-plan.en.md) · [HU](./sprite-atlas-optimization-plan.hu.md) | Completed work, historical measurements and outstanding measurement tasks. |
 | [Weapon progression and campaign scaling](./weapon-progression.en.md) · [HU](./weapon-progression.hu.md) | Current behavior and longer-term proposals awaiting approval. |
+| [Level and difficulty multiplier assessment](./egyensuly-szorzotabla.hu.md) (HU) | Current keys, comparison tables and open balance questions. |
 | [Live rewards and scalable campaign replay](./scalable-replay-plan.en.md) · [HU](./scalable-replay-plan.hu.md) | Implementation order, requested rules and open balance decisions. |
 | [Run results and player accounts](./run-results-plan.en.md) · [HU](./run-results-plan.hu.md) | One official completion, run history and proposed PHP/MySQL storage. |
 | [Interactive terrain](./zyrion_interaktiv_terepelemek.md) (HU) | Unimplemented generator and heavy-battery proposals; gameplay rules and values require agreement. |

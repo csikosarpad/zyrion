@@ -1243,15 +1243,15 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
     const elapsed = laterLevel.duration * 0.7;
     for (const [difficulty, healthPercent, damagePercent, turretHealth] of [
-      ['easy', 100, 100, 608], ['normal', 125, 110, 760],
-      ['hard', 150, 125, 912], ['nightmare', 180, 140, 1094],
+      ['easy', 100, 100, 608], ['normal', 200, 185, 1215],
+      ['hard', 320, 300, 1944], ['nightmare', 440, 410, 2673],
     ] as const) {
       const scaledSpawner = new EnemySpawner({
         level: laterLevel, progress: upgraded, difficulty, sprites: { fleet },
         shipsLayer, shipLightLayer, groundLayer, effectLayer,
         getPlayer: () => player, orientTurret: () => {},
       });
-      for (const kind of ['scout', 'turret', 'boss'] as const) {
+      for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'boss'] as const) {
         const enemy = scaledSpawner.spawn(kind, 220, -60, elapsed);
         assert.ok(enemy);
         const scaling = enemyScalingFor(upgraded, elapsed, laterLevel.duration, kind, laterLevel.id);
@@ -2095,7 +2095,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 421]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 417]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);
@@ -2142,7 +2142,7 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
     { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
     { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
     { id: 3, duration: 120, bossHealth: 5000, waveCount: 19, gateCount: 5 },
-    { id: 4, duration: 150, bossHealth: 6350, waveCount: 21, gateCount: 5 },
+    { id: 4, duration: 150, bossHealth: 6000, waveCount: 21, gateCount: 5 },
   ]);
 
   assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-3')?.count, 2);
@@ -3180,7 +3180,7 @@ test('approved difficulty tiers progressively lengthen the theoretical calibrate
   const calibrated = withEasy(progress, { unlockedLevel: 4 });
   let previousTime = 0;
   for (const [difficulty, tier, expectedSeconds] of [
-    ['easy', 5, 21.88], ['normal', 6, 24.86], ['hard', 7, 27.34], ['nightmare', 8, 30.29],
+    ['easy', 5, 21.88], ['normal', 6, 39.77], ['hard', 7, 58.33], ['nightmare', 8, 74.04],
   ] as const) {
     const loadout: Progress = {
       ...calibrated, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'laser'],

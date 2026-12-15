@@ -44,6 +44,7 @@ h1 em { color: #57e4f4; font-style: normal; }
 .wallet-row > span { display: block; font-size: 9px; letter-spacing: 1.7px; color: #89a1b2; }
 .wallet-row strong { display: block; font: 600 32px 'Barlow Condensed', sans-serif; margin-top: 4px; }.wallet-row small { font-size: 13px; color: #52e6f4; }
 .wallet-pending { margin-top: 12px; color: #9dc8d1; font-size: 11px; line-height: 1.5; }
+.pending-amounts { display: block; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .difficulty-select { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #8b9daf; font-size: 10px; letter-spacing: 1px; }
 .difficulty-select select { min-width: 0; max-width: 65%; background: #0d1726; color: #e7eff6; border: 1px solid #26414f; padding: 6px; }

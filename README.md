@@ -166,7 +166,7 @@ pnpm run test:deploy
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A frissített kampány pályánkénti szerkezete: 1. 19 hullám és 5 kapu, 2200 boss-páncél;
   2. 21 hullám és 4 kapu, 3600 boss-páncél; 3. 19 hullám és 5 kapu, 5000 boss-páncél;
-  4. 21 hullám és 5 kapu, 6350 boss-páncél. A hullámok és kapuk pontos időpontját,
+  4. 21 hullám és 5 kapu, 6000 boss-páncél. A hullámok és kapuk pontos időpontját,
   összeállítását és azonosítóit a [levels.json](./public/levels.json) tartalmazza.
 - A csomagok a 12. másodperctől az első pályán 12, később 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
@@ -246,14 +246,14 @@ pnpm run test:deploy
   nyelven látható. Mind a négy nehézség feloldás után indítható; a Nightmare
   továbbra is csak a Hard teljesítése után érhető el. Hibás vagy
   részleges új mentést a játék nem ír felül.
-- A későbbi nehézségek jóváhagyott kezdeti szorzói már a számításokban vannak:
-  Easy 1,00×/1,00×/1,00×, Normal 1,25×/1,10×/1,15×, Hard
-  1,50×/1,25×/1,30×, Nightmare 1,80×/1,40×/1,50×
+- A nehézségek jóváhagyott szorzói:
+  Easy 1,00×/1,00×/1,00×, Normal 2,00×/1,85×/1,15×, Hard
+  3,20×/3,00×/1,30×, Nightmare 4,40×/4,10×/1,50×
   (ellenségpáncél és bosspajzs / ellenségsebzés / kredit és XP).
   Ezek a meglévő skálázásra rakódnak; a kapu harci tulajdonságai és a
   pontszám nem változnak. A szorzott célpontjutalom előbb lefelé kerekül,
   és a korábban igényelt jutalom 35%-a ebből, külön lefelé kerekítve jár.
-  A felhasználó a jelenlegi nehézségi egyensúlyt elfogadta.
+  A 2026-12-15-én megadott harci szorzók játékpróbája még hátravan.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták
@@ -525,7 +525,7 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 | Neonkohó / Neon Forge | `#091422`, orbitális ipari zóna | ládák, radar, platform, napelemek | 2200 / 550 |
 | Kristályhasadék / Crystal Rift | `#160f24`, kristályos hegyvilág | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
 | Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
-| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6350 / 1588 |
+| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6000 / 1500 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;

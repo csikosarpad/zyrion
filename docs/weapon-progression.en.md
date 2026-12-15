@@ -23,7 +23,7 @@ measurements on a physical device.
   643 theoretical damage/s. The energy wave deals 65.625 damage every three
   seconds; simply adding its average gives about 665 theoretical damage/s.
   The wave can hit multiple targets, but barrel hits are not guaranteed.
-- Loadout-based enemy health already reaches its 2.25× cap; Normal adds
+- At the time of the playtest, loadout-based enemy health reached its 2.25× cap; Normal added
   another 1.25×. At the first scout wave's scheduled time of one second,
   within-stage growth yields about 35 armor: two laser hits or one energy
   wave suffice. At the first fighter wave's scheduled time of 10 seconds,
@@ -155,10 +155,10 @@ the loadout-based health multiplier has already reached its cap.
 - Primary fire remains at MK.6's seven-delta interval; each tier still adds
   two base damage. Secondaries continue to gain 25% of base damage per tier,
   without changing range or cooldown.
-- Existing enemy, gate and difficulty values are unchanged. For the level 3
+- With the new difficulty combat multipliers supplied on 2026-12-15, the level 3
   boss, a calibrated laser without a secondary and with continuous hits from
-  all barrels gives theoretical times of Easy/MK.6 21.9, Normal/MK.7 24.9,
-  Hard/MK.8 27.3 and Nightmare/MK.9 30.3 seconds. These are not playtests.
+  all barrels gives theoretical times of Easy/MK.6 21.9, Normal/MK.7 39.8,
+  Hard/MK.8 58.3 and Nightmare/MK.9 74.0 seconds. These are not playtests.
 
 ## Enemies and economy
 

@@ -165,7 +165,7 @@ a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, am
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
 2026-12-15-i állapot: a frissített kampány számított értékei
-193 / 266 / 351 / 421 pont. Az első pálya továbbra is a referencia sávjában,
+193 / 266 / 351 / 417 pont. Az első pálya továbbra is a referencia sávjában,
 a második és a negyedik a saját határán belül, a harmadik pedig a megengedett
 260–353 pontos sávon belül marad. Az értékek a `public/levels.json` hullámaira,
 boss-életerejére és kapuira az [editor súlyozási képletét](../src/game/level-budget.ts)

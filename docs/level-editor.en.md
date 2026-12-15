@@ -153,7 +153,7 @@ reference budgets of 169, 233, 307 and 367 points. The permitted range is
 reference +/-15%; from level five onward the reference grows by 16% per level.
 These are initial balancing values to refine through playtesting. Keep the
 frontend and `api/save-levels.php` validator values in sync.
-As of 2026-12-15, the calculated campaign values are 193 / 266 / 351 / 421
+As of 2026-12-15, the calculated campaign values are 193 / 266 / 351 / 417
 points. The first remains within its reference range; the second and fourth
 are within their respective allowed ranges, and the third remains within
 260–353 points. These values apply the

@@ -25,7 +25,7 @@ nem játékpróbák vagy valós eszközön végzett mérések.
   65,625 sebzésű és három másodpercenként használható; egyszerűen összeadva
   a kijelzett elméleti össztűzerő kb. 665 sebzés/mp. A hullám több célpontot
   is érinthet, a csövek találata viszont nem garantált.
-- A felszereléses ellenfél-életerő már eléri a 2,25× korlátot; a Normal
+- A próba idején a felszereléses ellenfél-életerő már elérte a 2,25× korlátot; a Normal
   további 1,25×. Az első scout-hullám ütemezett idején, egy másodpercnél
   a pályán belüli növekedéssel kb. 35 páncél adódik: két lézertalálat
   vagy egy energiahullám elegendő. Az első fighter-hullám ütemezett
@@ -147,10 +147,10 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
 - A főfegyvereknél az MK.6-os, 7 deltaegységes időköz nem csökken tovább;
   a +2 alapsebzés szintenként megmarad. A másodlagosok továbbra is szintenként
   +25% alapsebzést kapnak, változatlan hatótávval és újratöltéssel.
-- A meglévő ellenség-, kapu- és nehézségi értékek nem változtak. A 3. pálya
+- Az új, 2026-12-15-én megadott nehézségi harci szorzókkal a 3. pálya
   bossára, kalibrált lézerrel, másodlagos fegyver nélkül, minden cső folyamatos
-  találatával számolt elméleti idők: Easy/MK.6 21,9; Normal/MK.7 24,9;
-  Hard/MK.8 27,3; Nightmare/MK.9 30,3 másodperc. Ez nem játékpróba.
+  találatával számolt elméleti idők: Easy/MK.6 21,9; Normal/MK.7 39,8;
+  Hard/MK.8 58,3; Nightmare/MK.9 74,0 másodperc. Ez nem játékpróba.
 
 ## Ellenfelek és gazdaság
 

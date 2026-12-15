@@ -185,9 +185,9 @@ interface CoreConfig {
 export const CORE_CONFIG = {
   difficulties: {
     easy: { healthPercent: 100, damagePercent: 100, rewardPercent: 100 },
-    normal: { healthPercent: 125, damagePercent: 110, rewardPercent: 115 },
-    hard: { healthPercent: 150, damagePercent: 125, rewardPercent: 130 },
-    nightmare: { healthPercent: 180, damagePercent: 140, rewardPercent: 150 },
+    normal: { healthPercent: 200, damagePercent: 185, rewardPercent: 115 },
+    hard: { healthPercent: 320, damagePercent: 300, rewardPercent: 130 },
+    nightmare: { healthPercent: 440, damagePercent: 410, rewardPercent: 150 },
   },
   viewport: { width: 720, height: 1280 },
   timing: { framesPerSecond: 60, maximumDeltaTime: 3 },

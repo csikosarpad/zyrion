@@ -265,3 +265,42 @@ test('hangar equipment and upgrades persist and stay locked during a run', { tim
     await context.close();
   }
 });
+
+test('pending rewards do not change panel or canvas geometry as amounts grow', { timeout: 60000 }, async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(baseUrl);
+    await page.locator('.mission:not(:disabled)').first().click();
+    await page.locator('.game-host canvas').waitFor({ state: 'visible', timeout: 45000 });
+    await page.keyboard.press('p');
+    await page.getByRole('button', { name: 'FOLYTATÁS' }).waitFor();
+
+    for (const language of ['HU', 'EN', 'DE']) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator('.language-switch').getByRole('button', { name: language }).click();
+      for (const [width, height] of [[1440, 900], [320, 568]]) {
+        await page.setViewportSize({ width, height });
+        if (width === 320) await page.locator('.mobile-navigation button').first().click();
+        const measurements = await page.evaluate(() => {
+          const wallet = document.querySelector('.wallet');
+          const header = document.querySelector('.arena-top');
+          const canvas = document.querySelector('.game-host canvas');
+          const amounts = document.querySelectorAll('.pending-amounts');
+          return ['+0 CR · +0 XP', '+1 000 CR · +1 000 XP',
+            '+9 007 199 254 740 991 CR · +9 007 199 254 740 991 XP'].map(value => {
+            amounts.forEach(element => { element.textContent = value; });
+            const rect = canvas.getBoundingClientRect();
+            return [wallet.getBoundingClientRect().height, header.getBoundingClientRect().height,
+              rect.top, rect.width, rect.height];
+          });
+        });
+        assert.deepEqual(measurements[1], measurements[0], `${language} ${width}px: moderate rewards`);
+        assert.deepEqual(measurements[2], measurements[0], `${language} ${width}px: large rewards`);
+        if (width === 320) await page.keyboard.press('Escape');
+      }
+    }
+  } finally {
+    await context.close();
+  }
+});

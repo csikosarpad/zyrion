@@ -383,7 +383,9 @@ export function App() {
   }
 
   const pending = run && !run.demo && !result && !engineError ? pendingEarnings : null;
-  const pendingLabel = pending && `${t('pendingRewards')}: +${pending.credits.toLocaleString(language)} CR · +${pending.xp.toLocaleString(language)} XP`;
+  const pendingLabel = pending && <>{t('pendingRewards')}:<span className="pending-amounts">
+    +{pending.credits.toLocaleString(language)} CR · +{pending.xp.toLocaleString(language)} XP
+  </span></>;
 
   return (
     <main className="app">

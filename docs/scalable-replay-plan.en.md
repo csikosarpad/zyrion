@@ -4,9 +4,9 @@
 
 **Status:** live rewards, defeated percentage and the reward rule, the difficulty save model and the foundations for
 per-difficulty rewards/unlocks, the hangar selector and the approved initial
-enemy blocking/evasion are implemented. Approved initial difficulty multipliers
-are implemented. The user accepted the balance of all four difficulties before
-the MK.7–9 expansion.
+enemy blocking/evasion are implemented. The user accepted the balance of all
+four difficulties before the MK.7–9 expansion, then supplied new combat
+multipliers on 2026-12-15. The new values still need playtesting.
 Requested rules and proposed technical details are distinguished below; current
 rules remain active until changed.
 
@@ -210,22 +210,27 @@ Implemented, accepted multipliers:
 | Difficulty | Enemy armor and boss shield | Enemy damage | CR/XP |
 |---|---:|---:|---:|
 | Easy | 1.00× | 1.00× | 1.00× |
-| Normal | 1.25× | 1.10× | 1.15× |
-| Hard | 1.50× | 1.25× | 1.30× |
-| Nightmare | 1.80× | 1.40× | 1.50× |
+| Normal | 2.00× | 1.85× | 1.15× |
+| Hard | 3.20× | 3.00× | 1.30× |
+| Nightmare | 4.40× | 4.10× | 1.50× |
 
 - These multiply existing loadout, level-number and stage scaling for enemies,
   turrets and bosses. Boss shield is 25% of armor after armor is rounded up,
   rounded up again. Nightmare and the 2.25× loadout health cap combine to
-  4.05×; airborne stage growth applies on top.
+  9.90×; airborne stage growth applies on top.
 - Gate pole health, beam damage, and blocking/evasion chances are unchanged;
   gate rewards receive the CR/XP multiplier. Round the scaled target reward
   down first, then round the 35% repeat claim down separately. Score is unchanged.
-- For the current four levels, campaign hash starting `e0ef19c7`, the
+- For the earlier four-level campaign with hash starting `e0ef19c7`, the
   theoretical sum of all first-claim rewards is 8510 / 9619 / 10933 /
   12635 CR and the same XP respectively. This includes bosses and gates and
   assumes every target is destroyed; it is not an estimate of a typical run.
-- The user accepted the current difficulty balance; Easy gameplay remains unchanged.
+- The combat multipliers raised a second time on 2026-12-15 still need playtesting;
+  Easy gameplay and reward multipliers remain unchanged.
+- Against maximum calibrated defense of 456 combined armor and shield,
+  Nightmare boss contact deals a theoretical 553.5 damage per second,
+  exhausting defense in about 0.82 seconds of continuous contact. This is
+  calculated, not playtested, and excludes shield regeneration.
 - Localize settings, state, errors and HUD in HU/EN/DE with live language
   switching. Show chosen difficulty and reward eligibility in the hangar.
 - Use approved values for balance trials and theoretical economy totals; those

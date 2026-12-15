@@ -16,6 +16,13 @@ implementálás előtt tisztázni kell. Az implementációhoz tartozó teszteket
 útmutatókat és az érintett HU/EN dokumentációt — ahol párhuzamos változat
 létezik — ugyanabban a változtatásban kell frissíteni.
 
+Az élő jutalmak, az ellenfélvédelem és a nehézségenként újrajátszható kampány
+függőségeit és nyitott szabályait a
+[külön megvalósítási terv](./scalable-replay-plan.hu.md) követi.
+Az egyszeri hivatalos pályaeredmények és a lehetséges fiókos mentés
+adatkonzisztencia- és biztonsági kérdései a
+[futameredmények tervében](./run-results-plan.hu.md) szerepelnek.
+
 ## Követési pontozás
 
 Minden mérföldkő után pontozd újra az alábbi öt területet. A pontszám
@@ -224,6 +231,11 @@ kötelező státuszellenőrzésként van beállítva, és a PR-en sikeresen lefu
 
 #### Közös lövedékpool: szintetikus terhelésvizsgálat
 
+**2026-12-14:** a mérőprogram a jelenlegi mentésmodellel és MK.9 főfegyverekkel
+ismét futtatható. A 72 ütközés nélküli, statikus forgatókönyv legnagyobb
+foglaltsága 178/320 volt, eldobott lövedék nélkül. Ez szintetikus poolvizsgálat,
+nem valós játékbeli teljesítmény- vagy egyensúlymérés.
+
 **2026-12-11; módszer:** `pnpm run measure:projectiles`, determinisztikus Node/Pixi
 headless szimuláció, nem valós eszközön végzett játékmeneti vagy
 teljesítménymérés. A jelenlegi validált kampány négy flottájának fegyvereit,
@@ -272,6 +284,10 @@ igazolnak.
 > mozgó robbanás középpontját és a sebzési határt.
 
 ### P3 — Mért teljesítmény, hozzáférhetőség és üzemeltethetőség
+
+Az ellenfélkitérés 2026-12-13-i, egyetlen asztali gépen végzett szintetikus
+mikromérése és a korlátai a [kampánytervben](./scalable-replay-plan.hu.md)
+szerepelnek. Ez nem helyettesíti a reprezentatív eszközös méréseket.
 
 - [ ] Mérd meg a betöltési időt, a futásidejű memóriahasználatot és a
   képkockasebességet reprezentatív asztali és mobil eszközökön. Különítsd el a

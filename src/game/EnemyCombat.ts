@@ -4,7 +4,9 @@ import { applyDefenseDamage, enemyProfileFor } from '@/game/rules';
 
 export interface EnemyDamageTarget extends EnemyActor {
   sprite: EnemyActor['sprite'] & { texture: Texture };
-  hitGlow: EnemyActor['hitGlow'] & { flash(texture: Texture, color: number): void };
+  hitGlow: EnemyActor['hitGlow'] & {
+    flash(texture: Texture, color: number, duration?: number, protectFlash?: boolean): void;
+  };
 }
 
 export interface EnemyCombatCallbacks {

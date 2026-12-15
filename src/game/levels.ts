@@ -8,6 +8,12 @@ export type { LevelValidationIssue, LevelValidationIssueCode } from '@/shared/ca
 
 export class LegacyCampaignError extends Error {}
 export const levels: Level[] = [];
+let contentHash: string | null = null;
+
+export function getCampaignContentHash(): string {
+  if (contentHash === null) throw new Error('Campaign catalog has not been loaded.');
+  return contentHash;
+}
 
 export async function loadLevelCatalog(url: string): Promise<void> {
   const response = await fetch(url, { cache: 'no-store' });
@@ -18,4 +24,5 @@ export async function loadLevelCatalog(url: string): Promise<void> {
   }
   const campaign = await validateCampaign(parsed);
   levels.splice(0, levels.length, ...campaign.levels);
+  contentHash = campaign.meta.contentHash;
 }

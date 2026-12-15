@@ -1,6 +1,7 @@
 import type { DemoSkill, DefenseState, EnergyGateWave, PickupKind, Progress, Skin } from '@/types/game-state';
 import type { EnemyKind } from '@/types/enemy';
 import { CORE_CONFIG } from '@/game/config/config';
+import { newCampaignProgress } from '@/game/CampaignProgress';
 import { clamp, defaultWeapons, gatePhase, HEIGHT, isPickupUseful, PLAYER_POINTER_SPEED, WIDTH } from '@/game/rules';
 
 interface Point { x: number; y: number }
@@ -64,7 +65,7 @@ export function chooseDemoSkill(random = Math.random): DemoSkill {
 
 export function demoLoadout(skin: Skin): Progress {
   return {
-    credits: 0, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [],
+    credits: 0, xp: 0, campaignProgress: newCampaignProgress(),
     ...defaultWeapons,
     weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 5, energyWave: 3 },
     primaryWeapon: 'plasma', secondaryWeapon: 'energyWave', ownedWeapons: ['plasma', 'energyWave'],

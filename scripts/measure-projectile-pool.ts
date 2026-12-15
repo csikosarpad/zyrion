@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Container, Texture } from 'pixi.js';
 import { CORE_CONFIG } from '@/game/config/config';
+import { newCampaignProgress } from '@/game/CampaignProgress';
 import { EnemyFire } from '@/game/EnemyFire';
 import { EnemySpawner } from '@/game/EnemySpawner';
 import { validateCampaign } from '@/shared/campaignValidation';
@@ -28,10 +29,12 @@ const durationFrames = 60 * CORE_CONFIG.timing.framesPerSecond;
 
 function measure(level: Level, weapon: PrimaryWeaponKind, x: number, healthRatio: number) {
   const progress: Progress = {
-    credits: 0, unlockedLevel: campaign.length, completedLevels: [], armor: 4, generator: 4,
+    credits: 0, xp: 0, campaignProgress: newCampaignProgress({
+      unlockedLevel: campaign.length, completedLevels: [], rewardClaims: {},
+    }), armor: 4, generator: 4,
     skins: ['cyan'], skin: 'cyan', ...defaultWeapons, primaryWeapon: weapon,
     ownedWeapons: ['plasma', 'kinetic', 'laser'],
-    weaponTiers: { ...defaultWeapons.weaponTiers, [weapon]: CORE_CONFIG.upgrades.weaponLimit },
+    weaponTiers: { ...defaultWeapons.weaponTiers, [weapon]: CORE_CONFIG.upgrades.weaponLimitByDifficulty.nightmare },
   };
   const player = { x, y: HEIGHT - 170 };
   const ground = new Container();
@@ -41,7 +44,7 @@ function measure(level: Level, weapon: PrimaryWeaponKind, x: number, healthRatio
   const bullets = new Container();
   const bulletLights = new Container();
   const spawner = new EnemySpawner({
-    level, progress, sprites: { fleet }, groundLayer: ground, shipsLayer: ships,
+    level, progress, difficulty: 'easy', sprites: { fleet }, groundLayer: ground, shipsLayer: ships,
     shipLightLayer: shipLights, effectLayer: effects, getPlayer: () => player, orientTurret: () => {},
   });
   const turrets = Array.from({ length: CORE_CONFIG.pools.enemies }, (_, index) =>

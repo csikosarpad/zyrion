@@ -153,6 +153,9 @@ vite.config.ts.timestamp-*
 /levels.json.bak
 # Server-only editor token; never commit.
 /api/config.php
+/api/database-config.php
+/api/smtp-config.php
+/api/vendor/
 
 # Astro generated types
 .astro/

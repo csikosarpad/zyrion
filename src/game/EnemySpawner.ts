@@ -1,6 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
 import type { EnemyKind } from '@/types/enemy';
-import type { Level, Progress } from '@/types/game-state';
+import type { Difficulty, Level, Progress } from '@/types/game-state';
 import { CORE_CONFIG } from '@/game/config/config';
 import type { EnemyActor } from '@/game/EnemySimulation';
 import { Pool } from '@/game/Pool';
@@ -24,6 +24,7 @@ export interface EnemyInstance extends EnemyActor {
 interface EnemySpawnerOptions {
   level: Level;
   progress: Progress;
+  difficulty: Difficulty;
   sprites: Pick<SpriteAssets, 'fleet'>;
   groundLayer: Container;
   shipsLayer: Container;
@@ -69,6 +70,7 @@ export class EnemySpawner {
         active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, paint, head, headPaint, shadow,
         baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
         health: 0, maxHealth: 0, shield: 0, maxShield: 0, radius: 28, age: 0, originX: 0,
+        evadeCooldown: 0, evadeRemaining: 0, evadeDirection: 0,
         cooldown: 0, secondaryCooldown: 0, assaultCooldown: 0, spectrumCooldown: 0,
         damageMultiplier: 1, cooldownMultiplier: 1,
       };
@@ -81,7 +83,7 @@ export class EnemySpawner {
   spawn(kind: EnemyKind, x: number, y: number, elapsed: number): EnemyInstance | undefined {
     const foe = (kind === 'boss' ? this.bossPool : this.pool).acquire();
     if (!foe) return undefined;
-    const { level, progress, sprites } = this.options;
+    const { level, progress, difficulty, sprites } = this.options;
     const turret = kind === 'turret';
     const loadout = enemyLoadoutFor(kind, level.fleet);
     const scaling = enemyScalingFor(progress, elapsed, level.duration, kind, level.id);
@@ -92,15 +94,19 @@ export class EnemySpawner {
     foe.weapon = loadout.primary;
     foe.secondaryWeapon = loadout.secondary;
     const baseHealth = kind === 'boss' ? level.bossHealth : enemyBaseHealth(kind, level.id);
-    foe.maxHealth = foe.health = Math.ceil(baseHealth * scaling.healthMultiplier);
+    const balance = CORE_CONFIG.difficulties[difficulty];
+    const health = baseHealth * scaling.healthMultiplier;
+    foe.maxHealth = foe.health = Math.ceil(balance.healthPercent === 100 ? health : health * balance.healthPercent / 100);
     foe.maxShield = foe.shield = kind === 'boss'
       ? Math.ceil(foe.maxHealth * CORE_CONFIG.boss.shieldFraction) : 0;
-    foe.damageMultiplier = scaling.damageMultiplier;
+    foe.damageMultiplier = balance.damagePercent === 100 ? scaling.damageMultiplier
+      : scaling.damageMultiplier * balance.damagePercent / 100;
     foe.cooldownMultiplier = scaling.cooldownMultiplier;
     const profile = enemyProfileFor(kind);
     foe.radius = profile.radius;
     foe.originX = x;
     foe.age = 0;
+    foe.evadeCooldown = foe.evadeRemaining = foe.evadeDirection = 0;
     foe.cooldown = (kind === 'boss' ? CORE_CONFIG.boss.initialCooldown : 100) * foe.cooldownMultiplier;
     foe.secondaryCooldown = loadout.secondary
       ? hostileWeaponFor(loadout.secondary).cooldown * foe.cooldownMultiplier : 0;

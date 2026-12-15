@@ -11,10 +11,10 @@ Az eredeti [favicon.jpg](./plan/images/favicon.jpg) alapján készült többmér
   [Documentation index](./docs/README.en.md): útmutatók, aktív tervek és
   felülvizsgálatra megőrzött archív anyagok.
 - [Fegyverfejlesztés és kampányskálázás](./docs/weapon-progression.hu.md):
-  magyar tervezési javaslat a fejlesztési maximum, a tüzelési ütem,
+  magyar állapot és terv a fejlesztési maximum, a tüzelési ütem,
   az ellenfelek és a gazdaság hosszabb kampányhoz igazításáról.
 - [Weapon progression and campaign scaling](./docs/weapon-progression.en.md):
-  English design proposal for adapting upgrade limits, firing intervals,
+  English status and plan for adapting upgrade limits, firing intervals,
   enemies and the economy to a longer campaign.
 - [Sprite-atlasz optimalizáció](./docs/sprite-atlas-optimization-plan.hu.md):
   a runtime sprite-betöltés és atlaszösszevonás magyar terv- és állapotdokumentuma.
@@ -36,6 +36,11 @@ pnpm run dev
 ```
 
 A terminálban megjelenő helyi címen nyisd meg a játékot.
+A mentéstől elkülönített, fejlesztői játékpróbához használd a `pnpm playtest`
+parancsot, amely elindítja a fejlesztői szervert és megnyitja a
+`playtest.html` oldalt. Már futó `pnpm dev` szervernél az oldal közvetlenül
+is megnyitható a kiírt címen. A részleteket és a korlátokat a
+[kampányterv](./docs/scalable-replay-plan.hu.md) tartalmazza.
 A függőségeket a `pnpm-lock.yaml` rögzíti; ne használj mellé npm- vagy yarn-lockfile-t.
 A [pnpm-beállítások](./pnpm-workspace.yaml) kizárólag az esbuild szükséges
 telepítési scriptjének futtatását engedélyezik.
@@ -80,6 +85,7 @@ pnpm run deploy:ftp:only --dry-run
 pnpm run deploy:ftp:only --create-target
 pnpm run deploy:ftp --prune-assets
 pnpm run deploy:ftp --update-levels
+pnpm run deploy:ftp --archive-reward-rules
 pnpm run deploy:api:ftp --dry-run
 pnpm run deploy:api:ftp
 ```
@@ -101,10 +107,22 @@ elavult fájljait törli. A szokásos frontend-telepítés az `api`, `lib`,
 `config.php` és `.htaccess` fájlokat nem írja felül.
 Az assetek a HTML előtt töltődnek fel, a változatlan hash-elt fájlokat kihagyja.
 A már létező szerveres `levels.json` normál telepítéskor megmarad; a
-`--update-levels` kifejezetten felülírja a buildelt helyi változattal.
+`--update-levels` a szerkesztő HTTPS-végpontján frissíti a buildelt helyi
+változattal. Ehhez a `DEPLOY_PUBLIC_URL` és a szerkesztő tokenjét tartalmazó
+`DEPLOY_EDITOR_TOKEN` szükséges; a token ne kerüljön Gitbe vagy beszélgetésbe.
+A `--archive-reward-rules` frontend-feltöltés előtt archiválja a build
+jutalomszabályait; hiba esetén nem kezd feltöltést. Az archiválás egyelőre
+opcionális, csak külön tesztkörnyezetben használd.
+A telepítő csak a szerveren bekapcsolt, elérhető kampányarchívummal folytatja;
+ennek tesztlépéseit az [API-útmutató](./api/SETUP.hu.md) tartalmazza.
+A szerver készíti a `.bak` fájlt. Hiányzó kampánynál meglévő célmappába a
+telepítő biztonsági okból nem tölt fel újat; az első kampányt a kezdeti
+telepítéskor, az archiválás bekapcsolása előtt kell előkészíteni.
 A külön `deploy:api:ftp` csak a már létező szerveres
 [save-levels.php](./api/save-levels.php) végpontot frissíti; a szerveres
 `config.php`, `.htaccess`, kampány és egyéb fájlok érintetlenek maradnak.
+A készülő fiókos backend külön [API-útmutatóban](./api/SETUP.hu.md) szerepel;
+ez a parancs az új adatbázis-kódot még nem telepíti.
 A parancs nem készít biztonsági másolatot: a szerveres PHP-fájlt előtte
 töltsd le biztonságos helyre. Az első API-telepítést továbbra is kézzel végezd
 el a [pályaszerkesztő útmutatója](./docs/level-editor.hu.md) szerint.
@@ -126,6 +144,7 @@ pnpm run test:deploy
   a fejlécükre kattintva vagy Enter/Space billentyűvel nyithatók és zárhatók.
   Alapértelmezésben nyitva vannak; összecsukásuk nem módosítja a beállításokat.
 - A hangárban megnyitható a játékszabályok és a teljes stáblista ablaka.
+  A játékszabály ismerteti a nehézségek feloldási sorrendjét.
   A tartalom rövid várakozás után lassan görög; egérrel, érintéssel vagy a
   görgetőbillentyűkkel beavatkozva az automatikus görgetés leáll. ESC vagy
   az X bezárja az ablakot. Csökkentett mozgás esetén nincs automatikus görgetés.
@@ -137,7 +156,10 @@ pnpm run test:deploy
   a játéktéren külön szünet/folytatás gomb található. A felszerelt másodlagos
   fegyvertől függően bomba- vagy hullámiránygomb is megjelenik. A bomba a gomb
   megérintésekor indul, mozgás közben másik ujjal is; újratöltés alatt letiltott.
-  A hullámiránygomb oldalirány és 45 fokban előrefelé között vált.
+  T oldalirányt választ; V lenyomásonként az egyenes és 45 fokos előre/hátra,
+  valamint a két vegyes irány között léptet. A hullámiránygomb mind a hét módot
+  sorra veszi. Az egyenes módok egyetlen középső hullámfrontot indítanak.
+  A módosítás csak a következő hullámra hat; a HUD nyilai az aktuális irányt mutatják.
 - Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A frissített kampány pályánkénti szerkezete: 1. 19 hullám és 5 kapu, 2200 boss-páncél;
@@ -158,7 +180,17 @@ pnpm run test:deploy
 - Az 1–2. pálya két, a 3–4. pálya három légvédelmi hullámban ütemez
   turreteket; a hullámonkénti darabszámot a kampány JSON `count` mezője adja.
   Az egyszerű ágyúk a tereppel görögnek, és élve is elhagyhatják a képet.
+  Az első pályán 180 az alappáncéljuk, pályánként további 30-cal nő; erre a
+  felszerelés és a nehézség életerő-szorzója is hat. Nincs külön pajzsuk.
   Megsemmisítésük 35 CR-t ad; kikerülésük nem ad jutalmat, de nem gátolja a továbbjutást.
+- A turret és bomber a főfegyver találatát véletlenszerűen kivédheti: kék
+  villanás és rövid, önálló kék jelzés látható akkor is, ha az egység közben
+  megsemmisül. Az 1. pályán az esélyük 3%, illetve 2%; pályánként
+  2 százalékponttal nő, legfeljebb 15%, illetve 12%. A scout és fighter
+  várható találat elől kitérhet: esélyük 10%, pályánként +5 százalékpont,
+  legfeljebb 30%. A kitérés 5 px/delta sebességgel, legfeljebb 0,35 másodpercig
+  tart; két próbálkozás között 3 másodperc telik el. A bomba és az energiahullám
+  nem védhető ki.
 - A földi lövegek vörösen izzó, fehér fényes magú és külön additív glow-jú
   lövedéket lőnek 7,6 pixel/delta sebességgel (456 virtuális pixel/mp).
   Ez az 1., 2. és 4. pályán kétszeres, a 3. pályán kb. 2,7-szeres sebesség.
@@ -186,18 +218,40 @@ pnpm run test:deploy
   levezetés végén nyílik meg. A levezetés alatt nincs további harc vagy sérülés.
 - A saját hajó megsemmisülésekor ugyanilyen, három másodperces robbanásos
   levezetés előzi meg a vereségképernyőt; ez nem oldja fel a következő pályát.
-- A teljesített pálya újrajátszható, de azon már nem jár kredit. Az első győzelem
-  előtt az adott ellenség és kapu először teljes, utána minden alkalommal 50%-os,
-  lefelé kerekített jutalmat ad, így a győzelem előtt kredit farmolható.
+- A HUD és az eredmény a teljes pályára ütemezett ellenségek, a boss és a
+  kapuk legyőzött arányát mutatja. Egy kapu az első megsemmisített oszlopával
+  számít; az elszökött célpontok rontják az arányt. A 100% jelenleg nem ad
+  külön jutalmat. A lezárt futamok eredménye a helyi előzménybe kerül.
+- A teljesített pálya újrajátszható, de azon már nem jár kredit vagy XP. Az első győzelem
+  előtt az adott ellenség és kapu először teljes, utána minden alkalommal 35%-os,
+  lefelé kerekített kreditet és XP-t ad, így a győzelem előtt jutalom farmolható.
   Ez a korábbi mentésekben már kimerített jutalmakra is érvényes. A különböző hullámtagokat
   külön tartjuk nyilván; az elszökött célpont nem ad jutalmat. A bossért csak
   legyőzésekor jár jutalom. Vereségkor és győzelemkor a futam kreditje és XP-je
   mentődik; megszakításkor mindkettő elvész, és erről megerősítés figyelmeztet.
-  Az XP az eredeti kreditértékkel egyenlő minden megsemmisítésnél, ismétléseknél
-  is; a hangárban látható, de nem költhető el. A pontszám változatlan.
+  A hangár egyenlege mellett a még nem mentett futamjutalom élőben látható;
+  kis képernyőn a játéktér felett is megjelenik.
+  Az XP a hangárban látható, de nem költhető el. A pontszám változatlan.
   A korábbi mentésekben az XP nulláról indul, a régi megsemmisítések nem
   állapíthatók meg. Az utolsó feloldott pálya régi mentésnél a következő
   győzelemig nem teljesítettnek számít. A helyi mentés nem csalásbiztos.
+- A helyi mentés külön tárolja az Easy, Normal, Hard és Nightmare nehézség
+  pályahaladását és igényeit. A régi haladás Easy-re kerül, először
+  memóriában, majd a következő sikeres mentéskor az új formátumban.
+  A teljes kampány győzelme feloldja a következő nehézséget; a már teljes
+  régi kampány feloldása betöltéskor rendeződik, majd a következő mentéskor
+  rögzül. A hangár választója és a pályák jutalomjogosultsága HU/EN/DE
+  nyelven látható. Mind a négy nehézség feloldás után indítható; a Nightmare
+  továbbra is csak a Hard teljesítése után érhető el. Hibás vagy
+  részleges új mentést a játék nem ír felül.
+- A későbbi nehézségek jóváhagyott kezdeti szorzói már a számításokban vannak:
+  Easy 1,00×/1,00×/1,00×, Normal 1,25×/1,10×/1,15×, Hard
+  1,50×/1,25×/1,30×, Nightmare 1,80×/1,40×/1,50×
+  (ellenségpáncél és bosspajzs / ellenségsebzés / kredit és XP).
+  Ezek a meglévő skálázásra rakódnak; a kapu harci tulajdonságai és a
+  pontszám nem változnak. A szorzott célpontjutalom előbb lefelé kerekül,
+  és a korábban igényelt jutalom 35%-a ebből, külön lefelé kerekítve jár.
+  A felhasználó a jelenlegi nehézségi egyensúlyt elfogadta.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták
@@ -227,7 +281,9 @@ pnpm run test:deploy
   már megvásárolt fegyverek minden mentésben használhatók és fejleszthetők,
   a feloldott felszerelés pedig a korábbi pályák újrajátszásakor is megmarad.
   A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
-  Mind az öt fegyver külön MK.1–MK.6 szinttel rendelkezik. A plazma/lövedék/lézer
+  Mind az öt fegyver külön MK.1–MK.9 szinttel rendelkezik. Az MK.7, MK.8 és
+  MK.9 rendre a Normal, Hard és Nightmare feloldásával válik megvásárolhatóvá;
+  az elért szint minden nehézségen használható. A plazma/lövedék/lézer
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
   A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
   három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
@@ -240,8 +296,8 @@ pnpm run test:deploy
   A küldetéslista jelzi a választott főfegyverre érvényes csökkentést.
 - A fő- és másodlagos fejlesztési sor mindig a kiválasztott fegyvert fejleszti;
   üres másodlagos hely esetén nincs másodlagos fejlesztési sor. Az egyéni szintek
-  csere és újrajátszás után is megmaradnak. Az öt fejlesztés ára fegyverenként
-  150 / 300 / 450 / 600 / 750 CR; az újonnan vásárolt fegyver MK.1-ről indul.
+  csere és újrajátszás után is megmaradnak. A nyolc fejlesztés ára fegyverenként
+  150 / 300 / 450 / 600 / 750 / 900 / 1050 / 1200 CR; az újonnan vásárolt fegyver MK.1-ről indul.
   A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
   pajzsgenerátor határától függetlenül.
   A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
@@ -260,10 +316,10 @@ pnpm run test:deploy
   poolozott részecskék kísérik; a látvány nem késlelteti a fegyvert.
   A bomber célkövető bombáját már az előjelzés alatt is semlegesíti, ha magát
   a bombát találja el; a célkereszt eltalálása nem elegendő. A semlegesített
-  bomba nem robban és nem sebez. Ez oldalirányú és előre döntött hullámra is igaz.
+  bomba nem robban és nem sebez. Ez minden hullámirányra igaz.
   A bomba 180 pixellel a hajó elé kerül, a tereppel görgetődik, 0,6 másodperc múlva
   robban 220 pixeles sugárral és 80 alapsebzéssel; újratöltése 8 másodperc.
-  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.6-nál 67,5 / 180 sebzésig;
+  Fejlesztésenként az alapsebzés további 25%-át kapják, MK.9-nél 90 / 240 sebzésig;
   a hatótáv, késleltetés és újratöltés változatlan. A menet elején számított
   fegyverkonfigurációt használjuk, nem hozunk létre új konfigurációt képkockánként.
   Mindkettő a légi/földi ellenfeleket és a bosst sebzi, pajzsra először,
@@ -293,6 +349,12 @@ pnpm run test:deploy
   billentyűvel vagy a hanggombbal némíthatók. A zene 15%-os hangerővel indul;
   a zene és az effektek hangereje külön állítható.
 - Az előrehaladás a böngésző `localStorage` tárában marad, az adott originhez kötve.
+  A hangárban a győzelmek és vereségek előzménye is látható; az első győzelem
+  hivatalos, a régi, ismeretlen eredményű teljesítés nem pótolható ismétléssel.
+  Az adatokat a böngésző törlése vagy kvótája érintheti. Mentési hiba esetén
+  újrapróbálás lehetséges, addig a nem mentett adatok csak a fülben élnek.
+  Az éles játék egyszerre egy fülön fut; biztonságos kontextus és Web Locks
+  támogatás szükséges.
   Ha a szerveres kampány átmenetileg kevesebb pályát tartalmaz, mint a korábban
   feloldott legmagasabb pálya, a mentés továbbra is érvényes marad. A futó játék
   a feloldást a betöltött pályalista felső korlátjához igazítja.

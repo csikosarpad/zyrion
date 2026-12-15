@@ -62,10 +62,15 @@ deploy nem írja felül a szerveres kampányt.
      korábbi fájl a projekt gyökerébe, `levels.json.bak` néven kerül;
    - online a PHP API-n keresztül a szerver `levels.json` fájljába írja, és
      mentés előtt az előző fájlt `levels.json.bak` néven elmenti.
-7. Ha FTP-vel szeretnéd frissíteni a szerveres pályát, futtasd:
+7. Ha a telepítővel szeretnéd frissíteni a szerveres pályát, futtasd:
    `pnpm run deploy:ftp:levels`. A parancs validálja a helyi kampányt,
-   lementi a meglévő szerveres fájlt `levels.json.bak` néven, majd csak a
-   `levels.json`-t tölti fel. A teljes játék telepítésekor használd a
+   majd a szerkesztő HTTPS-végpontján menti; a szerver készíti a
+   `levels.json.bak` másolatot. Az `.env.deploy.local` fájlban szükséges
+   a `DEPLOY_PUBLIC_URL` és a szerkesztő tokenjével egyező `DEPLOY_EDITOR_TOKEN`.
+   A parancs csak bekapcsolt, elérhető kampányarchívummal fut; az archívum
+   egyelőre csak külön tesztkörnyezetben állítható be az
+   [API-útmutató](../api/SETUP.hu.md) szerint.
+   A teljes játék telepítésekor használd a
    `pnpm run deploy:ftp -- --update-levels` parancsot.
    A futó játék kampányfájlja: `https://delawer.hu/zyrion/levels.json`.
 
@@ -104,7 +109,9 @@ nem szükséges, a webszervernek/PHP-nak olvasnia kell tudni.
 
 Visszaállításhoz helyben a `levels.json.bak` fájlt másold a
 `public/levels.json` helyére. Szerveren töltsd le a `levels.json.bak` fájlt,
-majd töltsd fel `levels.json` néven. A normál FTP telepítő megőrzi az `api/`
+majd helyezd a helyi `public/levels.json` helyére és futtasd a
+`pnpm run deploy:ftp:levels` parancsot; ne írd felül közvetlen FTP-vel.
+A normál FTP telepítő megőrzi az `api/`
 fájlokat. A már telepített PHP API frissítésére használd a
 `pnpm run deploy:api:ftp` parancsot; előnézet: `pnpm run deploy:api:ftp --dry-run`.
 Csak a meglévő `api/save-levels.php` íródik felül; a `config.php`, `.htaccess`
@@ -221,5 +228,5 @@ eszközmérés.
   kell állnia.
 - Éles kampányt csak a teljes lista validálása után szabad lecserélni; FTP-s
   telepítéskor a szerveren szerkesztett kampányt meg kell őrizni, hacsak a
-  `levels.json` frissítése nem kifejezett cél. A `--update-levels` kapcsoló
-  felülírás előtt automatikusan távoli `.bak` másolatot készít.
+  `levels.json` frissítése nem kifejezett cél. A `--update-levels` a szerkesztő
+  HTTPS-végpontját használja; a szerver készíti a `.bak` másolatot.

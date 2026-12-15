@@ -1,23 +1,28 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
 import { RunRewards } from '@/game/RunRewards';
+import { difficultyAvailability, levelRewardEligibility } from '@/game/CampaignProgress';
+import { CORE_CONFIG } from '@/game/config/config';
 import { demoLoadout } from '@/game/DemoPilot';
 import { AudioManager, DEFAULT_MUSIC_VOLUME, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
-import { levels } from '@/game/levels';
+import { getCampaignContentHash, levels } from '@/game/levels';
 import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
 import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
-import type { Level, Progress, RunPhase, Skin, Upgrade } from '@/types/game-state';
+import { difficultyIds, type Difficulty, type Level, type Progress, type RunCampaign, type RunEarnings, type RunPhase, type RunResult, type Skin, type Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
-import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, upgradePrice, weaponAvailable } from '@/game/rules';
+import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, unlockedWeaponUpgrade, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
-import { biomeName, format, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
+import { biomeName, format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { InfoDialog } from '@/InfoDialog';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
+};
+const difficultyLabels: Record<Difficulty, TextKey> = {
+  easy: 'difficultyEasy', normal: 'difficultyNormal', hard: 'difficultyHard', nightmare: 'difficultyNightmare',
 };
 const ruleSections: { title: TextKey; body: TextKey }[] = [
   { title: 'rulesObjectiveTitle', body: 'rulesObjective' },
@@ -32,27 +37,30 @@ const ruleSections: { title: TextKey; body: TextKey }[] = [
 interface GameViewProps {
   level: Level;
   loadout: Progress;
+  campaign: RunCampaign;
   language: Language;
   onError: (message: TextKey) => void;
   onPhase: (phase: RunPhase) => void;
   onPause: (paused: boolean) => void;
   onShot: (sound: ShotSound) => void;
   onGate: (active: boolean) => void;
+  onEarnings: (earnings: Pick<RunEarnings, 'credits' | 'xp'>) => void;
+  onFinish: (result: RunResult, earnings: RunEarnings, campaign: RunCampaign) => void;
   demo: boolean;
   demoPaused: boolean;
   onDemoFinish: () => void;
   engine: RefObject<Game | null>;
 }
 
-function GameView({ level, loadout, language, onError, onPhase, onPause, onShot, onGate,
-  demo, demoPaused, onDemoFinish, engine }: GameViewProps) {
+function GameView({ level, loadout, campaign, language, onError, onPhase, onPause, onShot, onGate,
+  onEarnings, onFinish, demo, demoPaused, onDemoFinish, engine }: GameViewProps) {
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!host.current) return;
-    const rewards = new RunRewards(level.id, loadout);
-    const game = new Game(host.current, level, loadout, {
-      reward: demo ? () => {} : (credits, id) => rewards.award(id, credits),
-      finish: demo ? onDemoFinish : result => useGameStore.getState().finish(result, rewards.earnings()),
+    const rewards = new RunRewards(level.id, loadout, campaign);
+    const game = new Game(host.current, level, loadout, campaign.difficulty, {
+      reward: demo ? () => {} : (credits, id) => onEarnings(rewards.award(id, credits)),
+      finish: demo ? onDemoFinish : result => onFinish(result, rewards.earnings(), campaign),
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     }, language, demo);
     engine.current = game;
@@ -62,7 +70,7 @@ function GameView({ level, loadout, language, onError, onPhase, onPause, onShot,
       if (active) onError(error instanceof SpriteAssetError ? 'spriteLoadError' : 'engineError');
     });
     return () => { active = false; engine.current = null; game.destroy(); };
-  }, [level, loadout, onError, onPhase, onPause, onShot, onGate, demo, onDemoFinish, engine]);
+  }, [level, loadout, campaign, onError, onPhase, onPause, onShot, onGate, onEarnings, onFinish, demo, onDemoFinish, engine]);
   useEffect(() => { engine.current?.setLanguage(language); }, [language]);
   useEffect(() => { if (demo) engine.current?.setPaused(demoPaused); }, [demo, demoPaused, engine]);
   return <div ref={host} className="game-host" />;
@@ -99,9 +107,12 @@ function TierIndicator({ tier, maximum }: { tier: number; maximum: number }) {
 }
 
 export function App() {
-  const { progress, error, result, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
-  const [run, setRun] = useState<{ level: Level; loadout: Progress; demo: boolean; id: number } | null>(null);
+  const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
+  const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
+  const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
+  const [difficulty, setDifficulty] = useState<Difficulty>('easy');
+  const [historyLimit, setHistoryLimit] = useState(20);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
   const [phase, setPhase] = useState<RunPhase>('waves');
@@ -123,6 +134,7 @@ export function App() {
   const power = loadoutDps(progress);
   const damageMultiplier = playerDamageMultiplier(progress);
   const calibrationUnlocked = frontlineCalibrationUnlocked(progress);
+  const weaponUpgradeLimit = unlockedWeaponUpgrade(progress);
   const upgrades: { key: Upgrade; label: string; tier: number; maximum: number }[] = [
     { key: 'weapon', label: t(`${progress.primaryWeapon}Upgrade`),
       tier: progress.weaponTiers[progress.primaryWeapon], maximum: MAX_WEAPON_UPGRADE },
@@ -133,6 +145,10 @@ export function App() {
   ];
   const playShot = useCallback((sound: ShotSound) => audio.current?.playShot(sound), []);
   const playGate = useCallback((active: boolean) => audio.current?.setGateActive(active), []);
+  const finishRun = useCallback((runResult: RunResult, earnings: RunEarnings, campaign: RunCampaign) => {
+    setPendingEarnings(null);
+    useGameStore.getState().finish(runResult, earnings, campaign);
+  }, []);
   const toggleSound = useCallback(() => {
     const manager = audio.current;
     if (!manager) return;
@@ -172,12 +188,15 @@ export function App() {
     const level = levels[0];
     if (!level) return;
     useGameStore.setState({ result: null });
+    setPendingEarnings(null);
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
     demoPromptPending.current = false;
     setDemoPrompt(false);
-    setRun({ level, loadout: demoLoadout(progress.skin), demo: true, id: 0 });
+    setRun({ level, loadout: demoLoadout(progress.skin), campaign: {
+      difficulty: 'easy', levelIds: levels.map(item => item.id), contentHash: getCampaignContentHash(),
+    }, demo: true, id: 0 });
   }, [progress.skin]);
 
   const restartDemo = useCallback(() => {
@@ -250,18 +269,26 @@ export function App() {
   }, [demoPrompt]);
 
   function start(level: Level): void {
-    if (level.id > progress.unlockedLevel) return;
+    if (difficultyAvailability(progress.campaignProgress, difficulty) !== 'ready'
+      || level.id > progress.campaignProgress.difficulties[difficulty].unlockedLevel) {
+      useGameStore.setState({ error: 'invalidLevel' });
+      return;
+    }
     useGameStore.setState({ result: null });
+    setPendingEarnings({ credits: 0, xp: 0 });
     setEngineError(null);
     setPhase('waves');
     setPaused(false);
-    setRun({ level, loadout: { ...progress }, demo: false, id: 0 });
+    setRun({ level, loadout: { ...progress }, campaign: {
+      difficulty, levelIds: levels.map(item => item.id), contentHash: getCampaignContentHash(),
+    }, demo: false, id: 0 });
   }
 
   function backToHangar(): void {
     if (!run?.demo && result?.won) setStartLevelId(Math.min(result.level + 1, levels.length));
     demoPromptPending.current = false;
     setDemoPrompt(false);
+    setPendingEarnings(null);
     setRun(null);
   }
 
@@ -282,6 +309,9 @@ export function App() {
     if (!wasPausedBeforeAbort.current && !document.hidden && document.hasFocus()) game.current?.setPaused(false);
   }
 
+  const pending = run && !run.demo && !result && !engineError ? pendingEarnings : null;
+  const pendingLabel = pending && `${t('pendingRewards')}: +${pending.credits.toLocaleString(language)} CR · +${pending.xp.toLocaleString(language)} XP`;
+
   return (
     <main className="app">
       <aside className="sidebar">
@@ -300,19 +330,50 @@ export function App() {
             <strong>{progress.credits.toLocaleString(language)} <small>CR</small></strong></div>
           <div className="wallet-row"><span>{t('experience')}</span>
             <strong>{progress.xp.toLocaleString(language)} <small>XP</small></strong></div>
+          {pendingLabel && <div className="wallet-pending">{pendingLabel}</div>}
         </div>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('missions')}</h2><span>{format(language, 'sectors', { count: String(levels.length).padStart(2, '0') })}</span></summary>
+          <label className="difficulty-select">
+            <span>{t('difficultyLabel')}</span>
+            <select value={difficulty} disabled={run !== null} aria-describedby="difficulty-hint"
+              onChange={event => {
+                const next = difficultyIds.find(id => id === event.target.value);
+                if (!next || difficultyAvailability(progress.campaignProgress, next) !== 'ready') {
+                  useGameStore.setState({ error: 'invalidLevel' });
+                  return;
+                }
+                setDifficulty(next);
+                setStartLevelId(1);
+              }}>
+              {difficultyIds.map(id => {
+                const availability = difficultyAvailability(progress.campaignProgress, id);
+                const suffix = availability === 'locked' ? ` · ${t('locked')}`
+                  : availability === 'pending' ? ` · ${t('difficultyPending')}` : '';
+                return <option key={id} value={id} disabled={availability !== 'ready'}>{t(difficultyLabels[id])}{suffix}</option>;
+              })}
+            </select>
+          </label>
+          <p id="difficulty-hint" className="difficulty-hint">{t('difficultyHint')}</p>
           {levels.map(level => {
-            const locked = level.id > progress.unlockedLevel;
+            const difficultyProgress = progress.campaignProgress.difficulties[difficulty];
+            const locked = level.id > difficultyProgress.unlockedLevel;
             if (locked) {
               return null;
             }
+            const eligibility = levelRewardEligibility(difficultyProgress, level.id);
+            const rewardLabel = eligibility === 'none' ? t('replayCredits') : eligibility === 'full'
+              ? t('rewardFull') : format(language, 'rewardPartial', {
+                credit: CORE_CONFIG.progression.repeatCreditPercent, xp: CORE_CONFIG.progression.repeatXpPercent,
+              });
             return <button key={level.id} className={`mission ${run?.level.id === level.id ? 'selected' : ''}`}
               disabled={locked || run !== null} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
-                {progress.completedLevels.includes(level.id) && <small>{t('replayCredits')}</small>}
+                <small className="mission-reward">{rewardLabel}</small>
+                {difficultyProgress.completedLevels.includes(level.id)
+                  && !history.some(record => record.official && record.level === level.id && record.difficulty === difficulty)
+                  && <small>{t('runHistoryUnknown')}</small>}
                 {primaryDamageMultiplier(progress.primaryWeapon, level.id) < 1 &&
                   <small>{format(language, 'missionResistance', { percent: Math.round(primaryDamageMultiplier(progress.primaryWeapon, level.id) * 100) })}</small>}</span>
               <span className="mission-arrow">{locked ? t('locked') : '→'}</span>
@@ -350,13 +411,20 @@ export function App() {
                 })}
               </div>
             </div>)}
-          {upgrades.map(({ key, label, tier, maximum }) =>
-            <div className="upgrade" key={key}>
+          {upgrades.map(({ key, label, tier, maximum }) => {
+            const locked = (key === 'weapon' || key === 'secondaryWeapon')
+              && tier < maximum && tier >= weaponUpgradeLimit;
+            const required = locked
+              ? difficultyIds.find(id => CORE_CONFIG.upgrades.weaponLimitByDifficulty[id] > tier) : undefined;
+            const buttonLabel = required ? format(language, 'upgradeNeedsDifficulty', { difficulty: t(difficultyLabels[required]) })
+              : tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`;
+            return <div className="upgrade" key={key}>
               <div><strong>{label}</strong><small>MK.{tier + 1}<TierIndicator tier={tier} maximum={maximum} /></small></div>
-              <button aria-label={`${label}: ${tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR`}`}
-                disabled={run !== null || tier >= maximum || progress.credits < upgradePrice(tier)}
-                onClick={() => buy(key)}>{tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`}</button>
-            </div>)}
+              <button aria-label={`${label}: ${buttonLabel}`} title={buttonLabel}
+                disabled={run !== null || locked || tier >= maximum || progress.credits < upgradePrice(tier)}
+                onClick={() => buy(key)}>{buttonLabel}</button>
+            </div>;
+          })}
           <div className={`upgrade calibration ${calibrationUnlocked ? 'active' : ''}`} role="status">
             <div><strong>{t('frontlineCalibration')}</strong>
               <small>{t(calibrationUnlocked ? 'calibrationActive' : 'calibrationLocked')}</small></div>
@@ -367,6 +435,26 @@ export function App() {
               title={progress.skins.includes(skin) ? t('select') : '100 CR'}
               disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
               onClick={() => selectSkin(skin)} />)}</div>
+        </details>
+        <details className="sidebar-block run-history">
+          <summary className="section-heading"><h2>{t('runHistory')}</h2><span>{history.length}</span></summary>
+          <div className="run-history-content" role="region" aria-label={t('runHistory')} tabIndex={0}>
+            <p>{t('runHistoryLocal')}</p>
+            {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
+            {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
+            {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
+              {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
+                <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
+                {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
+                <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
+                <span>{formatDefeats(language, record.defeats)}</span>
+                <span>{format(language, 'runHistoryRewards', {
+                  credits: record.credits.toLocaleString(language), xp: record.xp.toLocaleString(language),
+                })}</span>
+              </li>)}
+            </ol>}
+            {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
+          </div>
         </details>
         <details className="sidebar-block audio-controls" open>
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
@@ -405,10 +493,12 @@ export function App() {
         <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
       </aside>
       <section className="arena" aria-label={t('canvasLabel')}>
-        <div className="arena-top"><span>{t(run?.demo ? 'demoLabel' : 'combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span></div>
+        <div className="arena-top"><span>{t(run?.demo ? 'demoLabel' : 'combat')} / {run ? `${t('sector')} 0${run.level.id}` : t('standby')}</span><span>720 × 1280</span>
+          {pendingLabel && <span className="arena-rewards">{pendingLabel}</span>}</div>
         <div className="viewport">
-          {run && <GameView key={run.id} level={run.level} loadout={run.loadout} language={language} onError={setEngineError}
+          {run && <GameView key={run.id} level={run.level} loadout={run.loadout} campaign={run.campaign} language={language} onError={setEngineError}
             onPhase={setPhase} onPause={setPaused} onShot={playShot} onGate={playGate}
+            onEarnings={setPendingEarnings} onFinish={finishRun}
             demo={run.demo} demoPaused={demoPrompt} onDemoFinish={restartDemo} engine={game} />}
           {!run && <div className="standby">
             <div className={`orbit ${progress.skin}`}><ShipPreview skin={progress.skin} label={t('shipPreview')}
@@ -426,9 +516,11 @@ export function App() {
           {run && (result || engineError) && <div className="result-overlay">
             <div className="eyebrow">{t(engineError ? 'systemError' : result?.won ? 'sectorCleared' : 'disconnected')}</div>
             <h2>{t(engineError ? 'launchFailed' : result?.won ? 'victory' : 'defeat')}</h2>
-            <p>{engineError ? t(engineError) : format(language, 'result', {
+            <p>{engineError ? t(engineError) : format(language, historySaved ? 'result' : 'resultUnsaved', {
               score: result?.score.toLocaleString(language) ?? '0',
             })}</p>
+            {!engineError && result && <p>{formatDefeats(language, result.defeats)}</p>}
+            {!engineError && !historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>

@@ -1,4 +1,4 @@
-import type { SpectralPattern } from '@/types/game-state';
+import type { Difficulty, DifficultyMultipliers, SpectralPattern } from '@/types/game-state';
 import type { EnemyFleet, EnemyKind } from '@/types/enemy';
 import type {
   EnemyLoadout,
@@ -19,6 +19,7 @@ export interface EnemyProfile {
 }
 
 interface CoreConfig {
+  difficulties: Record<Difficulty, DifficultyMultipliers>;
   viewport: { width: number; height: number };
   timing: { framesPerSecond: number; maximumDeltaTime: number };
   player: {
@@ -54,6 +55,11 @@ interface CoreConfig {
       scoutFighterLevelDamage: number;
       turretLevelHealth: number;
     };
+    defense: {
+      turret: { base: number; perLevel: number; max: number };
+      bomber: { base: number; perLevel: number; max: number };
+      evasion: { base: number; perLevel: number; max: number; horizon: number; cooldown: number; duration: number; speed: number };
+    };
     movement: {
       heavyPeriod: number;
       heavyAmplitude: number;
@@ -72,6 +78,7 @@ interface CoreConfig {
       speed: Record<'plasma' | 'kinetic' | 'laser', number>;
       damagePerTier: number;
       baseCooldown: number;
+      minimumCooldown: number;
       cooldownReductionPerTier: number;
       doubleBarrels: number;
       tripleBarrels: number;
@@ -86,16 +93,19 @@ interface CoreConfig {
       waveHalfWidth: number;
       waveExpansionSpeed: number;
       waveProjectileSweepRadius: number;
+      waveFullIntensityTier: number;
       blastVisualDuration: number;
       bombLaunchOffset: number;
     };
   };
-  upgrades: { defenseLimit: number; weaponLimit: number; basePrice: number };
+  upgrades: { defenseLimit: number; weaponLimitByDifficulty: Record<Difficulty, number>; basePrice: number };
   progression: {
     weaponUnlockLevels: Record<PlayerWeaponKind, number>;
     calibrationUnlockLevel: number;
     calibrationDamageMultiplier: number;
     calibrationDefenseMultiplier: number;
+    repeatCreditPercent: number;
+    repeatXpPercent: number;
   };
   gates: {
     damagePerSecond: number;
@@ -173,6 +183,12 @@ interface CoreConfig {
 }
 
 export const CORE_CONFIG = {
+  difficulties: {
+    easy: { healthPercent: 100, damagePercent: 100, rewardPercent: 100 },
+    normal: { healthPercent: 125, damagePercent: 110, rewardPercent: 115 },
+    hard: { healthPercent: 150, damagePercent: 125, rewardPercent: 130 },
+    nightmare: { healthPercent: 180, damagePercent: 140, rewardPercent: 150 },
+  },
   viewport: { width: 720, height: 1280 },
   timing: { framesPerSecond: 60, maximumDeltaTime: 3 },
   player: {
@@ -186,12 +202,17 @@ export const CORE_CONFIG = {
   terrain: { scrollSpeed: 1.3 },
   pools: { enemies: 40, projectiles: 320, hostileBombs: 24, explosions: 48, playerSpecials: 4, spectralWaves: 4 },
   enemies: {
+    defense: {
+      turret: { base: 0.03, perLevel: 0.02, max: 0.15 },
+      bomber: { base: 0.02, perLevel: 0.02, max: 0.12 },
+      evasion: { base: 0.1, perLevel: 0.05, max: 0.3, horizon: 30, cooldown: 180, duration: 21, speed: 5 },
+    },
     profiles: {
       scout: { health: 12, width: 56, height: 62, speed: 3.5, radius: 24, reward: 10 },
       fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },
       heavy: { health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25 },
       bomber: { health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30 },
-      turret: { health: 90, width: 76, height: 85, speed: 1.3, radius: 37, reward: 35 },
+      turret: { health: 180, width: 76, height: 85, speed: 1.3, radius: 37, reward: 35 },
       boss: { health: 0, width: 210, height: 228, speed: 2, radius: 65, reward: 150 },
     },
     loadouts: {
@@ -248,7 +269,7 @@ export const CORE_CONFIG = {
     primary: {
       baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
       speed: { plasma: 17, kinetic: 20, laser: 24 },
-      damagePerTier: 2, baseCooldown: 12, cooldownReductionPerTier: 1,
+      damagePerTier: 2, baseCooldown: 12, minimumCooldown: 7, cooldownReductionPerTier: 1,
       doubleBarrels: 2, tripleBarrels: 3, tripleBarrelTier: 2,
       plasmaSpreadAngle: 0.06, laserWidthPerTier: 0.12,
     },
@@ -259,14 +280,15 @@ export const CORE_CONFIG = {
     secondaryDamagePerTier: 0.25,
     playerSpecial: {
       waveStartRadius: 55, waveHalfWidth: 55, waveExpansionSpeed: 8,
-      waveProjectileSweepRadius: 6,
+      waveProjectileSweepRadius: 6, waveFullIntensityTier: 5,
       blastVisualDuration: 30, bombLaunchOffset: 180,
     },
   },
-  upgrades: { defenseLimit: 4, weaponLimit: 5, basePrice: 150 },
+  upgrades: { defenseLimit: 4, weaponLimitByDifficulty: { easy: 5, normal: 6, hard: 7, nightmare: 8 }, basePrice: 150 },
   progression: {
     weaponUnlockLevels: { plasma: 1, kinetic: 2, laser: 3, energyWave: 1, bomb: 1 },
     calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,
+    repeatCreditPercent: 35, repeatXpPercent: 35,
   },
   gates: {
     damagePerSecond: 90, poleHealth: 150, poleRadius: 37, reward: 35,

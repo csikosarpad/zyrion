@@ -1,14 +1,20 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { Container, DOMAdapter, Graphics, Sprite, Texture, TextureSource, type Renderer } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
 import { EnemySpawner } from '@/game/EnemySpawner';
 import { EnemyCombat, type EnemyDamageTarget } from '@/game/EnemyCombat';
+import { EnemyDefense } from '@/game/EnemyDefense';
 import { EnemyFire } from '@/game/EnemyFire';
 import { ProjectileSystem } from '@/game/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
+import { rewardRulesSnapshot, serializeRewardRules } from '@/game/RewardRules';
+import { RunDefeats } from '@/game/RunDefeats';
+import { createPlaytestSession, playtestPresets } from '@/game/PlaytestSession';
+import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
@@ -17,32 +23,47 @@ import { PlayerSpecials } from '@/game/PlayerSpecials';
 import { SpecialHitSystem } from '@/game/SpecialHitSystem';
 import { OutroPresentation } from '@/game/OutroPresentation';
 import { ExplosionSystem } from '@/game/ExplosionSystem';
+import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/SpectralWaves';
 import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
-import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, weaponAvailable } from '@/game/rules';
+import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, unlockedWeaponUpgrade, weaponAvailable } from '@/game/rules';
 import { Pool } from '@/game/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/WaveScheduler';
 import { WaveSpawns } from '@/game/WaveSpawns';
 import { retainAssetsUnlessDisposed, SharedSheetOwner } from '@/game/AssetLifecycle';
 import { Input } from '@/game/Input';
+import { acquireSaveSession } from '@/game/SaveSession';
+import { nextWaveOrientation, waveDirections } from '@/game/waveDirections';
 import { CORE_CONFIG } from '@/game/config/config';
-import { spawnZones, type Progress, type Wave } from '@/types/game-state';
+import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
-import type { ProjectileVisual } from '@/game/visuals';
-import { biomeName, format, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
+import { HitGlow, type ProjectileVisual } from '@/game/visuals';
+import { biomeName, format, formatDefeats, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import hu from '@/locales/hu';
 import en from '@/locales/en';
 import de from '@/locales/de';
 import levelData from '../../public/levels.json' with { type: 'json' };
-import { campaignNeedsEventIds, getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
+import { campaignNeedsEventIds, getCampaignContentHash, getLevelCatalogIssues, isValidLevel, levels, loadLevelCatalog, validateLevelCatalog } from '@/game/levels';
 import { canonicalCampaignData, campaignContentHash, createCampaign, serializeCampaign, validateCampaign } from '@/shared/campaignValidation';
 
 levels.push(...(await validateCampaign(levelData)).levels);
 
-const progress: Progress = { credits: 400, xp: 0, rewardClaims: {}, unlockedLevel: 1, completedLevels: [], armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const progress: Progress = { credits: 400, xp: 0, campaignProgress: newCampaignProgress(), armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
+const easyRun: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id), contentHash: levelData.meta.contentHash };
+const easyRunFor = (count: number): RunCampaign => ({ ...easyRun, levelIds: easyRun.levelIds.slice(0, count) });
+function withEasy(value: Progress, changes: Partial<DifficultyProgress>): Progress {
+  const campaign = value.campaignProgress;
+  return { ...value, campaignProgress: { ...campaign, difficulties: {
+    ...campaign.difficulties, easy: { ...campaign.difficulties.easy, ...changes },
+  } } };
+}
+function asLegacy(value: Progress) {
+  const { campaignProgress, ...shared } = value;
+  return { ...shared, ...campaignProgress.difficulties.easy };
+}
 
 test('information auto-scroll waits, moves slowly and stops on manual input or cleanup', () => {
   const originalRequest = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
@@ -123,6 +144,7 @@ function simulationEnemy(kind: EnemyActor['kind'], x: number, y: number): EnemyA
   return {
     active: true, spawnId: 1, previousX: x, previousY: y, kind, weapon: 'laser', secondaryWeapon: null,
     radius: 24, age: 0, originX: x, cooldown: 1, secondaryCooldown: 0, assaultCooldown: 1, spectrumCooldown: 1,
+    evadeCooldown: 0, evadeRemaining: 0, evadeDirection: 0,
     health: 100, maxHealth: 100, shield: 0, maxShield: 0, damageMultiplier: 1, cooldownMultiplier: 1,
     sprite, paint: simulationDisplay(x, y), head: simulationDisplay(x, y), headPaint: simulationDisplay(x, y),
     shadow: simulationDisplay(x, y), baseLight: simulationDisplay(x, y),
@@ -709,12 +731,12 @@ test('energy waves neutralize the bomb during its warning, not its target marker
   }
 });
 
-test('player wave visuals follow both firing directions without changing attack timing or bomb reuse', () => {
+test('player wave visuals follow all firing directions without changing attack timing or bomb reuse', () => {
   const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 256, height: 256 }) }) };
   const specials = new PlayerSpecials(renderer);
   const distances: number[] = [];
   try {
-    for (const orientation of ['side', 'forward'] as const) {
+    for (const orientation of ['side', 'forward', 'backward', 'leftForward', 'rightForward'] as const) {
       specials.launch('energyWave', 100, 200, orientation);
       const body = specials.children[0];
       assert.ok(body instanceof Container);
@@ -722,10 +744,14 @@ test('player wave visuals follow both firing directions without changing attack 
       specials.update(5, effect => distances.push(effect.distance));
       assert.equal(distances.at(-1), 95);
       assert.equal(flash.visible, true);
-      const offset = orientation === 'side' ? 40 : 40 * Math.SQRT1_2;
-      assert.equal(left.x, -offset);
-      assert.equal(right.x, offset);
-      assert.equal(left.y, orientation === 'side' ? 0 : -offset);
+      const [leftDirection, rightDirection] = waveDirections[orientation];
+      assert.ok(rightDirection);
+      assert.equal(left.x, 40 * leftDirection[0]);
+      assert.equal(right.x, 40 * rightDirection[0]);
+      assert.equal(left.y, 40 * leftDirection[1]);
+      assert.equal(right.y, 40 * rightDirection[1]);
+      assert.ok(Math.abs(left.rotation - Math.atan2(-leftDirection[1], -leftDirection[0])) < 1e-10);
+      assert.ok(Math.abs(right.rotation - Math.atan2(rightDirection[1], rightDirection[0])) < 1e-10);
       assert.equal(body.children.slice(4).filter(child => child.visible).length, 2);
       specials.update(8, effect => distances.push(effect.distance));
       assert.equal(flash.visible, false);
@@ -745,6 +771,35 @@ test('player wave visuals follow both firing directions without changing attack 
     assert.equal(body.children[2].visible, true);
     specials.clear();
     assert.equal(body.visible, false);
+  } finally {
+    specials.clear();
+    specials.destroy({ children: true });
+    specials.dispose();
+  }
+});
+
+test('straight waves render one centered front and reset the pooled second sprite', () => {
+  const renderer = { generateTexture: () => new Texture({ source: new TextureSource({ width: 256, height: 256 }) }) };
+  const specials = new PlayerSpecials(renderer);
+  try {
+    for (const [orientation, dy] of [['straightForward', -1], ['straightBackward', 1]] as const) {
+      specials.launch('energyWave', 100, 200, orientation);
+      const body = specials.children[0];
+      assert.ok(body instanceof Container);
+      const left = body.children[0], right = body.children[1];
+      specials.update(5, () => {});
+      assert.equal(left.x, 0);
+      assert.equal(left.y, 40 * dy);
+      assert.equal(left.visible, true);
+      assert.equal(right.visible, false);
+      assert.ok(Math.abs(left.rotation - Math.atan2(-dy, -0)) < 1e-10);
+      assert.equal(body.children.slice(4).filter(child => child.visible).length, 1);
+      specials.clear();
+    }
+    specials.launch('energyWave', 100, 200, 'side');
+    const body = specials.children[0];
+    assert.ok(body instanceof Container);
+    assert.equal(body.children[1].visible, true);
   } finally {
     specials.clear();
     specials.destroy({ children: true });
@@ -901,6 +956,7 @@ test('enemy simulation preserves delta-time movement and firing cooldowns', () =
   const enemy = simulationEnemy('scout', 200, 200);
   enemy.baseLight.visible = true;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: (_target, weapon) => fired.push(weapon),
     launchBomberBomb: () => assert.fail('scout must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('scout must not launch spectral waves'),
@@ -936,6 +992,7 @@ test('enemy simulation keeps boss chase and assault firing delta-time based', ()
   boss.secondaryCooldown = 1000;
   boss.assaultCooldown = 1;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: (_target, weapon) => fired.push(weapon),
     launchBomberBomb: () => assert.fail('boss must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('half-health boss must not launch spectral waves'),
@@ -961,6 +1018,7 @@ test('enemy simulation preserves ordinary contact damage and nonlethal removal',
   const enemy = simulationEnemy('scout', 200, 200);
   enemy.cooldown = 1000;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => assert.fail('cooldown must prevent firing'),
     launchBomberBomb: () => assert.fail('scout must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('scout must not launch spectral waves'),
@@ -985,6 +1043,7 @@ test('enemy simulation applies boss contact damage for the swept frame duration'
   boss.secondaryCooldown = 1000;
   boss.assaultCooldown = 1000;
   const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => assert.fail('cooldowns must prevent firing'),
     launchBomberBomb: () => assert.fail('boss must not launch bomber bombs'),
     launchSpectralWave: () => assert.fail('half-health boss must not launch spectral waves'),
@@ -1021,6 +1080,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
   const effectLayer = new Container();
   const player = { x: 360, y: 1000 };
   const simulation = new EnemySimulation(level.fleet, {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => {},
     launchBomberBomb: () => {},
     launchSpectralWave: () => {},
@@ -1031,6 +1091,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
   const spawner = new EnemySpawner({
     level,
     progress,
+    difficulty: 'easy',
     sprites: { fleet },
     shipsLayer,
     shipLightLayer,
@@ -1049,12 +1110,18 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     assert.equal(scout.weapon, enemyLoadoutFor('scout', level.fleet).primary);
     assert.equal(scout.sprite.visible, true);
 
+    scout.evadeCooldown = 20;
+    scout.evadeRemaining = 10;
+    scout.evadeDirection = 1;
     scout.active = false;
     const turret = spawner.spawn('turret', 150, -60, 0);
     assert.ok(turret);
     assert.equal(turret, scout);
     assert.equal(turret.spawnId, 2);
     assert.equal(turret.kind, 'turret');
+    assert.equal(turret.maxHealth, 180);
+    assert.equal(turret.maxShield, 0);
+    assert.deepEqual([turret.evadeCooldown, turret.evadeRemaining, turret.evadeDirection], [0, 0, 0]);
     assert.equal(turret.head.visible, true);
     assert.equal(turret.shadow.visible, true);
     assert.equal(turret.baseLight.visible, true);
@@ -1086,12 +1153,55 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     released.active = false;
     assert.equal(spawner.spawn('fighter', 220, -60, 0), released);
     assert.equal(boss.active, true);
+
+    const laterLevel = levels[3]!;
+    const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
+    const elapsed = laterLevel.duration * 0.7;
+    for (const [difficulty, healthPercent, damagePercent, turretHealth] of [
+      ['easy', 100, 100, 608], ['normal', 125, 110, 760],
+      ['hard', 150, 125, 912], ['nightmare', 180, 140, 1094],
+    ] as const) {
+      const scaledSpawner = new EnemySpawner({
+        level: laterLevel, progress: upgraded, difficulty, sprites: { fleet },
+        shipsLayer, shipLightLayer, groundLayer, effectLayer,
+        getPlayer: () => player, orientTurret: () => {},
+      });
+      for (const kind of ['scout', 'turret', 'boss'] as const) {
+        const enemy = scaledSpawner.spawn(kind, 220, -60, elapsed);
+        assert.ok(enemy);
+        const scaling = enemyScalingFor(upgraded, elapsed, laterLevel.duration, kind, laterLevel.id);
+        const base = kind === 'boss' ? laterLevel.bossHealth : enemyBaseHealth(kind, laterLevel.id);
+        const health = base * scaling.healthMultiplier;
+        assert.equal(enemy.maxHealth, Math.ceil(healthPercent === 100 ? health : health * healthPercent / 100));
+        assert.equal(enemy.damageMultiplier, damagePercent === 100 ? scaling.damageMultiplier
+          : scaling.damageMultiplier * damagePercent / 100);
+        assert.equal(enemy.cooldownMultiplier, scaling.cooldownMultiplier);
+        assert.equal(enemy.maxShield, kind === 'boss'
+          ? Math.ceil(enemy.maxHealth * CORE_CONFIG.boss.shieldFraction) : 0);
+        if (kind === 'turret') assert.equal(enemy.maxHealth, turretHealth);
+      }
+    }
   } finally {
     shipsLayer.destroy({ children: true });
     shipLightLayer.destroy({ children: true });
     groundLayer.destroy({ children: true });
     effectLayer.destroy({ children: true });
   }
+});
+
+test('a level one turret survives 29 unblocked basic plasma hits and falls on the thirtieth', () => {
+  const turret = damageTarget('turret', 200, 200);
+  turret.health = turret.maxHealth = enemyBaseHealth('turret', 1);
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('hits alone must not remove enemies'),
+    explode: () => assert.fail('hits alone must not remove enemies'),
+    reward: () => assert.fail('hits alone must not award credits'),
+    bossDestroyed: () => assert.fail('turret is not a boss'),
+  });
+  const damage = primaryWeaponForProgress(progress).damage;
+  for (let hit = 0; hit < 29; hit++) assert.equal(combat.hit(turret, damage), false);
+  assert.equal(combat.hit(turret, damage), true);
+  assert.equal(enemyProfileFor('turret').reward, 35);
 });
 
 test('enemy combat drains shields first, flashes the hit layer, and reports lethal damage', () => {
@@ -1119,6 +1229,227 @@ test('enemy combat drains shields first, flashes the hit layer, and reports leth
   assert.equal(combat.hit(target, 8), true);
   assert.equal(target.health, 0);
   assert.deepEqual(flashes, [0x70edff, 0xffb05c]);
+});
+
+test('only primary projectile impacts can be blocked, with level-scaled capped probabilities', () => {
+  const flashes: number[] = [];
+  const turret = damageTarget('turret', 200, 200);
+  turret.hitGlow.flash = (_texture, color) => flashes.push(color);
+  assert.equal(new EnemyDefense(1, () => 0.029).block(turret), true);
+  assert.equal(new EnemyDefense(1, () => 0.03).block(turret), false);
+  assert.equal(new EnemyDefense(2, () => 0.049).block(turret), true);
+  assert.equal(new EnemyDefense(2, () => 0.05).block(turret), false);
+  assert.equal(new EnemyDefense(20, () => 0.149).block(turret), true);
+  assert.equal(new EnemyDefense(20, () => 0.15).block(turret), false);
+  const bomber = damageTarget('bomber', 200, 200);
+  assert.equal(new EnemyDefense(1, () => 0.019).block(bomber), true);
+  assert.equal(new EnemyDefense(2, () => 0.04).block(bomber), false);
+  assert.equal(new EnemyDefense(20, () => 0.12).block(bomber), false);
+  assert.equal(new EnemyDefense(1, () => 0).block(damageTarget('heavy', 200, 200)), false);
+  assert.deepEqual(flashes, [0x4aa2ff, 0x4aa2ff, 0x4aa2ff]);
+
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('blocked shot must not destroy'),
+    explode: () => assert.fail('blocked shot must not explode'),
+    reward: () => assert.fail('blocked shot must not reward'),
+    bossDestroyed: () => assert.fail('turret is not a boss'),
+  });
+  const defense = new EnemyDefense(1, () => 0);
+  const system = new ProjectileSystem(projectileVisuals(), new Container(), new Container(), {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => defense.block(enemy) ? false : combat.hit(enemy, damage),
+    killEnemy: () => assert.fail('blocked shot must not kill'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  system.fire(200, 300, 0, -100, 'playerPlasma', 50);
+  system.update(1, [turret], { x: 600, y: 1100 });
+  assert.equal(turret.health, 100);
+  assert.equal(system.pool.items.filter(bullet => bullet.active).length, 0);
+  assert.equal(combat.hit(turret, 7), false);
+  assert.equal(turret.health, 93);
+});
+
+test('a blocked shot remains visible through subsequent hits until it fades or the enemy is reset', () => {
+  const glow = new HitGlow(Texture.WHITE, 0xffffff);
+  const turret = { ...damageTarget('turret', 200, 200), hitGlow: glow };
+  const rolls = [0, 1];
+  const defense = new EnemyDefense(1, () => rolls.shift() ?? 1);
+  const combat = new EnemyCombat({
+    turretDestroyed: () => assert.fail('turret must survive'),
+    explode: () => assert.fail('turret must survive'),
+    reward: () => assert.fail('turret must survive'),
+    bossDestroyed: () => assert.fail('turret is not a boss'),
+  });
+  const bullets = new Container();
+  const lights = new Container();
+  const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => defense.block(enemy) ? false : combat.hit(enemy, damage),
+    killEnemy: () => assert.fail('turret must survive'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.update(1, [turret], { x: 600, y: 1100 });
+    assert.equal(turret.health, 90);
+    assert.equal(glow.tint, 0x4aa2ff);
+    assert.equal(glow.visible, true);
+    glow.update(1);
+    combat.hit(turret, 10);
+    assert.equal(glow.tint, 0x4aa2ff);
+    glow.update(CORE_CONFIG.visuals.hitGlowDuration - 1);
+    combat.hit(turret, 10);
+    assert.equal(glow.tint, 0xffb05c);
+    glow.flash(Texture.WHITE, 0x4aa2ff, undefined, true);
+    glow.reset();
+    combat.hit(turret, 10);
+    assert.equal(glow.tint, 0xffb05c);
+  } finally {
+    glow.destroy();
+    bullets.destroy({ children: true });
+    lights.destroy({ children: true });
+  }
+});
+
+test('block markers survive immediate destruction, drift, expire and return to the pool', () => {
+  const layer = new Container();
+  const bullets = new Container();
+  const lights = new Container();
+  const effects = new BlockEffects(layer);
+  const turret = damageTarget('turret', 200, 200);
+  turret.health = 10;
+  const rolls = [0, 1];
+  const defense = new EnemyDefense(1, () => rolls.shift() ?? 1, enemy =>
+    effects.spawn(enemy.sprite.x, enemy.sprite.y, enemyProfileFor(enemy.kind).speed));
+  const combat = new EnemyCombat({ turretDestroyed: () => {}, explode: () => {}, reward: () => {}, bossDestroyed: () => {} });
+  const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => defense.block(enemy) ? false : combat.hit(enemy, damage),
+    killEnemy: enemy => combat.remove(enemy, true),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.fire(200, 300, 0, -100, 'playerPlasma', 10);
+    system.update(1, [turret], { x: 600, y: 1100 });
+    const marker = layer.children[0]!;
+    assert.equal(turret.active, false);
+    assert.equal(marker.visible, true);
+    assert.equal(marker.y, 200);
+    effects.update(18);
+    assert.equal(marker.y, 200 + enemyProfileFor('turret').speed * 18);
+    assert.equal(marker.alpha, 1);
+    effects.update(18);
+    assert.equal(marker.visible, false);
+    effects.spawn(300, 400, enemyProfileFor('bomber').speed);
+    assert.equal(layer.children[0], marker);
+    assert.equal(marker.visible, true);
+    assert.equal(marker.alpha, 1);
+    assert.equal(marker.y, 400);
+    effects.clear();
+    assert.equal(marker.visible, false);
+  } finally {
+    layer.destroy({ children: true });
+    bullets.destroy({ children: true });
+    lights.destroy({ children: true });
+  }
+});
+
+test('evasion predicts primary shots, respects cooldown, delta time and screen boundaries', () => {
+  const system = new ProjectileSystem(projectileVisuals(), new Container(), new Container(), {
+    damagePlayer: () => {}, hitEnemy: () => false, killEnemy: () => {}, hitGate: () => false, shouldStop: () => false,
+  });
+  let rolls = 0;
+  const defense = new EnemyDefense(1, () => { rolls++; return 0; });
+  const scout = simulationEnemy('scout', 200, 200);
+  system.fire(200, 500, 0, -20, 'playerPlasma', 1);
+  assert.equal(defense.move(scout, 200, 1, system.pool.items), 205);
+  assert.equal(scout.evadeCooldown, 180);
+  assert.equal(scout.evadeRemaining, 20);
+  assert.equal(rolls, 1);
+  assert.equal(defense.move(scout, 205, 30, system.pool.items), 305);
+  assert.equal(scout.evadeRemaining, 0);
+  assert.equal(defense.move(scout, 305, 1, system.pool.items), 305);
+  assert.equal(rolls, 1);
+
+  const fighter = simulationEnemy('fighter', 45, 200);
+  system.clear();
+  system.fire(46, 500, 0, -20, 'playerLaser', 1);
+  assert.equal(defense.move(fighter, 45, 21, system.pool.items), 150);
+  const miss = simulationEnemy('scout', 400, 200);
+  system.clear();
+  system.fire(500, 500, 0, -20, 'playerPlasma', 1);
+  system.fire(400, 500, 0, -20, 'laser', 1);
+  assert.equal(defense.move(miss, 400, 1, system.pool.items), 400);
+  assert.equal(miss.evadeCooldown, 0);
+  system.fire(400, 500, 0, -20, 'playerPlasma', 1);
+  const failure = new EnemyDefense(1, () => 0.1);
+  assert.equal(failure.move(miss, 400, 1, system.pool.items), 400);
+  assert.equal(miss.evadeCooldown, 180);
+  assert.equal(new EnemyDefense(20, () => 0.299).move(simulationEnemy('scout', 400, 200), 400, 1, system.pool.items), 395);
+  assert.equal(new EnemyDefense(20, () => 0.3).move(simulationEnemy('scout', 400, 200), 400, 1, system.pool.items), 400);
+
+  const stepped = simulationEnemy('scout', 400, 200);
+  for (let i = 0; i < 21; i++) defense.move(stepped, stepped.originX, 1, system.pool.items);
+  const single = simulationEnemy('scout', 400, 200);
+  defense.move(single, single.originX, 21, system.pool.items);
+  assert.equal(stepped.originX, single.originX);
+  const offscreen = simulationEnemy('scout', -80, 200);
+  system.clear();
+  system.fire(-80, 500, 0, -20, 'playerPlasma', 1);
+  assert.equal(defense.move(offscreen, -80, 1, system.pool.items), -75);
+  const clampedFighter = simulationEnemy('fighter', -30, 200);
+  system.clear();
+  system.fire(45, 500, 0, -20, 'playerPlasma', 1);
+  assert.equal(defense.move(clampedFighter, 45, 1, system.pool.items, -30), 50);
+  assert.equal(clampedFighter.originX, 50);
+});
+
+test('evasion changes the swept collision outcome during enemy simulation', () => {
+  function run(roll: number, kind: 'scout' | 'fighter' = 'scout', level = 1, shotY = 700, shotSpeed = 20): number {
+    const state = simulationEnemy(kind, 200, 200);
+    state.radius = enemyProfileFor(kind).radius;
+    state.cooldown = 1000;
+    const sprite = new Sprite(Texture.WHITE);
+    sprite.position.set(200, 200);
+    const enemy: EnemyDamageTarget = {
+      ...state, sprite, hitGlow: { ...state.hitGlow, flash() {} },
+    };
+    let hits = 0;
+    const system = new ProjectileSystem(projectileVisuals(), new Container(), new Container(), {
+      damagePlayer: () => assert.fail('unexpected player hit'),
+      hitEnemy: () => { hits++; return false; },
+      killEnemy: () => assert.fail('unexpected kill'),
+      hitGate: () => false,
+      shouldStop: () => false,
+    });
+    const defense = new EnemyDefense(level, () => roll);
+    const simulation = new EnemySimulation('harbor', {
+      moveEvasive: (actor, x, dt, rawX) => defense.move(actor, x, dt, system.pool.items, rawX),
+      fireWeapon: () => assert.fail('unexpected enemy shot'),
+      launchBomberBomb: () => assert.fail('unexpected bomb'),
+      launchSpectralWave: () => assert.fail('unexpected wave'),
+      damagePlayer: () => assert.fail('unexpected contact'),
+      removeEnemy: () => assert.fail('unexpected removal'),
+      shouldStop: () => false,
+    });
+    system.fire(200, shotY, 0, -shotSpeed, 'playerPlasma', 1);
+    for (let frame = 0; frame < 30; frame++) {
+      simulation.update([enemy], 1, frame / 60, { x: 600, y: 1100 }, 600, 1100);
+      system.update(1, [enemy], { x: 600, y: 1100 });
+    }
+    return hits;
+  }
+  assert.equal(run(0.1), 1);
+  assert.equal(run(0), 0);
+  for (const kind of ['scout', 'fighter'] as const) {
+    assert.equal(run(1, kind, 4, 350, 24), 1);
+    assert.equal(run(0, kind, 4, 350, 24), 0);
+  }
 });
 
 test('projectile system preserves swept targeting, gate precedence, and special-wave cleanup', () => {
@@ -1495,6 +1826,33 @@ test('touch input keeps movement when a different finger lifts and reset clears 
   }
 });
 
+test('wave keys queue distinct presses in order, ignore repeats and reset cleanly', () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const originalElement = Object.getOwnPropertyDescriptor(globalThis, 'HTMLElement');
+  const target = new EventTarget();
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: target });
+  Object.defineProperty(globalThis, 'HTMLElement', { configurable: true, value: class {} });
+  const input = new Input(new EventTarget() as HTMLCanvasElement);
+  const key = (code: string, repeat = false): void => {
+    target.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), { code, repeat }));
+  };
+  try {
+    key('KeyV');
+    key('KeyV', true);
+    key('KeyT');
+    key('KeyV');
+    assert.deepEqual(input.waveCommands, ['next', 'side', 'next']);
+    input.reset();
+    assert.deepEqual(input.waveCommands, []);
+  } finally {
+    input.destroy();
+    if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+    else Reflect.deleteProperty(globalThis, 'window');
+    if (originalElement) Object.defineProperty(globalThis, 'HTMLElement', originalElement);
+    else Reflect.deleteProperty(globalThis, 'HTMLElement');
+  }
+});
+
 test('destroyed input does not accept events after a run is interrupted', () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
   const target = new EventTarget();
@@ -1625,6 +1983,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
   const enemies: EnemyActor[] = [];
   const scheduler = new WaveScheduler();
   const simulation = new EnemySimulation(level.fleet, {
+    moveEvasive: (_enemy, x) => x,
     fireWeapon: () => {},
     launchBomberBomb: () => {},
     launchSpectralWave: () => {},
@@ -1758,6 +2117,8 @@ test('heavy and bomber use independent profiles and small-enemy stage scaling', 
 
 test('external campaigns validate atomically before replacing the shared level list', async t => {
   const previous = [...levels];
+  assert.throws(() => getCampaignContentHash(), /not been loaded/);
+  const original = await createCampaign(previous, 'test');
   const fifth = { ...structuredClone(previous[3]), id: 5 };
   const valid = await createCampaign([...previous, fifth], 'test');
   const request = t.mock.method(globalThis, 'fetch', async () => new Response(serializeCampaign(valid)));
@@ -1765,13 +2126,23 @@ test('external campaigns validate atomically before replacing the shared level l
     await loadLevelCatalog('./levels.json');
     assert.equal(levels.length, 5);
     assert.equal(levels[4]?.id, 5);
+    assert.equal(getCampaignContentHash(), valid.meta.contentHash);
     assert.deepEqual(request.mock.calls[0]?.arguments, ['./levels.json', { cache: 'no-store' }]);
+    const snapshot: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id), contentHash: getCampaignContentHash() };
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(original)));
+    await loadLevelCatalog('./levels.json');
+    assert.equal(getCampaignContentHash(), original.meta.contentHash);
+    assert.equal(snapshot.contentHash, valid.meta.contentHash);
+    assert.deepEqual(snapshot.levelIds, [1, 2, 3, 4, 5]);
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(valid)));
+    await loadLevelCatalog('./levels.json');
     const invalid = structuredClone(valid);
     invalid.levels[1]!.id = 3;
     invalid.meta.contentHash = await campaignContentHash(invalid.levels);
     request.mock.mockImplementation(async () => new Response(serializeCampaign(invalid)));
     await assert.rejects(loadLevelCatalog('./levels.json'), /id-sequence/);
     assert.equal(levels.length, 5);
+    assert.equal(getCampaignContentHash(), valid.meta.contentHash);
     request.mock.mockImplementation(async () => new Response('unavailable', { status: 503 }));
     await assert.rejects(loadLevelCatalog('./levels.json'), /503/);
     request.mock.mockImplementation(async () => new Response('<html>'));
@@ -1789,10 +2160,12 @@ test('external campaigns validate atomically before replacing the shared level l
     request.mock.mockImplementation(async () => new Response(JSON.stringify(legacy)));
     await assert.rejects(loadLevelCatalog('./levels.json'), /Legacy campaign/);
     assert.equal(levels.length, 5);
+    assert.equal(getCampaignContentHash(), valid.meta.contentHash);
     assert.throws(() => validateLevelCatalog([]), /non-empty/);
     assert.throws(() => validateLevelCatalog([previous[0], { ...fifth, fleet: 'unknown' }]), /index 1/);
   } finally {
-    levels.splice(0, levels.length, ...previous);
+    request.mock.mockImplementation(async () => new Response(serializeCampaign(original)));
+    await loadLevelCatalog('./levels.json');
   }
 });
 
@@ -1831,7 +2204,7 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   const gate = level.gates[1]!;
   const waveId = waveRewardId(wave, 0);
   const gateId = gateRewardId(gate);
-  const first = new RunRewards(level.id, progress);
+  const first = new RunRewards(level.id, progress, easyRun);
   first.award(waveId, 15);
   first.award(gateId, 35);
 
@@ -1845,10 +2218,10 @@ test('reward identities survive event edits, insertion, deletion and reordering'
   assert.equal(waveRewardId(edited.waves.at(-1)!, 0), waveId);
   assert.equal(gateRewardId(edited.gates.at(-1)), gateId);
   assert.notEqual(waveRewardId(edited.waves[0]!, 0), waveId);
-  const second = new RunRewards(level.id, { ...progress, rewardClaims: { 1: first.earnings().claims } });
+  const second = new RunRewards(level.id, withEasy(progress, { rewardClaims: { 1: first.earnings().claims } }), easyRun);
   second.award(waveRewardId(edited.waves.at(-1)!, 0), 15);
   second.award(gateRewardId(edited.gates.at(-1)), 35);
-  assert.equal(second.earnings().credits, 24);
+  assert.equal(second.earnings().credits, 17);
   assert.throws(() => waveRewardId({ at: 0, count: 1, kind: 'scout' }, 0), /Missing/);
 });
 
@@ -2108,6 +2481,41 @@ test('forward-tilted waves sweep the 45-degree diagonals instead of the sides', 
   assert.equal(playerSpecialHits({ ...wave, orientation: 'side' }, 250, 250, 250, 250, 27), false);
 });
 
+test('backward and mixed waves hit only their selected diagonals', () => {
+  const wave = { kind: 'energyWave', x: 0, y: 0, previousDistance: 55, distance: 320 } as const;
+  const targets = [[-150, -150], [150, -150], [-150, 150], [150, 150]] as const;
+  for (const [orientation, expected] of [
+    ['backward', [false, false, true, true]],
+    ['leftForward', [true, false, false, true]],
+    ['rightForward', [false, true, true, false]],
+  ] as const) {
+    assert.deepEqual(targets.map(([x, y]) =>
+      playerSpecialHits({ ...wave, orientation }, x, y, x, y, 0)), expected);
+  }
+});
+
+test('straight waves sweep their chosen direction without hitting the opposite side', () => {
+  const wave = { kind: 'energyWave', x: 100, y: 400, previousDistance: 55, distance: 320 } as const;
+  for (const [orientation, dy] of [['straightForward', -1], ['straightBackward', 1]] as const) {
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 100, 400 + dy * 200, 100, 400 + dy * 200, 0), true);
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 100, 400 - dy * 200, 100, 400 - dy * 200, 0), false);
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 250, 400, 250, 400, 0), false);
+    assert.equal(playerSpecialHits({ ...wave, orientation }, 0, 400 + dy * 200, 200, 400 + dy * 200, 0), true);
+  }
+});
+
+test('wave controls cycle straight and diagonal modes and the touch control includes sideways', () => {
+  assert.equal(nextWaveOrientation('side', false), 'forward');
+  assert.equal(nextWaveOrientation('forward', false), 'straightForward');
+  assert.equal(nextWaveOrientation('straightForward', false), 'backward');
+  assert.equal(nextWaveOrientation('backward', false), 'straightBackward');
+  assert.equal(nextWaveOrientation('straightBackward', false), 'leftForward');
+  assert.equal(nextWaveOrientation('leftForward', false), 'rightForward');
+  assert.equal(nextWaveOrientation('rightForward', false), 'forward');
+  assert.equal(nextWaveOrientation('rightForward', true), 'side');
+  assert.equal(nextWaveOrientation('side', true), 'forward');
+});
+
 test('fast bullets hit crossed targets but not nearby misses', () => {
   assert.equal(segmentHitsCircle(0, 0, 0, 100, 0, 50, 5), true);
   assert.equal(segmentHitsCircle(0, 0, 0, 100, 6, 50, 5), false);
@@ -2129,12 +2537,21 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   const [leftBody, leftMask, rightBody, rightMask, beam] = textures;
   assert.ok(leftBody && leftMask && rightBody && rightMask && beam);
   const rewardIndexes: number[] = [];
+  const level = levels[0];
+  assert.ok(level);
+  const waves = [
+    { id: 'gate-a', at: 0, left: 100, right: 400, mode: 'constant' as const },
+    { id: 'gate-b', at: 2, left: 120, right: 420, mode: 'constant' as const },
+  ];
+  const defeats = new RunDefeats({ ...level, waves: [], gates: waves });
   const gates = new EnergyGates({
     gate: { left: { body: leftBody, mask: leftMask }, right: { body: rightBody, mask: rightMask }, beam },
-  }, [
-    { at: 0, left: 100, right: 400, mode: 'constant' },
-    { at: 2, left: 120, right: 420, mode: 'constant' },
-  ], 1, 0x36d9ea, (_x, _y, disabled, _side, index) => { if (disabled) rewardIndexes.push(index); });
+  }, waves, 1, 0x36d9ea, (_x, _y, disabled, _side, index) => {
+    if (disabled) {
+      rewardIndexes.push(index);
+      defeats.record(gateRewardId(waves[index]));
+    }
+  });
   gates.update(1, 0);
   const body = gates.children[0];
   assert.ok(body instanceof Container);
@@ -2148,6 +2565,9 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 100), true);
   assert.equal(leftPaint.visible, false);
   assert.equal(rightPaint.tint, 0x667789);
+  assert.deepEqual(defeats.stats(), { defeated: 1, total: 3 });
+  assert.equal(gates.hitProjectile(400, body.y, 400, body.y, 150), true);
+  assert.deepEqual(defeats.stats(), { defeated: 1, total: 3 });
   gates.clear();
   gates.update(1, 2);
   assert.equal(leftPaint.visible, true);
@@ -2157,8 +2577,45 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   assert.equal(rightPaint.tint, 0x36d9ea);
   assert.equal(gates.hitProjectile(120, body.y, 120, body.y, 150), true);
   assert.deepEqual(rewardIndexes, [0, 1]);
+  assert.deepEqual(defeats.stats(), { defeated: 2, total: 3 });
   gates.destroy({ children: true });
   for (const texture of textures) texture.destroy(false);
+});
+
+test('run defeat statistics snapshot scheduled targets and reject duplicate or unknown kills', () => {
+  const level = levels[0];
+  assert.ok(level);
+  const wave: Wave = { id: 'wave-a', at: 1, count: 2, kind: 'fighter' };
+  const gate = { id: 'gate-a', at: 2, left: 100, right: 400, mode: 'constant' as const };
+  const campaign = { ...level, waves: [wave], gates: [gate] };
+  const defeats = new RunDefeats(campaign);
+  const initial = defeats.stats();
+  assert.deepEqual(initial, { defeated: 0, total: 4 });
+  defeats.record(waveRewardId(wave, 0));
+  assert.deepEqual(defeats.stats(), { defeated: 1, total: 4 });
+  assert.throws(() => defeats.record(waveRewardId(wave, 0)), /Duplicate defeated target/);
+  assert.throws(() => defeats.record('enemy:wave-a:2'), /Unknown scheduled target/);
+  defeats.record(gateRewardId(gate));
+  defeats.record('boss');
+  assert.deepEqual(defeats.stats(), { defeated: 3, total: 4 });
+  assert.deepEqual(initial, { defeated: 0, total: 4 });
+  assert.deepEqual(new RunDefeats(campaign).stats(), { defeated: 0, total: 4 });
+});
+
+test('displayed defeat percentage reaches 100 only after every target is defeated', () => {
+  const level = levels[0];
+  assert.ok(level);
+  const waves: Wave[] = Array.from({ length: 10 }, (_, index) =>
+    ({ id: `wave-${index}`, at: index + 1, count: 10, kind: 'scout' }));
+  const defeats = new RunDefeats({ ...level, waves, gates: [] });
+  for (const wave of waves) {
+    for (let slot = 0; slot < wave.count; slot++) defeats.record(waveRewardId(wave, slot));
+  }
+  assert.deepEqual(defeats.stats(), { defeated: 100, total: 101 });
+  assert.equal(formatDefeats('en-US', defeats.stats()), 'DEFEATED 100/101 · 99%');
+  defeats.record('boss');
+  assert.equal(formatDefeats('hu-HU', defeats.stats()), 'LEGYŐZVE 101/101 · 100%');
+  assert.equal(formatDefeats('de-DE', defeats.stats()), 'BESIEGT 101/101 · 100%');
 });
 
 test('one special can hit the reserved boss and a gate pole independently', () => {
@@ -2222,67 +2679,259 @@ test('either gate pole disables the gate once, while the other pole remains sepa
 
 test('completion unlocks the next level and replay preserves upgrades', () => {
   const upgraded = purchase(progress, 'weapon');
-  const completed = completedProgress(upgraded, 1, 2);
-  assert.equal(completed.unlockedLevel, 2);
-  assert.deepEqual(completed.completedLevels, [1]);
+  const completed = completedProgress(upgraded, 1, easyRunFor(2));
+  assert.equal(completed.campaignProgress.difficulties.easy.unlockedLevel, 2);
+  assert.deepEqual(completed.campaignProgress.difficulties.easy.completedLevels, [1]);
   assert.equal(completed.weaponTiers.plasma, 1);
   assert.equal(completed.credits, 250);
-  assert.deepEqual(completedProgress(completed, 1, 2), completed);
-  assert.throws(() => completedProgress(progress, 2, 2), /Zárolt/);
+  assert.deepEqual(completedProgress(completed, 1, easyRunFor(2)), completed);
+  assert.throws(() => completedProgress(progress, 2, easyRunFor(2)), /Zárolt/);
 });
 
-test('enemy and gate credits repeat at half value until victory while XP remains repeatable', () => {
-  const first = new RunRewards(1, progress);
-  first.award('enemy:0:0', 15);
-  first.award('gate:0', 35);
+test('difficulty unlocks require every snapshotted level and remain unlocked after expansion', () => {
+  const missing = withEasy(progress, { unlockedLevel: 4, completedLevels: [1, 3] });
+  const finalFirst = completedProgress(missing, 4, easyRun);
+  assert.deepEqual(finalFirst.campaignProgress.unlockedDifficulties, ['easy']);
+  const full = completedProgress(finalFirst, 2, easyRun);
+  assert.deepEqual(full.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
+  assert.deepEqual(full.campaignProgress.difficulties.normal.completedLevels, []);
+  assert.equal(difficultyAvailability(full.campaignProgress, 'normal'), 'ready');
+  assert.equal(difficultyAvailability(full.campaignProgress, 'hard'), 'locked');
+
+  const expanded: RunCampaign = { ...easyRun, levelIds: [...easyRun.levelIds, 5] };
+  const replay = completedProgress(full, 1, expanded);
+  assert.deepEqual(replay.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
+  assert.throws(() => completedProgress(full, 5, expanded), /Zárolt/);
+  assert.throws(() => completedProgress(progress, 1, { ...easyRun, difficulty: 'normal' }), /Zárolt/);
+
+  let campaign = full;
+  for (const difficulty of ['normal', 'hard', 'nightmare'] as const) {
+    const run: RunCampaign = { ...easyRun, difficulty, levelIds: [1, 2] };
+    campaign = completedProgress(campaign, 1, run);
+    campaign = completedProgress(campaign, 2, run);
+    if (difficulty === 'normal') {
+      assert.equal(difficultyAvailability(campaign.campaignProgress, 'hard'), 'ready');
+      assert.equal(difficultyAvailability(campaign.campaignProgress, 'nightmare'), 'locked');
+    }
+    if (difficulty === 'hard') assert.equal(difficultyAvailability(campaign.campaignProgress, 'nightmare'), 'ready');
+  }
+  assert.deepEqual(campaign.campaignProgress.unlockedDifficulties, ['easy', 'normal', 'hard', 'nightmare']);
+});
+
+test('hangar eligibility respects campaign unlocks and reward claims', () => {
+  const campaign = newCampaignProgress();
+  assert.equal(difficultyAvailability(campaign, 'easy'), 'ready');
+  assert.equal(difficultyAvailability(campaign, 'normal'), 'locked');
+  assert.equal(difficultyAvailability(campaign, 'nightmare'), 'locked');
+  const unlocked = newCampaignProgress();
+  unlocked.unlockedDifficulties = ['easy', 'normal'];
+  assert.equal(difficultyAvailability(unlocked, 'normal'), 'ready');
+  unlocked.unlockedDifficulties = ['easy', 'normal', 'hard', 'nightmare'];
+  assert.equal(difficultyAvailability(unlocked, 'hard'), 'ready');
+  assert.equal(difficultyAvailability(unlocked, 'nightmare'), 'ready');
+  const easy = campaign.difficulties.easy;
+  assert.equal(levelRewardEligibility(easy, 1), 'full');
+  assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 1: {} } }, 1), 'full');
+  assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 1: { 'gate:a': 1 } } }, 1), 'partial');
+  assert.equal(levelRewardEligibility({ ...easy, completedLevels: [1], rewardClaims: { 1: { 'gate:a': 1 } } }, 1), 'none');
+  assert.equal(levelRewardEligibility({ ...easy, rewardClaims: { 2: { boss: 1 } } }, 1), 'full');
+});
+
+test('isolated playtest uses fresh rewards and presets without changing campaign unlocks', () => {
+  const level = levels[3]!;
+  const advanced = createPlaytestSession(level, levels, 'nightmare', playtestPresets.advanced, 'laser', 'bomb', easyRun.contentHash);
+  assert.equal(advanced.campaign.contentHash, easyRun.contentHash);
+  assert.equal(advanced.campaign.difficulty, 'nightmare');
+  assert.deepEqual(advanced.campaign.levelIds, levels.map(item => item.id));
+  assert.equal(difficultyAvailability(advanced.progress.campaignProgress, 'nightmare'), 'ready');
+  assert.equal(frontlineCalibrationUnlocked(advanced.progress), true);
+  assert.equal(advanced.progress.primaryWeapon, 'laser');
+  assert.equal(advanced.progress.secondaryWeapon, 'bomb');
+  assert.equal(advanced.progress.weaponTiers.laser, 5);
+  assert.equal(advanced.progress.weaponTiers.bomb, 3);
+  assert.equal(advanced.progress.weaponTiers.plasma, 0);
+  const rewards = new RunRewards(level.id, advanced.progress, advanced.campaign);
+  assert.deepEqual(rewards.award('enemy:test:0', 15), { credits: 22, xp: 22 });
+  assert.deepEqual(advanced.progress.campaignProgress.difficulties.nightmare.rewardClaims, {});
+
+  const basic = createPlaytestSession(level, levels, 'nightmare', playtestPresets.basic, 'plasma', null, easyRun.contentHash);
+  assert.equal(basic.progress.secondaryWeapon, null);
+  assert.equal(basic.progress.weaponTiers.plasma, 0);
+  assert.equal(basic.progress.armor, 0);
+  assert.deepEqual(new RunRewards(level.id, basic.progress, basic.campaign).award('enemy:test:0', 15), { credits: 22, xp: 22 });
+  assert.throws(() => createPlaytestSession({ ...level, id: 999 }, levels, 'easy', playtestPresets.basic, 'plasma', null, easyRun.contentHash), /not in the campaign/);
+});
+
+test('playtest accepts independent upgrade tiers without changing presets or other weapons', () => {
+  const loadout = { primaryTier: 2, secondaryTier: 4, armor: 1, generator: 3 };
+  const session = createPlaytestSession(levels[0]!, levels, 'normal', loadout, 'kinetic', 'energyWave', easyRun.contentHash);
+  loadout.primaryTier = 0;
+  assert.equal(session.progress.weaponTiers.kinetic, 2);
+  assert.equal(session.progress.weaponTiers.energyWave, 4);
+  assert.equal(session.progress.weaponTiers.laser, 0);
+  assert.equal(session.progress.armor, 1);
+  assert.equal(session.progress.generator, 3);
+  assert.equal(playtestPresets.advanced.primaryTier, 5);
+  assert.equal(difficultyAvailability(session.progress.campaignProgress, 'normal'), 'ready');
+  const noSecondary = createPlaytestSession(levels[0]!, levels, 'normal',
+    { ...playtestPresets.advanced, secondaryTier: 4 }, 'laser', null, easyRun.contentHash);
+  assert.equal(noSecondary.progress.secondaryWeapon, null);
+  assert.equal(noSecondary.progress.weaponTiers.energyWave, 0);
+  assert.equal(noSecondary.progress.weaponTiers.bomb, 0);
+  const maximum = createPlaytestSession(levels[0]!, levels, 'easy',
+    { ...playtestPresets.basic, primaryTier: 8, secondaryTier: 8 }, 'laser', 'bomb', easyRun.contentHash);
+  assert.equal(maximum.progress.weaponTiers.laser, 8);
+  assert.equal(maximum.progress.weaponTiers.bomb, 8);
+
+  for (const invalid of [
+    { ...playtestPresets.basic, primaryTier: -1 }, { ...playtestPresets.basic, secondaryTier: 9 },
+    { ...playtestPresets.basic, armor: 1.5 }, { ...playtestPresets.basic, generator: 5 },
+  ]) {
+    assert.throws(() => createPlaytestSession(levels[0]!, levels, 'normal', invalid, 'plasma', null, easyRun.contentHash),
+      /Invalid playtest upgrade/);
+  }
+});
+
+test('repeat rewards are reduced until victory and completed-level replays earn no rewards', () => {
+  const first = new RunRewards(1, progress, easyRun);
+  assert.deepEqual(first.award('enemy:0:0', 15), { credits: 15, xp: 15 });
+  assert.deepEqual(first.award('gate:0', 35), { credits: 50, xp: 50 });
   assert.throws(() => first.award('enemy:0:0', 15), /Duplicate/);
   assert.deepEqual(first.earnings(), { credits: 50, xp: 50, claims: { 'enemy:0:0': 1, 'gate:0': 1 } });
-  const retried = { ...progress, rewardClaims: { 1: first.earnings().claims } };
-  const second = new RunRewards(1, retried);
-  second.award('enemy:0:0', 15);
-  second.award('gate:0', 35);
+  const retried = withEasy(progress, { rewardClaims: { 1: first.earnings().claims } });
+  const second = new RunRewards(1, retried, easyRun);
+  assert.deepEqual(second.award('enemy:0:0', 15), { credits: 5, xp: 5 });
+  assert.deepEqual(second.award('gate:0', 35), { credits: 17, xp: 17 });
   second.award('enemy:0:1', 10);
-  assert.equal(second.earnings().credits, 34);
-  assert.equal(second.earnings().xp, 60);
-  const third = new RunRewards(1, { ...retried, rewardClaims: { 1: second.earnings().claims } });
+  assert.equal(second.earnings().credits, 27);
+  assert.equal(second.earnings().xp, 27);
+  const third = new RunRewards(1, withEasy(retried, { rewardClaims: { 1: second.earnings().claims } }), easyRun);
   third.award('enemy:0:0', 15);
   third.award('gate:0', 35);
-  assert.equal(third.earnings().credits, 24);
-  assert.equal(third.earnings().xp, 50);
-  const replay = new RunRewards(1, {
-    ...completedProgress(progress, 1, 2), rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } },
-  });
-  replay.award('boss', 150);
+  assert.equal(third.earnings().credits, 17);
+  assert.equal(third.earnings().xp, 17);
+  const replay = new RunRewards(1, withEasy(completedProgress(progress, 1, easyRunFor(2)),
+    { rewardClaims: { 1: { 'enemy:0:0': 1, 'gate:0': 2 } } }), easyRun);
+  assert.deepEqual(replay.award('boss', 150), { credits: 0, xp: 0 });
   replay.award('enemy:0:0', 15);
   replay.award('gate:0', 35);
   assert.equal(replay.earnings().credits, 0);
-  assert.equal(replay.earnings().xp, 200);
-  const aborted = new RunRewards(1, progress);
+  assert.equal(replay.earnings().xp, 0);
+  const aborted = new RunRewards(1, progress, easyRun);
   aborted.award('enemy:0:0', 15);
-  const afterAbort = new RunRewards(1, progress);
+  const afterAbort = new RunRewards(1, progress, easyRun);
   afterAbort.award('enemy:0:0', 15);
   assert.equal(afterAbort.earnings().credits, 15);
 });
 
-test('existing claims at either old tier repeatedly earn half credits rounded down', () => {
-  const saved = { ...progress, rewardClaims: { 1: { 'enemy:wave:0': 1 as const, 'gate:old': 2 as const } } };
-  const rewards = new RunRewards(1, saved);
+test('a run retains its reward percentages when the source configuration changes', () => {
+  const snapshot = rewardRulesSnapshot();
+  const saved = withEasy(progress, { rewardClaims: { 1: { 'enemy:test:0': 1 } } });
+  const rewards = new RunRewards(1, saved, easyRun);
+  const oldCredit = CORE_CONFIG.progression.repeatCreditPercent;
+  const oldXp = CORE_CONFIG.progression.repeatXpPercent;
+  try {
+    CORE_CONFIG.progression.repeatCreditPercent = 0;
+    CORE_CONFIG.progression.repeatXpPercent = 0;
+    const scaled = Math.floor(snapshot.baseRewards.fighter * snapshot.difficultyPercent.easy / 100);
+    assert.deepEqual(rewards.award('enemy:test:0', snapshot.baseRewards.fighter), {
+      credits: Math.floor(scaled * snapshot.repeatCreditPercent / 100),
+      xp: Math.floor(scaled * snapshot.repeatXpPercent / 100),
+    });
+    assert.deepEqual(rewards.evidence().rules, snapshot);
+    assert.notEqual(rewardRulesSnapshot().repeatCreditPercent, snapshot.repeatCreditPercent);
+  } finally {
+    CORE_CONFIG.progression.repeatCreditPercent = oldCredit;
+    CORE_CONFIG.progression.repeatXpPercent = oldXp;
+  }
+});
+
+test('reward evidence retains defeated targets on completed-level replays without exposing mutable state', () => {
+  const replay = new RunRewards(1, completedProgress(progress, 1, easyRunFor(2)), easyRun);
+  replay.award('enemy:test:0', CORE_CONFIG.enemies.profiles.scout.reward);
+  replay.award('gate:test', CORE_CONFIG.gates.reward);
+  const evidence = replay.evidence();
+  assert.equal(serializeRewardRules(evidence.rules), readFileSync(new URL('../../public/reward-rules.json', import.meta.url), 'utf8'));
+  assert.deepEqual(evidence.defeatedTargets, ['enemy:test:0', 'gate:test']);
+  assert.equal(replay.earnings().credits, 0);
+  evidence.defeatedTargets.pop();
+  evidence.rules.baseRewards.scout = 0;
+  assert.deepEqual(replay.evidence().defeatedTargets, ['enemy:test:0', 'gate:test']);
+  assert.equal(replay.evidence().rules.baseRewards.scout, CORE_CONFIG.enemies.profiles.scout.reward);
+});
+
+test('difficulty rewards scale before retry rounding and remain isolated per level and difficulty', () => {
+  for (const [difficulty, enemyReward, gateReward] of [
+    ['easy', 15, 35], ['normal', 17, 40], ['hard', 19, 45], ['nightmare', 22, 52],
+  ] as const) {
+    const campaign = progress.campaignProgress;
+    const saved: Progress = {
+      ...progress,
+      campaignProgress: {
+        ...campaign,
+        unlockedDifficulties: ['easy', 'normal', 'hard', 'nightmare'],
+        difficulties: {
+          ...campaign.difficulties,
+          [difficulty]: { ...campaign.difficulties[difficulty], rewardClaims: { 1: { enemy: 1 } } },
+        },
+      },
+    };
+    const run: RunCampaign = { ...easyRun, difficulty };
+    const rewards = new RunRewards(1, saved, run);
+    const repeated = Math.floor(enemyReward * 35 / 100);
+    assert.deepEqual(rewards.award('enemy', 15), { credits: repeated, xp: repeated });
+    assert.deepEqual(rewards.award('gate', 35), { credits: repeated + gateReward, xp: repeated + gateReward });
+
+    const completed: Progress = {
+      ...saved,
+      campaignProgress: { ...saved.campaignProgress, difficulties: {
+        ...saved.campaignProgress.difficulties,
+        [difficulty]: { ...saved.campaignProgress.difficulties[difficulty], completedLevels: [1] },
+      } },
+    };
+    assert.deepEqual(new RunRewards(1, completed, run).award('boss', 150), { credits: 0, xp: 0 });
+  }
+
+  const normalProgress: Progress = {
+    ...progress,
+    campaignProgress: { ...progress.campaignProgress, unlockedDifficulties: ['easy', 'normal'] },
+  };
+  const run: RunCampaign = { ...easyRun, difficulty: 'normal' };
+  const first = new RunRewards(1, normalProgress, run);
+  assert.deepEqual(first.award('boundary', 20), { credits: 23, xp: 23 });
+  const retryProgress: Progress = { ...normalProgress, campaignProgress: {
+    ...normalProgress.campaignProgress,
+    difficulties: { ...normalProgress.campaignProgress.difficulties, normal: {
+      ...normalProgress.campaignProgress.difficulties.normal,
+      rewardClaims: { 1: first.earnings().claims },
+    } },
+  } };
+  assert.deepEqual(new RunRewards(1, retryProgress, run).award('boundary', 20), { credits: 8, xp: 8 });
+  assert.deepEqual(new RunRewards(1, retryProgress, easyRun).award('boundary', 20), { credits: 20, xp: 20 });
+});
+
+test('existing claims at either old tier repeatedly earn reduced rewards rounded down', () => {
+  const saved = withEasy(progress, { rewardClaims: { 1: { 'enemy:wave:0': 1, 'gate:old': 2 } } });
+  const rewards = new RunRewards(1, saved, easyRun);
   rewards.award('enemy:wave:0', 15);
   rewards.award('gate:old', 35);
-  assert.deepEqual(rewards.earnings(), { credits: 24, xp: 50, claims: { 'enemy:wave:0': 1, 'gate:old': 2 } });
-  const again = new RunRewards(1, { ...saved, rewardClaims: { 1: rewards.earnings().claims } });
+  assert.deepEqual(rewards.earnings(), { credits: 17, xp: 17, claims: { 'enemy:wave:0': 1, 'gate:old': 2 } });
+  const again = new RunRewards(1, withEasy(saved, { rewardClaims: { 1: rewards.earnings().claims } }), easyRun);
   again.award('enemy:wave:0', 15);
   again.award('gate:old', 35);
-  assert.equal(again.earnings().credits, 24);
+  assert.equal(again.earnings().credits, 17);
+  assert.equal(again.earnings().xp, 17);
+  const rounding = new RunRewards(1, withEasy(progress, { rewardClaims: { 1: { boss: 1 } } }), easyRun);
+  assert.deepEqual(rounding.award('boss', 180), { credits: 63, xp: 63 });
 });
 
 test('level 4 unlock grants combat calibration without changing credits or upgrade caps', () => {
-  const thirdLevelProgress = { ...progress, unlockedLevel: 3 };
-  const unlocked = completedProgress(thirdLevelProgress, 3, 4);
-  assert.equal(unlocked.unlockedLevel, 4);
+  const thirdLevelProgress = withEasy(progress, { unlockedLevel: 3 });
+  const unlocked = completedProgress(thirdLevelProgress, 3, easyRunFor(4));
+  assert.equal(unlocked.campaignProgress.difficulties.easy.unlockedLevel, 4);
   assert.equal(unlocked.credits, thirdLevelProgress.credits);
-  assert.deepEqual(completedProgress(unlocked, 3, 4), unlocked);
-  assert.deepEqual(completedProgress(thirdLevelProgress, 3, 3).completedLevels, [3]);
+  assert.deepEqual(completedProgress(unlocked, 3, easyRunFor(4)), unlocked);
+  assert.deepEqual(completedProgress(thirdLevelProgress, 3, easyRunFor(3)).campaignProgress.difficulties.easy.completedLevels, [3]);
   assert.equal(frontlineCalibrationUnlocked(thirdLevelProgress), false);
   assert.equal(playerDamageMultiplier(thirdLevelProgress), 1);
   assert.equal(frontlineCalibrationUnlocked(unlocked), true);
@@ -2302,7 +2951,7 @@ test('level 4 unlock grants combat calibration without changing credits or upgra
 
 test('purchases cannot overspend or exceed the upgrade cap', () => {
   assert.throws(() => purchase({ ...progress, credits: 149 }, 'weapon'), /kredit/);
-  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, 'weapon'), /maximális/);
+  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, 'weapon'), /nehézséget/);
   assert.equal(progress.weaponTiers.plasma, 0);
   assert.throws(() => purchase(progress, 'secondaryWeapon'), /fegyvert/);
 });
@@ -2321,7 +2970,7 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(purchaseWeapon(first, 'energyWave').secondaryWeapon, 'energyWave');
   assert.equal(purchaseWeapon(first, 'bomb').secondaryWeapon, 'bomb');
 
-  const second = completedProgress(first, 1, 4);
+  const second = completedProgress(first, 1, easyRunFor(4));
   assert.equal(weaponAvailable(second, 'kinetic'), true);
   assert.equal(weaponAvailable(second, 'laser'), false);
   assert.deepEqual(second.ownedWeapons, ['plasma', 'kinetic']);
@@ -2332,13 +2981,13 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(kinetic.primaryWeapon, 'kinetic');
   assert.equal(kinetic.credits, 2000);
   assert.throws(() => purchaseWeapon(second, 'laser'), /szükséges pályát/);
-  const third = completedProgress(kinetic, 2, 4);
+  const third = completedProgress(kinetic, 2, easyRunFor(4));
   assert.equal(weaponAvailable(third, 'laser'), true);
   assert.deepEqual(third.ownedWeapons, ['plasma', 'kinetic', 'laser']);
   const laser = equipWeapon(third, 'laser');
   assert.equal(laser.primaryWeapon, 'laser');
   assert.equal(laser.credits, 2000);
-  assert.equal(completedProgress(laser, 1, 4).primaryWeapon, 'laser');
+  assert.equal(completedProgress(laser, 1, easyRunFor(4)).primaryWeapon, 'laser');
 
   const legacy: Progress = {
     ...first, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'],
@@ -2349,7 +2998,7 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(reequip.primaryWeapon, 'laser');
   assert.equal(purchase(reequip, 'weapon').weaponTiers.laser, 3);
   assert.equal(legacy.weaponTiers.laser, 2);
-  assert.deepEqual(grantCampaignWeapons({ ...first, unlockedLevel: 3, credits: 0 }).ownedWeapons, ['plasma', 'kinetic', 'laser']);
+  assert.deepEqual(grantCampaignWeapons(withEasy({ ...first, credits: 0 }, { unlockedLevel: 3 })).ownedWeapons, ['plasma', 'kinetic', 'laser']);
   assert.equal(grantCampaignWeapons(laser), laser);
 });
 
@@ -2360,15 +3009,15 @@ test('level resistance and firing patterns encourage campaign weapons while pres
     assert.equal(primaryDamageMultiplier('laser', level), 1);
   }
   const bossArmor = levels[1]!.bossHealth * 1.25;
-  const maxPlasma = { ...progress, unlockedLevel: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
-  const baseKinetic: Progress = { ...progress, unlockedLevel: 2, primaryWeapon: 'kinetic', ownedWeapons: ['plasma', 'kinetic'] };
+  const maxPlasma = withEasy({ ...progress, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, { unlockedLevel: 2 });
+  const baseKinetic = withEasy({ ...progress, primaryWeapon: 'kinetic', ownedWeapons: ['plasma', 'kinetic'] }, { unlockedLevel: 2 });
   const plasmaTime = bossArmor * enemyScalingFor(maxPlasma, 0, 90, 'boss').healthMultiplier
     / (loadoutDps(maxPlasma).primary * primaryDamageMultiplier('plasma', 2));
   const kineticTime = bossArmor * enemyScalingFor(baseKinetic, 0, 90, 'boss').healthMultiplier
     / loadoutDps(baseKinetic).primary;
   assert.ok(kineticTime < plasmaTime);
-  const maxKinetic: Progress = { ...baseKinetic, unlockedLevel: 3, weaponTiers: { ...baseKinetic.weaponTiers, kinetic: 5 } };
-  const baseLaser: Progress = { ...progress, unlockedLevel: 3, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'] };
+  const maxKinetic = withEasy({ ...baseKinetic, weaponTiers: { ...baseKinetic.weaponTiers, kinetic: 5 } }, { unlockedLevel: 3 });
+  const baseLaser = withEasy({ ...progress, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3 });
   const kineticBossTime = enemyScalingFor(maxKinetic, 0, 120, 'boss').healthMultiplier
     / (loadoutDps(maxKinetic).primary * primaryDamageMultiplier('kinetic', 3));
   const laserBossTime = enemyScalingFor(baseLaser, 0, 120, 'boss').healthMultiplier
@@ -2393,10 +3042,10 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   assert.deepEqual(loadout.weaponTiers, { plasma: 2, kinetic: 1, laser: 0, energyWave: 1, bomb: 1 });
   assert.equal(loadout.credits, 9100);
   assert.deepEqual(progress.weaponTiers, defaultWeapons.weaponTiers);
-  const newlyPurchased = purchaseWeapon({ ...progress, unlockedLevel: 3, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, 'laser');
+  const newlyPurchased = purchaseWeapon(withEasy({ ...progress, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, { unlockedLevel: 3 }), 'laser');
   assert.equal(newlyPurchased.weaponTiers.laser, 0);
   assert.equal(newlyPurchased.weaponTiers.plasma, 4);
-  assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /maximális/);
+  assert.throws(() => purchase({ ...loadout, weaponTiers: { ...loadout.weaponTiers, bomb: 5 } }, 'secondaryWeapon'), /nehézséget/);
   assert.throws(() => purchase({ ...loadout, credits: 299 }, 'secondaryWeapon'), /kredit/);
 });
 
@@ -2409,18 +3058,66 @@ test('MK.6 upgrades cost 750 credits per selected weapon without raising defense
     assert.equal(upgraded.weaponTiers[kind], 5);
     assert.equal(upgraded.credits, 0);
     assert.equal(loadout.weaponTiers[kind], 4);
-    assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /maximális/);
+    assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /nehézséget/);
     assert.throws(() => purchase(equipWeapon({ ...loadout, credits: 749 }, kind), upgrade), /kredit/);
   }
   assert.throws(() => purchase({ ...progress, credits: 10000, armor: 4 }, 'armor'), /maximális/);
   assert.throws(() => purchase({ ...progress, credits: 10000, generator: 4 }, 'generator'), /maximális/);
 });
 
+test('campaign difficulty unlocks MK.7 to MK.9 for each selected weapon and preserves earlier replays', () => {
+  let state: Progress = {
+    ...progress, credits: 20000, primaryWeapon: 'laser', secondaryWeapon: 'energyWave',
+    ownedWeapons: ['plasma', 'laser', 'energyWave'],
+    weaponTiers: { ...progress.weaponTiers, laser: 5, energyWave: 5 },
+  };
+  assert.equal(unlockedWeaponUpgrade(state), 5);
+  for (const [difficulty, tier, price] of [
+    ['easy', 6, 900], ['normal', 7, 1050], ['hard', 8, 1200],
+  ] as const) {
+    assert.throws(() => purchase(state, 'weapon'), /nehézséget/);
+    assert.throws(() => purchase(state, 'secondaryWeapon'), /nehézséget/);
+    state = completedProgress(state, 1, { ...easyRunFor(1), difficulty });
+    assert.equal(unlockedWeaponUpgrade(state), tier);
+    const credits = state.credits;
+    state = purchase(purchase(state, 'weapon'), 'secondaryWeapon');
+    assert.equal(state.weaponTiers.laser, tier);
+    assert.equal(state.weaponTiers.energyWave, tier);
+    assert.equal(state.credits, credits - price * 2);
+    assert.equal(state.weaponTiers.plasma, 0);
+    assert.equal(completedProgress(state, 1, easyRunFor(1)).weaponTiers.laser, tier);
+  }
+  assert.throws(() => purchase(state, 'weapon'), /maximális/);
+  assert.throws(() => purchase(state, 'secondaryWeapon'), /maximális/);
+});
+
+test('approved difficulty tiers progressively lengthen the theoretical calibrated level 3 boss fight', () => {
+  const calibrated = withEasy(progress, { unlockedLevel: 4 });
+  let previousTime = 0;
+  for (const [difficulty, tier, expectedSeconds] of [
+    ['easy', 5, 21.88], ['normal', 6, 24.86], ['hard', 7, 27.34], ['nightmare', 8, 30.29],
+  ] as const) {
+    const loadout: Progress = {
+      ...calibrated, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'laser'],
+      weaponTiers: { ...calibrated.weaponTiers, laser: tier },
+    };
+    const scaling = enemyScalingFor(loadout, 0, levels[2]!.duration, 'boss', 3);
+    const armor = Math.ceil(levels[2]!.bossHealth * scaling.healthMultiplier
+      * CORE_CONFIG.difficulties[difficulty].healthPercent / 100);
+    const shield = Math.ceil(armor * CORE_CONFIG.boss.shieldFraction);
+    const seconds = (armor + shield) / loadoutDps(loadout).primary;
+    assert.ok(Math.abs(seconds - expectedSeconds) < 0.01);
+    assert.ok(seconds > previousTime);
+    previousTime = seconds;
+  }
+});
+
 test('weapon strength progresses by type and independent tier without altering secondary range or cadence', () => {
-  for (let tier = 0; tier <= 5; tier++) {
+  for (let tier = 0; tier <= 8; tier++) {
     assert.equal(weaponFor(tier, 'plasma').damage, 6 + tier * 2);
     assert.equal(weaponFor(tier, 'kinetic').damage, 8 + tier * 2);
     assert.equal(weaponFor(tier, 'laser').damage, 10 + tier * 2);
+    assert.equal(weaponFor(tier, 'laser').cooldown, Math.max(7, 12 - tier));
     assert.ok(playerWeaponPower('plasma', tier) < playerWeaponPower('kinetic', tier));
     assert.ok(playerWeaponPower('kinetic', tier) < playerWeaponPower('laser', tier));
     assert.equal(secondaryWeaponFor('energyWave', tier).damage, 30 * (1 + tier * 0.25));
@@ -2431,8 +3128,8 @@ test('weapon strength progresses by type and independent tier without altering s
       assert.deepEqual({ ...upgraded, damage: base.damage }, base);
     }
   }
-  assert.equal(playerWeaponPowerFraction('laser', 5), 1);
-  assert.equal(playerWeaponPowerFraction('bomb', 5), 1);
+  assert.equal(playerWeaponPowerFraction('laser', 8), 1);
+  assert.equal(playerWeaponPowerFraction('bomb', 8), 1);
   assert.ok(playerWeaponPowerFraction('plasma', 4) > playerWeaponPowerFraction('laser', 0));
   assert.ok(playerWeaponPowerFraction('energyWave', 4) < playerWeaponPowerFraction('bomb', 0));
 });
@@ -2769,6 +3466,220 @@ test('locale tags are canonical BCP 47 values with explicit casing', () => {
   assert.equal(normalizeLanguage('invalid_locale'), null);
 });
 
+test('one save session holds the lock until the owning tab releases it', async () => {
+  let held = false;
+  const locks: LockManager = {
+    query: async () => ({}),
+    request: async <T>(name: string, options: LockOptions | LockGrantedCallback<T>, callback?: LockGrantedCallback<T>): Promise<T> => {
+      const grant = typeof options === 'function' ? options : callback;
+      if (!grant) throw new Error('Missing lock callback.');
+      if (held) return grant(null);
+      held = true;
+      try { return await grant({ name, mode: 'exclusive' }); }
+      finally { held = false; }
+    },
+  };
+  const first = new AbortController();
+  const second = new AbortController();
+  assert.equal(await acquireSaveSession(locks, first.signal), true);
+  assert.equal(await acquireSaveSession(locks, second.signal), false);
+  first.abort();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(await acquireSaveSession(locks, second.signal), true);
+  second.abort();
+  await assert.rejects(acquireSaveSession(locks, second.signal), /already ended/);
+});
+
+test('local history preserves first victories, losses and difficulty-specific results across reloads', async () => {
+  const campaign = newCampaignProgress();
+  campaign.unlockedDifficulties.push('normal');
+  const savedProgress = { ...progress, credits: 0, xp: 0, campaignProgress: campaign };
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(savedProgress)]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?history-first', import.meta.url).href);
+    const store = module.useGameStore;
+    const earnings = { credits: 10, xp: 10, claims: {} };
+    store.getState().finish({ won: false, level: 1, score: 50, defeats: { defeated: 40, total: 100 } }, earnings, easyRun);
+    store.getState().finish({ won: true, level: 1, score: 100, defeats: { defeated: 78, total: 100 } }, earnings, easyRun);
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?history-reload', import.meta.url).href);
+    reload.useGameStore.getState().finish({ won: true, level: 1, score: 200, defeats: { defeated: 100, total: 100 } },
+      { credits: 0, xp: 0, claims: {} }, easyRun);
+    reload.useGameStore.getState().finish({ won: true, level: 1, score: 300, defeats: { defeated: 90, total: 100 } },
+      earnings, { ...easyRun, difficulty: 'normal' });
+    const finalReload: typeof import('../store.ts') = await import(new URL('../store.ts?history-final', import.meta.url).href);
+    const history = finalReload.useGameStore.getState().history;
+    assert.deepEqual(history.map(record => [record.difficulty, record.won, record.official, record.score, record.defeats.defeated]), [
+      ['easy', false, false, 50, 40], ['easy', true, true, 100, 78],
+      ['easy', true, false, 200, 100], ['normal', true, true, 300, 90],
+    ]);
+    assert.equal(new Set(history.map(record => record.id)).size, 4);
+    assert.ok(history.every(record => record.contentHash === easyRun.contentHash));
+    assert.equal(finalReload.useGameStore.getState().progress.credits, 30);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('legacy wins remain unknown and malformed history cannot overwrite the save', async () => {
+  const legacy = withEasy(progress, { unlockedLevel: 2, completedLevels: [1] });
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(legacy)]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?history-legacy', import.meta.url).href);
+    assert.deepEqual(module.useGameStore.getState().history, []);
+    module.useGameStore.getState().finish({ won: true, level: 1, score: 100, defeats: { defeated: 1, total: 1 } },
+      { credits: 0, xp: 0, claims: {} }, easyRun);
+    assert.equal(module.useGameStore.getState().history[0]?.official, false);
+    const saved = JSON.parse(data.get('zyrion.progress.v1')!);
+    for (const [index, runHistory] of [
+      { version: 2, entries: [] },
+      { version: 1, entries: [{ ...saved.runHistory.entries[0], defeats: { defeated: 2, total: 1 } }] },
+      { version: 1, entries: [saved.runHistory.entries[0], saved.runHistory.entries[0]] },
+    ].entries()) {
+      const raw = JSON.stringify({ ...saved, runHistory });
+      data.set('zyrion.progress.v1', raw);
+      const invalid: typeof import('../store.ts') = await import(new URL(`../store.ts?history-invalid-${index}`, import.meta.url).href);
+      assert.equal(invalid.useGameStore.getState().saveBlocked, true);
+      invalid.useGameStore.getState().buy('armor');
+      assert.equal(data.get('zyrion.progress.v1'), raw);
+    }
+  } finally {
+    console.error = originalError;
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('failed local history save is reported and succeeds with a later save', async () => {
+  const data = new Map<string, string>();
+  let blocked = true;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (blocked) throw new Error('Storage full');
+      data.set(key, value);
+    },
+  } });
+  const originalError = console.error;
+  console.error = () => {};
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?history-save-error', import.meta.url).href);
+    module.useGameStore.getState().finish({ won: true, level: 1, score: 10, defeats: { defeated: 1, total: 1 } },
+      { credits: 0, xp: 0, claims: {} }, easyRun);
+    assert.equal(module.useGameStore.getState().historySaved, false);
+    assert.equal(module.useGameStore.getState().error, 'saveWriteError');
+    assert.equal(data.has('zyrion.progress.v1'), false);
+    blocked = false;
+    module.useGameStore.getState().retrySave();
+    assert.equal(module.useGameStore.getState().historySaved, true);
+    assert.equal(module.useGameStore.getState().error, null);
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?history-save-retry', import.meta.url).href);
+    assert.equal(reload.useGameStore.getState().history[0]?.official, true);
+  } finally {
+    console.error = originalError;
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('rewards, claims and completion are isolated by difficulty and survive reload', async () => {
+  const easy = withEasy(progress, { unlockedLevel: 4, completedLevels: [1, 2, 3, 4] });
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(asLegacy(easy))]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards', import.meta.url).href);
+    const store = module.useGameStore;
+    const normalRun: RunCampaign = { ...easyRun, difficulty: 'normal' };
+    assert.deepEqual(store.getState().progress.campaignProgress.unlockedDifficulties, ['easy', 'normal']);
+    const raw = data.get('zyrion.progress.v1');
+    const originalError = console.error;
+    console.error = () => {};
+    try {
+      store.getState().finish(
+        { won: true, level: 1, score: 0, defeats: { defeated: 1, total: 10 } },
+        { credits: 15, xp: 15, claims: {} }, { ...easyRun, difficulty: 'hard' },
+      );
+    } finally { console.error = originalError; }
+    assert.equal(store.getState().error, 'invalidLevel');
+    assert.equal(store.getState().result, null);
+    assert.equal(data.get('zyrion.progress.v1'), raw);
+    const first = new RunRewards(1, store.getState().progress, normalRun);
+    assert.deepEqual(first.award('enemy:w-a12b:0', 15), { credits: 17, xp: 17 });
+    const defeats = { defeated: 1, total: 10 };
+    store.getState().finish({ won: false, level: 1, score: 0, defeats }, first.earnings(), normalRun);
+    assert.deepEqual(store.getState().progress.campaignProgress.difficulties.easy, easy.campaignProgress.difficulties.easy);
+
+    const reloaded: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards-reload', import.meta.url).href);
+    const retry = new RunRewards(1, reloaded.useGameStore.getState().progress, normalRun);
+    assert.deepEqual(retry.award('enemy:w-a12b:0', 15), { credits: 5, xp: 5 });
+    assert.deepEqual(retry.award('gate:g-a12b', 35), { credits: 45, xp: 45 });
+    reloaded.useGameStore.getState().finish({ won: true, level: 1, score: 100, defeats }, retry.earnings(), normalRun);
+    const finalReload: typeof import('../store.ts') = await import(new URL('../store.ts?difficulty-rewards-win', import.meta.url).href);
+    const finalProgress = finalReload.useGameStore.getState().progress;
+    assert.deepEqual(finalProgress.campaignProgress.difficulties.normal.completedLevels, [1]);
+    assert.deepEqual(finalProgress.campaignProgress.difficulties.normal.rewardClaims, {});
+    assert.deepEqual(finalProgress.campaignProgress.difficulties.easy, easy.campaignProgress.difficulties.easy);
+    assert.deepEqual(new RunRewards(1, finalProgress, normalRun).award('boss', 150), { credits: 0, xp: 0 });
+    assert.throws(() => new RunRewards(1, finalProgress, { ...easyRun, difficulty: 'hard' }), /Zárolt/);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('legacy campaign progress migrates to Easy without losing claims or overwriting the save on load', async () => {
+  const legacy = { ...asLegacy(progress), credits: 800, xp: 240, unlockedLevel: 3,
+    completedLevels: [1, 2], rewardClaims: { 3: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } } };
+  const raw = JSON.stringify(legacy);
+  const data = new Map<string, string>([['zyrion.progress.v1', raw]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const migrated: typeof import('../store.ts') = await import(new URL('../store.ts?campaign-migration', import.meta.url).href);
+    const state = migrated.useGameStore.getState();
+    assert.equal(state.saveBlocked, false);
+    assert.equal(data.get('zyrion.progress.v1'), raw);
+    assert.deepEqual(state.progress.campaignProgress, newCampaignProgress({
+      unlockedLevel: 3, completedLevels: [1, 2], rewardClaims: legacy.rewardClaims,
+    }));
+    assert.equal(state.progress.credits, 800);
+    assert.equal(state.progress.xp, 240);
+    state.buy('armor');
+    const saved = JSON.parse(data.get('zyrion.progress.v1')!);
+    assert.equal('unlockedLevel' in saved, false);
+    assert.equal('rewardClaims' in saved, false);
+    assert.deepEqual(saved.campaignProgress, state.progress.campaignProgress);
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?campaign-migration-reload', import.meta.url).href);
+    assert.deepEqual(reload.useGameStore.getState().progress, migrated.useGameStore.getState().progress);
+
+    const campaign = saved.campaignProgress;
+    campaign.unlockedDifficulties = ['easy', 'normal'];
+    campaign.difficulties.normal = { unlockedLevel: 2, completedLevels: [1], rewardClaims: { 2: { boss: 1 } } };
+    data.set('zyrion.progress.v1', JSON.stringify(saved));
+    const later: typeof import('../store.ts') = await import(new URL('../store.ts?campaign-preserve-other', import.meta.url).href);
+    later.useGameStore.getState().finish(
+      { won: false, level: 3, score: 0, defeats: { defeated: 1, total: 10 } },
+      { credits: 5, xp: 5, claims: { 'enemy:w-a12b:0': 1 } }, easyRun,
+    );
+    const updatedCampaign = JSON.parse(data.get('zyrion.progress.v1')!).campaignProgress;
+    assert.deepEqual(updatedCampaign.unlockedDifficulties, campaign.unlockedDifficulties);
+    assert.deepEqual(updatedCampaign.difficulties.normal, campaign.difficulties.normal);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
 test('store saves rewards, boss completion, upgrades, and selected skins', async () => {
   const data = new Map<string, string>([['zyrion.language', 'de']]);
   Object.defineProperty(globalThis, 'localStorage', {
@@ -2781,31 +3692,36 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
   try {
     const { useGameStore } = await import('../store.ts');
     const empty = { credits: 0, xp: 0, claims: {} };
+    const defeats = { defeated: 0, total: 1 };
     assert.equal(useGameStore.getState().language, 'de-DE');
     assert.equal(data.get('zyrion.language'), 'de-DE');
-    useGameStore.getState().finish({ won: false, level: 1, score: 1000 },
-      { credits: 500, xp: 50, claims: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
-    assert.equal(useGameStore.getState().progress.unlockedLevel, 1);
+    useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats },
+      { credits: 500, xp: 50, claims: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } }, easyRun);
+    assert.equal(useGameStore.getState().progress.campaignProgress.difficulties.easy.unlockedLevel, 1);
     assert.equal(useGameStore.getState().progress.xp, 50);
-    assert.deepEqual(useGameStore.getState().progress.rewardClaims, { 1: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
+    assert.deepEqual(useGameStore.getState().progress.campaignProgress.difficulties.easy.rewardClaims, { 1: { 'enemy:w-a12b:0': 1, 'gate:g-a12b': 2 } });
     const lossReload: typeof import('../store.ts') = await import(new URL('../store.ts?loss-rewards', import.meta.url).href);
-    const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress);
+    const resumedRewards = new RunRewards(1, lossReload.useGameStore.getState().progress, easyRun);
     resumedRewards.award('enemy:w-a12b:0', 15);
     resumedRewards.award('gate:g-a12b', 35);
-    assert.equal(resumedRewards.earnings().credits, 24);
-    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000 }, resumedRewards.earnings());
+    assert.equal(resumedRewards.earnings().credits, 17);
+    assert.equal(resumedRewards.earnings().xp, 17);
+    lossReload.useGameStore.getState().finish({ won: false, level: 1, score: 1000, defeats }, resumedRewards.earnings(), easyRun);
     const repeatedReload: typeof import('../store.ts') = await import(new URL('../store.ts?repeated-rewards', import.meta.url).href);
-    const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress);
+    const repeatedRewards = new RunRewards(1, repeatedReload.useGameStore.getState().progress, easyRun);
     repeatedRewards.award('enemy:w-a12b:0', 15);
     repeatedRewards.award('gate:g-a12b', 35);
-    assert.equal(repeatedRewards.earnings().credits, 24);
-    useGameStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
+    assert.equal(repeatedRewards.earnings().credits, 17);
+    assert.equal(repeatedRewards.earnings().xp, 17);
+    useGameStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty, easyRun);
     useGameStore.getState().buy('weapon');
     useGameStore.getState().selectSkin('violet');
     const saved = data.get('zyrion.progress.v1');
     assert.ok(saved);
-    assert.deepEqual(JSON.parse(saved), {
-      credits: 250, xp: 50, rewardClaims: {}, unlockedLevel: 2, completedLevels: [1], armor: 0, generator: 0,
+    const { runHistory: savedHistory, ...savedProgress } = JSON.parse(saved);
+    assert.equal(savedHistory.entries.length, 2);
+    assert.deepEqual(savedProgress, {
+      credits: 250, xp: 50, campaignProgress: newCampaignProgress({ rewardClaims: {}, unlockedLevel: 2, completedLevels: [1] }), armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
       ownedWeapons: ['plasma', 'kinetic'],
@@ -2815,50 +3731,53 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const oldModuleUrl = new URL('../store.ts?two-level-save', import.meta.url).href;
     const oldModule: typeof import('../store.ts') = await import(oldModuleUrl);
     const oldStore = oldModule.useGameStore;
-    assert.deepEqual(oldStore.getState().progress, JSON.parse(saved));
+    assert.deepEqual(oldStore.getState().progress, savedProgress);
     assert.equal(oldStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...JSON.parse(saved), xp: undefined, experience: 11500 }));
+    data.set('zyrion.progress.v1', JSON.stringify({ ...asLegacy(savedProgress), xp: undefined, experience: 11500 }));
     const oldExperienceModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-experience-save', import.meta.url).href);
-    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...JSON.parse(saved), xp: 0 });
+    assert.deepEqual(oldExperienceModule.useGameStore.getState().progress, { ...savedProgress, xp: 0 });
     assert.equal(oldExperienceModule.useGameStore.getState().saveBlocked, false);
-    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0 }, empty);
-    assert.deepEqual(JSON.parse(data.get('zyrion.progress.v1')!), { ...JSON.parse(saved), xp: 0 });
-    oldStore.getState().finish({ won: true, level: 2, score: 2000 }, empty);
-    const thirdLevelProgress = { ...JSON.parse(saved), unlockedLevel: 3, completedLevels: [1, 2], ownedWeapons: ['plasma', 'kinetic', 'laser'] };
+    oldExperienceModule.useGameStore.getState().finish({ won: true, level: 1, score: 0, defeats }, empty, easyRun);
+    const { runHistory: oldHistory, ...oldSaved } = JSON.parse(data.get('zyrion.progress.v1')!);
+    assert.equal(oldHistory.entries.length, 1);
+    assert.deepEqual(oldSaved, { ...savedProgress, xp: 0 });
+    oldStore.getState().finish({ won: true, level: 2, score: 2000, defeats }, empty, easyRun);
+    const thirdLevelProgress = withEasy({ ...savedProgress, ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3, completedLevels: [1, 2] });
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
-    oldStore.getState().finish({ won: true, level: 3, score: 3000 }, empty);
-    const fourthLevelProgress = { ...thirdLevelProgress, unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] };
-    oldStore.getState().finish({ won: true, level: 1, score: 1000 }, empty);
+    oldStore.getState().finish({ won: true, level: 3, score: 3000, defeats }, empty, easyRun);
+    const fourthLevelProgress = withEasy(thirdLevelProgress, { unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] });
+    oldStore.getState().finish({ won: true, level: 1, score: 1000, defeats }, empty, easyRun);
     assert.deepEqual(oldStore.getState().progress, fourthLevelProgress);
     const newModuleUrl = new URL('../store.ts?three-level-save', import.meta.url).href;
     const newModule: typeof import('../store.ts') = await import(newModuleUrl);
     assert.deepEqual(newModule.useGameStore.getState().progress, fourthLevelProgress);
     assert.equal(newModule.useGameStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, unlockedLevel: 5 }));
+    data.set('zyrion.progress.v1', JSON.stringify(withEasy(fourthLevelProgress, { unlockedLevel: 5 })));
     const shorterCampaignModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?shorter-campaign-save', import.meta.url).href);
-    assert.equal(shorterCampaignModule.useGameStore.getState().progress.unlockedLevel, levels.length);
+    assert.equal(shorterCampaignModule.useGameStore.getState().progress.campaignProgress.difficulties.easy.unlockedLevel, 5);
     assert.equal(shorterCampaignModule.useGameStore.getState().saveBlocked, false);
-    data.set('zyrion.progress.v1', JSON.stringify({ ...fourthLevelProgress, completedLevels: undefined }));
+    const { campaignProgress: _, ...legacyCommon } = fourthLevelProgress;
+    data.set('zyrion.progress.v1', JSON.stringify({ ...legacyCommon, unlockedLevel: 4 }));
     const oldCompletionModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?legacy-completion', import.meta.url).href);
-    assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.completedLevels, [1, 2, 3]);
-    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000 }, empty);
+    assert.deepEqual(oldCompletionModule.useGameStore.getState().progress.campaignProgress.difficulties.easy.completedLevels, [1, 2, 3]);
+    oldCompletionModule.useGameStore.getState().finish({ won: true, level: 4, score: 1000, defeats }, empty, easyRun);
     const completedLast: typeof import('../store.ts') = await import(
       new URL('../store.ts?last-level-completed', import.meta.url).href);
-    assert.deepEqual(completedLast.useGameStore.getState().progress.completedLevels, [1, 2, 3, 4]);
+    assert.deepEqual(completedLast.useGameStore.getState().progress.campaignProgress.difficulties.easy.completedLevels, [1, 2, 3, 4]);
     data.set('zyrion.progress.v1', JSON.stringify(thirdLevelProgress));
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...thirdLevelProgress, primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
+      ...asLegacy(thirdLevelProgress), primaryWeapon: undefined, secondaryWeapon: undefined, ownedWeapons: undefined,
       weaponTiers: undefined, weapon: 1,
     }));
     const legacyModule: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-loadout', import.meta.url).href);
     const legacyProgress = { ...thirdLevelProgress };
     assert.deepEqual(legacyModule.useGameStore.getState().progress, legacyProgress);
     assert.equal(legacyModule.useGameStore.getState().saveBlocked, false);
-    legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0 },
-      { credits: 750, xp: 0, claims: {} });
+    legacyModule.useGameStore.getState().finish({ won: false, level: 3, score: 0, defeats },
+      { credits: 750, xp: 0, claims: {} }, easyRun);
     legacyModule.useGameStore.getState().buyWeapon('energyWave');
     legacyModule.useGameStore.getState().selectWeapon('plasma');
     const purchased = legacyModule.useGameStore.getState().progress;
@@ -2868,7 +3787,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const equippedModule: typeof import('../store.ts') = await import(new URL('../store.ts?equipped-loadout', import.meta.url).href);
     assert.deepEqual(equippedModule.useGameStore.getState().progress, purchased);
     data.set('zyrion.progress.v1', JSON.stringify({
-      ...purchased, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser', 'energyWave'],
+      ...asLegacy(purchased), primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser', 'energyWave'],
       weaponTiers: undefined, weapon: 3,
     }));
     const migrated: typeof import('../store.ts') = await import(new URL('../store.ts?individual-weapon-migration', import.meta.url).href);
@@ -2896,7 +3815,21 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     const mk6Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk6-reload', import.meta.url).href);
     assert.deepEqual(mk6Reload.useGameStore.getState().progress, mk6);
     assert.equal(mk6Reload.useGameStore.getState().saveBlocked, false);
-    const earlyLegacy = { ...mk6, credits: 1000, unlockedLevel: 1, completedLevels: [] };
+    mk6Reload.useGameStore.setState({ progress: { ...mk6, credits: 6300, campaignProgress: {
+      ...mk6.campaignProgress, unlockedDifficulties: ['easy', 'normal', 'hard', 'nightmare'],
+    } } });
+    for (let tier = 6; tier <= 8; tier++) {
+      mk6Reload.useGameStore.getState().buy('weapon');
+      mk6Reload.useGameStore.getState().buy('secondaryWeapon');
+    }
+    const mk9 = mk6Reload.useGameStore.getState().progress;
+    assert.equal(mk9.weaponTiers.laser, 8);
+    assert.equal(mk9.weaponTiers.energyWave, 8);
+    assert.equal(mk9.credits, 0);
+    const mk9Reload: typeof import('../store.ts') = await import(new URL('../store.ts?mk9-reload', import.meta.url).href);
+    assert.deepEqual(mk9Reload.useGameStore.getState().progress, mk9);
+    assert.equal(mk9Reload.useGameStore.getState().saveBlocked, false);
+    const earlyLegacy = withEasy({ ...mk6, credits: 1000 }, { unlockedLevel: 1, completedLevels: [] });
     data.set('zyrion.progress.v1', JSON.stringify(earlyLegacy));
     const earlyLegacyModule: typeof import('../store.ts') = await import(
       new URL('../store.ts?early-owned-laser', import.meta.url).href);
@@ -2910,10 +3843,15 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     console.error = (...args: unknown[]) => { errors.push(args); };
     try {
       const invalid = [
-        { credits: -1 }, { xp: -1 }, { xp: 1.5 }, { rewardClaims: null },
-        { rewardClaims: { 1: { 'enemy:0:0': 3 } } }, { rewardClaims: { 1: { invalid: 1 } } },
+        { credits: -1 }, { xp: -1 }, { xp: 1.5 }, { xp: undefined }, { campaignProgress: null },
+        { campaignProgress: { ...purchased.campaignProgress, version: 2 } },
+        { campaignProgress: { ...purchased.campaignProgress, unlockedDifficulties: ['easy', 'hard'] } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { easy: purchased.campaignProgress.difficulties.easy } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, extra: purchased.campaignProgress.difficulties.easy } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, normal: { ...purchased.campaignProgress.difficulties.normal, completedLevels: [1, 1] } } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, easy: null } } },
+        { campaignProgress: { ...purchased.campaignProgress, difficulties: { ...purchased.campaignProgress.difficulties, easy: { ...purchased.campaignProgress.difficulties.easy, rewardClaims: { 1: { invalid: 1 } } } } } },
         { unlockedLevel: 0 }, { skins: [] },
-        { completedLevels: null }, { completedLevels: [0] }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
         { primaryWeapon: undefined }, { primaryWeapon: 'bomb' }, { secondaryWeapon: 'bomb' },
         { ownedWeapons: ['plasma', 'unknown'] }, { ownedWeapons: ['plasma', 'plasma'] },
         { ownedWeapons: ['kinetic', 'energyWave'] },
@@ -2921,7 +3859,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         { weaponTiers: null }, { weaponTiers: { ...purchased.weaponTiers, plasma: undefined } },
         { weaponTiers: { ...purchased.weaponTiers, plasma: 1.5 } },
         { weaponTiers: { ...purchased.weaponTiers, energyWave: -1 } },
-        { weaponTiers: { ...purchased.weaponTiers, laser: 6 } },
+        { weaponTiers: { ...purchased.weaponTiers, laser: 9 } },
         { weaponTiers: { ...purchased.weaponTiers, bomb: 1 } },
       ];
       for (let i = 0; i < invalid.length; i++) {
@@ -2930,11 +3868,24 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
         const module: typeof import('../store.ts') = await import(new URL(`../store.ts?invalid-loadout-${i}`, import.meta.url).href);
         assert.equal(module.useGameStore.getState().saveBlocked, true);
         assert.equal(module.useGameStore.getState().error, 'saveLoadError');
-        module.useGameStore.getState().finish({ won: false, level: 1, score: 0 },
-          { credits: 10, xp: 10, claims: {} });
+        module.useGameStore.getState().finish({ won: false, level: 1, score: 0, defeats },
+          { credits: 10, xp: 10, claims: {} }, easyRun);
         assert.equal(data.get('zyrion.progress.v1'), raw);
       }
-      assert.equal(errors.length, invalid.length);
+      const invalidLegacy = [
+        { rewardClaims: null }, { rewardClaims: { 1: { 'enemy:0:0': 3 } } },
+        { unlockedLevel: 0 }, { completedLevels: [1, 1] }, { completedLevels: [1.5] },
+      ];
+      for (let i = 0; i < invalidLegacy.length; i++) {
+        const raw = JSON.stringify({ ...asLegacy(purchased), ...invalidLegacy[i] });
+        data.set('zyrion.progress.v1', raw);
+        const module: typeof import('../store.ts') = await import(new URL(`../store.ts?invalid-legacy-progress-${i}`, import.meta.url).href);
+        assert.equal(module.useGameStore.getState().saveBlocked, true);
+        module.useGameStore.getState().finish({ won: false, level: 1, score: 0, defeats },
+          { credits: 10, xp: 10, claims: {} }, easyRun);
+        assert.equal(data.get('zyrion.progress.v1'), raw);
+      }
+      assert.equal(errors.length, invalid.length + invalidLegacy.length);
     } finally { console.error = originalError; }
     useGameStore.getState().setLanguage('en-US');
     assert.equal(data.get('zyrion.language'), 'en-US');

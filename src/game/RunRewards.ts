@@ -1,4 +1,6 @@
-import type { EnergyGateWave, Progress, RewardClaimSet, RunEarnings, Wave } from '@/types/game-state';
+import type { EnergyGateWave, Progress, RewardClaimSet, RewardRulesSnapshot, RunCampaign, RunEarnings, RunRewardEvidence, Wave } from '@/types/game-state';
+import { assertPlayable } from '@/game/CampaignProgress';
+import { rewardRulesSnapshot } from '@/game/RewardRules';
 
 export function waveRewardId(wave: Wave, slot: number): string {
   if (!wave.id) throw new Error('Missing wave reward identity');
@@ -14,25 +16,46 @@ export class RunRewards {
   private readonly completed: boolean;
   private readonly seen = new Set<string>();
   private readonly claims: RewardClaimSet;
+  private readonly rules: RewardRulesSnapshot;
+  private readonly difficulty: RunCampaign['difficulty'];
   private credits = 0;
   private xp = 0;
 
-  constructor(level: number, progress: Progress) {
-    this.completed = progress.completedLevels.includes(level);
-    this.claims = { ...progress.rewardClaims[level] };
+  constructor(level: number, progress: Progress, run: RunCampaign) {
+    assertPlayable(progress.campaignProgress, run, level);
+    const difficulty = progress.campaignProgress.difficulties[run.difficulty];
+    this.completed = difficulty.completedLevels.includes(level);
+    this.claims = { ...difficulty.rewardClaims[level] };
+    this.rules = rewardRulesSnapshot();
+    this.difficulty = run.difficulty;
   }
 
-  award(id: string, value: number): void {
+  award(id: string, value: number): Pick<RunEarnings, 'credits' | 'xp'> {
     if (this.seen.has(id)) throw new Error(`Duplicate run reward: ${id}`);
     this.seen.add(id);
-    this.xp += value;
-    if (this.completed) return;
-    const previous = this.claims[id];
-    this.credits += previous === undefined ? value : Math.floor(value * 0.5);
-    if (previous === undefined) this.claims[id] = 1;
+    if (!this.completed) {
+      const previous = this.claims[id];
+      const percent = this.rules.difficultyPercent[this.difficulty];
+      const reward = percent === 100 ? value : Math.floor(value * percent / 100);
+      this.credits += previous === undefined ? reward : Math.floor(reward * this.rules.repeatCreditPercent / 100);
+      this.xp += previous === undefined ? reward : Math.floor(reward * this.rules.repeatXpPercent / 100);
+      if (previous === undefined) this.claims[id] = 1;
+    }
+    return { credits: this.credits, xp: this.xp };
   }
 
   earnings(): RunEarnings {
     return { credits: this.credits, xp: this.xp, claims: { ...this.claims } };
+  }
+
+  evidence(): RunRewardEvidence {
+    return {
+      rules: {
+        ...this.rules,
+        baseRewards: { ...this.rules.baseRewards },
+        difficultyPercent: { ...this.rules.difficultyPercent },
+      },
+      defeatedTargets: [...this.seen],
+    };
   }
 }

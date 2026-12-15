@@ -1,0 +1,10 @@
+{
+  "name": "zyrion/backend",
+  "description": "Zyrion backend dependencies",
+  "type": "project",
+  "require": {
+    "php": ">=8.1",
+    "ext-openssl": "*",
+    "phpmailer/phpmailer": "^7.5"
+  }
+}

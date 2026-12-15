@@ -49,6 +49,7 @@ export interface EnemyActor extends Enemy {
 }
 
 export interface EnemySimulationCallbacks {
+  moveEvasive: (enemy: EnemyActor, x: number, dt: number, rawX: number) => number;
   fireWeapon: (enemy: EnemyActor, weapon: HostileWeaponKind) => void;
   launchBomberBomb: (enemy: EnemyActor) => void;
   launchSpectralWave: (enemy: EnemyActor) => void;
@@ -96,7 +97,8 @@ export class EnemySimulation {
             : Math.min(CORE_CONFIG.boss.targetY, enemy.sprite.y + dt * CORE_CONFIG.boss.approachSpeed)
           : enemy.sprite.y + dt * enemyProfileFor(enemy.kind).speed;
         const x = enemy.originX + enemyHorizontalOffset(enemy.kind, this.fleet, enemy.age);
-        enemy.sprite.x = enemy.kind === 'fighter' && this.fleet === 'fortress' ? clamp(x, 45, WIDTH - 45) : x;
+        const baseX = enemy.kind === 'fighter' && this.fleet === 'fortress' ? clamp(x, 45, WIDTH - 45) : x;
+        enemy.sprite.x = this.callbacks.moveEvasive(enemy, baseX, dt, x);
       }
       if (turret) this.updateTurret(enemy, dt, player);
       else if (enemy.baseLight.visible) {

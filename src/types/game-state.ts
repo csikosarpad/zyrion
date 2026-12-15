@@ -18,12 +18,52 @@ export type TerrainStructureKind = (typeof terrainStructureKinds)[number];
 
 export type RewardClaimSet = Partial<Record<string, 1 | 2>>;
 
-export interface Progress {
-  credits: number;
-  xp: number;
+export const difficultyIds = ['easy', 'normal', 'hard', 'nightmare'] as const;
+export type Difficulty = (typeof difficultyIds)[number];
+
+export interface DifficultyMultipliers {
+  healthPercent: number;
+  damagePercent: number;
+  rewardPercent: number;
+}
+
+export interface RewardRulesSnapshot {
+  version: 1;
+  algorithm: 'scaled-floor-then-repeat-floor';
+  completedRewards: 'none';
+  baseRewards: Record<'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret' | 'boss' | 'gate', number>;
+  difficultyPercent: Record<Difficulty, number>;
+  repeatCreditPercent: number;
+  repeatXpPercent: number;
+}
+
+export interface RunRewardEvidence {
+  rules: RewardRulesSnapshot;
+  defeatedTargets: string[];
+}
+
+export interface DifficultyProgress {
   rewardClaims: Partial<Record<string, RewardClaimSet>>;
   unlockedLevel: number;
   completedLevels: number[];
+}
+
+export interface CampaignProgress {
+  version: 1;
+  unlockedDifficulties: Difficulty[];
+  difficulties: Record<Difficulty, DifficultyProgress>;
+}
+
+export interface RunCampaign {
+  difficulty: Difficulty;
+  levelIds: readonly number[];
+  contentHash: string;
+}
+
+export interface Progress {
+  credits: number;
+  xp: number;
+  campaignProgress: CampaignProgress;
   weaponTiers: WeaponTiers;
   armor: number;
   generator: number;
@@ -40,10 +80,25 @@ export interface RunEarnings {
   claims: RewardClaimSet;
 }
 
+export interface RunDefeatStats {
+  defeated: number;
+  total: number;
+}
+
 export interface RunResult {
   won: boolean;
   level: number;
   score: number;
+  defeats: RunDefeatStats;
+}
+
+export interface LocalRunRecord extends RunResult {
+  id: string;
+  difficulty: Difficulty;
+  contentHash: string;
+  credits: number;
+  xp: number;
+  official: boolean;
 }
 
 export const spawnZones = ['left', 'center', 'right', 'full'] as const;
@@ -98,6 +153,7 @@ export interface SpectralPattern {
 
 export interface GameHudState {
   score: number;
+  defeats: RunDefeatStats;
   levelName: LocalizedText;
   weaponTier: number;
   weaponPower: number;

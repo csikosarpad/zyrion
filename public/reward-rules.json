@@ -1,0 +1,1 @@
+{"version":1,"algorithm":"scaled-floor-then-repeat-floor","completedRewards":"none","baseRewards":{"scout":10,"fighter":15,"heavy":25,"bomber":30,"turret":35,"boss":150,"gate":35},"difficultyPercent":{"easy":100,"normal":115,"hard":130,"nightmare":150},"repeatCreditPercent":35,"repeatXpPercent":35}

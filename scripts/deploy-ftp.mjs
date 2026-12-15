@@ -3,12 +3,14 @@
 //
 //   pnpm run deploy:ftp              build + feltöltés
 //   pnpm run deploy:ftp:only         feltöltés a meglévő dist/-ből
-//   pnpm run deploy:ftp:levels       csak a levels.json feltöltése, távoli biztonsági másolattal
+//   pnpm run deploy:ftp:levels       kampányfrissítés a szerkesztő HTTPS-végpontján
 //   pnpm run deploy:api:ftp          csak a meglévő API-végpont frissítése
 //   ... -- --dry-run                 csak kiírja, mit töltene fel / törölne
 //   ... -- --prune-assets            a feltöltés után törli a régi assets/ fájlokat
 //   ... -- --update-levels           a meglévő szerveres pályalistát is felülírja
 //   ... -- --create-target           engedélyezi a hiányzó célmappák létrehozását
+//   ... -- --archive-current         a jelenlegi szerveres kampány archiválása módosítás nélkül
+//   ... -- --archive-reward-rules    a build jutalomszabályainak archiválása feltöltés előtt
 //
 // Beállítások: .env.deploy.local (minta: .env.deploy.example) vagy környezeti változók.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -17,7 +19,9 @@ import { join, posix, relative, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { argv, env, exit, loadEnvFile, stdin, stdout } from "node:process";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 import { Client } from "basic-ftp";
+import { archiveRewardRules } from "./reward-rules-archive.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(ROOT, "dist");
@@ -26,6 +30,7 @@ const ENV_FILE = join(ROOT, ".env.deploy.local");
 const BACKEND_ENTRIES = new Set(["api", "lib", "config.php", ".htaccess"]);
 /** A Vite tartalom-hash-es fájlnevei: azonos név és méret esetén a fájl nem változott. */
 const HASHED_NAME = /-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$/;
+const createdDirectories = new Set();
 
 const args = new Set(argv.slice(2).filter((arg) => arg !== "--"));
 const dryRun = args.has("--dry-run");
@@ -34,9 +39,12 @@ const updateLevels = args.has("--update-levels");
 const levelsOnly = args.has("--levels-only");
 const apiOnly = args.has("--api-only");
 const createTarget = args.has("--create-target");
+const archiveCurrent = args.has("--archive-current");
+const archiveRules = args.has("--archive-reward-rules");
 for (const arg of args) {
   if (arg !== "--dry-run" && arg !== "--prune-assets" && arg !== "--update-levels"
-    && arg !== "--levels-only" && arg !== "--api-only" && arg !== "--create-target")
+    && arg !== "--levels-only" && arg !== "--api-only" && arg !== "--create-target" && arg !== "--archive-current"
+    && arg !== "--archive-reward-rules")
     fail(`Ismeretlen kapcsoló: ${arg}`);
 }
 if (levelsOnly && !updateLevels) fail("--levels-only csak --update-levels kapcsolóval használható.");
@@ -44,6 +52,10 @@ if (apiOnly && (levelsOnly || updateLevels || pruneAssets))
   fail("--api-only nem kombinálható kampányfrissítéssel vagy assets-törléssel.");
 if (createTarget && (apiOnly || levelsOnly))
   fail("--create-target csak frontend-telepítéssel használható.");
+if (archiveCurrent && (apiOnly || levelsOnly || updateLevels || pruneAssets || createTarget))
+  fail("--archive-current csak --dry-run kapcsolóval kombinálható.");
+if (archiveRules && (apiOnly || levelsOnly || archiveCurrent || createTarget))
+  fail("--archive-reward-rules csak meglévő frontendcél telepítésével használható.");
 
 function fail(message) {
   console.error(`\n✖ ${message}`);
@@ -114,10 +126,12 @@ function readConfig() {
     secure,
     port,
     publicUrl: env.DEPLOY_PUBLIC_URL,
+    editorToken: env.DEPLOY_EDITOR_TOKEN,
   };
 }
 
 function localPlan() {
+  if (archiveCurrent) return [{ path: null, rel: "levels.json", dir: "", name: "levels.json", size: 0 }];
   if (apiOnly) {
     const path = join(ROOT, "api", "save-levels.php");
     if (!existsSync(path)) fail("Nem található az api/save-levels.php fájl.");
@@ -181,6 +195,7 @@ async function remoteSizes(client, dir, target, listings) {
           }
           const response = await client.send(`MKD ${path}`);
           if (response.code !== 257) throw new Error(`A szerver nem igazolta a mappa létrehozását: ${path}`);
+          createdDirectories.add(path);
         }
       }
     }
@@ -191,12 +206,63 @@ async function remoteSizes(client, dir, target, listings) {
   return new Map((await entries(dir)).filter((entry) => entry.isFile).map((entry) => [entry.name, entry.size]));
 }
 
-async function backupRemoteLevels(client, remotePath) {
+async function updateRemoteLevels(client, remotePath, localPath, config, archiveOnly = false) {
+  let baseUrl;
+  try {
+    baseUrl = new URL(config.publicUrl);
+  } catch {
+    throw new Error("A kampányfrissítéshez érvényes DEPLOY_PUBLIC_URL szükséges.");
+  }
+  if (baseUrl.protocol !== "https:" || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash
+    || !baseUrl.pathname.endsWith("/")) {
+    throw new Error("A DEPLOY_PUBLIC_URL HTTPS-cím legyen, végén / jellel, felhasználó és paraméterek nélkül.");
+  }
+  if (!config.editorToken || config.editorToken.length < 32) {
+    throw new Error("A kampányfrissítéshez legalább 32 karakteres DEPLOY_EDITOR_TOKEN szükséges.");
+  }
   const tempDir = await mkdtemp(join(tmpdir(), "zyrion-levels-"));
   const localBackup = join(tempDir, "levels.json");
   try {
+    const endpoint = new URL("api/save-levels.php", baseUrl);
+    let check;
+    try {
+      check = await fetch(endpoint, {
+        headers: { "Authorization": `Bearer ${config.editorToken}` },
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch {
+      throw new Error("A kampányarchívum HTTPS-ellenőrzése sikertelen; a frissítés leállt.");
+    }
+    if (!check.ok || check.headers.get("X-Campaign-Archive") !== "required") {
+      throw new Error("A szerver nem igazolta a kötelező kampányarchívumot; a frissítés leállt.");
+    }
     await client.downloadTo(localBackup, remotePath);
-    await client.uploadFrom(localBackup, `${remotePath}.bak`);
+    const base = `sha256:${createHash("sha256").update(readFileSync(localBackup)).digest("hex")}`;
+    let response;
+    try {
+      const headers = {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${config.editorToken}`,
+        "X-Campaign-Base": base,
+        "X-Require-Campaign-Archive": "1",
+      };
+      if (archiveOnly) headers["X-Campaign-Archive-Only"] = "1";
+      response = await fetch(endpoint, {
+        method: "POST",
+        headers,
+        body: readFileSync(archiveOnly ? localBackup : localPath),
+        redirect: "error",
+        signal: AbortSignal.timeout(30_000),
+      });
+    } catch {
+      throw new Error("A kampányfrissítés HTTPS-kérése sikertelen; közvetlen FTP-feltöltés nem történt.");
+    }
+    if (!response.ok) {
+      throw new Error(`A kampányfrissítést a szerkesztő elutasította (HTTP ${response.status}); `
+        + "közvetlen FTP-feltöltés nem történt.");
+    }
   } finally {
     await rm(tempDir, { recursive: true, force: true });
   }
@@ -208,6 +274,19 @@ const formatSize = (bytes) =>
 async function main() {
   const config = readConfig();
   const files = localPlan();
+  if (archiveRules) {
+    const builtRulesPath = join(DIST, "reward-rules.json");
+    const sourceRulesPath = join(ROOT, "public", "reward-rules.json");
+    if (!existsSync(builtRulesPath) || !existsSync(sourceRulesPath)
+      || !readFileSync(builtRulesPath).equals(readFileSync(sourceRulesPath))) {
+      throw new Error("A build jutalomszabályai nem egyeznek a forrással; készíts új buildet.");
+    }
+    console.log(`${dryRun ? "[próba] " : ""}A build jutalomszabályainak archiválása HTTPS-en`);
+    if (!dryRun) {
+      const hash = await archiveRewardRules(config.publicUrl, config.editorToken, readFileSync(builtRulesPath));
+      console.log(`Jutalomszabályok archiválva: ${hash}`);
+    }
+  }
   const password = config.password ?? (await promptHidden(`FTP jelszó (${config.user}@${config.host}): `));
 
   const client = new Client(60_000);
@@ -229,7 +308,7 @@ async function main() {
     for (const dir of dirs) {
       existing.set(dir, await remoteSizes(client, dir ? `${target}/${dir}` : target, target, listings));
     }
-    if (levelsOnly && !existing.get("")?.has("levels.json")) {
+    if ((levelsOnly || archiveCurrent) && !existing.get("")?.has("levels.json")) {
       throw new Error(`Nem található távoli levels.json a megadott FTP_REMOTE_DIR-ben (${target}); feltöltés leállt.`);
     }
     if (apiOnly && !existing.get("api")?.has("save-levels.php")) {
@@ -243,6 +322,14 @@ async function main() {
       const remoteSize = existing.get(file.dir)?.get(file.name);
       const remoteHasLevels = file.rel === "levels.json"
         && listings.get(target)?.some(entry => entry.name === "levels.json");
+      if (archiveCurrent) {
+        console.log(`${dryRun ? "[próba] " : ""}A jelenlegi kampány archiválása HTTPS-en, fájlcsere nélkül`);
+        if (!dryRun) await updateRemoteLevels(client, `${target}/levels.json`, null, config, true);
+        continue;
+      }
+      if (file.rel === "levels.json" && !remoteHasLevels && !createdDirectories.has(target)) {
+        throw new Error("A meglévő célmappából hiányzik a levels.json; a telepítés leállt.");
+      }
       if (remoteHasLevels && !updateLevels) {
         console.log("Meglévő szerveres levels.json megtartva (felülírás: --update-levels).");
         skipped += 1;
@@ -250,10 +337,11 @@ async function main() {
       }
       if (remoteHasLevels && updateLevels) {
         const remotePath = `${target}/levels.json`;
-        console.log(`${dryRun ? "[próba] " : ""}↑ levels.json.bak (${formatSize(remoteSize ?? 0)}, előző verzió)`);
-        if (!dryRun) await backupRemoteLevels(client, remotePath);
+        console.log(`${dryRun ? "[próba] " : ""}HTTPS kampányfrissítés, szerveroldali levels.json.bak`);
+        if (!dryRun) await updateRemoteLevels(client, remotePath, file.path, config);
         uploaded += 1;
-        bytes += remoteSize ?? 0;
+        bytes += file.size;
+        continue;
       }
       if (HASHED_NAME.test(file.name) && remoteSize === file.size) {
         skipped += 1;
@@ -267,7 +355,9 @@ async function main() {
       uploaded += 1;
       bytes += file.size;
     }
-    console.log(`\n${dryRun ? "Feltöltendő" : "Feltöltve"}: ${uploaded} fájl (${formatSize(bytes)}), változatlan, kihagyva: ${skipped}.`);
+    if (!archiveCurrent) {
+      console.log(`\n${dryRun ? "Feltöltendő" : "Feltöltve"}: ${uploaded} fájl (${formatSize(bytes)}), változatlan, kihagyva: ${skipped}.`);
+    }
 
     const localAssets = new Set(files.filter((file) => file.dir === "assets").map((file) => file.name));
     const stale = [...(existing.get("assets")?.keys() ?? [])].filter((name) => !localAssets.has(name));
@@ -284,7 +374,7 @@ async function main() {
     client.close();
   }
 
-  if (config.publicUrl && !dryRun && !apiOnly) {
+  if (config.publicUrl && !dryRun && !apiOnly && !levelsOnly && !archiveCurrent) {
     let response;
     try {
       response = await fetch(config.publicUrl, { cache: "no-store" });

@@ -24,6 +24,9 @@ export interface Enemy extends DefenseState {
   radius: number;
   age: number;
   originX: number;
+  evadeCooldown: number;
+  evadeRemaining: number;
+  evadeDirection: number;
   cooldown: number;
   secondaryCooldown: number;
   assaultCooldown: number;

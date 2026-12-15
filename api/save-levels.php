@@ -475,8 +475,17 @@ function validate_campaign_base($base): string
     return $base;
 }
 
-function save_campaign_body(string $levels_file, string $body, string $base): void
+function save_campaign_body(
+    string $levels_file,
+    string $body,
+    string $base,
+    ?PDO $archive_db = null,
+    bool $archive_only = false
+): void
 {
+    if ($archive_only && $archive_db === null) {
+        throw new LogicException('An archive connection is required.');
+    }
     $lock = fopen($levels_file . '.lock', 'c');
     if ($lock === false) {
         throw new RuntimeException('Could not open the campaign lock file.');
@@ -496,6 +505,30 @@ function save_campaign_body(string $levels_file, string $body, string $base): vo
             if (!hash_equals($base, 'sha256:' . $current_hash)) {
                 throw new CampaignConflict('Campaign changed since it was loaded. Reload before saving.');
             }
+            if ($archive_only && !hash_equals($current_hash, hash('sha256', $body))) {
+                throw new CampaignConflict('Campaign changed since it was loaded. Reload before saving.');
+            }
+
+            if ($archive_db !== null) {
+                require_once __DIR__ . '/lib/campaign-archive.php';
+                $current = file_get_contents($levels_file);
+                if ($current === false) {
+                    throw new RuntimeException('Could not read the current campaign.');
+                }
+                if ($archive_db->inTransaction()) {
+                    throw new LogicException('Campaign archival requires its own transaction.');
+                }
+                $archive_db->beginTransaction();
+                try {
+                    archive_campaign($archive_db, $current);
+                    archive_campaign($archive_db, $body);
+                    $archive_db->commit();
+                } catch (Throwable $error) {
+                    if ($archive_db->inTransaction()) $archive_db->rollBack();
+                    throw $error;
+                }
+            }
+            if ($archive_only) return;
 
             $backup_file = $levels_file . '.bak';
             $permissions = fileperms($levels_file);
@@ -580,13 +613,42 @@ function request_is_https(): bool
         || (int)($_SERVER['SERVER_PORT'] ?? 0) === 443;
 }
 
-if (PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+function open_campaign_archive_database(#[SensitiveParameter] array $config, string $document_root): ?PDO
+{
+    $path = $config['campaign_archive_config'] ?? null;
+    if ($path === null) return null;
+    if (!is_string($path) || $path === '') {
+        throw new RuntimeException('Invalid campaign archive configuration.');
+    }
+    $file = realpath($path);
+    $root = realpath($document_root);
+    if ($file === false || $root === false || !is_file($file)) {
+        throw new RuntimeException('Campaign archive configuration is unavailable.');
+    }
+    $rootPrefix = rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $file = strtolower($file);
+        $rootPrefix = strtolower($rootPrefix);
+    }
+    if (str_starts_with($file, $rootPrefix)) {
+        throw new RuntimeException('Campaign archive configuration must be outside the web root.');
+    }
+    $database_config = require $file;
+    if (!is_array($database_config)) {
+        throw new RuntimeException('Invalid campaign archive configuration.');
+    }
+    require_once __DIR__ . '/lib/database.php';
+    return open_database($database_config);
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
     return;
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    header('Allow: POST');
-    respond(405, 'Only POST is supported.');
+$method = $_SERVER['REQUEST_METHOD'] ?? '';
+if ($method !== 'POST' && $method !== 'GET') {
+    header('Allow: GET, POST');
+    respond(405, 'Only GET and POST are supported.');
 }
 if (!request_is_https()) {
     respond(400, 'HTTPS is required for editor saves.');
@@ -594,7 +656,7 @@ if (!request_is_https()) {
 if (!origin_matches_request_host()) {
     respond(403, 'Same-origin requests only.');
 }
-if (!preg_match('/^application\/json(?:\s*;|$)/i', $_SERVER['CONTENT_TYPE'] ?? '')) {
+if ($method === 'POST' && !preg_match('/^application\/json(?:\s*;|$)/i', $_SERVER['CONTENT_TYPE'] ?? '')) {
     respond(415, 'Content-Type must be application/json.');
 }
 if (isset($_SERVER['CONTENT_LENGTH']) && (int)$_SERVER['CONTENT_LENGTH'] > MAX_CAMPAIGN_BYTES) {
@@ -616,6 +678,19 @@ $authorization = request_authorization_header();
 if (!preg_match('/^Bearer\s+(.+)$/i', trim($authorization), $matches)
     || !hash_equals($configured_token, trim($matches[1]))) {
     respond(401, 'A valid editor token is required.');
+}
+
+if ($method === 'GET') {
+    try {
+        $archive_db = open_campaign_archive_database($config, (string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+        if ($archive_db === null) respond(503, 'Campaign archive is not configured.');
+        $archive_db->query('SELECT content_hash FROM zyrion_campaign_archive LIMIT 0');
+    } catch (Throwable $error) {
+        error_log('Zyrion campaign archive is unavailable.');
+        respond(503, 'Campaign archive is unavailable.');
+    }
+    header('X-Campaign-Archive: required');
+    respond(200, 'Campaign archive is available.');
 }
 
 try {
@@ -641,12 +716,34 @@ try {
 }
 
 try {
-    save_campaign_body(dirname(__DIR__) . '/levels.json', $body, $base);
+    $archive_db = open_campaign_archive_database($config, (string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
+    if (isset($_SERVER['HTTP_X_REQUIRE_CAMPAIGN_ARCHIVE'])) {
+        if ($_SERVER['HTTP_X_REQUIRE_CAMPAIGN_ARCHIVE'] !== '1') {
+            respond(400, 'Invalid campaign archive requirement.');
+        }
+        if ($archive_db === null) respond(503, 'Campaign archive is not configured.');
+    }
+    $archive_only = isset($_SERVER['HTTP_X_CAMPAIGN_ARCHIVE_ONLY']);
+    if ($archive_only && $_SERVER['HTTP_X_CAMPAIGN_ARCHIVE_ONLY'] !== '1') {
+        respond(400, 'Invalid campaign archive operation.');
+    }
+    if ($archive_only && $archive_db === null) respond(503, 'Campaign archive is not configured.');
+} catch (Throwable $error) {
+    error_log('Zyrion campaign archive configuration is unavailable.');
+    respond(503, 'Campaign archive is unavailable.');
+}
+
+try {
+    save_campaign_body(dirname(__DIR__) . '/levels.json', $body, $base, $archive_db, $archive_only);
 } catch (CampaignConflict $error) {
     respond(409, $error->getMessage());
 } catch (Throwable $error) {
-    error_log('Zyrion campaign save failed: ' . $error->getMessage());
+    if ($archive_db === null) {
+        error_log('Zyrion campaign save failed: ' . $error->getMessage());
+    } else {
+        error_log('Zyrion campaign save failed with archival enabled.');
+    }
     respond(500, 'Campaign save failed. Check the PHP server log.');
 }
 
-respond(200, 'Campaign saved; previous version: levels.json.bak.');
+respond(200, $archive_only ? 'Current campaign archived.' : 'Campaign saved; previous version: levels.json.bak.');

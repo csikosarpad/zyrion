@@ -40,6 +40,7 @@ export function projectileTextures(renderer: Renderer): Record<ProjectileKind, P
 export class HitGlow extends Sprite {
   private remaining = 0;
   private duration = CORE_CONFIG.visuals.hitGlowDuration;
+  private protectedFlash = false;
   private readonly defaultTexture: Texture;
 
   constructor(texture: Texture, color: number) {
@@ -51,11 +52,14 @@ export class HitGlow extends Sprite {
     this.visible = false;
   }
 
-  flash(texture = this.defaultTexture, color = this.tint, duration = CORE_CONFIG.visuals.hitGlowDuration): void {
+  flash(texture = this.defaultTexture, color = this.tint, duration = CORE_CONFIG.visuals.hitGlowDuration,
+    protectFlash = false): void {
+    if (this.protectedFlash && !protectFlash) return;
     this.texture = texture;
     this.tint = color;
     this.remaining = duration;
     this.duration = duration;
+    this.protectedFlash = protectFlash;
     this.alpha = CORE_CONFIG.visuals.hitGlowAlpha;
     this.visible = true;
   }
@@ -64,10 +68,12 @@ export class HitGlow extends Sprite {
     this.remaining = Math.max(0, this.remaining - dt);
     this.alpha = CORE_CONFIG.visuals.hitGlowAlpha * this.remaining / this.duration;
     this.visible = this.remaining > 0;
+    if (!this.visible) this.protectedFlash = false;
   }
 
   reset(): void {
     this.remaining = 0;
+    this.protectedFlash = false;
     this.visible = false;
   }
 }

@@ -10,6 +10,7 @@ current code, campaign or tests.
 
 | Document | Status and purpose |
 | --- | --- |
+| [Known issues](./known-issues.en.md) · [HU](./known-issues.hu.md) | Open bugs and separately identified issues needing verification. |
 | [UI and HUD redesign](./redesign-plan.en.md) · [HU](./redesign-plan.hu.md) | Planned desktop and mobile redesign preserving existing behavior. |
 | [Level editor](./level-editor.en.md) · [HU](./level-editor.hu.md) | Usage guide, current limitations and open continuation plan. |
 | [Senior-readiness roadmap](./senior-readiness-roadmap.hu.md) (HU) | Active quality roadmap; the audit and measurements are dated snapshots. |

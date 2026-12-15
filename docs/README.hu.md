@@ -10,6 +10,7 @@ az aktuális kód, kampány vagy tesztek ellenőrzését.
 
 | Dokumentum | Állapot és szerep |
 | --- | --- |
+| [Ismert hibák](./known-issues.hu.md) · [EN](./known-issues.en.md) | Nyitott hibák és külön jelölt, még ellenőrizendő problémák. |
 | [Felület- és HUD-redesign](./redesign-plan.hu.md) · [EN](./redesign-plan.en.md) | Megvalósításra váró asztali és mobilos látványterv, a jelenlegi működés megőrzésével. |
 | [Pályaszerkesztő](./level-editor.hu.md) · [EN](./level-editor.en.md) | Használati útmutató, jelenlegi korlátok és nyitott fejlesztési terv. |
 | [Senior-readiness fejlesztési terv](./senior-readiness-roadmap.hu.md) | Aktív minőségi ütemterv; az audit és a mérések dátumozott pillanatfelvételek. |

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
 import { LoadoutSummary } from '@/LoadoutSummary';
 import { Container, DOMAdapter, Graphics, Sprite, Texture, TextureSource, type Renderer } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
@@ -68,6 +69,36 @@ function asLegacy(value: Progress) {
   const { campaignProgress, ...shared } = value;
   return { ...shared, ...campaignProgress.difficulties.easy };
 }
+
+test('hangar shows equipment and upgrades together without a separate upgrades tab', async () => {
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  });
+  let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  try {
+    server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+    const { App } = await server.ssrLoadModule('/src/App.tsx');
+    const html = renderToStaticMarkup(createElement(App));
+    const rightColumn = html.slice(html.indexOf('<div class="right-column">'));
+    const tabs = rightColumn.match(/<div class="panel-tabs"[^>]*>(.*?)<\/div>/)?.[1];
+    const hangar = rightColumn.match(/<details class="sidebar-block" open="">([\s\S]*?)<\/details>/)?.[1];
+    const mobile = html.match(/<nav class="mobile-navigation"[^>]*>(.*?)<\/nav>/)?.[1];
+    assert.ok(tabs && hangar && mobile);
+    assert.match(tabs, />HANGÁR<\/button>/);
+    assert.match(tabs, />BEÁLLÍTÁSOK<\/button>/);
+    assert.doesNotMatch(tabs, />FEJLESZTÉSEK<\/button>/);
+    assert.match(hangar, /class="weapon-slot"/);
+    assert.match(hangar, /class="hangar-upgrades-heading"/);
+    assert.match(hangar, /Plazma fejlesztése/);
+    assert.doesNotMatch(hangar, /<div hidden=""/);
+    assert.doesNotMatch(mobile, />FEJLESZTÉSEK<\/button>/);
+  } finally {
+    await server?.close();
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
 
 test('loadout summary reflects equipped weapons, independent tiers and language', () => {
   const render = (loadout: Progress, language: 'hu-HU' | 'en-US' | 'de-DE') =>

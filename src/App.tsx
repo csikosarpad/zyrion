@@ -126,8 +126,8 @@ export function App() {
   const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(1);
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
-  const [rightPanel, setRightPanel] = useState<'hangar' | 'upgrades' | 'settings'>('hangar');
-  const [mobileMenu, setMobileMenu] = useState<'missions' | 'hangar' | 'upgrades' | 'settings' | null>(null);
+  const [rightPanel, setRightPanel] = useState<'hangar' | 'settings'>('hangar');
+  const [mobileMenu, setMobileMenu] = useState<'missions' | 'hangar' | 'settings' | null>(null);
   const [historyLimit, setHistoryLimit] = useState(20);
   const [engineError, setEngineError] = useState<TextKey | null>(null);
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
@@ -361,7 +361,7 @@ export function App() {
     if (!wasPausedBeforeAbort.current && !document.hidden && document.hasFocus()) game.current?.setPaused(false);
   }
 
-  function openMobileMenu(section: 'missions' | 'hangar' | 'upgrades' | 'settings', trigger: HTMLButtonElement): void {
+  function openMobileMenu(section: 'missions' | 'hangar' | 'settings', trigger: HTMLButtonElement): void {
     mobileTrigger.current = trigger;
     if (section !== 'missions') setRightPanel(section);
     if (run) game.current?.setPaused(true);
@@ -484,7 +484,7 @@ export function App() {
         </div>
         <div className="right-column">
         <div className="panel-tabs" role="group" aria-label={t('hangar')}>
-          {(['hangar', 'upgrades', 'settings'] as const).map(panel =>
+          {(['hangar', 'settings'] as const).map(panel =>
             <button key={panel} type="button" aria-pressed={rightPanel === panel}
               onClick={() => setRightPanel(panel)}>{t(panel)}</button>)}
         </div>
@@ -498,8 +498,7 @@ export function App() {
           <p>{t('schematicHint')}</p>
         </section>
         <details className="sidebar-block" open>
-          <summary className="section-heading"><h2>{t(rightPanel === 'upgrades' ? 'upgrades' : 'hangar')}</h2><span>{t('modules')}</span></summary>
-          <div hidden={rightPanel !== 'hangar'}>
+          <summary className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></summary>
           {(['primaryWeapon', 'secondaryWeapon'] as const).map(slot =>
             <div className="weapon-slot" key={slot} role="group" aria-label={t(slot)}>
               <strong>{t(slot)}<span className="weapon-slot-power" title={t('firepowerHint')}>
@@ -535,8 +534,7 @@ export function App() {
               title={progress.skins.includes(skin) ? t('select') : '100 CR'}
               disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
               onClick={() => selectSkin(skin)} />)}</div>
-          </div>
-          <div hidden={rightPanel !== 'upgrades'}>
+          <h3 className="hangar-upgrades-heading">{t('upgrades')}</h3>
           {upgrades.map(({ key, label, tier, maximum }) => {
             const locked = (key === 'weapon' || key === 'secondaryWeapon')
               && tier < maximum && tier >= weaponUpgradeLimit;
@@ -556,7 +554,6 @@ export function App() {
           <div className={`upgrade calibration ${calibrationUnlocked ? 'active' : ''}`} role="status">
             <div><strong>{t('frontlineCalibration')}</strong>
               <small>{t(calibrationUnlocked ? 'calibrationActive' : 'calibrationLocked')}</small></div>
-          </div>
           </div>
         </details>
         </div>
@@ -633,7 +630,7 @@ export function App() {
         </div>
         <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={requestAbort}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
         <nav className="mobile-navigation" aria-label={t('mobileNavigation')}>
-          {(['hangar', 'upgrades', 'missions', 'settings'] as const).map(section =>
+          {(['hangar', 'missions', 'settings'] as const).map(section =>
             <button key={section} type="button" aria-controls="mobile-menu" aria-expanded={mobileMenu === section}
               onClick={event => openMobileMenu(section, event.currentTarget)}>{t(section)}</button>)}
         </nav>

@@ -52,9 +52,10 @@ szükség van, azt megvalósítás előtt egyeztetni kell.
 
 ### Jobb oldal
 
-- A **Hangar | Upgrades | Settings** fülek a meglévő hangár-, fejlesztési és
-  beállítási funkciókat szervezzék át; a feliratok minden támogatott nyelven
-  jelenjenek meg.
+- A **Hangár | Beállítások** fülek szervezzék át a meglévő funkciókat.
+  A felszerelés kiválasztása és fejlesztése egyaránt a Hangárban legyen;
+  külön Fejlesztések fül és mobilmenüpont nincs. A feliratok minden
+  támogatott nyelven jelenjenek meg.
 - **Interactive Ship:** dekoratív, sematikus hajóábra; nem követelmény, hogy
   alakja megegyezzen a tényleges játékoshajóéval. A képből történő kinyerés
   elfogadott, ha megfelelő minőségben megoldható. A kép nem réteges asset,
@@ -150,13 +151,13 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   valós adatokkal, pipa-/lakatjelöléssel és görgethető futamelőzménnyel.
   A statisztika kizárólag az elérhető helyi előzményekből számol; a korábbi
   eredmények hiányára és a sikertelen mentésre külön figyelmeztet.
-- [ ] Készítsd el a Hangar / Upgrades / Settings füleket és a meglévő
+- [ ] Készítsd el a Hangár / Beállítások füleket és a meglévő
   fejlesztési, hang-, vezérlési és információs funkciók új elrendezését.
-  Részben kész: a három kapcsoló, a meglévő funkciók és az ikonos,
-  szegmentált fejlesztési sorok működnek; további vizuális finomítás hátravan.
+  Részben kész: a felszerelés és az ikonos, szegmentált fejlesztési sorok
+  közös Hangárba kerültek; további vizuális finomítás hátravan.
 - [ ] Alakítsd ki a mobilnézetet és navigációt; javítsd a reprodukált
   indítási/görgetési hibát, és ellenőrizd a biztonságos széleket.
-  Részben kész: négy menüpont, automatikus szünet és látható játékindítás;
+  Részben kész: három menüpont, automatikus szünet és látható játékindítás;
   320×568 és 390×844 böngészőméreten ellenőrizve. Valódi eszköz és
   biztonságos szélek ellenőrzése még hátravan.
 - [ ] Alakítsd át a középső konzolt és a felső/alsó HUD-ot a meglévő

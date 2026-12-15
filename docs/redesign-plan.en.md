@@ -52,9 +52,10 @@ agree on it before implementation.
 
 ### Right side
 
-- **Hangar | Upgrades | Settings** tabs reorganize existing hangar, upgrade
-  and settings functionality; labels must be available in every supported
-  language.
+- **Hangar | Settings** tabs reorganize the existing functionality. Both
+  equipment selection and upgrades belong in the Hangar; there is no separate
+  Upgrades tab or mobile menu entry. Labels must be available in every
+  supported language.
 - **Interactive Ship:** a decorative, schematic ship; its shape does not
   have to match the actual player ship. Extraction from the image is
   acceptable if the quality is sufficient. The image is not a layered
@@ -145,13 +146,13 @@ ran next to the relevant item.
   data, check/padlock indicators and scrollable run history.
   Statistics use available local history only, with warnings for missing
   older results and failed saves.
-- [ ] Implement Hangar / Upgrades / Settings tabs and the new layout for
+- [ ] Implement Hangar / Settings tabs and the new layout for
   existing upgrade, audio, control and informational features.
-  Partially complete: the three switches, existing feature groups and
-  icon-based segmented upgrade rows work; further visual refinement remains.
+  Partially complete: equipment and icon-based segmented upgrade rows share
+  the Hangar; further visual refinement remains.
 - [ ] Implement the mobile layout and navigation; fix the reproduced
   start/scroll issue and check safe areas.
-  Partially complete: four menu entries, automatic pause and visible game
+  Partially complete: three menu entries, automatic pause and visible game
   start; checked at 320×568 and 390×844 in a browser. Physical-device and
   safe-area verification remain.
 - [ ] Update the central console and upper/lower HUD while preserving

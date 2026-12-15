@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
 import { RunRewards } from '@/game/RunRewards';
+import { summarizeRunHistory } from '@/game/RunHistory';
 import { difficultyAvailability, levelRewardEligibility } from '@/game/CampaignProgress';
 import { CORE_CONFIG } from '@/game/config/config';
 import { demoLoadout } from '@/game/DemoPilot';
@@ -106,6 +107,17 @@ function TierIndicator({ tier, maximum }: { tier: number; maximum: number }) {
   </span>;
 }
 
+function UpgradeIcon({ kind }: { kind: Upgrade }) {
+  const paths: Record<Upgrade, string> = {
+    weapon: 'M4 20 20 4M7 17l-3-3 3-3 3 3M14 10l-3-3 3-3 3 3M17 7l3 3',
+    secondaryWeapon: 'M3 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0M3 17c2-5 4-5 6 0s4 5 6 0 4-5 6 0',
+    armor: 'M12 3 20 6v5c0 5-3 8-8 10-5-2-8-5-8-10V6zM8 11l3 3 5-5',
+    generator: 'M13 2 6 13h5l-1 9 8-12h-5z',
+  };
+  return <span className="upgrade-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]} /></svg></span>;
+}
+
 export function App() {
   const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
@@ -136,6 +148,7 @@ export function App() {
   const lastPointer = useRef<{ x: number; y: number } | null>(null);
   const t = (key: TextKey) => text(language, key);
   const power = loadoutDps(progress);
+  const historySummary = useMemo(() => summarizeRunHistory(history), [history]);
   const damageMultiplier = playerDamageMultiplier(progress);
   const calibrationUnlocked = frontlineCalibrationUnlocked(progress);
   const weaponUpgradeLimit = unlockedWeaponUpgrade(progress);
@@ -440,12 +453,17 @@ export function App() {
             </button>;
           })}
         </details>
-        <details className="sidebar-block run-history">
-          <summary className="section-heading"><h2>{t('runHistory')}</h2><span>{history.length}</span></summary>
+        <section className="sidebar-block quick-stats">
+          <div className="section-heading"><h2>{t('quickStats')}</h2></div>
+          <div className="quick-stats-row"><span>{t('quickStatsRuns')}</span><strong>{historySummary.runs.toLocaleString(language)}</strong></div>
+          <div className="quick-stats-row"><span>{t('quickStatsVictories')}</span><strong>{historySummary.victories.toLocaleString(language)}</strong></div>
+          <p className="quick-stats-scope">{t('quickStatsScope')}</p>
+          {!historySaved && <p className="quick-stats-warning" role="alert">{t('runHistoryUnsaved')}</p>}
+          {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
+        <details className="run-history">
+          <summary className="section-heading"><h3>{t('runHistory')}</h3><span>{historySummary.runs.toLocaleString(language)}</span></summary>
           <div className="run-history-content" role="region" aria-label={t('runHistory')} tabIndex={0}>
             <p>{t('runHistoryLocal')}</p>
-            {!historySaved && <p role="alert">{t('runHistoryUnsaved')}</p>}
-            {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
             {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
               {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
                 <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
@@ -460,6 +478,7 @@ export function App() {
             {historyLimit < history.length && <button onClick={() => setHistoryLimit(limit => limit + 20)}>{t('runHistoryMore')}</button>}
           </div>
         </details>
+        </section>
         </div>
         <div className="right-column">
         <div className="panel-tabs" role="group" aria-label={t('hangar')}>
@@ -516,7 +535,9 @@ export function App() {
             const buttonLabel = required ? format(language, 'upgradeNeedsDifficulty', { difficulty: t(difficultyLabels[required]) })
               : tier >= maximum ? 'MAX' : `${upgradePrice(tier)} CR +`;
             return <div className="upgrade" key={key}>
+              <div className="upgrade-info"><UpgradeIcon kind={key} />
               <div><strong>{label}</strong><small>MK.{tier + 1}<TierIndicator tier={tier} maximum={maximum} /></small></div>
+              </div>
               <button aria-label={`${label}: ${buttonLabel}`} title={buttonLabel}
                 disabled={run !== null || locked || tier >= maximum || progress.credits < upgradePrice(tier)}
                 onClick={() => buy(key)}>{buttonLabel}</button>

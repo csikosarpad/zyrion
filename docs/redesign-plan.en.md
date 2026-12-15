@@ -141,14 +141,14 @@ ran next to the relevant item.
   Opening the mobile menu pauses the run; closing it does not resume it.
 - [x] Implement the three-part desktop layout and reference-inspired panel
   frames, especially the Player Status box.
-- [ ] Reorganize Player Status, Mission Selection and Quick Stats with real
+- [x] Reorganize Player Status, Mission Selection and Quick Stats with real
   data, check/padlock indicators and scrollable run history.
-  Partially complete: existing history and actual check/padlock indicators
-  are visible; the final Quick Stats presentation remains.
+  Statistics use available local history only, with warnings for missing
+  older results and failed saves.
 - [ ] Implement Hangar / Upgrades / Settings tabs and the new layout for
   existing upgrade, audio, control and informational features.
-  Partially complete: the three switches and existing feature groups work;
-  final visual styling remains.
+  Partially complete: the three switches, existing feature groups and
+  icon-based segmented upgrade rows work; further visual refinement remains.
 - [ ] Implement the mobile layout and navigation; fix the reproduced
   start/scroll issue and check safe areas.
   Partially complete: four menu entries, automatic pause and visible game

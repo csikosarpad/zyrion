@@ -56,6 +56,8 @@ const de: Translations = {
   launchFailed: 'Start fehlgeschlagen.', victory: 'Mission abgeschlossen.', defeat: 'Schiff verloren.',
   result: 'Punktzahl: {score}. Verdiente Credits bleiben erhalten.', backHangar: 'ZURÜCK ZUM HANGAR',
   resultUnsaved: 'Punktzahl: {score}. Der Lauf und seine Belohnungen konnten nicht gespeichert werden.',
+  quickStats: 'KURZSTATISTIK', quickStatsRuns: 'LÄUFE IM VERLAUF', quickStatsVictories: 'SIEGE IM VERLAUF',
+  quickStatsScope: 'Aus dem verfügbaren lokalen Verlauf; ältere Läufe können fehlen.',
   runHistory: 'LAUFVERLAUF', runHistoryLocal: 'Nur in diesem Browser gespeichert.',
   runHistoryEmpty: 'Noch keine abgeschlossenen Läufe.', runHistoryMore: 'WEITERE LÄUFE',
   runHistoryUnsaved: 'Speichern fehlgeschlagen. Die Daten sind nur in der aktuellen Sitzung verfügbar.',

@@ -164,7 +164,7 @@ pnpm run test:deploy
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A frissített kampány pályánkénti szerkezete: 1. 19 hullám és 5 kapu, 2200 boss-páncél;
   2. 21 hullám és 4 kapu, 3600 boss-páncél; 3. 19 hullám és 5 kapu, 5000 boss-páncél;
-  4. 21 hullám és 5 kapu, 6500 boss-páncél. A hullámok és kapuk pontos időpontját,
+  4. 21 hullám és 5 kapu, 6350 boss-páncél. A hullámok és kapuk pontos időpontját,
   összeállítását és azonosítóit a [levels.json](./public/levels.json) tartalmazza.
 - A csomagok a 12. másodperctől az első pályán 12, később 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
@@ -523,7 +523,7 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 | Neonkohó / Neon Forge | `#091422`, orbitális ipari zóna | ládák, radar, platform, napelemek | 2200 / 550 |
 | Kristályhasadék / Crystal Rift | `#160f24`, kristályos hegyvilág | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
 | Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
-| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6500 / 1625 |
+| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6350 / 1588 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;

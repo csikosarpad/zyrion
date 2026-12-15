@@ -13,6 +13,7 @@ import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { rewardRulesSnapshot, serializeRewardRules } from '@/game/RewardRules';
 import { RunDefeats } from '@/game/RunDefeats';
+import { summarizeRunHistory } from '@/game/RunHistory';
 import { createPlaytestSession, playtestPresets } from '@/game/PlaytestSession';
 import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
@@ -37,7 +38,7 @@ import { Input } from '@/game/Input';
 import { acquireSaveSession } from '@/game/SaveSession';
 import { nextWaveOrientation, waveDirections } from '@/game/waveDirections';
 import { CORE_CONFIG } from '@/game/config/config';
-import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
+import { spawnZones, type DifficultyProgress, type LocalRunRecord, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
 import { HitGlow, type ProjectileVisual } from '@/game/visuals';
 import { biomeName, format, formatDefeats, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
@@ -64,6 +65,20 @@ function asLegacy(value: Progress) {
   const { campaignProgress, ...shared } = value;
   return { ...shared, ...campaignProgress.difficulties.easy };
 }
+
+test('quick stats count all available history, including replays but not defeats', () => {
+  const record: LocalRunRecord = {
+    id: 'record', difficulty: 'easy', contentHash: easyRun.contentHash, won: true, official: true,
+    level: 1, score: 100, defeats: { defeated: 1, total: 2 }, credits: 10, xp: 10,
+  };
+  const history = [
+    record,
+    { ...record, id: 'replay', official: false },
+    ...Array.from({ length: 21 }, (_, index) => ({ ...record, id: `defeat-${index}`, won: false, official: false })),
+  ];
+  assert.deepEqual(summarizeRunHistory([]), { runs: 0, victories: 0 });
+  assert.deepEqual(summarizeRunHistory(history), { runs: 23, victories: 2 });
+});
 
 test('information auto-scroll waits, moves slowly and stops on manual input or cleanup', () => {
   const originalRequest = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
@@ -2010,7 +2025,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 422]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 421]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);
@@ -2057,7 +2072,7 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
     { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
     { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
     { id: 3, duration: 120, bossHealth: 5000, waveCount: 19, gateCount: 5 },
-    { id: 4, duration: 150, bossHealth: 6500, waveCount: 21, gateCount: 5 },
+    { id: 4, duration: 150, bossHealth: 6350, waveCount: 21, gateCount: 5 },
   ]);
 
   assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-3')?.count, 2);

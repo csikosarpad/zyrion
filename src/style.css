@@ -61,6 +61,15 @@ h2 { margin: 0; }.section-heading h2 { font-size: 11px; letter-spacing: 2px; }.s
 .run-history p { color: #9bafbf; font-size: 13px; }
 .run-history-content { max-height: min(320px, 40svh); overflow-y: auto; overscroll-behavior: contain; }
 .run-history-content:focus-visible { outline: 2px solid #5aeeff; outline-offset: -2px; }
+.quick-stats-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid #284152; color: #a7bdc9; font-size: 10px; letter-spacing: .5px; }
+.quick-stats-row strong { color: #79e1ed; font-size: 15px; }
+.quick-stats-scope, .quick-stats-warning { color: #9bafbf; font-size: 11px; line-height: 1.5; }
+.quick-stats-warning { color: #ffb6bd; }
+.run-history > summary { cursor: pointer; list-style: none; padding-top: 10px; border-top: 1px solid #284152; }
+.run-history > summary::-webkit-details-marker { display: none; }
+.run-history > summary::before { content: '+'; color: #64e4ef; margin-right: 10px; }
+.run-history[open] > summary::before { content: '-'; }
+.run-history > summary h3 { margin: 0; margin-right: auto; font-size: 11px; letter-spacing: 1px; }
 .run-history ol { list-style: none; padding: 0; margin: 0; }
 .run-history li { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid #284152; font-size: 12px; }
 .run-history li span { color: #9bafbf; }
@@ -69,10 +78,14 @@ summary:focus-visible { outline: 2px solid #5aeeff; outline-offset: 4px; }
 .panel-tabs button { flex: 1; min-width: 0; padding: 10px 4px; border: 1px solid #31576a; background: #0b1828; color: #a4bdc9; font-size: 10px; }
 .panel-tabs button[aria-pressed="true"] { border-color: #64e4ef; color: #8af2fa; box-shadow: inset 0 0 12px #58dfeb20; }
 .mobile-menu-header, .mobile-navigation { display: none; }
-.upgrade { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #192437; }
+.upgrade { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px; margin: 8px 0; border: 1px solid #2b5061; border-radius: 4px; background: #102331; }
+.upgrade-info { display: flex; align-items: center; min-width: 0; gap: 8px; }
+.upgrade-info > div { min-width: 0; }
+.upgrade-icon { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 1px solid #356377; border-radius: 3px; background: #143747; color: #74dce8; }
+.upgrade-icon svg { width: 21px; height: 21px; }
 .upgrade strong { font-size: 12px; font-weight: 500; display: block; }.upgrade small { display: flex; align-items: center; gap: 8px; font-size: 9px; color: #6c8195; margin-top: 6px; }
 .tier { display: inline-flex; gap: 3px; flex-wrap: wrap; }.tier i { width: 9px; height: 4px; border: 1px solid #315665; transform: skew(-18deg); }.tier i.filled { background: #58dfeb; border-color: #58dfeb; box-shadow: 0 0 5px #58dfeb55; }
-.upgrade button { background: transparent; color: #6edce7; font-size: 10px; border: 1px solid #26414f; padding: 8px 10px; }
+.upgrade button { flex: none; max-width: 45%; background: #163747; color: #87e4ee; font-size: 10px; border: 1px solid #3c7282; border-radius: 3px; padding: 8px 10px; overflow-wrap: anywhere; }
 .weapon-slot { margin: 14px 0; }.weapon-slot > strong { display: block; font-size: 10px; color: #97aabb; letter-spacing: 1px; margin-bottom: 8px; }.weapon-slot > div { display: flex; gap: 6px; flex-wrap: wrap; }.weapon-slot button { flex: 1; background: #0d1726; color: #97aabb; font-size: 10px; border: 1px solid #26414f; padding: 8px 6px; }.weapon-slot button[aria-pressed="true"] { border-color: #64e4ef; color: #64e4ef; }.weapon-slot small { display: block; margin-top: 5px; font-size: 9px; }
 .weapon-slot button { position: relative; overflow: hidden; min-width: 0; }
 .weapon-slot > strong { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
@@ -100,7 +113,7 @@ footer { margin-top: auto; padding-top: 24px; display: flex; gap: 8px; align-ite
 .demo-button { background: #0d1726; border: 1px solid #426375; color: #6edce7; font-size: 11px; font-weight: 700; letter-spacing: 1.4px; padding: 16px 24px; margin: 16px 0 0 10px; }.demo-button:hover { border-color: #6edce7; }
 .demo-dialog { width: min(90vw, 430px); background: #0d1726; color: #e7eff6; border: 1px solid #426375; padding: 28px; }.demo-dialog::backdrop { background: #060d1bcc; }.demo-dialog h2 { font-size: 20px; }.demo-dialog p { color: #a8bbcc; line-height: 1.5; font-size: 13px; }.demo-dialog > div { display: flex; flex-wrap: wrap; }
 .result-overlay { position: absolute; inset: 0; background: #060d1beb; backdrop-filter: blur(5px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 30px; }.result-overlay h2 { font: 600 44px 'Barlow Condensed', sans-serif; margin: 20px 0; }.result-overlay p { color: #9bafbf; max-width: 340px; line-height: 1.7; font-size: 13px; }
-.notification { position: fixed; bottom: 20px; left: 20px; right: 20px; padding: 15px; background: #482234; color: #fff; border: 1px solid #be697a; z-index: 10; font-size: 13px; }
+.notification { position: fixed; bottom: 20px; left: 20px; right: 20px; padding: 15px; background: #482234; color: #fff; border: 1px solid #be697a; z-index: 10; font-size: 13px; pointer-events: none; }
 .startup-error { max-width: 600px; margin: 12vh auto; padding: 24px; }.startup-error h1 { font-size: 36px; }.startup-error p { color: #bacbd5; line-height: 1.6; }.startup-error pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (min-width: 1500px) { .app { padding-top: 50px; gap: 100px; } }
 @media (max-width: 1000px) { .app { padding: 25px; gap: 25px; grid-template-columns: 300px minmax(0, 1fr); }h1 { font-size: 48px; }.arena-top { letter-spacing: .5px; } }
@@ -122,6 +135,7 @@ footer { margin-top: auto; padding-top: 24px; display: flex; gap: 8px; align-ite
   .arena-bottom { padding-top: 8px; }
   .mobile-navigation { display: flex; width: 100%; gap: 4px; padding-top: 8px; }
   .mobile-navigation button { flex: 1; min-width: 0; min-height: 44px; padding: 4px; border: 1px solid #31576a; background: #0b1828; color: #a4bdc9; font-size: 10px; overflow-wrap: anywhere; }
+  .notification { bottom: calc(70px + env(safe-area-inset-bottom)); }
 }
 
 @media (min-width: 1101px) {

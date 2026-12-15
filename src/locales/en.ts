@@ -56,6 +56,8 @@ const en: Translations = {
   launchFailed: 'Launch failed.', victory: 'Mission complete.', defeat: 'Ship lost.',
   result: 'Score: {score}. Earned credits are retained.', backHangar: 'BACK TO HANGAR',
   resultUnsaved: 'Score: {score}. The run and its rewards could not be saved.',
+  quickStats: 'QUICK STATS', quickStatsRuns: 'RUNS IN HISTORY', quickStatsVictories: 'VICTORIES IN HISTORY',
+  quickStatsScope: 'Based on available local history; older runs may be missing.',
   runHistory: 'RUN HISTORY', runHistoryLocal: 'Stored only in this browser.',
   runHistoryEmpty: 'No finished runs yet.', runHistoryMore: 'MORE RUNS',
   runHistoryUnsaved: 'Saving failed. Data is available only in the current session.',

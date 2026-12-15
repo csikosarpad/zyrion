@@ -37,6 +37,10 @@ export function parseRunHistory(value: unknown): LocalRunRecord[] {
   return historySchema.parse(value).entries;
 }
 
+export function summarizeRunHistory(history: readonly LocalRunRecord[]): { runs: number; victories: number } {
+  return { runs: history.length, victories: history.filter(record => record.won).length };
+}
+
 export function createRunRecord(result: RunResult, earnings: RunEarnings, run: RunCampaign, completed: boolean): LocalRunRecord {
   return recordSchema.parse({
     ...result,

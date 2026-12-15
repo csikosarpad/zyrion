@@ -146,14 +146,14 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   A mobilmenü megnyitása szüneteltet, bezárása nem folytatja a futamot.
 - [x] Készítsd el az asztali háromrészes elrendezést és a referencia szerinti
   panelkereteket, különös tekintettel a Player Status dobozra.
-- [ ] Rendezd át a Player Status, Mission Selection és Quick Stats blokkokat
+- [x] Rendezd át a Player Status, Mission Selection és Quick Stats blokkokat
   valós adatokkal, pipa-/lakatjelöléssel és görgethető futamelőzménnyel.
-  Részben kész: a meglévő előzmény, valamint a tényleges pipa és lakat látható;
-  a Quick Stats végleges kialakítása még hátravan.
+  A statisztika kizárólag az elérhető helyi előzményekből számol; a korábbi
+  eredmények hiányára és a sikertelen mentésre külön figyelmeztet.
 - [ ] Készítsd el a Hangar / Upgrades / Settings füleket és a meglévő
   fejlesztési, hang-, vezérlési és információs funkciók új elrendezését.
-  Részben kész: a három kapcsoló és a meglévő funkciók szétválasztása
-  működik; a végleges látvány még hátravan.
+  Részben kész: a három kapcsoló, a meglévő funkciók és az ikonos,
+  szegmentált fejlesztési sorok működnek; további vizuális finomítás hátravan.
 - [ ] Alakítsd ki a mobilnézetet és navigációt; javítsd a reprodukált
   indítási/görgetési hibát, és ellenőrizd a biztonságos széleket.
   Részben kész: négy menüpont, automatikus szünet és látható játékindítás;

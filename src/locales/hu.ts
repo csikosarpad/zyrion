@@ -54,6 +54,8 @@ const hu = {
   launchFailed: 'Nem sikerült elindulni.', victory: 'Küldetés teljesítve.', defeat: 'Hajó elveszítve.',
   result: 'Pontszám: {score}. A megszerzett kreditek megmaradnak.', backHangar: 'VISSZA A HANGÁRBA',
   resultUnsaved: 'Pontszám: {score}. A futamot és jutalmait nem sikerült menteni.',
+  quickStats: 'GYORS STATISZTIKA', quickStatsRuns: 'FUTAMOK AZ ELŐZMÉNYBEN', quickStatsVictories: 'GYŐZELMEK AZ ELŐZMÉNYBEN',
+  quickStatsScope: 'Az elérhető helyi előzményekből; a korábbi futamok hiányozhatnak.',
   runHistory: 'FUTAMELŐZMÉNY', runHistoryLocal: 'Csak ezen a böngészőn tárolva.',
   runHistoryEmpty: 'Még nincs lezárt futam.', runHistoryMore: 'TOVÁBBI FUTAMOK',
   runHistoryUnsaved: 'Nem sikerült menteni. Az adatok csak az aktuális munkamenetben érhetők el.',

@@ -47,7 +47,7 @@ nélkül maradjon „—”.
 Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
 
 - A production build és a kampányvalidáció sikeres.
-- A kampányfrissítés után a harcipont-teszt a frissített
+- A 2026-12-11-i kampányfrissítés után a harcipont-teszt az akkori
   193 / 266 / 351 / 422 pontos kampányértékeket rögzíti; a validáció és
   az aktuális tesztkészletet minden kampányváltozásnál újra ellenőrizni kell.
 - Az FTP-deploy tesztek 9/9, a sprite-előkészítő tesztek 26/26 eredménnyel
@@ -75,7 +75,7 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
 - [x] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
   egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
   a jelenlegi pálya tényleges pontszámától. A frissített kampányértékek
-  193 / 266 / 351 / 422 pont, és a teszt ezt rögzíti.
+  2026-12-15-én 193 / 266 / 351 / 421 pont, és a teszt ezt rögzíti.
 - [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
   variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
   típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.

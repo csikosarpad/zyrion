@@ -93,7 +93,7 @@ test('hangar shows equipment and upgrades together without a separate upgrades t
     assert.match(hangar, /Plazma fejlesztése/);
     assert.doesNotMatch(hangar, /<div hidden=""/);
     assert.doesNotMatch(mobile, />FEJLESZTÉSEK<\/span>/);
-    assert.equal((mobile.match(/<svg\b[^>]*aria-hidden="true"/g) ?? []).length, 3);
+    assert.equal((mobile.match(/<svg\b[^>]*aria-hidden="true"/g) ?? []).length, 4);
     for (const label of ['HANGÁR', 'KÜLDETÉSEK', 'BEÁLLÍTÁSOK']) {
       assert.ok(mobile.includes(`<span>${label}</span></button>`));
     }

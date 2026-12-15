@@ -142,6 +142,9 @@ ran next to the relevant item.
   Opening the mobile menu pauses the run; closing it does not resume it.
 - [x] Implement the three-part desktop layout and reference-inspired panel
   frames, especially the Player Status box.
+  Panels have striped upper-right accents and angular marks on the other
+  corners; during a run the luminous sides follow the canvas, without a
+  separate frame around the viewport. Decorations do not intercept input.
 - [x] Reorganize Player Status, Mission Selection and Quick Stats with real
   data, check/padlock indicators and scrollable run history.
   Statistics use available local history only, with warnings for missing
@@ -159,8 +162,9 @@ ran next to the relevant item.
   existing displays, colors, scaling and controls.
   Partially complete: technical panels, defense bars and control styling,
   larger labels at small scales; fixed bar sizing in playtest. Wave and bomb
-  controls checked in a browser, boss bars with an isolated HUD state. Further
-  visual and device checks remain.
+  controls checked in a browser, boss bars with an isolated HUD state. The
+  previous straight lower HUD was restored instead of the curved panel.
+  Further visual and physical-device checks remain.
 - [x] Check whether the decorative ship can be extracted; if suitable, tie
   its markers to actual equipment; otherwise agree on an alternative.
   The 205×154 illustration extracted from the reference is not the actual
@@ -171,7 +175,8 @@ ran next to the relevant item.
   disabling, and 320×568 and 390×844 browser sizes; not on a physical device.
 - [ ] Add focused regression tests for changed behavior and verify that
   gameplay, saving, upgrades and language switching are preserved.
-  `pnpm verify` passed; dedicated automated UI tests are still missing.
+  `pnpm verify` passed; focused server-rendered tests cover the hangar and
+  ship illustration, but automated browser interaction tests are still missing.
 - [ ] Check desktop and mobile sizes, touch, keyboard, HUD and accessibility
   in a browser and, where possible, on a physical mobile device.
 - [ ] Update related HU/EN documentation, run the `pnpm verify` gate and

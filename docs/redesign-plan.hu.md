@@ -147,6 +147,9 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   A mobilmenü megnyitása szüneteltet, bezárása nem folytatja a futamot.
 - [x] Készítsd el az asztali háromrészes elrendezést és a referencia szerinti
   panelkereteket, különös tekintettel a Player Status dobozra.
+  A panelek felső jobb sarkában csíkozott, a másik három sarokban szögletes
+  díszítés látható; futam közben a fényes oldalsó keret a canvashoz igazodik,
+  a viewportot nem veszi körül külön keret. A díszek nem fogják el a kezelést.
 - [x] Rendezd át a Player Status, Mission Selection és Quick Stats blokkokat
   valós adatokkal, pipa-/lakatjelöléssel és görgethető futamelőzménnyel.
   A statisztika kizárólag az elérhető helyi előzményekből számol; a korábbi
@@ -165,7 +168,8 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   Részben kész: technikai panelek, védelmi sávok és kezelők új stílusa,
   kisebb nézetben nagyobb feliratok; a játékpróba sávjainak méretezése
   javítva. Hullám- és bombavezérlés böngészőben, boss-sávok elkülönített
-  HUD-állapottal ellenőrizve. További vizuális és eszközös ellenőrzés szükséges.
+  HUD-állapottal ellenőrizve. Az íves alsó panel helyett a korábbi egyenes
+  HUD tért vissza; további vizuális és valódi eszközös ellenőrzés szükséges.
 - [x] Vizsgáld meg a dekoratív hajóábra kinyerhetőségét; megfelelő
   eredménynél kösd a jelöléseket a tényleges felszereléshez, egyébként
   egyeztesd az alternatívát.
@@ -179,7 +183,8 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
 - [ ] Adj célzott regressziós teszteket a megváltozott viselkedéshez, és
   ellenőrizd a játékmenet, a mentés, a fejlesztések és a nyelvváltás
   megőrzését.
-  A `pnpm verify` sikeres; külön automatizált felületi teszt még nincs.
+  A `pnpm verify` sikeres; a hangár és hajóábra szerveroldali megjelenítésére
+  van célzott teszt, automatizált böngészős interakciós teszt még nincs.
 - [ ] Ellenőrizd böngészőben az asztali és mobilméreteket, az érintést,
   billentyűzetet, HUD-ot és hozzáférhetőséget; lehetőség szerint valódi
   mobileszközön is.

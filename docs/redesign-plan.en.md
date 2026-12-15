@@ -170,6 +170,7 @@ ran next to the relevant item.
   The 205×154 illustration extracted from the reference is not the actual
   ship; primary and secondary weapon names and MK tiers reflect the current
   loadout. The labels connect to the illustration with callout lines. The
+  secondary label and marker are hidden when the slot is empty. The
   existing Pixi ship preview remains unchanged. Checked all three languages,
   empty and equipped secondary slots, upgrading, run-time
   disabling, and 320×568 and 390×844 browser sizes; not on a physical device.

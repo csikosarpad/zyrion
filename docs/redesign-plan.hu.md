@@ -177,6 +177,7 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   az elsődleges és másodlagos fegyver neve és MK-szintje az aktuális
   felszerelésből jelenik meg. A meglévő Pixi-hajóelőnézet változatlan.
   A feliratok vonalas jelöléssel kapcsolódnak az ábra megfelelő részeihez.
+  Üres másodlagos hely esetén annak felirata és jelölése nem látható.
   Három nyelv, üres és felszerelt másodlagos fegyver, fejlesztés, futam közbeni
   tiltás, valamint 320×568 és 390×844 böngészőméret ellenőrizve; valódi
   mobileszközön még nem.

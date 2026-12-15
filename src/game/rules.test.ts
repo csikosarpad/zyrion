@@ -107,7 +107,9 @@ test('loadout summary reflects equipped weapons, independent tiers and language'
     const empty = render(progress, language);
     assert.ok(empty.includes(text(language, progress.primaryWeapon)));
     assert.ok(empty.includes('MK.1'));
-    assert.ok(empty.includes(text(language, 'noWeapon')));
+    assert.ok(!empty.includes('schematic-secondary'));
+    assert.equal((empty.match(/<path\b/g) ?? []).length, 1);
+    assert.equal((empty.match(/<circle\b/g) ?? []).length, 1);
 
     const equipped = render({
       ...progress, primaryWeapon: 'laser', secondaryWeapon: 'bomb',
@@ -115,6 +117,8 @@ test('loadout summary reflects equipped weapons, independent tiers and language'
     }, language);
     assert.ok(equipped.includes(`class="schematic-callout schematic-primary"><dt>${text(language, 'primaryWeapon')}</dt><dd>${text(language, 'laser')} · MK.3`));
     assert.ok(equipped.includes(`class="schematic-callout schematic-secondary"><dt>${text(language, 'secondaryWeapon')}</dt><dd>${text(language, 'bomb')} · MK.5`));
+    assert.equal((equipped.match(/<path\b/g) ?? []).length, 2);
+    assert.equal((equipped.match(/<circle\b/g) ?? []).length, 2);
     assert.ok(!equipped.includes(text(language, 'noWeapon')));
   }
 });

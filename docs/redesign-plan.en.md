@@ -139,6 +139,7 @@ ran next to the relevant item.
   pause, abort and hangar flows.
   Baseline: `pnpm test` 136/136; start and abort also checked in a browser.
 - [ ] Resolve any decisions needed if level-selection behavior changes.
+  Direct level start is unchanged; two-step selection has not been decided.
   Opening the mobile menu pauses the run; closing it does not resume it.
 - [x] Implement the three-part desktop layout and reference-inspired panel
   frames, especially the Player Status box.
@@ -149,15 +150,28 @@ ran next to the relevant item.
   data, check/padlock indicators and scrollable run history.
   Statistics use available local history only, with warnings for missing
   older results and failed saves.
-- [ ] Implement Hangar / Settings tabs and the new layout for
+- [x] Implement Hangar / Settings tabs and the new layout for
   existing upgrade, audio, control and informational features.
-  Partially complete: equipment and icon-based segmented upgrade rows share
-  the Hangar; further visual refinement remains.
+  Equipment and icon-based segmented upgrade rows share
+  the Hangar. Settings sliders show percentages, controls use separate
+  rows and desktop tabs have angular markers; existing controls and
+  collapsible panels remain. Keyboard volume
+  adjustment and collapsing were checked in all three languages, and the
+  mobile layout at 320×568 and 390×844 in a browser. Automated tests cover
+  keyboard tab switching and information dialogs; physical-device checks are
+  tracked under the mobile task.
 - [ ] Implement the mobile layout and navigation; fix the reproduced
   start/scroll issue and check safe areas.
-  Partially complete: three menu entries, automatic pause and visible game
-  start; checked at 320×568 and 390×844 in a browser. Physical-device and
-  safe-area verification remain.
+  Partially complete: the three menu entries have icons and labels, with
+  buttons at least 44×44 pixels. Labels fit in all three languages at
+  320×568 and 390×844 in a browser. At 320×568, all three menus pause an
+  active run, leave it paused on close, return focus to the trigger and do
+  not overlap the canvas. Physical-device and safe-area verification remain.
+  On short windows wider than 700 pixels, the running canvas no longer has a
+  480-pixel minimum height and starting a run scrolls to the top. The
+  proportional canvas fits at 844×390 and 1024×600. In landscape the very
+  narrow scaled HUD can still overlap or overflow; further landscape layout
+  work is deferred for now.
 - [ ] Update the central console and upper/lower HUD while preserving
   existing displays, colors, scaling and controls.
   Partially complete: technical panels, defense bars and control styling,
@@ -176,8 +190,14 @@ ran next to the relevant item.
   disabling, and 320×568 and 390×844 browser sizes; not on a physical device.
 - [ ] Add focused regression tests for changed behavior and verify that
   gameplay, saving, upgrades and language switching are preserved.
-  `pnpm verify` passed; focused server-rendered tests cover the hangar and
-  ship illustration, but automated browser interaction tests are still missing.
+  Focused server-rendered tests cover the hangar, settings, mobile navigation
+  and ship illustration. `pnpm run test:ui` checks short-window starts,
+  canvas scaling, mouse dragging, pause, touch navigation, focus, settings and
+  isolated HUD states in all three languages in Chromium. An isolated save
+  also exercises hangar purchases, independent weapon upgrades, persistence
+  after reload, language switching and run-time equipment locking. It is part of
+  `pnpm verify`; install the
+  browser first with `pnpm exec playwright install --only-shell chromium`.
 - [ ] Check desktop and mobile sizes, touch, keyboard, HUD and accessibility
   in a browser and, where possible, on a physical mobile device.
 - [ ] Update related HU/EN documentation, run the `pnpm verify` gate and

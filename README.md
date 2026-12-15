@@ -50,7 +50,9 @@ pnpm verify
 ```
 
 `pnpm verify` futtatja a buildet, játékteszteket, kampányvalidációt,
-deploy-teszteket és sprite-előkészítő teszteket; az első hibánál megáll.
+deploy-teszteket, böngészős UI-teszteket és sprite-előkészítő teszteket;
+az első hibánál megáll. A böngészős tesztek első futtatása előtt telepítsd
+a Chromium headless shellt: `pnpm exec playwright install --only-shell chromium`.
 Ugyanezt a parancsot futtatja a pull request CI is. A szigorú TypeScript
 ellenőrzés és a célzott tesztek mellett jelenleg nincs külön lintelő vagy
 formázó eszköz: nem vezetünk be ilyen függőséget önmagáért, visszatérő

@@ -144,6 +144,7 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   mentési, szüneteltetési, megszakítási és hangárfolyamatokat.
   Kiindulás: `pnpm test` 136/136; az indítás és megszakítás böngészőben is ellenőrizve.
 - [ ] Tisztázd a szükséges döntéseket, ha a pályakiválasztás módja változna.
+  A közvetlen pályaindítás változatlan; kétlépcsős választásról nincs döntés.
   A mobilmenü megnyitása szüneteltet, bezárása nem folytatja a futamot.
 - [x] Készítsd el az asztali háromrészes elrendezést és a referencia szerinti
   panelkereteket, különös tekintettel a Player Status dobozra.
@@ -154,15 +155,29 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
   valós adatokkal, pipa-/lakatjelöléssel és görgethető futamelőzménnyel.
   A statisztika kizárólag az elérhető helyi előzményekből számol; a korábbi
   eredmények hiányára és a sikertelen mentésre külön figyelmeztet.
-- [ ] Készítsd el a Hangár / Beállítások füleket és a meglévő
+- [x] Készítsd el a Hangár / Beállítások füleket és a meglévő
   fejlesztési, hang-, vezérlési és információs funkciók új elrendezését.
-  Részben kész: a felszerelés és az ikonos, szegmentált fejlesztési sorok
-  közös Hangárba kerültek; további vizuális finomítás hátravan.
+  A felszerelés és az ikonos, szegmentált fejlesztési sorok
+  közös Hangárba kerültek. A beállítások hangerőcsúszkái százalékos értéket
+  mutatnak, az irányítás külön sorokat kapott, az asztali fülek szögletes
+  jelölést; az összecsukás és a meglévő
+  kezelők megmaradtak. A hangerő billentyűs állítása és az összecsukás mindhárom
+  nyelven, a mobil elrendezés 320×568 és 390×844 méreten böngészőben ellenőrizve.
+  A fülek billentyűs váltását és az információs ablakokat automatizált teszt
+  ellenőrzi; a valódi mobileszközös ellenőrzést a mobilfeladat követi.
 - [ ] Alakítsd ki a mobilnézetet és navigációt; javítsd a reprodukált
   indítási/görgetési hibát, és ellenőrizd a biztonságos széleket.
-  Részben kész: három menüpont, automatikus szünet és látható játékindítás;
-  320×568 és 390×844 böngészőméreten ellenőrizve. Valódi eszköz és
-  biztonságos szélek ellenőrzése még hátravan.
+  Részben kész: a három menüpont ikont és feliratot kapott, a gombok legalább
+  44×44 pixelesek. 320×568 és 390×844 böngészőméreten mindhárom nyelv
+  feliratai elférnek. 320×568-on futam közben mindhárom menü megnyitása
+  szüneteltet, bezárása után szünetben marad, a fókusz visszatér a gombra,
+  és a navigáció nem takarja a vásznat. Valódi eszköz és biztonságos szélek
+  ellenőrzése még hátravan.
+  Rövid, de 700 képpontnál szélesebb ablakban megszűnt a futó vászon
+  480 pixeles minimummagassága, és indításkor a nézet visszagördül a tetejére.
+  Az arányos vászon 844×390 és 1024×600 méreten is a képernyőn belül marad.
+  Fekvő tájolásban a nagyon keskenyre skálázott HUD továbbra is átfedhet vagy
+  kilóghat; a fekvő elrendezés továbbfejlesztése egyelőre elhalasztva.
 - [ ] Alakítsd át a középső konzolt és a felső/alsó HUD-ot a meglévő
   kijelzések, színek, méretezés és kezelők megőrzésével.
   Részben kész: technikai panelek, védelmi sávok és kezelők új stílusa,
@@ -184,8 +199,14 @@ pontnál rögzítsd röviden, mi készült el, mi maradt és mely ellenőrzések
 - [ ] Adj célzott regressziós teszteket a megváltozott viselkedéshez, és
   ellenőrizd a játékmenet, a mentés, a fejlesztések és a nyelvváltás
   megőrzését.
-  A `pnpm verify` sikeres; a hangár és hajóábra szerveroldali megjelenítésére
-  van célzott teszt, automatizált böngészős interakciós teszt még nincs.
+  A hangár, a beállítások, a mobilmenü és a hajóábra szerveroldali
+  megjelenítésére van célzott teszt. A `pnpm run test:ui` Chromiumban ellenőrzi
+  a rövid ablakos indítást, a vászon méretezését, az egérhúzást, a szünetet,
+  az érintéses mobilmenüt, a fókuszt, a háromnyelvű beállításokat és az
+  elkülönített HUD-állapotokat. A hangárban a vásárlást, a független
+  fegyverfejlesztést, az újratöltés utáni mentést, a nyelvváltást és a
+  futam közbeni zárolást is ellenőrzi izolált mentéssel. A `pnpm verify`
+  része; első futtatás előtt `pnpm exec playwright install --only-shell chromium`.
 - [ ] Ellenőrizd böngészőben az asztali és mobilméreteket, az érintést,
   billentyűzetet, HUD-ot és hozzáférhetőséget; lehetőség szerint valódi
   mobileszközön is.

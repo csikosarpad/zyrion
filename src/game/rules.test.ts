@@ -92,7 +92,20 @@ test('hangar shows equipment and upgrades together without a separate upgrades t
     assert.match(hangar, /class="hangar-upgrades-heading"/);
     assert.match(hangar, /Plazma fejlesztése/);
     assert.doesNotMatch(hangar, /<div hidden=""/);
-    assert.doesNotMatch(mobile, />FEJLESZTÉSEK<\/button>/);
+    assert.doesNotMatch(mobile, />FEJLESZTÉSEK<\/span>/);
+    assert.equal((mobile.match(/<svg\b[^>]*aria-hidden="true"/g) ?? []).length, 3);
+    for (const label of ['HANGÁR', 'KÜLDETÉSEK', 'BEÁLLÍTÁSOK']) {
+      assert.ok(mobile.includes(`<span>${label}</span></button>`));
+    }
+    const audio = rightColumn.match(/<details class="sidebar-block audio-controls" open="">([\s\S]*?)<\/details>/)?.[1];
+    const controls = rightColumn.match(/<details class="sidebar-block controls" open="">([\s\S]*?)<\/details>/)?.[1];
+    assert.ok(audio && controls);
+    assert.equal((audio.match(/<input type="range"/g) ?? []).length, 2);
+    assert.equal((audio.match(/<output aria-hidden="true">\d+%<\/output>/g) ?? []).length, 2);
+    assert.match(controls, /<ul class="control-list">/);
+    for (const key of ['W A S D', 'CTRL', 'P', 'SPACE', 'T', 'V', 'M']) {
+      assert.ok(controls.includes(`<kbd>${key}</kbd>`));
+    }
   } finally {
     await server?.close();
     if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);

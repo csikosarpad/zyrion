@@ -120,6 +120,16 @@ function UpgradeIcon({ kind }: { kind: Upgrade }) {
     strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]} /></svg></span>;
 }
 
+function MobileNavigationIcon({ section }: { section: 'hangar' | 'missions' | 'settings' }) {
+  const paths = {
+    hangar: 'M12 2 9 10 3 14v4l6-2 1 4h4l1-4 6 2v-4l-6-4-3-8zM10 22h4',
+    missions: 'M3 5 9 3l6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
+    settings: 'M14 5a5 5 0 0 0-5 6L3 17l4 4 6-6a5 5 0 0 0 6-6l-3 3-4-1-1-4z',
+  };
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d={paths[section]} /></svg>;
+}
+
 export function App() {
   const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
@@ -220,7 +230,7 @@ export function App() {
     return () => media.removeEventListener('change', change);
   }, []);
   useEffect(() => {
-    if (!run || !window.matchMedia('(max-width: 700px)').matches) return;
+    if (!run || !window.matchMedia('(max-width: 700px), (max-height: 700px)').matches) return;
     const frame = requestAnimationFrame(() => window.scrollTo({ top: 0 }));
     return () => cancelAnimationFrame(frame);
   }, [run]);
@@ -560,17 +570,24 @@ export function App() {
         <details className="sidebar-block audio-controls" open>
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
           <button className="sound-toggle" aria-pressed={audioEnabled} onClick={toggleSound}>{t(audioEnabled ? 'soundOff' : 'soundOn')}</button>
-          <label>{t('musicVolume')}<input type="range" min="0" max="1" step="0.05" value={musicVolume}
-            onChange={event => setMusicVolume(Number(event.target.value))} /></label>
-          <label>{t('effectsVolume')}<input type="range" min="0" max="1" step="0.05" value={effectsVolume}
-            onChange={event => setEffectsVolume(Number(event.target.value))} /></label>
+          <label><span>{t('musicVolume')}</span><input type="range" min="0" max="1" step="0.05" value={musicVolume}
+            onChange={event => setMusicVolume(Number(event.target.value))} /><output aria-hidden="true">{Math.round(musicVolume * 100)}%</output></label>
+          <label><span>{t('effectsVolume')}</span><input type="range" min="0" max="1" step="0.05" value={effectsVolume}
+            onChange={event => setEffectsVolume(Number(event.target.value))} /><output aria-hidden="true">{Math.round(effectsVolume * 100)}%</output></label>
           {audioBlocked && <p className="audio-hint" role="status">{t('audioBlocked')}</p>}
         </details>
-        <details className="sidebar-block controls" open><summary>{t('controls')}</summary><p><kbd>W A S D</kbd> / {t('arrows')} · {t('movement')}<br />
-          <kbd>CTRL</kbd> · {t('shooting')} / {t('energyWave')} &nbsp; <kbd>P</kbd> · {t('pause')}<br />
-          <kbd>SPACE</kbd> · {t('bombControls')}<br />
-          <kbd>T</kbd> / <kbd>V</kbd> · {t('waveDirection')}<br />
-          <kbd>M</kbd> · {t('mute')}<br />{t('pointerControls')}</p></details>
+        <details className="sidebar-block controls" open>
+          <summary className="section-heading"><h2>{t('controls')}</h2></summary>
+          <ul className="control-list">
+            <li><span><kbd>W A S D</kbd> / {t('arrows')}</span><span>{t('movement')}</span></li>
+            <li><kbd>CTRL</kbd><span>{t('shooting')} / {t('energyWave')}</span></li>
+            <li><kbd>P</kbd><span>{t('pause')}</span></li>
+            <li><kbd>SPACE</kbd><span>{t('bombControls')}</span></li>
+            <li><span><kbd>T</kbd> / <kbd>V</kbd></span><span>{t('waveDirection')}</span></li>
+            <li><kbd>M</kbd><span>{t('mute')}</span></li>
+          </ul>
+          <p>{t('pointerControls')}</p>
+        </details>
         <div className="information-buttons">
           <InfoDialog title={t('rulesTitle')} buttonLabel={t('rulesTitle')} closeLabel={t('close')} disabled={run !== null}>
             {ruleSections.map(section => <section key={section.title}>
@@ -631,7 +648,9 @@ export function App() {
         <nav className="mobile-navigation" aria-label={t('mobileNavigation')}>
           {(['hangar', 'missions', 'settings'] as const).map(section =>
             <button key={section} type="button" aria-controls="mobile-menu" aria-expanded={mobileMenu === section}
-              onClick={event => openMobileMenu(section, event.currentTarget)}>{t(section)}</button>)}
+              onClick={event => openMobileMenu(section, event.currentTarget)}>
+              <MobileNavigationIcon section={section} /><span>{t(section)}</span>
+            </button>)}
         </nav>
       </section>
       <dialog className="demo-dialog" ref={abortDialog} aria-labelledby="abort-heading"

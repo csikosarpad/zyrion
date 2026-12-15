@@ -1,6 +1,6 @@
 # Felület- és HUD-redesign
 
-[English](./redesign-terv.en.md) · [Dokumentáció áttekintése](./README.hu.md)
+[English](./redesign-plan.en.md) · [Dokumentáció áttekintése](./README.hu.md)
 
 **Állapot:** megvalósításra váró terv, 2026-12-15. A képek vizuális
 referenciák, nem a játék aktuális képernyői. A cél a meglévő működés

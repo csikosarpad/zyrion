@@ -1,6 +1,6 @@
 # UI and HUD redesign
 
-[Magyar](./redesign-terv.hu.md) · [Documentation index](./README.en.md)
+[Magyar](./redesign-plan.hu.md) · [Documentation index](./README.en.md)
 
 **Status:** implementation plan, 2026-12-15. The images are visual
 references, not screenshots of the current game. The goal is to preserve

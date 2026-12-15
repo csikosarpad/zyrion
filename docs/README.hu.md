@@ -10,6 +10,7 @@ az aktuális kód, kampány vagy tesztek ellenőrzését.
 
 | Dokumentum | Állapot és szerep |
 | --- | --- |
+| [Felület- és HUD-redesign](./redesign-terv.hu.md) · [EN](./redesign-terv.en.md) | Megvalósításra váró asztali és mobilos látványterv, a jelenlegi működés megőrzésével. |
 | [Pályaszerkesztő](./level-editor.hu.md) · [EN](./level-editor.en.md) | Használati útmutató, jelenlegi korlátok és nyitott fejlesztési terv. |
 | [Senior-readiness fejlesztési terv](./senior-readiness-roadmap.hu.md) | Aktív minőségi ütemterv; az audit és a mérések dátumozott pillanatfelvételek. |
 | [Sprite-atlasz optimalizálás](./sprite-atlas-optimization-plan.hu.md) · [EN](./sprite-atlas-optimization-plan.en.md) | Megvalósított munka, történeti mérések és további mérési feladatok. |

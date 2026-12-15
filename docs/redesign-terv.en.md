@@ -1,0 +1,159 @@
+# UI and HUD redesign
+
+[Magyar](./redesign-terv.hu.md) · [Documentation index](./README.en.md)
+
+**Status:** implementation plan, 2026-12-15. The images are visual
+references, not screenshots of the current game. The goal is to preserve
+existing behavior and modernize the interface, not to copy the images pixel
+for pixel.
+
+## References and principles
+
+- Desktop: [new-design.jpg](../plan/new-design.jpg).
+- Mobile: [new-design-mobile.jpg](../plan/new-design-mobile.jpg) and
+  [new-design-mobile2.jpg](../plan/new-design-mobile2.jpg). The second
+  design's menu structure is a good starting point; the final mobile
+  behavior needs its own design.
+- The ships, enemies, guns and terrain in the images are illustrations. The
+  existing in-game art, levels and combat behavior do not need to match them.
+- Follow the designs as closely as practical, especially the frames, panels
+  and central console HUD. Readability and playability take priority over
+  exact visual matching.
+- Example values in the designs are not game data. Display only actual state
+  and existing rules.
+
+## Desktop layout
+
+On wide screens, use a three-part composition similar to the reference:
+information blocks on the left, the game console in the center, and a
+tabbed hangar and settings area on the right. Follow the reference where
+practical for panel shapes, angular frames, subtle glow and headings; the
+**Player Status** box is a particular reference. At smaller widths, adapt
+the panels instead of squeezing the game into an unreadable area.
+
+### Left side
+
+- **Player Status:** actual credits and XP, with unsaved run rewards shown
+  separately. XP is not a spendable currency; the pictured “Aether” and rank
+  are not new gameplay features.
+- **Mission Selection:** levels from the campaign, difficulty, and existing
+  reward and resistance information. Mark completed levels with a check and
+  locked levels with a padlock. Indicators must reflect actual progress on
+  the selected difficulty; locked levels cannot be started. Use the validated
+  level list rather than hardcoding four entries.
+- **Quick Stats:** a block for real, currently available data and run
+  history. History must remain height-limited, scrollable and paginated.
+  Daily rewards, leaderboards and fabricated values must not appear as
+  working features.
+
+The image separates selecting a level from starting it. Do not silently
+change the current direct-start behavior; if a two-step flow is needed,
+agree on it before implementation.
+
+### Right side
+
+- **Hangar | Upgrades | Settings** tabs reorganize existing hangar, upgrade
+  and settings functionality; labels must be available in every supported
+  language.
+- **Interactive Ship:** a decorative, schematic ship; its shape does not
+  have to match the actual player ship. Extraction from the image is
+  acceptable if the quality is sufficient. The image is not a layered
+  asset, so first check its resolution and whether the background and
+  example labels can be removed. If extraction is unsuitable, agree on an
+  alternative.
+- Labels or markers by the illustration must show the actually equipped
+  weapons and their upgrade tiers; the decorative image must not suggest it
+  is an exact, changing ship model. Paint and loadout selection associated
+  with the existing ship preview must remain usable.
+- **Upgrades & Modules:** the reference's compact, icon-based, segmented
+  rows are a good model. Show existing weapons, tiers, prices, unlocks and
+  disabled states; pictured new modules are not automatically in scope.
+- **Audio & Controls:** use the compact reference panel as a model. Existing
+  volume, mute and control information, as well as rules and credits, must
+  remain accessible.
+
+## Central console and HUD
+
+- The illuminated technical frame and upper and lower HUD are particularly
+  important reference elements. The frame must not cover the playfield or
+  touch controls.
+- Keep the game at a 720×1280 virtual resolution with proportional scaling.
+  The in-game HUD remains imperative HTML/SVG scaled with the canvas;
+  per-frame state must not move into React state.
+- Keep the score, level, weapon and firepower, boss countdown, defeat ratio,
+  and relevant weapon and cooldown status visible.
+- The player and boss each have separate segmented shield and armor bars.
+  Player armor follows the paint color, boss armor is red and shields are
+  cyan. Show the boss HUD only during the encounter, reflecting actual
+  remaining defenses.
+- Keep the pause/resume icon, bomb control, and energy-wave icon and direction
+  arrows usable. Only one optional secondary weapon is equipped at a time:
+  show the appropriate control and cooldown.
+- HUD glow must not compromise the readability of projectiles, ships or
+  labels, or alter movement or collision space.
+
+## Mobile and accessibility
+
+- Replace the three desktop columns with an adaptive mobile layout and
+  accessible navigation similar to the second reference. Keep the playfield
+  proportional, accounting for browser controls and device safe areas.
+- Fix the existing reproduced mobile-start issue: after using the hangar
+  start button, the running game must not be outside the visible viewport.
+- Any bottom navigation must not cover the game or interfere with dragging
+  to move and fire. The exact behavior of opening menus and pausing during a
+  run requires a separate decision; purchasing and equipment changes must
+  remain unavailable during an active run.
+- Controls must remain usable by keyboard and touch, with localized
+  accessible names for icons. All three languages and longer labels must
+  fit without clipping or covering important information.
+
+## Implementation and verification
+
+1. Establish the existing start, pause, abort, save and hangar behavior, and
+   resolve the open interaction decisions above.
+2. Implement desktop frames, blocks and tabs using existing data, followed
+   by the responsive mobile layout and the mobile-start fix.
+3. Then update the central console and HUD, investigate extracting the ship
+   illustration and add markers tied to actual equipment.
+4. Verify the hangar, level start, controls, pause and abort, victory/defeat
+   saving, upgrades, history and language switching. Add focused regression
+   tests for changed behavior.
+5. Check desktop and mobile sizes, aspect ratios, touch, safe areas and HUD
+   readability in a browser and, where possible, on a physical device.
+   `pnpm verify` is the release-quality gate for the completed redesign.
+
+The redesign itself does not require accounts, leaderboards or server-side
+result storage. Their current status and future plans are documented in
+[run results](./run-results-plan.en.md).
+
+## TODO — implementation tracking
+
+This list is the starting point for resuming work; all tasks are currently
+open. Mark a task complete only after its associated verification. Keep the
+Hungarian and English checklist statuses synchronized; if work is
+interrupted, briefly record what was completed, what remains and which checks
+ran next to the relevant item.
+
+- [ ] Check the baseline code and campaign and the existing start, save,
+  pause, abort and hangar flows.
+- [ ] Resolve the decisions needed for implementation: level-selection
+  behavior if it changes, and opening and pausing the mobile menu during a
+  run.
+- [ ] Implement the three-part desktop layout and reference-inspired panel
+  frames, especially the Player Status box.
+- [ ] Reorganize Player Status, Mission Selection and Quick Stats with real
+  data, check/padlock indicators and scrollable run history.
+- [ ] Implement Hangar / Upgrades / Settings tabs and the new layout for
+  existing upgrade, audio, control and informational features.
+- [ ] Implement the mobile layout and navigation; fix the reproduced
+  start/scroll issue and check safe areas.
+- [ ] Update the central console and upper/lower HUD while preserving
+  existing displays, colors, scaling and controls.
+- [ ] Check whether the decorative ship can be extracted; if suitable, tie
+  its markers to actual equipment; otherwise agree on an alternative.
+- [ ] Add focused regression tests for changed behavior and verify that
+  gameplay, saving, upgrades and language switching are preserved.
+- [ ] Check desktop and mobile sizes, touch, keyboard, HUD and accessibility
+  in a browser and, where possible, on a physical mobile device.
+- [ ] Update related HU/EN documentation, run the `pnpm verify` gate and
+  record checks not run and known limitations.

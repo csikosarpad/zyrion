@@ -3,7 +3,7 @@ import type { Translations } from '@/locales/hu';
 const en: Translations = {
   home: 'Zyrion home', program: 'STARFIGHTER PROGRAM / 01',
   headline1: 'The next', headline2: 'frontline', headline3: 'awaits you.',
-  intro1: 'Break through the fleet. Defeat the Sentinel.', intro2: 'Build a stronger ship.',
+  // intro1: 'Break through the fleet. Defeat the Sentinel.', intro2: 'Build a stronger ship.',
   credits: 'AVAILABLE CREDITS', playerStatus: 'PLAYER STATUS', missions: 'MISSIONS', sectors: '{count} SECTORS',
   difficultyLabel: 'DIFFICULTY', difficultyEasy: 'Easy', difficultyNormal: 'Normal',
   difficultyHard: 'Hard', difficultyNightmare: 'Nightmare', difficultyPending: 'BALANCE PENDING',
@@ -25,7 +25,7 @@ const en: Translations = {
   defeatedTargets: 'DEFEATED {defeated}/{total} · {percent}%',
   locked: 'LOCKED', completed: 'COMPLETED', replayCredits: 'REPLAY · NO CREDITS OR XP', missionResistance: 'PRIMARY DAMAGE: {percent}%', experience: 'EXPERIENCE', hangar: 'HANGAR', upgrades: 'UPGRADES', settings: 'SETTINGS', mobileNavigation: 'Mobile menu', modules: 'MODULES',
   weapon: 'Primary weapon upgrade', armor: 'Armor', generator: 'Shield generator', paint: 'PAINT',
-  schematicTitle: 'LOADOUT OVERVIEW', schematicHint: 'Illustrative ship; the loadout details describe your own ship.',
+  schematicTitle: 'LOADOUT OVERVIEW', 
   plasmaUpgrade: 'Plasma upgrade', kineticUpgrade: 'Kinetic upgrade', laserUpgrade: 'Laser upgrade',
   energyWaveUpgrade: 'Energy wave upgrade', bombUpgrade: 'Bomb upgrade',
   primaryPower: '{power} damage/s', secondaryPower: '{power} damage/activation',

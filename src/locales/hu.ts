@@ -1,7 +1,7 @@
 const hu = {
   home: 'Zyrion főoldal', program: 'VADÁSZGÉP PROGRAM / 01',
   headline1: 'A következő', headline2: 'frontvonal', headline3: 'rád vár.',
-  intro1: 'Törd át a flottát. Győzd le a Sentinelt.', intro2: 'Építs egy erősebb hajót.',
+  // intro1: 'Törd át a flottát. Győzd le a Sentinelt.', intro2: 'Építs egy erősebb hajót.',
   credits: 'RENDELKEZÉSRE ÁLLÓ KREDIT', playerStatus: 'JÁTÉKOS ÁLLAPOTA', missions: 'KÜLDETÉSEK', sectors: '{count} SZEKTOR',
   difficultyLabel: 'NEHÉZSÉG', difficultyEasy: 'Könnyű', difficultyNormal: 'Normál',
   difficultyHard: 'Nehéz', difficultyNightmare: 'Rémálom', difficultyPending: 'EGYENSÚLYOZÁS ALATT',
@@ -23,7 +23,7 @@ const hu = {
   defeatedTargets: 'LEGYŐZVE {defeated}/{total} · {percent}%',
   locked: 'ZÁROLT', completed: 'TELJESÍTVE', replayCredits: 'ÚJRAJÁTSZÁS · NINCS KREDIT VAGY XP', missionResistance: 'FŐFEGYVER-SEBZÉS: {percent}%', experience: 'TAPASZTALATI PONT', hangar: 'HANGÁR', upgrades: 'FEJLESZTÉSEK', settings: 'BEÁLLÍTÁSOK', mobileNavigation: 'Mobilmenü', modules: 'MODULOK',
   weapon: 'Főfegyver fejlesztése', armor: 'Páncélzat', generator: 'Pajzsgenerátor', paint: 'FESTÉS',
-  schematicTitle: 'FELSZERELÉS ÁTTEKINTÉSE', schematicHint: 'Szemléltető hajóábra; a felszerelés adatai a saját hajódat mutatják.',
+  schematicTitle: 'FELSZERELÉS ÁTTEKINTÉSE', 
   plasmaUpgrade: 'Plazma fejlesztése', kineticUpgrade: 'Lövedék fejlesztése', laserUpgrade: 'Lézer fejlesztése',
   energyWaveUpgrade: 'Energiahullám fejlesztése', bombUpgrade: 'Bomba fejlesztése',
   primaryPower: '{power} sebzés/mp', secondaryPower: '{power} sebzés/aktiválás',

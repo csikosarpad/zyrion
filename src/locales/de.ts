@@ -3,7 +3,7 @@ import type { Translations } from '@/locales/hu';
 const de: Translations = {
   home: 'Zyrion-Startseite', program: 'RAUMJÄGERPROGRAMM / 01',
   headline1: 'Die nächste', headline2: 'Frontlinie', headline3: 'wartet auf dich.',
-  intro1: 'Durchbrich die Flotte. Besiege den Sentinel.', intro2: 'Baue ein stärkeres Schiff.',
+  // intro1: 'Durchbrich die Flotte. Besiege den Sentinel.', intro2: 'Baue ein stärkeres Schiff.',
   credits: 'VERFÜGBARE CREDITS', playerStatus: 'SPIELERSTATUS', missions: 'MISSIONEN', sectors: '{count} SEKTOREN',
   difficultyLabel: 'SCHWIERIGKEIT', difficultyEasy: 'Leicht', difficultyNormal: 'Normal',
   difficultyHard: 'Schwer', difficultyNightmare: 'Albtraum', difficultyPending: 'BALANCING AUSSTEHEND',
@@ -25,7 +25,7 @@ const de: Translations = {
   defeatedTargets: 'BESIEGT {defeated}/{total} · {percent}%',
   locked: 'GESPERRT', completed: 'ABGESCHLOSSEN', replayCredits: 'WIEDERHOLUNG · KEINE CREDITS ODER XP', missionResistance: 'HAUPTWAFFENSCHADEN: {percent}%', experience: 'ERFAHRUNGSPUNKTE', hangar: 'HANGAR', upgrades: 'AUSBAU', settings: 'EINSTELLUNGEN', mobileNavigation: 'Mobilmenü', modules: 'MODULE',
   weapon: 'Hauptwaffen-Ausbau', armor: 'Panzerung', generator: 'Schildgenerator', paint: 'LACKIERUNG',
-  schematicTitle: 'AUSRÜSTUNGSÜBERSICHT', schematicHint: 'Schematische Schiffsabbildung; die Ausrüstung entspricht deinem Schiff.',
+  schematicTitle: 'AUSRÜSTUNGSÜBERSICHT', 
   plasmaUpgrade: 'Plasma-Ausbau', kineticUpgrade: 'Projektil-Ausbau', laserUpgrade: 'Laser-Ausbau',
   energyWaveUpgrade: 'Energiewellen-Ausbau', bombUpgrade: 'Bomben-Ausbau',
   primaryPower: '{power} Schaden/s', secondaryPower: '{power} Schaden/Aktivierung',

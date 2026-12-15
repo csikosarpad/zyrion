@@ -187,21 +187,29 @@ footer { margin-top: auto; padding-top: 24px; display: flex; gap: 8px; align-ite
   .left-column h1 { margin: 20px 0 12px; font-size: 36px; }
   .intro { margin-bottom: 20px; }
   .wallet, .sidebar-block {
+    --corner-color: #70b6c4;
     position: relative;
     padding: 16px;
-    border: 1px solid #31576a;
+    border: 0;
     border-radius: 10px 3px 10px 3px;
     background: linear-gradient(145deg, #102637f2, #0b1828f2);
     box-shadow: inset 0 1px #83d8e41c, 0 4px 18px #0005;
+    &:hover {
+      --corner-color: #ccf8ff;
+      &::before {
+        background: repeating-linear-gradient(90deg, #ccf8ff 0 7px, #274b5d 7px 10px);
+      }
+    }
   }
+
   .wallet::before, .sidebar-block::before {
     content: '';
     position: absolute;
     top: -1px;
-    right: 12px;
+    right: 4px;
     width: 72px;
-    height: 6px;
-    background: repeating-linear-gradient(90deg, #70ccda 0 7px, #274b5d 7px 10px);
+    height: 8px;
+    background: repeating-linear-gradient(90deg, #93f4fa 0 7px, #274b5d 7px 10px);
     transform: skewX(40deg);
     pointer-events: none;
   }
@@ -211,12 +219,44 @@ footer { margin-top: auto; padding-top: 24px; display: flex; gap: 8px; align-ite
     inset: 0;
     pointer-events: none;
     background:
-      linear-gradient(#70b6c4, #70b6c4) left 4px top 4px / 11px 1px,
-      linear-gradient(#70b6c4, #70b6c4) left 4px top 4px / 1px 11px,
-      linear-gradient(#70b6c4, #70b6c4) left 4px bottom 4px / 11px 1px,
-      linear-gradient(#70b6c4, #70b6c4) left 4px bottom 4px / 1px 11px,
-      linear-gradient(#70b6c4, #70b6c4) right 4px bottom 4px / 11px 1px,
-      linear-gradient(#70b6c4, #70b6c4) right 4px bottom 4px / 1px 11px;
+      /* Bal felső sarok */
+    linear-gradient(var(--corner-color), var(--corner-color)) left 8px top 0 / 16px 2px,
+    linear-gradient(var(--corner-color), var(--corner-color)) left 0 top 8px / 2px 16px,
+    linear-gradient(135deg,
+      transparent 43%,
+      var(--corner-color) 43% 57%,
+      transparent 57%
+    ) left 0 top 0 / 10px 8px,
+
+    /* Jobb felső sarok */
+    linear-gradient(var(--corner-color), var(--corner-color)) right 82px top 0 / 16px 2px,
+    linear-gradient(var(--corner-color), var(--corner-color)) right 0 top 9px / 76px 2px,
+    linear-gradient(var(--corner-color), var(--corner-color)) right 0 top 9px / 2px 16px,
+    linear-gradient(230deg,
+      transparent 43%,
+      var(--corner-color) 43% 57%,
+      transparent 57%
+    ) right 74px top 0 / 12px 10px,
+    
+     /* Bal alsó sarok */
+    linear-gradient(var(--corner-color), var(--corner-color)) left 8px bottom 0 / 16px 2px,
+    linear-gradient(var(--corner-color), var(--corner-color)) left 0 bottom 8px / 2px 16px,
+    linear-gradient(45deg,
+      transparent 43%,
+      var(--corner-color) 43% 57%,
+      transparent 57%
+    ) left 0 bottom 0 / 8px 10px,
+    
+    /* Jobb alsó sarok */
+    linear-gradient(var(--corner-color), var(--corner-color)) right 8px bottom 0 / 16px 2px,
+    linear-gradient(var(--corner-color), var(--corner-color)) right 0 bottom 8px / 2px 16px,
+    linear-gradient(315deg,
+      transparent 43%,
+      var(--corner-color) 43% 57%,
+      transparent 57%
+    ) right 0 bottom 0 / 10px 8px;
+
+
     background-repeat: no-repeat;
     opacity: .8;
   }

@@ -392,7 +392,7 @@ export function App() {
         </div>
         <div className="eyebrow">{t('program')}</div>
         <h1>{t('headline1')}<br />{t('headline2')}<br /><em>{t('headline3')}</em></h1>
-        <p className="intro">{t('intro1')}<br />{t('intro2')}</p>
+        {/* <p className="intro">{t('intro1')}<br />{t('intro2')}</p> */}
         <div className="wallet">
           <h2 className="panel-title">{t('playerStatus')}</h2>
           <div className="wallet-row"><span>{t('credits')}</span>
@@ -495,7 +495,6 @@ export function App() {
             <img src={loadoutSchematic} alt="" />
             <LoadoutSummary loadout={progress} language={language} />
           </div></div>
-          <p>{t('schematicHint')}</p>
         </section>
         <details className="sidebar-block" open>
           <summary className="section-heading"><h2>{t('hangar')}</h2><span>{t('modules')}</span></summary>

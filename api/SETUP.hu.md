@@ -1,6 +1,221 @@
-# Backend: előkészítés és telepítés
+# Telepítés lépésről lépésre és backend-előkészítés
 
 [English](./SETUP.en.md) · [Futameredmények terve](../docs/run-results-plan.hu.md)
+
+## Kezdőbarát útmutató — itt kezdd
+
+**Fontos:** jelenleg a játék **vendégmódú változata telepíthető élesre**.
+A fiókos belépés és szerveres mentés még csak helyben tesztelhető.
+Az útmutató követése nem kapcsolja be ezeket élesben; ehhez még programozási
+munka szükséges. A helyi tesztkorlátozásokat ne kapcsold ki a szerveren.
+
+| Mit szeretnél? | Melyik részt kövesd? | Mi lesz az eredmény? |
+| --- | --- | --- |
+| A meglévő éles játék frissítése | A rész, 1–8. lépés | Új játékverzió, helyi böngészős mentéssel, fiókos belépés nélkül. |
+| Első telepítés új tárhelyre | A rész, külön jelölt első telepítési eltéréssel | Vendégjáték HTTPS-en; a pályaszerkesztő külön telepítés. |
+| Fiókos mentés élesítése | B rész | Előkészítési lista és kötelező megállási pont; még nem végrehajtható éles telepítés. |
+| Helyi fiókpróba vagy fejlesztői részletek | Az útmutató további részei | Elkülönített teszt; nem éles játékosadatokkal. |
+
+### A. A játék telepítése fiókos belépés nélkül
+
+#### 1. Nyisd meg a projektet és ellenőrizd az eszközöket
+
+1. A VS Code-ban nyisd meg a `zyrion` projektmappát.
+2. Válaszd a **Terminal → New Terminal** menüpontot, PowerShell terminállal.
+3. Az alábbi parancsokat a projekt gyökeréből futtasd: ez az a mappa, ahol
+   a [package.json](../package.json) található.
+
+   ```powershell
+   node --version
+   pnpm --version
+   python --version
+   ```
+
+Node.js 22.18 vagy újabb és Python 3.12 szükséges. A pnpm pontos verzióját
+a `package.json` `packageManager` mezője adja meg. Ha valamelyik parancs
+nem található, előbb telepítsd az adott eszközt a hivatalos útmutatója szerint:
+[Node.js](https://nodejs.org/en/download),
+[pnpm](https://pnpm.io/installation),
+[Python](https://www.python.org/downloads/).
+Utána nyiss új terminált. Ezek a saját gépedre kellenek; a statikus játékhoz
+nem kell Node.js vagy Python a tárhelyre.
+
+**Minden alábbi parancs után ellenőrizd az eredményt. Hiba esetén állj meg,
+ne futtasd a következő lépést.**
+
+#### 2. Telepítsd a projekt függőségeit
+
+Első előkészítéskor, illetve megváltozott függőséglista esetén:
+
+```powershell
+pnpm install --frozen-lockfile
+```
+
+```powershell
+python -m pip install -r scripts\requirements.txt
+```
+
+A böngészőtesztek első futtatása előtt:
+
+```powershell
+pnpm exec playwright install --only-shell chromium
+```
+
+Ezek nem töltenek fel játékot, és nem hoznak létre éles adatbázist.
+
+#### 3. Készíts biztonsági másolatot a szerverről
+
+1. DirectAdmin fájlkezelővel vagy FTPS-klienssel keresd meg a jelenlegi játék
+   mappáját, például `/public_html/zyrion`.
+2. A teljes jelenlegi mappát töltsd le egy külön, nem nyilvános mentési
+   helyre. Ellenőrizd, hogy az `index.html`, `assets` és `levels.json`
+   valóban szerepel a másolatban. A mentés tartalmazhat privát konfigurációt;
+   ne töltsd Gitbe, és ne oszd meg.
+3. Az eredeti szervermappából semmit ne törölj.
+
+A feltöltő **nem készít automatikus teljes biztonsági mentést**.
+Első telepítésnél, ha még nincs játék a célmappában, ez a mentés nem szükséges.
+A böngészőben tárolt vendégmentés nem része a szerver másolatának.
+
+#### 4. Állítsd be a feltöltés adatait
+
+Ha a projekt gyökerében már létezik `.env.deploy.local`, azt ellenőrizd;
+**ne írd felül a mintával**. Ha még nincs, futtasd:
+
+```powershell
+Copy-Item -LiteralPath '.env.deploy.example' -Destination '.env.deploy.local'
+```
+
+Nyisd meg a létrejött fájlt a VS Code-ban. A
+[minta](../.env.deploy.example) mezőit a tárhelyszolgáltatótól kapott adatokkal
+töltsd ki:
+
+| Mező | Mit írj bele? |
+| --- | --- |
+| `FTP_HOST` | A tanúsítványhoz tartozó FTPS-szervernév; ne találomra választott IP-cím legyen. |
+| `FTP_USER` | A tárhelyhez kapott FTP-felhasználónév. |
+| `FTP_PASSWORD` | Hagyd üresen; feltöltéskor rejtetten bekéri a terminál. |
+| `FTP_REMOTE_DIR` | A játék szerveroldali mappája, például `/public_html/zyrion`. Az utolsó mappanév kötelezően `zyrion`. |
+| `FTP_SECURE` | Általában `true`; implicit FTPS-nél `implicit`, a szolgáltató útmutatója szerint. Tanúsítványhiba miatt ne válts titkosítatlan FTP-re. |
+| `FTP_PORT` | Csak ha a szolgáltató külön megadja; a mintában megjegyzésként szerepel. |
+| `DEPLOY_PUBLIC_URL` | A játék tényleges HTTPS-címe, záró `/` jellel. A minta címét cseréld a sajátodra, ha másik webhelyre telepítesz. |
+
+A `DEPLOY_EDITOR_TOKEN` normál játékfrissítéshez nem szükséges.
+Jelszót és tokent ne küldj beszélgetésben, és ezt a privát fájlt ne töltsd
+fel a webhelyre vagy Gitbe.
+
+#### 5. Ellenőrizd és építsd meg a játékot
+
+```powershell
+pnpm verify
+```
+
+**Várt eredmény:** a parancs hiba nélkül befejeződik. Lefut a build és az
+automatizált tesztcsomag, az éles fájlok a `dist` mappába kerülnek.
+Ez még nem telepítés. Ha bármelyik ellenőrzés hibás, ne folytasd.
+
+A production buildhez később külön is használható a `pnpm run build`,
+de ez önmagában nem futtatja a teljes tesztcsomagot.
+
+#### 6. Nézd meg, mit töltene fel
+
+Meglévő telepítés frissítésénél:
+
+```powershell
+pnpm run deploy:ftp:only --dry-run
+```
+
+A parancs bejelentkezik a szerverre és listáz, de nem módosít fájlt.
+Ellenőrizd a célmappát. A meglévő `levels.json` megtartását kell jeleznie.
+Ez a szerveren szerkesztett pályalistát védi. A próbafutás nem ellenőrzi
+az írási jogosultságot és nem helyettesíti a böngészős próbát.
+
+**Első telepítés:** ha a cél `zyrion` mappa és almappái még nincsenek
+előkészítve, a következő lépés első telepítési parancsát használd.
+A hiányzó mappák létrehozását a próbafutás nem tudja igazolni. Ha a
+célmappa már létezik, de hiányzik belőle a `levels.json`, a telepítő leáll:
+előbb külön ellenőrzött kezdeti kampány kell, ne kerüld meg a védelmet.
+
+#### 7. Töltsd fel az ellenőrzött buildet
+
+Meglévő telepítés frissítése:
+
+```powershell
+pnpm run deploy:ftp:only
+```
+
+Csak **első telepítéshez**, hiányzó célmappák létrehozásával, helyette:
+
+```powershell
+pnpm run deploy:ftp:only --create-target
+```
+
+A cél szülőmappájának már léteznie kell. A két parancs közül csak a helyzetedhez
+illőt futtasd. Az 5. lépés óta ne módosítsd a forrásokat; módosítás esetén
+onnan kezdd újra az ellenőrzést.
+
+**Ne add hozzá a `--update-levels` vagy `--prune-assets` kapcsolót.**
+A normál feltöltés megőrzi a meglévő kampányt és backendfájlokat; az első
+telepítés a hiányzó új célmappába a build kampányát is felteszi. Ez a folyamat
+nem telepít pályaszerkesztőt, PHP-fiók-API-t vagy adatbázist.
+A pályaszerkesztő első telepítéséhez külön
+[útmutató](../docs/level-editor.hu.md) tartozik.
+
+**Várt eredmény:** a feltöltő jelzi, hogy az élő cím a friss `index.html`
+fájlt szolgálja ki, majd sikerrel befejeződik. Ha a feltöltés után hibát jelez,
+az már részben vagy egészben módosult szervert is jelenthet; ne feltételezd,
+hogy minden automatikusan visszaállt.
+
+#### 8. Ellenőrizd a webhelyet, és tudd, hogyan állsz vissza
+
+1. Nyisd meg a beállított HTTPS-címet. Szükség esetén `Ctrl+F5`-tel frissíts;
+   **ne töröld a webhely adatait**, mert ezzel a helyi vendégmentés is elveszhet.
+2. Ellenőrizd a hangárt, a pályalistát, a nyelvváltást és a hangbeállításokat.
+3. Indíts egy rövid játékot. Telefonon is ellenőrizd a megjelenést.
+4. Ugyanabban a böngészőben nézd meg, hogy a korábbi haladás megmaradt-e.
+   Másik domain, protokoll vagy böngésző nem veszi át automatikusan a mentést.
+5. Vendégmódú éles kiadásban nem várható fiókos bejelentkezés.
+
+Ha vissza kell állni: a 3. lépésben lementett frontend `assets` fájljait
+és további frontendfájljait töltsd vissza FTPS-sel, az `index.html`-t utoljára.
+A kampányt, `api`, `lib`, `.htaccess` és privát konfigurációs fájlokat
+frontend-visszaállításkor ne írd felül. Ne törölj új asseteket hibaelhárításként.
+Ez a böngésző vendégmentését nem állítja vissza; ha az új verzió már
+mentésformátumot változtatott, a visszafelé kompatibilitást külön ellenőrizni kell.
+Frissítsd és ellenőrizd újra az oldalt. Adatbázisos fiókkiadáshoz ez a
+frontend-visszaállítás önmagában nem lesz elegendő.
+
+### B. Fiókos élesítés — előkészítés és megállási pont
+
+Ezt a részt akkor olvasd, ha a belépést és szerveres mentést is szeretnéd.
+**A további SQL-példákat most ne futtasd éles adatbázison.**
+
+1. **Ellenőriztesd a tárhelyet:** HTTPS, 64 bites PHP 8.2 vagy újabb,
+   `pdo_mysql`, `mbstring`, `openssl`, InnoDB-képes MySQL/MariaDB és
+   a webkönyvtáron kívül tárolható, PHP-ból olvasható konfiguráció szükséges.
+   A webhely PHP-beállításai számítanak, nem csak a saját gépedéi.
+2. **Különítsd el a próbát:** a szolgáltatóval készíttess külön tesztwebhelyet
+   és tesztadatbázist, valódi játékosadatok nélkül. Ez önmagában még nem
+   teszi telepíthetővé a csak loopbacken működő helyi fiókvégpontot.
+3. **Készítsd elő a hozzáféréseket:** külön alkalmazás-adatbázisfelhasználó,
+   privát konfiguráció helye, SMTP-hozzáférés, biztonsági mentés és annak
+   visszaállítási lehetősége. A titkokat csak saját privát helyen tárold.
+4. **Itt állj meg.** A következő feladatokat még a programban és a
+   telepítőben kell elkészíteni, nem a tárhely kezelőfelületén:
+   - Éles HTTPS fiók-, beállítás-, haladás- és eredmény-API; biztonságos
+     sütik, eredet-/CSRF-ellenőrzés, korlátozások és hibakezelés.
+   - Jelszó-helyreállítási oldal és végpont, valódi SMTP-kézbesítési próba.
+   - A teljes migrációs sorrend, PHP-függőségek, közös szabályok és
+     kampány-/jutalomarchívumok éles telepítése, verzióegyeztetése.
+   - Production fiókfelület és az éles API bekötése. A `VITE_LOCAL_ACCOUNT=1`
+     **nem** teszi elérhetővé production buildben a helyi tesztfelületet.
+   - Tesztwebhelyes többeszközös, offline és hibahelyzeti ellenőrzés,
+     adatbázis-mentési és visszaállítási próba, végleges élesítési sorrend.
+
+**A fiókos telepítés csak ezek elkészülte és ellenőrzése után folytatható.**
+Nincs olyan jelenlegi parancs vagy konfigurációs kapcsoló, amely ezt a hiányzó
+fejlesztést pótolná. A következő fejezetek műszaki és helyi tesztelési
+referenciák, nem a fenti lépések után végrehajtandó éles migrációk.
 
 ## Jelenlegi állapot
 
@@ -29,7 +244,7 @@ ez még nem kész.
 A 009–013-as migráció, a [futamkezelő](./lib/account-runs.php) és a
 [haladáskezelő](./lib/account-progress.php) a helyi fióktesztben már össze van
 kötve a játékkal. A felszerelés árait és korlátait a PHP és TypeScript közös
-[szabályfájlból](../src/shared/shopRules.json) olvassa; a játékértékek nem változtak.
+[szabályfájlból](../src/shared/shopRules.json) olvassa, így ugyanazokat a korlátokat alkalmazzák.
 Ezeket a lenti SQL nem telepíti; éles eredmény-API és telepítés még nincs.
 
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
@@ -238,14 +453,15 @@ együtt. A pillanatképet a futásidejű konfigurációból a
 Értékváltozáskor újra kell generálni, algoritmusváltozáskor pedig új,
 visszafelé kompatibilis verziókezelés is szükséges. A validálás itt sem
 bizonyít megbízható eredetet: csak a megbízható üzemeltető archiválhat.
-Az archiválás csak külön kérésre történik; az eredmény-API és az ismeretlen
-verziójú offline futamok kezelése még nincs kész.
+Az archiválás csak külön kérésre történik. Az ismeretlen verziójú offline
+futamok függőben tartása a helyi fióktesztben működik; éles eredmény-API még nincs.
 
 A [szerveres újraszámoló](./lib/run-reconciliation.php) helyi tesztalap:
 64 bites PHP-t igényel, az archív kampányban szereplő célpontokat és a
 szerveroldali igényeket használja, ismeretlen hash esetén nem számol. Még
-nincs nyilvános végpontja vagy tranzakciós futammentése; a későbbi hívónak
-a futamot, a jutalmat és az igényeket együtt, zárolással kell mentenie. A
+nincs nyilvános éles végpontja. A helyi fiókteszt
+[futamkezelője](./lib/account-runs.php) a futamot, a jutalmat és az igényeket
+együtt, zárolással és tranzakcióban menti. A
 kliens által jelentett megsemmisítések ettől nem válnak hiteles bizonyítékká.
 
 A [jelszó-helyreállítási alap](./lib/password-resets.php) csak tokenhash-t
@@ -389,8 +605,8 @@ tartozó további moduljait az alábbi leírás szerint külön kell telepíteni
    állásakor folytatja; nem tölti fel közvetlenül a meglévő kampányt.
 
 Az aktuális verziót a fiókos játék indítása előtt rögzíteni kell. A
-jutalomszabály-archívum helyben tesztelhető, de a feltöltés előtti kötelező
-archiválás és az ismeretlen verziójú futamok kezelése még nincs kész.
+jutalomszabály-archívum és az ismeretlen verziójú futamok függőben tartása
+helyben tesztelhető, de a feltöltés előtti kötelező éles archiválás még nincs kész.
 Kézi FTP-felülírás megkerüli a védelmet, ezért nem használható.
 **Élesítés még nem jóváhagyott.**
 

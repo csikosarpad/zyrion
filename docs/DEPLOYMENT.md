@@ -1,114 +1,143 @@
-# Automatikus élesítés (CI/CD) GitHub Actions és Composer használatával
+# Automatikus frontendtelepítés GitHub Actions segítségével
 
-Ez a dokumentum leírja, hogyan automatizálható a PHP projekt élesítése osztott tárhelyre (pl. Netmask) úgy, hogy a `vendor` mappát nem tároljuk a GitHub repóban, hanem a GitHub szervere építi fel és tölti fel FTP-n keresztül.
+Ez az útmutató a **játék frontendjének** meglévő szerverre történő automatikus
+frissítését írja le. Az útmutató nem állítja be a fiókos backendet, és nem
+telepít PHP-t, adatbázist, Composer-csomagokat vagy pályaszerkesztő-API-t.
+Ezek külön kezelendők; a fiókos élesítés jelenleg még nem kész.
 
----
+## Mi történik?
 
-## 1. Hogyan működik a folyamat?
+1. A változtatás a GitHubon a `main` ágra kerül, például egy pull request
+   összevonásával. A PR ellenőrzése önmagában még nem telepít.
+2. A GitHub saját gépén lefut a teljes `pnpm verify`: build, kampány- és
+   jutalomszabály-validálás, játékteszt, telepítési és felületi teszt, valamint
+   sprite-teszt. Hiba esetén nincs feltöltés.
+3. A sikeresen ellenőrzött build ideiglenes GitHub-artifactként tárolódik.
+   A telepítés ezt a buildet használja, nem épít egy újabb változatot.
+4. A telepítő ellenőrzi, hogy még mindig ez-e a `main` legfrissebb commitja.
+   Ha már újabb commit van, a régebbi feltöltést kihagyja. Az éles feltöltések
+   nem futhatnak egymással párhuzamosan; a már elindult feltöltés nem szakad
+   meg egy újabb commit miatt.
+5. A meglévő projekttelepítő titkosított FTPS-kapcsolaton feltölti a frontendet.
+   A meglévő szerveres `levels.json`, az API, a privát konfiguráció és a
+   `vendor` érintetlen marad. A régi asseteket sem törli.
+6. A feltöltés után a telepítő ellenőrzi, hogy az élő webcím az új
+   `index.html` tartalmát adja-e vissza.
 
-1. **Kód feltöltése:** A fejlesztő feltölti a saját kódját, valamint a `composer.json` és `composer.lock` fájlokat a GitHubra (`git push`).
-2. **GitHub Actions indítása:** A GitHub észleli a változást a `main` ágon, és elindít egy ideiglenes virtuális gépet.
-3. **Build (Építés):** A virtuális gépen lefut a `composer install`, amely legenerálja a friss `vendor` mappát.
-4. **Deploy (Feltöltés):** A rendszer FTP-n keresztül automatikusan átmásolja a kész fájlokat és a `vendor` mappát a tárhelyre.
+Az ellenőrzés és a feltöltés a
+[Quality gates workflow](../.github/workflows/quality-gates.yml) része.
+A kézzel indított `workflow_dispatch` csak ellenőriz, nem telepít.
+A GitHub legfeljebb egy várakozó futást tart meg egy concurrency-csoportban;
+ezért gyors egymásutánban érkező commitok közül nem feltétlenül mind kerül
+élesítésre. A legutolsó sikeres futásnak kell telepítenie a legfrissebb verziót.
 
----
+## 1. Szerver előkészítése
 
-## 2. Előkészületek a projektben
+1. **A saját gépeden:** készíts biztonsági mentést a jelenlegi webhelyről és a
+   szerveren szerkesztett kampányról. Az automatikus telepítő nem készít
+   teljes mentést, és nem állít vissza automatikusan sikertelen feltöltés után.
+2. **A tárhelyen:** a cél `zyrion` mappa és a meglévő `levels.json` már
+   létezzen. Az automatizmus nem használja a `--create-target` kapcsolót.
+3. **Az FTPS-fiókban:** ellenőrizd a jogosultságokat és a pontos célútvonalat.
+   A fájlkezelőben látható `0:` előtag nem feltétlenül része az FTPS útvonalnak;
+   a szolgáltató vagy az FTPS-kliens alapján ellenőrizd. Az útvonal utolsó
+   eleme `zyrion` legyen.
+4. A szolgáltatótól tudakold meg a tanúsítványhoz tartozó FTPS-kiszolgálónevet,
+   az FTPS módját és szükség esetén a portot. A munkafolyamat nem enged
+   titkosítatlan FTP-t. Tanúsítványhiba esetén ne kapcsold ki az ellenőrzést.
+5. Ha lehet, használj külön, csak a szükséges könyvtárakhoz hozzáférő
+   FTPS-felhasználót.
 
-### A `.gitignore` fájl beállítása
-A `vendor` mappát és a helyi konfigurációs fájlokat nem szabad feltölteni a GitHubra. A projekt gyökerében lévő `.gitignore` fájlnak tartalmaznia kell ezeket:
+A normál telepítő a fájlokat sorban írja felül: nem atomikus. Megszakításkor
+vagy az élő oldal utólagos ellenőrzésének hibájakor a szerver már részben vagy
+egészben módosulhatott. Az asseteket a HTML előtt tölti fel, a meglévő asseteket
+megtartja; visszaállításhoz szükség van a korábbi frontend biztonsági mentésére.
 
-```gitignore
-/vendor/
-.env
-```
+## 2. Titkok megadása a GitHubon
 
-> **Fontos:** A `composer.json` és a `composer.lock` fájlokat **FEL KELL TÖLTENI** a GitHubra, mert ezek alapján épül fel a `vendor` mappa!
+**A GitHub weboldalán**, a `csikosarpad/zyrion` repositoryban:
 
-### PHP verzió rögzítése a `composer.json`-ban
-Annak érdekében, hogy a GitHub a tárhelyen futó PHP verzióval kompatibilis csomagokat telepítsen, érdemes rögzíteni a verziót a `composer.json` fájlban:
+1. Nyisd meg: **Settings → Secrets and variables → Actions → Secrets**.
+2. A **New repository secret** gombbal külön-külön hozd létre:
 
-```json
-{
-    "config": {
-        "platform": {
-            "php": "8.2.0"
-        }
-    }
-}
-```
+| Secret neve | Mit tartalmaz? |
+| --- | --- |
+| `FTP_HOST` | Az FTPS-kiszolgáló tanúsítványának megfelelő gazdanév. |
+| `FTP_USER` | Az FTPS-felhasználónév. |
+| `FTP_PASSWORD` | Az FTPS-fiók jelszava. |
 
----
+A secret titkosan tárolt beállítás, nem a projektbe mentett fájl. Az értékeket
+ne írd be forráskódba, Gitbe, dokumentumba vagy beszélgetésbe. A GitHub
+beállításaiban a secret értéke később nem olvasható vissza; szükség esetén
+újra megadható.
 
-## 3. GitHub Secrets beállítása (Jelszavak védelme)
+## 3. Nem titkos változók megadása a GitHubon
 
-Az FTP jelszavakat soha nem írjuk bele közvetlenül a kódba. A GitHubon a következő helyen kell felvenni őket:
+Ugyanott válts a **Variables** fülre, és a **New repository variable** gombbal
+hozd létre a következőket:
 
-1. Nyisd meg a GitHub repódat.
-2. Menj a **Settings** -> **Secrets and variables** -> **Actions** menüpontba.
-3. Kattints a **New repository secret** gombra, és hozd létre az alábbi változókat:
-   * `FTP_SERVER`: Az FTP szerver címe (pl. `ftp.sajatdomain.hu`)
-   * `FTP_USERNAME`: Az FTP felhasználónév
-   * `FTP_PASSWORD`: Az FTP jelszó
+| Változó | Érték |
+| --- | --- |
+| `FTP_REMOTE_DIR` | Az FTPS-kiszolgálón látható teljes célútvonal, például `/domains/delawer.hu/public_html/zyrion`, **ha a te FTPS-fiókodban ez a helyes útvonal**. |
+| `DEPLOY_PUBLIC_URL` | `https://delawer.hu/zyrion/` — a tényleges éles URL, a végén `/` jellel. |
+| `FTP_SECURE` | Opcionális. `true` az explicit FTPS-hez, `implicit` az implicit FTPS-hez. Hiányában `true`. |
+| `FTP_PORT` | Opcionális. Csak akkor add meg, ha a szolgáltató külön portot ír elő. |
 
----
+A munkafolyamat hiányzó kötelező beállítás vagy nem biztonságos FTPS-mód
+esetén **feltöltés előtt hibával leáll**. A GitHub Secrets és Variables
+módosítása önmagában nem indít új futást.
 
-## 4. A GitHub Actions munkafolyamat létrehozása
+## 4. Első ellenőrzés és bekapcsolás
 
-Hozd létre a projektedben a `.github/workflows/deploy.yml` fájlt az alábbi tartalommal:
+1. **Helyben:** a meglévő `.env.deploy.local` fájlban ellenőrizd ugyanazt a
+   kiszolgálót, felhasználót, FTPS-módot, célútvonalat és nyilvános URL-t.
+   A jelszót ne oszd meg; helyi futtatáskor a parancs szükség esetén rejtetten
+   bekéri.
+2. A projekt gyökeréből futtasd:
 
-```yaml
-name: Élesítés tárhelyre (Build & Deploy)
+   ```powershell
+   pnpm verify
+   pnpm run deploy:ftp:only --dry-run
+   ```
 
-on:
-  push:
-    branches:
-      - main # Akkor fut le, ha a main ágra push-olsz
+   Mindkét parancsnak sikerülnie kell. A `--dry-run` csatlakozik és listáz,
+   de nem módosít szerverfájlt. Ellenőrizd a célkönyvtárat, és hogy a meglévő
+   `levels.json` megtartását jelzi. Ez nem igazolja az írási jogosultságot.
+3. Add meg a fenti GitHub Secrets és Variables értékeket. Győződj meg róla,
+   hogy nem maradtak ki vagy elgépelve.
+4. Amikor ez a workflow már a `main` ágra kerül, a `main` frissítése elindítja
+   az ellenőrzést és annak sikere után az éles feltöltést. Ha a beállítások
+   hiánya miatt a feltöltés meghiúsult, a javításuk után a GitHub Actions
+   felületén az adott futás **Re-run failed jobs** lehetősége használható,
+   amíg az ellenőrzött build artifactja rendelkezésre áll. Az artifact
+   megőrzési ideje 7 nap; később az egész futást újra kell indítani.
+5. A GitHubon nyisd meg az **Actions → Quality gates** futást. A `verify` után
+   a **Deploy frontend** feladatnak is sikeresnek kell lennie. A régebbi
+   commit kihagyása nem jelent feltöltést; ilyenkor a legfrissebb `main`
+   futását ellenőrizd.
+6. Böngészőben ellenőrizd az éles oldalt, a pályalistát, a nyelvváltást és
+   egy rövid játékot. A böngésző tárhelyét ne töröld, mert a vendégmentés ott
+   található.
 
-jobs:
-  build-and-deploy:
-    runs-on: ubuntu-latest
+## Biztonság és hibaelhárítás
 
-    steps:
-      - name: 1. Kód letöltése a repóból
-        uses: actions/checkout@v4
-
-      - name: 2. PHP és Composer környezet beállítása
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.2' # Egyezzen meg a tárhely PHP verziójával!
-
-      - name: 3. Függőségek telepítése (vendor építése)
-        run: composer install --no-dev --optimize-autoloader
-
-      - name: 4. Fájlok feltöltése FTP-n a szerverre
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: \${{ secrets.FTP_SERVER }}
-          username: \${{ secrets.FTP_USERNAME }}
-          password: \${{ secrets.FTP_PASSWORD }}
-          server-dir: /public_html/ # A tárhely webes gyökérkönyvtára
-          exclude: |
-            **/.git*
-            **/.github/**
-            **/README.md
-```
-
----
-
-## 5. Hasznos parancsok a mindennapi munkához
-
-* **Új csomag telepítése helyileg:**
-  ```bash
-  composer require csomag/neve
-  ```
-* **Saját osztályok (PSR-4) autoload frissítése:**
-  ```bash
-  composer dump-autoload
-  ```
-* **Változások élesítése (feltöltés GitHubra, ami elindítja a szerverre töltést):**
-  ```bash
-  git add .
-  git commit -m "Új funkció hozzáadva"
-  git push origin main
-  ```
+- Csak megbízható kód kerülhessen a `main` ágra: a `main` módosítói a
+  munkafolyamatot és a telepítési kódot is módosíthatják. Használj
+  branch protectiont vagy rulesetet és ellenőrzött PR-összevonást.
+- A GitHub-hosted runner címéről is elérhetőnek kell lennie a tárhelynek.
+  IP-korlátozás, tűzfal vagy passzív FTPS-portok miatt a helyben sikeres
+  kapcsolat GitHubról még sikertelen lehet; ezt a szolgáltatóval kell tisztázni.
+- Hiányzó secret, hibás útvonal, tanúsítvány vagy jogosultság esetén nézd meg
+  az Actions futás hibás lépését. Ne küldd el a napló olyan részét, amely
+  titkot tartalmazhat.
+- A sikeres GitHub-feltöltés nem helyettesíti a böngészős próbát. A rendszer
+  nem ellenőrzi automatikusan a játék minden funkcióját az éles webhelyen.
+- Ha a feltöltés részben megtörtént, előbb vizsgáld meg a szerver állapotát;
+  szükség esetén a [visszaállítási útmutató](../api/SETUP.hu.md) alapján a
+  mentett frontendfájlokat állítsd vissza. A kampányt és privát fájlokat ne
+  írd felül.
+- A PHP API, a `zyrion-private/vendor`, a Composer és a MySQL külön frissítendő
+  a [pályaszerkesztő](./level-editor.hu.md) és az
+  [API-útmutató](../api/SETUP.hu.md) szerint. A korábbi általános FTP-példát,
+  amely a teljes projektet vagy a `vendor` könyvtárat a webgyökérbe tölti,
+  ehhez a projekthez ne használd.

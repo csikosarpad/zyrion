@@ -53,7 +53,7 @@ pnpm verify
 deploy-teszteket, böngészős UI-teszteket és sprite-előkészítő teszteket;
 az első hibánál megáll. A böngészős tesztek első futtatása előtt telepítsd
 a Chromium headless shellt: `pnpm exec playwright install --only-shell chromium`.
-Ugyanezt a parancsot futtatja a pull request CI is. A szigorú TypeScript
+Ugyanezt a parancsot futtatja a pull request és a `main` ág CI-ja is. A szigorú TypeScript
 ellenőrzés és a célzott tesztek mellett jelenleg nincs külön lintelő vagy
 formázó eszköz: nem vezetünk be ilyen függőséget önmagáért, visszatérő
 stílusprobléma esetén újraértékeljük.
@@ -73,6 +73,11 @@ automatikus darabolása megmarad; az 500 kB-os figyelmeztetési korlátot nem em
 Ezt a beállítást a `deploy:ftp` által indított build is használja.
 
 ## FTP-telepítés
+
+A `main` ágra kerülő módosítás sikeres ellenőrzés után automatikusan
+telepítheti a frontendet. A szükséges GitHub-beállításokat és korlátokat az
+[automatikus telepítési útmutató](./docs/DEPLOYMENT.md) ismerteti; az API,
+a Composer-függőségek és a szerveres kampány nem frissül automatikusan.
 
 A [deploy-ftp.mjs](./scripts/deploy-ftp.mjs) a `dist` tartalmát tölti fel.
 A [példakonfiguráció](./.env.deploy.example) alapján készített `.env.deploy.local`

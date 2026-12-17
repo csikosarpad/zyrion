@@ -50,6 +50,7 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
   const [settings, setSettings] = useState<SettingsSnapshot | null>(null);
   const [message, setMessage] = useState<TextKey | null>(null);
   const activeAccount = useGameStore(state => state.accountName);
+  const progressError = useGameStore(state => state.accountError);
   const t = (key: TextKey) => text(language, key);
 
   function report(cause: unknown): void {
@@ -62,12 +63,14 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
     setError(code in errorKeys ? code as AccountError : 'unavailable');
   }
 
-  async function restore(expectedName: string): Promise<void> {
+  async function restore(expectedName: string, fallback: Settings): Promise<void> {
     const name = accountName(await request('session'));
     if (name !== expectedName) throw new RequestError('unauthorized');
-    const current = snapshot(await request('settings_read', { expectedUsername: name }));
     setUsername(name);
+    const current = snapshot(await request('settings_read', { expectedUsername: name }));
     setSettings(current);
+    onApply(current.settings ?? fallback);
+    await useGameStore.getState().openAccount(name);
   }
 
   useEffect(() => {
@@ -78,7 +81,13 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
       try {
         const name = accountName(await request('session'));
         const current = snapshot(await request('settings_read', { expectedUsername: name }));
-        if (active) { setUsername(name); setSettings(current); }
+        if (active) {
+          setUsername(name);
+          setSettings(current);
+          if (current.settings && localStorage.getItem('zyrion.account.active') === name) {
+            onApply(current.settings);
+          }
+        }
       } catch (cause) {
         if (active) report(cause);
       } finally {
@@ -101,7 +110,7 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
       };
       const name = accountName(await request(mode, payload));
       form.reset();
-      await restore(name);
+      await restore(name, { language, audio });
     } catch (cause) { report(cause); }
     finally { setBusy(false); }
   }
@@ -176,6 +185,7 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
         </button>
       </form>}
       {error && <p className="account-error" role="alert">{t(errorKeys[error])}</p>}
+      {progressError && <p className="account-error" role="alert">{t(progressError)}</p>}
       {message && <p role="status">{t(message)}</p>}
     </dialog>
   </>;

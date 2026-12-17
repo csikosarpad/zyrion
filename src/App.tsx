@@ -710,7 +710,7 @@ export function App() {
             <div className="standby-panel">
               <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
               <p>{t('chooseMission')}</p>
-              <div className="dialog-buttons flex">
+              <div className="dialog-buttons flex gap-2">
               <button className="primary button" disabled={accountBusy || (accountName !== null && !historySaved)}
                 onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
               <button className="demo-button button" onClick={startDemo}>{t('startDemo')}</button>
@@ -753,7 +753,7 @@ export function App() {
         onKeyDown={event => event.stopPropagation()}>
         <h2 id="abort-heading">{t('abortQuestion')}</h2>
         <p>{t('abortWarning')}</p>
-        <div className="dialog-buttons flex">
+        <div className="dialog-buttons flex gap-2 ">
           <button className="primary button" onClick={() => { abortDialog.current?.close(); backToHangar(); }}>{t('abortConfirm')}</button>
           <button className="demo-button button" autoFocus onClick={cancelAbort}>{t('abortContinue')}</button>
         </div>
@@ -768,7 +768,7 @@ export function App() {
         }}>
         <h2 id="demo-heading">{t('demoExitQuestion')}</h2>
         <p>{t('demoExitHint')}</p>
-        <div className="dialog-buttons flex">
+        <div className="dialog-buttons flex gap-2">
           <button className="primary button" onClick={backToHangar}>{t('demoExit')}</button>
           <button className="demo-button button" autoFocus onClick={continueDemo}>{t('demoContinue')}</button>
         </div>

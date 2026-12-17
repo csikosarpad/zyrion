@@ -6,8 +6,8 @@
 `localStorage` tárába mentődik. Pályánként és nehézségenként az első győzelem
 helyben hivatalos. A fiókfelület és a fiókos beállítások külön engedélyezett
 helyi tesztben próbálhatók ki; éles játékosfiók vagy szerveres eredménytár
-még nincs. A helyi tesztben a **Játék a fiókkal** gomb már bekapcsolja a
-külön fiókos haladást, eredmény- és felszerelésmentést; a vendégmentés megmarad.
+még nincs. A helyi tesztben belépéskor automatikusan bekapcsol a külön fiókos
+haladás, eredmény- és felszerelésmentés; a vendégmentés megmarad.
 
 **Új igény — 2026-12-17:** fiókhoz kötött, eszközök közötti haladás és
 beállítások, valamint a szünetmenüből indított „mentés és kilépés” utáni
@@ -16,7 +16,8 @@ eszközök ütközésekor ne lehessen csendben felülírni a meglévő mentést.
 Pontos futamfolytatás még nincs. A hangerő és némítás alapértelmezésben helyben
 marad meg a böngészőben. A nyelv és hangbeállítás fiókos tárolásához külön
 adatbázis-migráció és belső, munkamenettel védett, revízióütközést kezelő modul
-készült; a helyi tesztben a beállítások külön tölthetők be és menthetők.
+készült. Belépéskor a mentett beállítások automatikusan betöltődnek; mentés
+nélkül a belépéskori nyelv és hangerő marad. Kézi betöltés és mentés is elérhető.
 Nyilvános API még nincs; a fiókos szinkronizálás csak a külön helyi tesztben érhető el.
 
 ## Jóváhagyott irány — 2026-12-14
@@ -82,8 +83,9 @@ A következő lépések nem igénylik a már meglévő vendégmentés felülír�
    eredetellenőrzés, korlátozás és hibaválaszok biztonságos összekötése;
    SMTP tényleges kézbesítésének ellenőrzése külön tesztkörnyezetben.
 2. **Fiókfelület:** HU/EN/DE űrlapok, hibák és munkamenet-állapot;
-   a vendégjáték továbbra is elérhető. A bejelentkezés önmagában még nem
-   jelenti a haladás szerveres tárolását.
+   a vendégjáték továbbra is elérhető. A helyi tesztben a belépés automatikusan
+   betölti a fiókos haladást és a mentett beállításokat; a szinkronizálás
+   sikerét vagy hibáját a felület külön jelzi.
 3. **Szerveres előrehaladás és eredmények:** új migrációk és hitelesített
    API a futamokhoz, első győzelemhez, felszereléshez, feloldásokhoz és
    jutalomigényekhez. Az eredmény, az újraszámolt jutalom és a haladás közös
@@ -96,7 +98,7 @@ A következő lépések nem igénylik a már meglévő vendégmentés felülír�
    szabad átvenni.
    A tartós függő futamok, újraküldés, szerveres jutalomkorrekció és
    revízióvédett vásárlás a helyi tesztben működik. Vendégimport még nincs:
-   a külön fiókos haladást kifejezetten kell kiválasztani, a vendégmentés
+   a külön fiókos haladás belépéskor automatikusan aktiválódik, a vendégmentés
    változatlanul megmarad. Szinkronizálás nélkül nincs fiókos vásárlás.
 5. **Kiadás előtti ellenőrzés:** helyi PHP/MySQL integráció, jogosultsági,
    párhuzamossági, helyreállítási és offline tesztek; éles SMTP és

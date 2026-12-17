@@ -6,8 +6,9 @@ Intentional abort still discards the run; device conflicts must not silently
 overwrite an existing save. Exact mid-run resumption is not implemented yet. Volume
 and mute persist locally by default. A separate migration and
 internal session-protected settings module provide revision conflict handling
-for account language and audio settings. An opt-in local test can explicitly
-save and load those settings; gameplay synchronization is available only in the
+for account language and audio settings. The local test applies saved settings
+automatically at sign-in; without saved settings, the current language and audio
+values remain. Manual saving and loading are also available. Gameplay synchronization is available only in the
 local test, not through a production API.
 
 [Magyar](./run-results-plan.hu.md) · [Campaign plan](./scalable-replay-plan.en.md)
@@ -16,7 +17,7 @@ local test, not through a production API.
 `localStorage`. The first win per level and difficulty is official locally.
 Accounts and account settings can be tried in a local-only test; production
 player accounts and server-side results do not exist yet.
-The local test's **Play with account** button now selects separate account
+Signing in to the local test now automatically selects separate account
 progress, run history and equipment saves while preserving guest progress.
 
 ## Approved direction — 2026-12-14
@@ -80,7 +81,8 @@ following work must not overwrite existing guest saves:
    checks, throttling and error responses; verify actual SMTP delivery in a
    separate test environment.
 2. **Account UI:** HU/EN/DE forms, errors and session status; retain guest
-   play. Signing in alone does not mean progression is stored on the server.
+   play. In the local test, signing in automatically loads account progress
+   and saved settings; the UI separately reports synchronization success or failure.
 3. **Server progression and results:** new migrations and authenticated APIs
    for runs, first victories, equipment, unlocks and reward claims. Commit the
    result, recalculated reward and progression in one transaction; retries
@@ -92,7 +94,7 @@ following work must not overwrite existing guest saves:
    Import guest data only into an empty account after preview and confirmation.
    Durable pending runs, retries, server reward adjustment and revision-protected
    purchases work in the local test. Guest import is not implemented: account
-   progress must be selected explicitly and guest saves remain unchanged.
+   progress activates automatically at sign-in and guest saves remain unchanged.
    Account purchases require synchronization.
 5. **Release verification:** local PHP/MySQL integration, authorization,
    concurrency, recovery and offline tests; check production SMTP and hosting

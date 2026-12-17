@@ -5,7 +5,7 @@ const en: Translations = {
   accountLogin: 'SIGN IN', accountRegister: 'REGISTER', accountLogout: 'SIGN OUT',
   accountLoginTitle: 'PILOT IDENTIFICATION', accountRegisterTitle: 'NEW PILOT', accountTitle: 'PILOT ACCOUNT',
   accountUsername: 'USERNAME', accountEmail: 'EMAIL ADDRESS', accountPassword: 'PASSWORD',
-  accountSignedIn: 'Signed in:', accountLocalNotice: 'Local test: choose account play to use separate saved progress. Guest progress is preserved, not imported. Mid-run saves and password recovery are not available yet.',
+  accountSignedIn: 'Signed in:', accountLocalNotice: 'Local test: signing in automatically loads account progress and saved settings. Without saved settings, the current language and volume remain. Guest progress is preserved. Mid-run saves and password recovery are not available yet.',
   accountPlay: 'PLAY WITH ACCOUNT', accountGuest: 'RETURN TO GUEST', accountActive: 'Account progress',
   accountNotSynced: 'Server synchronization has not been confirmed.',
   accountHistoryScope: 'Account history, including locally pending runs. Pending results are not official until server approval.',

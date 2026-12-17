@@ -3,7 +3,7 @@ const hu = {
   accountLogin: 'BEJELENTKEZÉS', accountRegister: 'REGISZTRÁCIÓ', accountLogout: 'KIJELENTKEZÉS',
   accountLoginTitle: 'PILÓTA AZONOSÍTÁSA', accountRegisterTitle: 'ÚJ PILÓTA', accountTitle: 'PILÓTAFIÓK',
   accountUsername: 'FELHASZNÁLÓNÉV', accountEmail: 'E-MAIL-CÍM', accountPassword: 'JELSZÓ',
-  accountSignedIn: 'Bejelentkezve:', accountLocalNotice: 'Helyi teszt: a fiókos játék külön mentett haladást használ. A vendégmentés megmarad, nem importáljuk. A félbehagyott futam mentése és a jelszó-helyreállítás még nem működik.',
+  accountSignedIn: 'Bejelentkezve:', accountLocalNotice: 'Helyi teszt: belépéskor automatikusan betöltjük a fiókos haladást és a mentett beállításokat. Mentett beállítás nélkül az aktuális nyelv és hangerő marad. A vendégmentés megmarad. A félbehagyott futam mentése és a jelszó-helyreállítás még nem működik.',
   accountPlay: 'JÁTÉK A FIÓKKAL', accountGuest: 'VISSZA VENDÉGMÓDBA', accountActive: 'Fiókos haladás',
   accountNotSynced: 'A szerveres szinkronizálás nincs megerősítve.',
   accountHistoryScope: 'Fiókos előzmények, a helyben függő futamokkal együtt. A függő eredmény csak szerveres jóváhagyás után hivatalos.',

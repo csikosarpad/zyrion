@@ -19,8 +19,9 @@ The separate [008 migration](./migrations/008-account-settings.sql) and
 [settings module](./lib/account-settings.php) are internal, testable foundations
 only. They handle language, mute and both volume values in a transaction with
 session and CSRF validation, session-derived ownership and revision conflict
-detection. The local UI explicitly loads or saves account settings and detects
-conflicts; signing in does not automatically overwrite guest settings. Migration 008 can be applied separately after
+detection. Sign-in automatically loads saved account settings; without saved
+settings, the language and audio values at sign-in remain. Manual loading and
+saving remain available with conflict detection. Migration 008 can be applied separately after
 the seven tables below in an isolated test environment; it is not production-ready.
 
 Migrations 009–013, the [run module](./lib/account-runs.php) and the
@@ -410,8 +411,8 @@ php -d extension=mbstring -S 127.0.0.1:18888 scripts\local-account-router.php
 
 In a third terminal run `pnpm dev` with `$env:VITE_LOCAL_ACCOUNT = '1'`, then
 open Vite's local URL. Register or sign in from the hangar.
-**Play with account** selects separate account progress without copying any
-guest data. **Return to guest** or logout restores the guest save. The selected
+Signing in automatically selects separate account progress without requiring
+**Play with account** or copying guest data. **Return to guest** or logout restores the guest save. The selected
 account is restored on the next visit. The server stores victories, defeats,
 credits, XP, level unlocks and equipment. A separate local queue retains pending
 runs during connection failures, with retries on reconnect, every 30 seconds in
@@ -420,9 +421,10 @@ Repeated run IDs cannot duplicate rewards. Cross-device reconciliation shows
 estimated versus credited rewards; stale purchases require synchronization.
 Offline play requires a previously loaded account cache. Guest import and exact
 mid-run resumption remain unimplemented; this is a local test, not a production release.
-Language and audio
-settings are saved and loaded explicitly; login does not overwrite local
-settings. If another session changes them, load the current account settings
+Sign-in applies saved account language, mute and both volume values. Without saved
+settings, the language and audio values at sign-in remain. Restoring the selected
+account's session also loads its saved settings. Manual saving and loading remain
+available. If another session changes them, load the current account settings
 before saving again. The automated HTTP and browser test uses a separate,
 randomly named database:
 

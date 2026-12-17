@@ -5,7 +5,7 @@ const de: Translations = {
   accountLogin: 'ANMELDEN', accountRegister: 'REGISTRIEREN', accountLogout: 'ABMELDEN',
   accountLoginTitle: 'PILOTENIDENTIFIKATION', accountRegisterTitle: 'NEUER PILOT', accountTitle: 'PILOTENKONTO',
   accountUsername: 'BENUTZERNAME', accountEmail: 'E-MAIL-ADRESSE', accountPassword: 'PASSWORT',
-  accountSignedIn: 'Angemeldet:', accountLocalNotice: 'Lokaler Test: Kontospiel verwendet einen separaten Fortschritt. Der Gastspielstand bleibt erhalten und wird nicht importiert. Laufende Spiele und Passwortwiederherstellung sind noch nicht verfügbar.',
+  accountSignedIn: 'Angemeldet:', accountLocalNotice: 'Lokaler Test: Bei der Anmeldung werden Kontofortschritt und gespeicherte Einstellungen automatisch geladen. Ohne gespeicherte Einstellungen bleiben aktuelle Sprache und Lautstärke erhalten. Der Gastspielstand bleibt erhalten. Laufende Spiele und Passwortwiederherstellung sind noch nicht verfügbar.',
   accountPlay: 'MIT KONTO SPIELEN', accountGuest: 'ZURÜCK ZUM GASTMODUS', accountActive: 'Kontofortschritt',
   accountNotSynced: 'Die Serversynchronisierung ist nicht bestätigt.',
   accountHistoryScope: 'Kontoverlauf einschließlich lokal ausstehender Spiele. Ausstehende Ergebnisse sind erst nach Serverbestätigung offiziell.',

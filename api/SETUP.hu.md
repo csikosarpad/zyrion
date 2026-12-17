@@ -20,9 +20,9 @@ A külön [008-as migráció](./migrations/008-account-settings.sql) és a
 [beállításkezelő](./lib/account-settings.php) egyelőre csak belső, tesztelhető
 alap: a nyelvet, némítást és két hangerőt munkamenet- és CSRF-ellenőrzéssel,
 tranzakcióban kezeli. Az ütközésvizsgálat revízióhoz kötött, a tulajdonost
-a munkamenet adja. Helyben a felület külön gombbal olvashatja és mentheti a
-beállításokat, ütközésnél nem írja felül az újabb verziót; a belépés nem
-változtatja meg automatikusan a vendég beállításait. Az alábbi hét táblához külön,
+a munkamenet adja. Belépéskor a felület automatikusan betölti a mentett
+beállításokat; mentés nélkül a belépéskori nyelv és hangbeállítás marad.
+Külön betöltés és mentés is elérhető; ütközésnél nem írja felül az újabb verziót. Az alábbi hét táblához külön,
 kizárólag tesztkörnyezetben telepíthető a 008-as migráció; éles használatra
 ez még nem kész.
 
@@ -434,8 +434,9 @@ pnpm dev
 ```
 
 A hangárban a **Bejelentkezés** gombbal regisztrálhatsz és bejelentkezhetsz.
-A **Játék a fiókkal** külön fiókos haladásra vált; semmit nem másol át a
-vendégmentésből. A **Vissza vendégmódba** vagy kijelentkezés visszaállítja a
+Belépéskor automatikusan aktiválódik a külön fiókos haladás, a **Játék a fiókkal**
+gomb külön megnyomása nélkül; semmit nem másolunk át a vendégmentésből.
+A **Vissza vendégmódba** vagy kijelentkezés visszaállítja a
 vendégmentést. A kiválasztott fiók a következő megnyitáskor visszatöltődik.
 A győzelmet, vereséget, kreditet, XP-t, pályafeloldást és felszerelést a szerver
 őrzi; a függő futamok külön helyi sorban maradnak hálózati hiba esetén.
@@ -447,8 +448,10 @@ jóváírt jutalom; a vásárlási revízióütközés külön szinkronizálást
 Első offline használathoz előzőleg betöltött helyi fiókmentés kell.
 Vendégimport és pontos futamfolytatás még nincs; a fiókos játék csak helyben
 tesztelhető, nem éles kiadás.
-A nyelvet és hangerőt külön gombbal lehet a fiókba menteni, illetve onnan
-betölteni; belépéskor nem írjuk felül a helyi beállításokat. Két munkamenet
+A nyelvet, némítást és mindkét hangerőt belépéskor a mentett fiókbeállításra
+állítjuk. Ha még nincs mentett beállítás, a belépéskori nyelv és hangbeállítás
+marad. A kiválasztott fiók munkamenetének visszaállítása is betölti a mentett
+beállításokat. Külön gombbal továbbra is lehet menteni és betölteni. Két munkamenet
 közötti ütközésnél előbb be kell tölteni az aktuális fiókbeállításokat.
 Az automatizált HTTP- és böngészőteszt külön, véletlen nevű adatbázist használ:
 

@@ -21,54 +21,6 @@ try {
     const page = await first.newPage();
     const errors = [];
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-    await page.goto(baseUrl);
-    await page.evaluate(async () => {
-      const { useGameStore } = await import('/src/store.ts');
-      useGameStore.setState(state => ({ progress: { ...state.progress, credits: 500 } }));
-      useGameStore.getState().retrySave();
-    });
-    const guestSave = await page.evaluate(() => localStorage.getItem('zyrion.progress.v1'));
-    assert.ok(guestSave);
-    await page.locator('.panel-tabs').getByRole('button', { name: 'BEÁLLÍTÁSOK' }).click();
-    await page.getByRole('slider', { name: 'Zene' }).fill('0.4');
-    await page.locator('.account-open').click();
-    const dialog = page.locator('.account-dialog');
-    await dialog.getByRole('button', { name: 'REGISZTRÁCIÓ' }).click();
-    await dialog.locator('[name=username]').fill('UiPilot');
-    await dialog.locator('[name=email]').fill('ui@example.test');
-    await dialog.locator('[name=password]').fill('ui-test-password-123');
-    await dialog.locator('button[type=submit]').click();
-    await dialog.getByText('UiPilot', { exact: true }).waitFor();
-    await dialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
-    await dialog.getByRole('status').waitFor();
-    assert.match(await dialog.getByRole('status').innerText(), /mentettük/);
-    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
-    await page.reload();
-    await page.locator('.account-open').getByText('UiPilot').waitFor();
-
-    const other = await second.newPage();
-    await other.goto(baseUrl);
-    await other.locator('.account-open').click();
-    const otherDialog = other.locator('.account-dialog');
-    await otherDialog.locator('[name=username]').fill('UiPilot');
-    await otherDialog.locator('[name=password]').fill('ui-test-password-123');
-    await otherDialog.locator('button[type=submit]').click();
-    await otherDialog.getByText('UiPilot', { exact: true }).waitFor();
-    await otherDialog.getByRole('button', { name: 'FIÓK BEÁLLÍTÁSAINAK BETÖLTÉSE' }).click();
-    await otherDialog.getByRole('status').waitFor();
-    await otherDialog.getByRole('button', { name: 'Bezárás' }).click();
-    await other.locator('.panel-tabs').getByRole('button', { name: 'BEÁLLÍTÁSOK' }).click();
-    assert.equal(Number(await other.getByRole('slider', { name: 'Zene' }).inputValue()), 0.4);
-    await other.getByRole('slider', { name: 'Zene' }).fill('0.6');
-    await other.locator('.account-open').click();
-    await otherDialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
-    await otherDialog.getByRole('status').waitFor();
-
-    await page.locator('.account-open').click();
-    await dialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
-    assert.match(await dialog.getByRole('alert').innerText(), /másik munkamenetben/);
-    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
-    await dialog.getByRole('button', { name: 'JÁTÉK A FIÓKKAL' }).click();
     const waitForAccount = async (target, predicate) => {
       await target.locator('.app').waitFor();
       const deadline = Date.now() + 15000;
@@ -82,6 +34,67 @@ try {
       }
       throw new Error(`Account state did not become ready: ${predicate}`);
     };
+    await page.goto(baseUrl);
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.setState(state => ({ progress: { ...state.progress, credits: 500 } }));
+      useGameStore.getState().retrySave();
+    });
+    const guestSave = await page.evaluate(() => localStorage.getItem('zyrion.progress.v1'));
+    assert.ok(guestSave);
+    await page.locator('.panel-tabs').getByRole('button', { name: 'BEÁLLÍTÁSOK' }).click();
+    await page.getByRole('slider', { name: 'Zene' }).fill('0.4');
+    await page.getByRole('slider', { name: 'Effektek' }).fill('0.25');
+    await page.locator('.account-open').click();
+    const dialog = page.locator('.account-dialog');
+    await dialog.getByRole('button', { name: 'REGISZTRÁCIÓ' }).click();
+    await dialog.locator('[name=username]').fill('UiPilot');
+    await dialog.locator('[name=email]').fill('ui@example.test');
+    await dialog.locator('[name=password]').fill('ui-test-password-123');
+    await dialog.locator('button[type=submit]').click();
+    await dialog.getByText('UiPilot', { exact: true }).waitFor();
+    await waitForAccount(page, 'state.accountName === "UiPilot" && !state.accountBusy && state.language === "hu-HU" && state.audioSettings.musicVolume === 0.4');
+    await dialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
+    await dialog.getByRole('status').waitFor();
+    assert.match(await dialog.getByRole('status').innerText(), /mentettük/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.getState().setLanguage('de-DE');
+      useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0.9, effectsVolume: 0.9 });
+    });
+    await page.reload();
+    await page.locator('.account-open').getByText('UiPilot').waitFor();
+    await waitForAccount(page, 'state.language === "hu-HU" && state.audioSettings.musicVolume === 0.4 && state.audioSettings.effectsVolume === 0.25 && state.audioSettings.enabled');
+
+    const other = await second.newPage();
+    await other.goto(baseUrl);
+    await other.locator('.app').waitFor();
+    await other.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.getState().setLanguage('de-DE');
+      useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0.05, effectsVolume: 0.1 });
+    });
+    await other.locator('.account-open').click();
+    const otherDialog = other.locator('.account-dialog');
+    await otherDialog.locator('[name=username]').fill('UiPilot');
+    await otherDialog.locator('[name=password]').fill('ui-test-password-123');
+    await otherDialog.locator('button[type=submit]').click();
+    await otherDialog.getByText('UiPilot', { exact: true }).waitFor();
+    await waitForAccount(other, 'state.accountName === "UiPilot" && !state.accountBusy && state.language === "hu-HU" && state.audioSettings.musicVolume === 0.4 && state.audioSettings.effectsVolume === 0.25 && state.audioSettings.enabled');
+    await otherDialog.getByRole('button', { name: 'Bezárás' }).click();
+    await other.locator('.panel-tabs').getByRole('button', { name: 'BEÁLLÍTÁSOK' }).click();
+    assert.equal(Number(await other.getByRole('slider', { name: 'Zene' }).inputValue()), 0.4);
+    await other.getByRole('slider', { name: 'Zene' }).fill('0.6');
+    await other.locator('.account-open').click();
+    await otherDialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
+    await otherDialog.getByRole('status').waitFor();
+
+    await page.locator('.account-open').click();
+    await dialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
+    assert.match(await dialog.getByRole('alert').innerText(), /másik munkamenetben/);
+    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
+    assert.equal(await dialog.getByRole('button', { name: 'JÁTÉK A FIÓKKAL' }).isDisabled(), true);
     await waitForAccount(page, 'state.accountName === "UiPilot" && !state.accountBusy');
     assert.equal(await page.evaluate(async () => (await import('/src/store.ts')).useGameStore.getState().progress.credits), 0);
     await dialog.getByRole('button', { name: 'Bezárás' }).click();
@@ -153,9 +166,9 @@ try {
     await page.locator('.panel-tabs').getByRole('button', { name: 'HANGÁR', exact: true }).click();
     assert.equal(await page.locator('.upgrade button').first().isDisabled(), true);
 
-    await otherDialog.getByRole('button', { name: 'JÁTÉK A FIÓKKAL' }).click();
-    await waitForAccount(other, 'state.accountName === "UiPilot" && !state.accountBusy && state.history.length === 1');
     await otherDialog.getByRole('button', { name: 'Bezárás' }).click();
+    await other.locator('.account-progress button').click();
+    await waitForAccount(other, 'state.accountName === "UiPilot" && !state.accountBusy && state.history.length === 1');
     await installGameProbe(other);
     await other.locator('.standby-panel .primary').click();
     await finishGame(other, true);
@@ -193,7 +206,29 @@ try {
     assert.equal(await dialog.isVisible(), true);
     await page.keyboard.press('Escape');
     assert.equal(await dialog.isVisible(), false);
-    console.log('PASS: account gameplay, cross-browser progress and equipment, durable offline retry, reconciliation, settings and guest preservation');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.getState().setLanguage('de-DE');
+      useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0.2, effectsVolume: 0.3 });
+    });
+    await page.locator('.account-open').click();
+    await dialog.locator('.account-switch').click();
+    await dialog.locator('[name=username]').fill('NoSettingsPilot');
+    await dialog.locator('[name=email]').fill('no-settings@example.test');
+    await dialog.locator('[name=password]').fill('no-settings-password-123');
+    await dialog.locator('button[type=submit]').click();
+    await waitForAccount(page, 'state.accountName === "NoSettingsPilot" && !state.accountBusy && state.language === "de-DE" && state.audioSettings.musicVolume === 0.2 && !state.audioSettings.enabled');
+    await dialog.getByRole('button', { name: 'ABMELDEN', exact: true }).click();
+    await dialog.locator('[name=username]').waitFor();
+    await page.evaluate(async () => (await import('/src/store.ts')).useGameStore.getState().setLanguage('en-US'));
+    await dialog.locator('.account-switch').click();
+    await dialog.locator('[name=username]').fill('NoSettingsPilot');
+    await dialog.locator('[name=password]').fill('no-settings-password-123');
+    await dialog.locator('button[type=submit]').click();
+    await waitForAccount(page, 'state.accountName === "NoSettingsPilot" && !state.accountBusy && state.language === "en-US" && state.audioSettings.musicVolume === 0.2 && state.audioSettings.effectsVolume === 0.3 && !state.audioSettings.enabled');
+    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
+    console.log('PASS: automatic account login, saved language/audio restoration, missing-settings fallback, gameplay, offline retry and guest preservation');
   } finally {
     await first.close();
     await second.close();

@@ -14,6 +14,14 @@ summarizes the remaining account integration and approved guest/synchronization
 rules. The SQL below is currently for local or isolated testing and does not
 yet include the future result tables.
 
+The separate [008 migration](./migrations/008-account-settings.sql) and
+[settings module](./lib/account-settings.php) are internal, testable foundations
+only. They handle language, mute and both volume values in a transaction with
+session and CSRF validation, session-derived ownership and revision conflict
+detection. There is no public endpoint or browser synchronization, and guest
+settings are not overwritten. Migration 008 can be applied separately after
+the seven tables below in an isolated test environment; it is not production-ready.
+
 This guide stays in the project: the current FTP commands deploy neither this
 guide nor the new database code. Do not upload them manually for production
 use until the later release and rollback procedures are ready.
@@ -367,6 +375,7 @@ connect to the production host.
    . "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
    php scripts\test-database.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
    php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+   php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php" --settings-only
    pnpm run test:php
    ```
 

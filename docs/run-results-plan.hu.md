@@ -12,7 +12,9 @@ beállítások, valamint a szünetmenüből indított „mentés és kilépés�
 pontos futamfolytatás. A szándékos megszakítás továbbra is törli a futamot;
 eszközök ütközésekor ne lehessen csendben felülírni a meglévő mentést.
 Ezek még nincsenek megvalósítva. A hangerő és némítás jelenleg csak helyben
-marad meg a böngészőben.
+marad meg a böngészőben. A nyelv és hangbeállítás fiókos tárolásához külön
+adatbázis-migráció és belső, munkamenettel védett, revízióütközést kezelő modul
+készült; nyilvános API és szinkronizáció még nincs.
 
 ## Jóváhagyott irány — 2026-12-14
 

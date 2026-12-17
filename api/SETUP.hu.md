@@ -15,6 +15,15 @@ szabályokat a [futameredmények terve](../docs/run-results-plan.hu.md#fiókbek�
 foglalja össze. A lenti SQL jelenleg helyi vagy elkülönített tesztkörnyezethez
 való; a későbbi eredménytáblákat még nem tartalmazza.
 
+A külön [008-as migráció](./migrations/008-account-settings.sql) és a
+[beállításkezelő](./lib/account-settings.php) egyelőre csak belső, tesztelhető
+alap: a nyelvet, némítást és két hangerőt munkamenet- és CSRF-ellenőrzéssel,
+tranzakcióban kezeli. Az ütközésvizsgálat revízióhoz kötött, a tulajdonost
+a munkamenet adja. Nincs hozzá nyilvános végpont vagy böngészős szinkron;
+nem írja át a vendég beállításait. Az alábbi hét táblához külön,
+kizárólag tesztkörnyezetben telepíthető a 008-as migráció; éles használatra
+ez még nem kész.
+
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
 adatbázis-kódot nem telepítik. Ne töltsd fel őket kézzel éles használatra, amíg
 a későbbi verzió telepítési és visszaállítási lépései nem készülnek el.
@@ -379,6 +388,7 @@ későbbi fájlváltozásokat, és az alkalmazás még nincs ehhez az adatbázis
    . "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
    php scripts\test-database.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
    php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+   php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php" --settings-only
    pnpm run test:php
    ```
 

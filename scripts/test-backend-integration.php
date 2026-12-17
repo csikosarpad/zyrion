@@ -9,6 +9,7 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../api/lib/database.php';
 require __DIR__ . '/../api/lib/login.php';
+require __DIR__ . '/../api/lib/account-settings.php';
 require __DIR__ . '/../api/lib/campaign-archive.php';
 require __DIR__ . '/../api/lib/reward-rules-archive.php';
 require __DIR__ . '/../api/lib/run-reconciliation.php';
@@ -55,8 +56,9 @@ if (isset($argv[1]) && $argv[1] === '--reset-rate-worker') {
     exit;
 }
 
-if ($argc !== 2 || !is_file($argv[1])) {
-    fwrite(STDERR, "Usage: php scripts/test-backend-integration.php <private-config.php>\n");
+$settingsOnly = $argc === 3 && $argv[2] === '--settings-only';
+if (($argc !== 2 && !$settingsOnly) || !is_file($argv[1])) {
+    fwrite(STDERR, "Usage: php scripts/test-backend-integration.php <private-config.php> [--settings-only]\n");
     exit(1);
 }
 $config = require $argv[1];
@@ -128,7 +130,7 @@ try {
     $testDb = open_database(array_replace($config, ['database' => $database]));
     foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql',
         '004-campaign-archive.sql', '005-reward-rules-archive.sql', '006-password-resets.sql',
-        '007-password-reset-rate-limits.sql'] as $file) {
+        '007-password-reset-rate-limits.sql', '008-account-settings.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $testDb->exec($sql);
@@ -192,6 +194,101 @@ try {
 
     $secondDb = open_database(array_replace($config, ['database' => $database]));
     $secondDb->exec('SET SESSION innodb_lock_wait_timeout = 1');
+    $testDb->beginTransaction();
+    $otherDevice = create_account_session($testDb, $account['id']);
+    $testDb->commit();
+    $settings = ['language' => 'hu-HU', 'audio' => ['enabled' => false, 'musicVolume' => 0.0, 'effectsVolume' => 0.6]];
+    $testDb->beginTransaction();
+    if (read_account_settings($testDb, $session['token'], str_repeat('0', 64)) !== ['status' => 'unauthorized']
+        || write_account_settings($testDb, $session['token'], str_repeat('0', 64), null, $settings) !== ['status' => 'unauthorized']
+        || read_account_settings($testDb, $session['token'], $rotatedCsrf)
+            !== ['status' => 'ok', 'revision' => null, 'settings' => null]) {
+        throw new RuntimeException('Account settings authorization or empty state failed.');
+    }
+    $createdSettings = write_account_settings($testDb, $session['token'], $rotatedCsrf, null, $settings);
+    $testDb->commit();
+    if ($createdSettings['status'] !== 'ok') throw new RuntimeException('Account settings creation failed.');
+    $secondDb->beginTransaction();
+    $loadedSettings = read_account_settings($secondDb, $otherDevice['token'], $otherDevice['csrf']);
+    $secondDb->commit();
+    if ($loadedSettings['status'] !== 'ok' || $loadedSettings['revision'] !== $createdSettings['revision']
+        || $loadedSettings['settings'] !== $settings) {
+        throw new RuntimeException('Account settings were not restored on another session.');
+    }
+    $changedSettings = ['language' => 'de-DE', 'audio' => ['enabled' => true, 'musicVolume' => 0.3, 'effectsVolume' => 1.0]];
+    $secondDb->beginTransaction();
+    $updatedSettings = write_account_settings($secondDb, $otherDevice['token'], $otherDevice['csrf'], $createdSettings['revision'], $changedSettings);
+    $secondDb->commit();
+    $testDb->beginTransaction();
+    $stale = write_account_settings($testDb, $session['token'], $rotatedCsrf, $createdSettings['revision'], $settings);
+    $noBase = write_account_settings($testDb, $session['token'], $rotatedCsrf, null, $settings);
+    $current = read_account_settings($testDb, $session['token'], $rotatedCsrf);
+    $testDb->commit();
+    if ($updatedSettings['status'] !== 'ok' || $updatedSettings['revision'] === $createdSettings['revision']
+        || $stale !== ['status' => 'conflict', 'revision' => $updatedSettings['revision']]
+        || $noBase !== $stale || $current['settings'] !== $changedSettings) {
+        throw new RuntimeException('Account settings conflict handling failed.');
+    }
+    foreach ([
+        ['language' => 'en-US', 'audio' => ['enabled' => true, 'musicVolume' => 1.1, 'effectsVolume' => 0]],
+        ['language' => 'en', 'audio' => ['enabled' => true, 'musicVolume' => 0, 'effectsVolume' => 0]],
+        ['language' => 'en-US', 'audio' => ['enabled' => true, 'musicVolume' => 0]],
+    ] as $invalidSettings) {
+        try {
+            validate_account_settings($invalidSettings);
+            throw new RuntimeException('Invalid account settings were accepted.');
+        } catch (InvalidArgumentException $error) {
+            if (!str_starts_with($error->getMessage(), 'Invalid account')) throw $error;
+        }
+    }
+    $testDb->beginTransaction();
+    $rolledBackSettings = write_account_settings($testDb, $session['token'], $rotatedCsrf, $updatedSettings['revision'], $settings);
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $current = read_account_settings($testDb, $session['token'], $rotatedCsrf);
+    $testDb->commit();
+    if ($rolledBackSettings['status'] !== 'ok' || $current['revision'] !== $updatedSettings['revision']
+        || $current['settings'] !== $changedSettings) {
+        throw new RuntimeException('Rolled-back account settings were retained.');
+    }
+    $testDb->beginTransaction();
+    write_account_settings($testDb, $session['token'], $rotatedCsrf, $updatedSettings['revision'], $settings);
+    $secondDb->beginTransaction();
+    try {
+        write_account_settings($secondDb, $otherDevice['token'], $otherDevice['csrf'], $updatedSettings['revision'], $changedSettings);
+        throw new RuntimeException('Account settings lock did not protect concurrent sessions.');
+    } catch (PDOException $error) {
+        if (($error->errorInfo[1] ?? null) !== 1205) throw $error;
+    } finally {
+        $secondDb->rollBack();
+        $testDb->rollBack();
+    }
+    $testDb->beginTransaction();
+    $separateAccount = create_account($testDb, 'SettingsPilot', 'settings@example.test', 'test-password-12');
+    $separateSession = create_account_session($testDb, $separateAccount['id']);
+    $separateRead = read_account_settings($testDb, $separateSession['token'], $separateSession['csrf']);
+    $crossAccount = write_account_settings($testDb, $separateSession['token'], $separateSession['csrf'], $updatedSettings['revision'], $settings);
+    if ($separateRead !== ['status' => 'ok', 'revision' => null, 'settings' => null]
+        || $crossAccount !== ['status' => 'conflict', 'revision' => null]) {
+        throw new RuntimeException('Account settings were visible across accounts.');
+    }
+    if (write_account_settings($testDb, $separateSession['token'], $separateSession['csrf'], null, $settings)['status'] !== 'ok') {
+        throw new RuntimeException('Could not save separate account settings.');
+    }
+    $deleteSeparate = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id = ?');
+    $deleteSeparate->execute([$separateAccount['id']]);
+    if ((int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_settings')->fetchColumn() !== 1) {
+        throw new RuntimeException('Account deletion did not remove its settings.');
+    }
+    if (!revoke_account_session($testDb, $otherDevice['token'], $otherDevice['csrf'])) {
+        throw new RuntimeException('Could not revoke the second settings session.');
+    }
+    $testDb->commit();
+
+    if ($settingsOnly) {
+        echo "PASS: account settings authorization, persistence, conflicts, validation and locking\n";
+        return;
+    }
     $testDb->beginTransaction();
     if (authorize_account_session($testDb, $session['token'], $rotatedCsrf) !== $account) {
         throw new RuntimeException('Session could not be locked.');
@@ -271,12 +368,16 @@ try {
     $testDb->beginTransaction();
     $disposable = create_account($testDb, 'Disposable', 'disposable@example.test', 'test-password-12');
     $disposableSession = create_account_session($testDb, $disposable['id']);
+    if (write_account_settings($testDb, $disposableSession['token'], $disposableSession['csrf'], null, $settings)['status'] !== 'ok') {
+        throw new RuntimeException('Could not save disposable account settings.');
+    }
     $testDb->commit();
     $deleteAccount = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id = ?');
     $deleteAccount->execute([$disposable['id']]);
     $testDb->beginTransaction();
     if (authorize_account_session($testDb, $disposableSession['token'], $disposableSession['csrf']) !== null
-        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_sessions')->fetchColumn() !== 0) {
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_sessions')->fetchColumn() !== 0
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_settings')->fetchColumn() !== 1) {
         throw new RuntimeException('Account deletion did not cascade to sessions.');
     }
     $testDb->commit();

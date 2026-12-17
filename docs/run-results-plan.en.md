@@ -4,7 +4,10 @@
 devices, plus exact run resumption after a pause-menu “save and exit”.
 Intentional abort still discards the run; device conflicts must not silently
 overwrite an existing save. These features are not implemented yet. Volume
-and mute currently persist only in the browser.
+and mute currently persist only in the browser. A separate migration and
+internal session-protected settings module provide revision conflict handling
+for account language and audio settings; no public API or synchronization
+exists yet.
 
 [Magyar](./run-results-plan.hu.md) · [Campaign plan](./scalable-replay-plan.en.md)
 

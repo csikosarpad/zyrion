@@ -710,9 +710,11 @@ export function App() {
             <div className="standby-panel">
               <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
               <p>{t('chooseMission')}</p>
-              <button className="primary" disabled={accountBusy || (accountName !== null && !historySaved)}
+              <div className="dialog-buttons flex">
+              <button className="primary button" disabled={accountBusy || (accountName !== null && !historySaved)}
                 onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
-              <button className="demo-button" onClick={startDemo}>{t('startDemo')}</button>
+              <button className="demo-button button" onClick={startDemo}>{t('startDemo')}</button>
+              </div>
               <small>{t('endlessNote')}</small>
             </div>
           </div>}
@@ -725,8 +727,8 @@ export function App() {
             {!engineError && result && <p>{formatDefeats(language, result.defeats)}</p>}
             {!engineError && accountName && <p>{t(accountBusy ? 'accountSyncing' : pendingRuns.length ? 'accountPendingRun'
               : accountError ? 'accountNotSynced' : 'accountSynced')}</p>}
-            {!engineError && !historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
-            <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
+            {!engineError && !historySaved && !saveBlocked && <button className="button" onClick={retrySave}>{t('retry')}</button>}
+            <button className="primary button" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}
         </div>
         <div className="arena-bottom"><span>{t('assault')}</span>{run && <button onClick={requestAbort}>{t('abortMission')}</button>}<span>ZYRION / 2089</span></div>
@@ -751,9 +753,9 @@ export function App() {
         onKeyDown={event => event.stopPropagation()}>
         <h2 id="abort-heading">{t('abortQuestion')}</h2>
         <p>{t('abortWarning')}</p>
-        <div>
-          <button className="primary" onClick={() => { abortDialog.current?.close(); backToHangar(); }}>{t('abortConfirm')}</button>
-          <button className="demo-button" autoFocus onClick={cancelAbort}>{t('abortContinue')}</button>
+        <div className="dialog-buttons flex">
+          <button className="primary button" onClick={() => { abortDialog.current?.close(); backToHangar(); }}>{t('abortConfirm')}</button>
+          <button className="demo-button button" autoFocus onClick={cancelAbort}>{t('abortContinue')}</button>
         </div>
       </dialog>
       <dialog className="demo-dialog" ref={demoDialog} aria-labelledby="demo-heading"
@@ -766,9 +768,9 @@ export function App() {
         }}>
         <h2 id="demo-heading">{t('demoExitQuestion')}</h2>
         <p>{t('demoExitHint')}</p>
-        <div>
-          <button className="primary" onClick={backToHangar}>{t('demoExit')}</button>
-          <button className="demo-button" autoFocus onClick={continueDemo}>{t('demoContinue')}</button>
+        <div className="dialog-buttons flex">
+          <button className="primary button" onClick={backToHangar}>{t('demoExit')}</button>
+          <button className="demo-button button" autoFocus onClick={continueDemo}>{t('demoContinue')}</button>
         </div>
       </dialog>
       {(error || audioError || previewError) && <div className="notification" role="alert">{error && <div>{t(error)}</div>}{audioError && <div>{t('audioError')}</div>}{previewError && <div>{t(previewError)}</div>}</div>}

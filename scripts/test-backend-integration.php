@@ -132,7 +132,7 @@ try {
     foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql',
         '004-campaign-archive.sql', '005-reward-rules-archive.sql', '006-password-resets.sql',
         '007-password-reset-rate-limits.sql', '008-account-settings.sql', '009-account-progress.sql',
-        '010-account-difficulties.sql', '011-account-levels.sql', '012-account-runs.sql'] as $file) {
+        '010-account-difficulties.sql', '011-account-levels.sql', '012-account-runs.sql', '013-account-equipment.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $testDb->exec($sql);

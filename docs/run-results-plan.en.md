@@ -3,11 +3,12 @@
 **New request — 2026-12-17:** account-linked progress and settings across
 devices, plus exact run resumption after a pause-menu “save and exit”.
 Intentional abort still discards the run; device conflicts must not silently
-overwrite an existing save. These features are not implemented yet. Volume
-and mute currently persist only in the browser. A separate migration and
+overwrite an existing save. Exact mid-run resumption is not implemented yet. Volume
+and mute persist locally by default. A separate migration and
 internal session-protected settings module provide revision conflict handling
 for account language and audio settings. An opt-in local test can explicitly
-save and load those settings; no public API or gameplay synchronization exists yet.
+save and load those settings; gameplay synchronization is available only in the
+local test, not through a production API.
 
 [Magyar](./run-results-plan.hu.md) · [Campaign plan](./scalable-replay-plan.en.md)
 
@@ -15,6 +16,8 @@ save and load those settings; no public API or gameplay synchronization exists y
 `localStorage`. The first win per level and difficulty is official locally.
 Accounts and account settings can be tried in a local-only test; production
 player accounts and server-side results do not exist yet.
+The local test's **Play with account** button now selects separate account
+progress, run history and equipment saves while preserving guest progress.
 
 ## Approved direction — 2026-12-14
 
@@ -61,8 +64,9 @@ still need implementation.
 progress in one write. History is available in batches in the hangar. Browser
 quota limits storage; a write error offers a retry, and unsaved data remains
 only in the tab's memory. Corrupt history blocks writes. Only one tab can run
-the normal game at a time; Web Locks and a secure context are required. Account
-synchronization is not implemented.
+the normal game at a time; Web Locks and a secure context are required. The local
+account test stores a separate account cache and durable pending queue. Victories
+and defeats upload automatically; retries retain the original run IDs.
 
 ### Account integration: remaining work — 2026-12-14
 
@@ -81,12 +85,15 @@ following work must not overwrite existing guest saves:
    for runs, first victories, equipment, unlocks and reward claims. Commit the
    result, recalculated reward and progression in one transaction; retries
    with the same run ID must not duplicate credit.
-   The transactional run and reward storage foundation is tested through a
-   local-only endpoint and isolated database, but not connected to equipment
-   or the client.
+   Run, reward, equipment and client integration can now be tried through a
+   local-only endpoint and isolated database.
 4. **Client synchronization:** persist pending runs for retry and show their
    status and conflicts; prohibit offline account purchases as approved.
    Import guest data only into an empty account after preview and confirmation.
+   Durable pending runs, retries, server reward adjustment and revision-protected
+   purchases work in the local test. Guest import is not implemented: account
+   progress must be selected explicitly and guest saves remain unchanged.
+   Account purchases require synchronization.
 5. **Release verification:** local PHP/MySQL integration, authorization,
    concurrency, recovery and offline tests; check production SMTP and hosting
    permissions, and rehearse backup and restoration. The
@@ -174,8 +181,8 @@ are still missing.
   are locally tested with authenticated archival. Pre-upload archival remains
   optional. Reconciliation and transactional storage are locally tested
   against archived targets and rules, but there is no production results API yet.
-  The in-run reward tracker retains defeated target IDs and the rule snapshot
-  in memory, but does not yet save or submit them.
+  In the local account test, finishing a run durably saves and submits defeated
+  target IDs and the reward-rule snapshot hash.
 - Do **not** include `contentHash` in official-result uniqueness: a server
   campaign edit or FTP deploy must not create another official completion for
   the same player–difficulty–level. Editable `public/levels.json` remains the

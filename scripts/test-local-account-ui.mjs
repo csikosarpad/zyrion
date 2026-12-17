@@ -19,6 +19,8 @@ try {
   const second = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   try {
     const page = await first.newPage();
+    const errors = [];
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.goto(baseUrl);
     await page.evaluate(async () => {
       const { useGameStore } = await import('/src/store.ts');
@@ -66,6 +68,120 @@ try {
     await dialog.getByRole('button', { name: 'BEÁLLÍTÁSOK MENTÉSE A FIÓKBA' }).click();
     assert.match(await dialog.getByRole('alert').innerText(), /másik munkamenetben/);
     assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
+    await dialog.getByRole('button', { name: 'JÁTÉK A FIÓKKAL' }).click();
+    const waitForAccount = async (target, predicate) => {
+      await target.locator('.app').waitFor();
+      const deadline = Date.now() + 15000;
+      while (Date.now() < deadline) {
+        const ready = await target.evaluate(async predicate => {
+          const { useGameStore } = await import('/src/store.ts');
+          return Boolean(new Function('state', `return ${predicate}`)(useGameStore.getState()));
+        }, predicate);
+        if (ready) return;
+        await target.waitForTimeout(100);
+      }
+      throw new Error(`Account state did not become ready: ${predicate}`);
+    };
+    await waitForAccount(page, 'state.accountName === "UiPilot" && !state.accountBusy');
+    assert.equal(await page.evaluate(async () => (await import('/src/store.ts')).useGameStore.getState().progress.credits), 0);
+    await dialog.getByRole('button', { name: 'Bezárás' }).click();
+    const installGameProbe = async target => target.evaluate(async () => {
+      const { Game } = await import('/src/game/Game.ts');
+      const init = Game.prototype.init;
+      Game.prototype.init = async function () {
+        await init.call(this);
+        window.accountTestGame = this;
+      };
+    });
+    const finishGame = async (target, won) => {
+      await target.waitForFunction(() => window.accountTestGame?.enemySpawner);
+      await target.evaluate(async won => {
+        const game = window.accountTestGame;
+        game.setPaused(true);
+        const wave = game.level.waves[0];
+        const id = won ? 'boss' : `enemy:${wave.id}:0`;
+        game.spawn(won ? 'boss' : wave.kind, 360, 250, id);
+        const enemy = game.enemies.find(enemy => game.rewardIds.get(enemy) === id);
+        if (!enemy) throw new Error('Test enemy did not spawn.');
+        game.removeEnemy(enemy, true);
+        game.end(won);
+      }, won);
+    };
+    await installGameProbe(page);
+    let disconnected = false;
+    let loseAcknowledgement = true;
+    await page.route('**/api/local-account.php', async route => {
+      if (disconnected) { await route.abort(); return; }
+      if (loseAcknowledgement && route.request().postDataJSON().action === 'run_submit') {
+        await route.fetch();
+        loseAcknowledgement = false;
+        disconnected = true;
+        await route.abort();
+        return;
+      }
+      await route.continue();
+    });
+    await page.locator('.standby-panel .primary').click();
+    await finishGame(page, false);
+    await waitForAccount(page, 'state.pendingRuns.length === 1 && !state.accountBusy && state.accountError');
+    const pendingId = await page.evaluate(async () => (await import('/src/store.ts')).useGameStore.getState().pendingRuns[0].id);
+    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
+    await page.reload();
+    await waitForAccount(page, 'state.accountName === "UiPilot" && state.pendingRuns.length === 1 && !state.accountBusy');
+    const reloaded = await page.evaluate(async () => {
+      const state = (await import('/src/store.ts')).useGameStore.getState();
+      return { name: state.accountName, pending: state.pendingRuns, error: state.accountError,
+        cache: localStorage.getItem('zyrion.account.v1.uipilot') };
+    });
+    assert.equal(reloaded.pending[0]?.id, pendingId, JSON.stringify({ reloaded, errors }));
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      const { RunRewards, waveRewardId } = await import('/src/game/RunRewards.ts');
+      const { levels, getCampaignContentHash } = await import('/src/game/levels.ts');
+      const run = { difficulty: 'easy', contentHash: getCampaignContentHash(), levelIds: levels.map(level => level.id) };
+      const { CORE_CONFIG } = await import('/src/game/config/config.ts');
+      const { RunDefeats } = await import('/src/game/RunDefeats.ts');
+      const rewards = new RunRewards(1, useGameStore.getState().progress, run);
+      const id = waveRewardId(levels[0].waves[0], 0);
+      rewards.award(id, CORE_CONFIG.enemies.profiles[levels[0].waves[0].kind].reward);
+      const defeats = new RunDefeats(levels[0]);
+      defeats.record(id);
+      useGameStore.getState().finish({ won: false, level: 1, score: 100, defeats: defeats.stats() },
+        rewards.earnings(), run, rewards.evidence());
+    });
+    await waitForAccount(page, 'state.pendingRuns.length === 2 && !state.accountBusy');
+    await page.locator('.panel-tabs').getByRole('button', { name: 'HANGÁR', exact: true }).click();
+    assert.equal(await page.locator('.upgrade button').first().isDisabled(), true);
+
+    await otherDialog.getByRole('button', { name: 'JÁTÉK A FIÓKKAL' }).click();
+    await waitForAccount(other, 'state.accountName === "UiPilot" && !state.accountBusy && state.history.length === 1');
+    await otherDialog.getByRole('button', { name: 'Bezárás' }).click();
+    await installGameProbe(other);
+    await other.locator('.standby-panel .primary').click();
+    await finishGame(other, true);
+    await waitForAccount(other, 'state.pendingRuns.length === 0 && !state.accountBusy && state.progress.credits === 160');
+    await other.locator('.result-overlay .primary').click();
+    await other.locator('.panel-tabs').getByRole('button', { name: 'HANGÁR', exact: true }).click();
+    const armor = other.locator('.upgrade').filter({ hasText: 'Páncélzat' }).getByRole('button');
+    await armor.click();
+    await waitForAccount(other, 'state.progress.armor === 1 && !state.accountBusy && state.progress.credits === 10');
+    disconnected = false;
+    await page.locator('.account-progress button').click();
+    await waitForAccount(page, 'state.pendingRuns.length === 0 && !state.accountBusy && state.accountError === null');
+    const synced = await page.evaluate(async () => {
+      const state = (await import('/src/store.ts')).useGameStore.getState();
+      return { credits: state.progress.credits, armor: state.progress.armor, history: state.history, adjustment: state.accountAdjustment };
+    });
+    assert.equal(synced.credits, 10);
+    assert.equal(synced.armor, 1);
+    assert.equal(synced.history.length, 3);
+    assert.equal(synced.history.filter(run => run.official).length, 1);
+    assert.equal(synced.adjustment.credits, 0);
+    assert.equal(synced.adjustment.estimatedCredits, 3);
+    assert.equal(await page.evaluate(() => localStorage.getItem('zyrion.progress.v1')), guestSave);
+    await page.reload();
+    await waitForAccount(page, 'state.accountName === "UiPilot" && !state.accountBusy && state.history.length === 3');
+    await page.locator('.account-open').click();
     await dialog.getByRole('button', { name: 'KIJELENTKEZÉS' }).click();
     await dialog.locator('[name=username]').waitFor();
     await page.reload();
@@ -77,7 +193,7 @@ try {
     assert.equal(await dialog.isVisible(), true);
     await page.keyboard.press('Escape');
     assert.equal(await dialog.isVisible(), false);
-    console.log('PASS: local account UI, settings across browsers, conflict and guest save preservation');
+    console.log('PASS: account gameplay, cross-browser progress and equipment, durable offline retry, reconciliation, settings and guest preservation');
   } finally {
     await first.close();
     await second.close();

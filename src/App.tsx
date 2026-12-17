@@ -13,7 +13,7 @@ import sourceNotesHu from '@/assets/licenses.hu.txt?raw';
 import sourceNotesEn from '@/assets/licenses.en.txt?raw';
 import sourceNotesDe from '@/assets/licenses.de.txt?raw';
 import loadoutSchematic from '@/assets/loadout-schematic.png';
-import { difficultyIds, type Difficulty, type Level, type Progress, type RunCampaign, type RunEarnings, type RunPhase, type RunResult, type Skin, type Upgrade } from '@/types/game-state';
+import { difficultyIds, type Difficulty, type Level, type Progress, type RunCampaign, type RunEarnings, type RunPhase, type RunResult, type RunRewardEvidence, type Skin, type Upgrade } from '@/types/game-state';
 import { isPrimaryWeapon, primaryWeaponKinds, secondaryWeaponKinds, type ShotSound } from '@/types/weapon';
 import { frontlineCalibrationUnlocked, loadoutDps, MAX_UPGRADE, MAX_WEAPON_UPGRADE, playerDamageMultiplier, playerWeaponPower, playerWeaponPowerFraction, playerWeaponPrices, primaryDamageMultiplier, unlockedWeaponUpgrade, upgradePrice, weaponAvailable } from '@/game/rules';
 import { useGameStore } from '@/store';
@@ -21,6 +21,7 @@ import { biomeName, format, formatDefeats, languageLabels, languages, levelName,
 import { InfoDialog } from '@/InfoDialog';
 import { LoadoutSummary } from '@/LoadoutSummary';
 import { LocalAccount } from '@/LocalAccount';
+import shopRules from '@/shared/shopRules.json';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
@@ -49,7 +50,7 @@ interface GameViewProps {
   onShot: (sound: ShotSound) => void;
   onGate: (active: boolean) => void;
   onEarnings: (earnings: Pick<RunEarnings, 'credits' | 'xp'>) => void;
-  onFinish: (result: RunResult, earnings: RunEarnings, campaign: RunCampaign) => void;
+  onFinish: (result: RunResult, earnings: RunEarnings, campaign: RunCampaign, evidence: RunRewardEvidence) => void;
   demo: boolean;
   demoPaused: boolean;
   onDemoFinish: () => void;
@@ -64,7 +65,7 @@ function GameView({ level, loadout, campaign, language, onError, onPhase, onPaus
     const rewards = new RunRewards(level.id, loadout, campaign);
     const game = new Game(host.current, level, loadout, campaign.difficulty, {
       reward: demo ? () => {} : (credits, id) => onEarnings(rewards.award(id, credits)),
-      finish: demo ? onDemoFinish : result => onFinish(result, rewards.earnings(), campaign),
+      finish: demo ? onDemoFinish : result => onFinish(result, rewards.earnings(), campaign, rewards.evidence()),
       phase: onPhase, pause: onPause, shot: onShot, gate: onGate,
     }, language, demo);
     engine.current = game;
@@ -133,6 +134,7 @@ function MobileNavigationIcon({ section }: { section: 'hangar' | 'missions' | 's
 
 export function App() {
   const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage, audioSettings, setAudioSettings } = useGameStore();
+  const { accountName, accountBusy, accountError, pendingRuns, syncAccount, accountAdjustment } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
   const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
   const [startLevelId, setStartLevelId] = useState(() => defaultLevelId(progress.campaignProgress.difficulties.easy, levels.map(level => level.id)));
@@ -176,10 +178,38 @@ export function App() {
   ];
   const playShot = useCallback((sound: ShotSound) => audio.current?.playShot(sound), []);
   const playGate = useCallback((active: boolean) => audio.current?.setGateActive(active), []);
-  const finishRun = useCallback((runResult: RunResult, earnings: RunEarnings, campaign: RunCampaign) => {
+  const finishRun = useCallback((runResult: RunResult, earnings: RunEarnings, campaign: RunCampaign, evidence: RunRewardEvidence) => {
     setPendingEarnings(null);
-    useGameStore.getState().finish(runResult, earnings, campaign);
+    useGameStore.getState().finish(runResult, earnings, campaign, evidence);
   }, []);
+  const accountRestoring = useRef(false);
+  useEffect(() => {
+    if (!import.meta.env.DEV || import.meta.env.VITE_LOCAL_ACCOUNT !== '1' || accountRestoring.current) return;
+    accountRestoring.current = true;
+    try {
+      const username = localStorage.getItem('zyrion.account.active');
+      if (username) void useGameStore.getState().openAccount(username);
+    } catch (error) {
+      console.error('Account selection restore failed', error);
+      useGameStore.setState({ accountError: 'accountCacheError' });
+    }
+    const online = () => { void useGameStore.getState().syncAccount(); };
+    window.addEventListener('online', online);
+    const retry = window.setInterval(online, 30000);
+    return () => { window.removeEventListener('online', online); window.clearInterval(retry); };
+  }, []);
+  useEffect(() => {
+    if (run) return;
+    const selected = difficultyAvailability(progress.campaignProgress, difficulty) === 'ready' ? difficulty : 'easy';
+    setDifficulty(selected);
+    setStartLevelId(defaultLevelId(progress.campaignProgress.difficulties[selected], levels.map(level => level.id)));
+  }, [accountName, progress.campaignProgress, run, difficulty]);
+  useEffect(() => {
+    if (historySaved) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [historySaved]);
   const toggleSound = useCallback(() => {
     const manager = audio.current;
     if (!manager) return;
@@ -342,12 +372,14 @@ export function App() {
   }, [demoPrompt]);
 
   function start(level: Level): void {
+    if (accountBusy || (accountName !== null && !historySaved)) return;
     if (difficultyAvailability(progress.campaignProgress, difficulty) !== 'ready'
       || level.id > progress.campaignProgress.difficulties[difficulty].unlockedLevel) {
       useGameStore.setState({ error: 'invalidLevel' });
       return;
     }
     useGameStore.setState({ result: null });
+    useGameStore.getState().setPlaying(true);
     setPendingEarnings({ credits: 0, xp: 0 });
     setEngineError(null);
     setPhase('waves');
@@ -359,6 +391,7 @@ export function App() {
   }
 
   function backToHangar(): void {
+    useGameStore.getState().setPlaying(false);
     if (!run?.demo && result?.won) setStartLevelId(defaultLevelId(progress.campaignProgress.difficulties[difficulty], levels.map(level => level.id)));
     demoPromptPending.current = false;
     setDemoPrompt(false);
@@ -472,7 +505,7 @@ export function App() {
                 credit: CORE_CONFIG.progression.repeatCreditPercent, xp: CORE_CONFIG.progression.repeatXpPercent,
               });
             return <button key={level.id} className={`mission ${locked ? 'mission--locked' : ''} ${run?.level.id === level.id ? 'selected' : ''}`}
-              disabled={locked || run !== null} onClick={() => start(level)}>
+              disabled={locked || run !== null || accountBusy || (accountName !== null && !historySaved)} onClick={() => start(level)}>
               <span className="mission-number">0{level.id}</span>
               <span><strong>{levelName(language, level.name)}</strong><small>{biomeName(language, level.biome)}</small>
                 {!locked && <small className="mission-reward">{rewardLabel}</small>}
@@ -497,17 +530,18 @@ export function App() {
           <div className="section-heading"><h2>{t('quickStats')}</h2></div>
           <div className="quick-stats-row"><span>{t('quickStatsRuns')}</span><strong>{historySummary.runs.toLocaleString(language)}</strong></div>
           <div className="quick-stats-row"><span>{t('quickStatsVictories')}</span><strong>{historySummary.victories.toLocaleString(language)}</strong></div>
-          <p className="quick-stats-scope">{t('quickStatsScope')}</p>
+          <p className="quick-stats-scope">{t(accountName ? 'accountHistoryScope' : 'quickStatsScope')}</p>
           {!historySaved && <p className="quick-stats-warning" role="alert">{t('runHistoryUnsaved')}</p>}
           {!historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
         <details className="run-history">
           <summary className="section-heading"><h3>{t('runHistory')}</h3><span>{historySummary.runs.toLocaleString(language)}</span></summary>
           <div className="run-history-content" role="region" aria-label={t('runHistory')} tabIndex={0}>
-            <p>{t('runHistoryLocal')}</p>
+            <p>{t(accountName ? 'accountHistoryScope' : 'runHistoryLocal')}</p>
             {history.length === 0 ? <p>{t('runHistoryEmpty')}</p> : <ol>
               {history.slice(-historyLimit).reverse().map(record => <li key={record.id}>
                 <strong>{t(difficultyLabels[record.difficulty])} · {t('sector')} {record.level} · {t(record.won ? 'victory' : 'defeat')}</strong>
-                {record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
+                {pendingRuns.some(pending => pending.id === record.id) ? <span>{t('accountPendingRun')}</span>
+                  : record.won && <span>{t(record.official ? 'runHistoryOfficial' : 'runHistoryReplay')}</span>}
                 <span>{format(language, 'runHistoryScore', { score: record.score.toLocaleString(language) })}</span>
                 <span>{formatDefeats(language, record.defeats)}</span>
                 <span>{format(language, 'runHistoryRewards', {
@@ -526,7 +560,7 @@ export function App() {
             <button key={panel} type="button" aria-pressed={rightPanel === panel}
               onClick={() => setRightPanel(panel)}>{t(panel)}</button>)}
           {import.meta.env.DEV && import.meta.env.VITE_LOCAL_ACCOUNT === '1' &&
-            <LocalAccount language={language} audio={audioSettings} disabled={run !== null}
+            <LocalAccount language={language} audio={audioSettings} disabled={run !== null || accountBusy}
               onApply={settings => {
                 setLanguage(settings.language);
                 setAudioSettings(settings.audio);
@@ -534,6 +568,16 @@ export function App() {
                 setAudioEnabled(settings.audio.enabled);
               }} />}
         </div>
+        {(accountName || accountError) && <section className="account-progress" aria-live="polite">
+          {accountName && <strong>{t('accountActive')}: {accountName}</strong>}
+          <p>{t(accountBusy ? 'accountSyncing' : pendingRuns.length ? 'accountPendingRun'
+            : accountError ? 'accountNotSynced' : accountName ? 'accountSynced' : 'accountGuestActive')}</p>
+          {pendingRuns.length > 0 && <p>{format(language, 'accountPendingCount', { count: pendingRuns.length })}</p>}
+          {accountError && <p role="alert">{t(accountError)}</p>}
+          {accountName && <button type="button" disabled={accountBusy || (run !== null && !result && !engineError)}
+            onClick={() => void syncAccount()}>{t('accountSync')}</button>}
+          {accountAdjustment && <p>{format(language, 'accountRewardAdjustment', accountAdjustment)}</p>}
+        </section>}
         <div hidden={rightPanel === 'settings'}>
         <div className="mobile-hangar-wallet">{wallet()}</div>
         <section className="sidebar-block ship-schematic">
@@ -553,7 +597,7 @@ export function App() {
                 })}
               </span></strong>
               <div>
-                {slot === 'secondaryWeapon' && <button disabled={run !== null} aria-pressed={progress.secondaryWeapon === null}
+                {slot === 'secondaryWeapon' && <button disabled={run !== null || accountBusy || pendingRuns.length > 0} aria-pressed={progress.secondaryWeapon === null}
                   onClick={() => selectWeapon(null)}>{t('noWeapon')}</button>}
                 {(slot === 'primaryWeapon' ? primaryWeaponKinds : secondaryWeaponKinds).map(kind => {
                   const owned = progress.ownedWeapons.includes(kind);
@@ -564,7 +608,7 @@ export function App() {
                   });
                   return <button key={kind} aria-pressed={progress[slot] === kind}
                     title={powerLabel}
-                    disabled={run !== null || (!owned && progress.credits < playerWeaponPrices[kind])}
+                    disabled={run !== null || accountBusy || pendingRuns.length > 0 || (!owned && progress.credits < playerWeaponPrices[kind])}
                     onClick={() => owned ? selectWeapon(kind) : buyWeapon(kind)}>
                     <span className="weapon-power" aria-hidden="true" style={{ width: `${playerWeaponPowerFraction(kind, tier, damageMultiplier) * 100}%` }} />
                     <span>{t(kind)}</span><small>{owned
@@ -574,11 +618,11 @@ export function App() {
                 })}
               </div>
             </div>)}
-          <div className="skins"><span>{t('paint')} · 100 CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
+          <div className="skins"><span>{t('paint')} · {shopRules.skinPrice} CR</span>{(['cyan', 'violet', 'gold'] satisfies Skin[]).map(skin =>
             <button key={skin} className={`swatch ${skin} ${progress.skin === skin ? 'active' : ''}`}
               aria-label={`${format(language, 'skinLabel', { color: t(skin) })}${progress.skins.includes(skin) ? '' : t('skinCost')}`}
-              title={progress.skins.includes(skin) ? t('select') : '100 CR'}
-              disabled={run !== null || (!progress.skins.includes(skin) && progress.credits < 100)}
+              title={progress.skins.includes(skin) ? t('select') : `${shopRules.skinPrice} CR`}
+              disabled={run !== null || accountBusy || pendingRuns.length > 0 || (!progress.skins.includes(skin) && progress.credits < shopRules.skinPrice)}
               onClick={() => selectSkin(skin)} />)}</div>
           <h3 className="hangar-upgrades-heading">{t('upgrades')}</h3>
           {upgrades.map(({ key, label, tier, maximum }) => {
@@ -593,7 +637,7 @@ export function App() {
               <div><strong>{label}</strong><small>MK.{tier + 1}<TierIndicator tier={tier} maximum={maximum} /></small></div>
               </div>
               <button aria-label={`${label}: ${buttonLabel}`} title={buttonLabel}
-                disabled={run !== null || locked || tier >= maximum || progress.credits < upgradePrice(tier)}
+                disabled={run !== null || accountBusy || pendingRuns.length > 0 || locked || tier >= maximum || progress.credits < upgradePrice(tier)}
                 onClick={() => buy(key)}>{buttonLabel}</button>
             </div>;
           })}
@@ -646,7 +690,7 @@ export function App() {
             <pre>{sourceNotes[language]}</pre>
           </InfoDialog>
         </div>
-        <footer><span className="status-dot" /> {t('prototype')} <span>{t('localSave')}</span></footer>
+        <footer><span className="status-dot" /> {t('prototype')} <span>{t(accountName ? 'accountActive' : 'localSave')}</span></footer>
         </div>
         </div>
       </aside>
@@ -666,7 +710,8 @@ export function App() {
             <div className="standby-panel">
               <div className="eyebrow">{t('systemsReady')}</div><h2>{t('ready1')}<br />{t('ready2')}</h2>
               <p>{t('chooseMission')}</p>
-              <button className="primary" onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
+              <button className="primary" disabled={accountBusy || (accountName !== null && !historySaved)}
+                onClick={() => { const level = levels.find(value => value.id === startLevelId); if (level) start(level); }}>{t('startMission')} <span>↗</span></button>
               <button className="demo-button" onClick={startDemo}>{t('startDemo')}</button>
               <small>{t('endlessNote')}</small>
             </div>
@@ -678,6 +723,8 @@ export function App() {
               score: result?.score.toLocaleString(language) ?? '0',
             })}</p>
             {!engineError && result && <p>{formatDefeats(language, result.defeats)}</p>}
+            {!engineError && accountName && <p>{t(accountBusy ? 'accountSyncing' : pendingRuns.length ? 'accountPendingRun'
+              : accountError ? 'accountNotSynced' : 'accountSynced')}</p>}
             {!engineError && !historySaved && !saveBlocked && <button onClick={retrySave}>{t('retry')}</button>}
             <button className="primary" onClick={backToHangar}>{t('backHangar')} →</button>
           </div>}

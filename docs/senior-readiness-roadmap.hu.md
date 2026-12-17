@@ -23,6 +23,15 @@ Az egyszeri hivatalos pályaeredmények és a lehetséges fiókos mentés
 adatkonzisztencia- és biztonsági kérdései a
 [futameredmények tervében](./run-results-plan.hu.md) szerepelnek.
 
+**2026-12-17 — helyi fiókos játékbekötés:** külön vendég- és fiókmentés,
+tranzakciós futamjutalom, szerveres felszerelésvásárlás és tartós offline
+újraküldés került a helyi tesztbe. A kétböngészős regresszió az elveszett
+válasz utáni idempotens újraküldést, a jutalomkorrekciót, a felszerelés
+visszatöltését és a vendégadatok megőrzését vizsgálja. Ez még nem éles
+fiókkiadás: a vendégimport, pontos futamfolytatás, éles helyreállítás és
+telepítési próba hiányzik; a teljes projekt pontszámát nem emeljük pusztán
+ettől a részlépéstől.
+
 ## Követési pontozás
 
 Minden mérföldkő után pontozd újra az alábbi öt területet. A pontszám

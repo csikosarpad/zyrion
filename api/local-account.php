@@ -52,6 +52,7 @@ require_once __DIR__ . '/lib/database.php';
 require_once __DIR__ . '/lib/login.php';
 require_once __DIR__ . '/lib/account-settings.php';
 require_once __DIR__ . '/lib/account-runs.php';
+require_once __DIR__ . '/lib/account-progress.php';
 
 $configPath = getenv('ZYRION_LOCAL_ACCOUNT_CONFIG');
 $rateKey = getenv('ZYRION_LOCAL_ACCOUNT_RATE_KEY');
@@ -138,6 +139,8 @@ try {
         case 'settings_read':
         case 'settings_write':
         case 'run_submit':
+        case 'progress_read':
+        case 'equipment_change':
             $csrf = account_csrf();
             $token = account_token();
             $db->beginTransaction();
@@ -163,6 +166,18 @@ try {
                 } elseif ($input['action'] === 'run_submit') {
                     if (!is_array($input['run'] ?? null)) throw new InvalidArgumentException('invalid_request');
                     $result = submit_account_run($db, $account['id'], $input['run']);
+                } elseif ($input['action'] === 'progress_read') {
+                    $campaign = file_get_contents(__DIR__ . '/../public/levels.json');
+                    $rules = file_get_contents(__DIR__ . '/../public/reward-rules.json');
+                    if ($campaign === false || $rules === false) throw new RuntimeException('Run versions are unavailable.');
+                    archive_campaign($db, $campaign);
+                    archive_reward_rules($db, $rules);
+                    $result = read_account_progress($db, $account['id']);
+                } elseif ($input['action'] === 'equipment_change') {
+                    if (!is_string($input['revision'] ?? null) || !is_array($input['command'] ?? null)) {
+                        throw new InvalidArgumentException('invalid_request');
+                    }
+                    $result = change_account_equipment($db, $account['id'], $input['revision'], $input['command']);
                 } else {
                     if (!array_key_exists('revision', $input) || !is_array($input['settings'] ?? null)
                         || (!is_string($input['revision']) && $input['revision'] !== null)) {
@@ -196,6 +211,10 @@ try {
         'Level is not unlocked.' => 'locked',
     ];
     if (isset($reasons[$error->getMessage()])) account_response(409, ['error' => $reasons[$error->getMessage()]]);
+    if (in_array($error->getMessage(), [
+        'weaponNotOwned', 'weaponOwned', 'weaponLevelLocked', 'maxUpgrade',
+        'weaponUpgradeLocked', 'skinCreditsError', 'insufficientCredits',
+    ], true)) account_response(422, ['error' => $error->getMessage()]);
     error_log('Local account run request failed.');
     account_response(503, ['error' => 'unavailable']);
 } catch (PDOException $error) {

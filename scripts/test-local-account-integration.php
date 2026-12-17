@@ -59,7 +59,8 @@ try {
     $db = open_database(array_replace($config, ['database' => $database]));
     foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql',
         '004-campaign-archive.sql', '005-reward-rules-archive.sql', '008-account-settings.sql',
-        '009-account-progress.sql', '010-account-difficulties.sql', '011-account-levels.sql', '012-account-runs.sql'] as $file) {
+        '009-account-progress.sql', '010-account-difficulties.sql', '011-account-levels.sql', '012-account-runs.sql',
+        '013-account-equipment.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $db->exec($sql);
@@ -175,6 +176,40 @@ try {
     if ($secondDeviceRun[1] !== $firstRun[1]) {
         throw new RuntimeException('An account run retry from a second session did not match.');
     }
+    $progressRequest = ['action' => 'progress_read', 'expectedUsername' => 'TestPilot'];
+    expect_status(local_request($address, $progressRequest, $two), 403);
+    $progress = local_request($address, $progressRequest, $two, $two['zyrion_local_csrf']);
+    expect_status($progress, 200);
+    if (($progress[1]['progress']['credits'] ?? null) !== $firstRun[1]['credits']
+        || count($progress[1]['history'] ?? []) !== 1) throw new RuntimeException('Account progression was not restored.');
+    $equipmentRequest = [
+        'action' => 'equipment_change', 'expectedUsername' => 'TestPilot',
+        'revision' => $progress[1]['revision'], 'command' => ['kind' => 'upgrade', 'value' => 'armor'],
+    ];
+    $notEnough = local_request($address, $equipmentRequest, $two, $two['zyrion_local_csrf']);
+    expect_status($notEnough, 422);
+    if (($notEnough[1]['error'] ?? null) !== 'insufficientCredits') throw new RuntimeException('An unaffordable upgrade was accepted.');
+    $victory = $runRequest;
+    $victory['run']['id'] = '00000000-0000-4000-8000-000000000002';
+    $victory['run']['won'] = true;
+    $victory['run']['defeatedTargets'] = ['boss'];
+    expect_status(local_request($address, $victory, $two, $two['zyrion_local_csrf']), 200);
+    expect_status(local_request($address, $equipmentRequest, $two, $two['zyrion_local_csrf']), 409);
+    $progress = local_request($address, $progressRequest, $two, $two['zyrion_local_csrf']);
+    if (($progress[1]['progress']['campaignProgress']['difficulties']['easy']['unlockedLevel'] ?? null) !== $levels[1]['id']
+        || !in_array('kinetic', $progress[1]['progress']['ownedWeapons'] ?? [], true)) {
+        throw new RuntimeException('Account victory did not unlock the next level and weapon.');
+    }
+    $equipmentRequest['revision'] = $progress[1]['revision'];
+    $upgraded = local_request($address, $equipmentRequest, $two, $two['zyrion_local_csrf']);
+    expect_status($upgraded, 200);
+    if (($upgraded[1]['progress']['armor'] ?? null) !== 1
+        || ($upgraded[1]['progress']['credits'] ?? null) !== $progress[1]['progress']['credits'] - 150) {
+        throw new RuntimeException('Account equipment upgrade did not deduct the server price.');
+    }
+    expect_status(local_request($address, $equipmentRequest, $one, $csrf), 409);
+    $restoredProgress = local_request($address, $progressRequest, $one, $csrf);
+    if ($restoredProgress[1] !== $upgraded[1]) throw new RuntimeException('Equipment was not restored in a separate session.');
     $read = local_request($address, ['action' => 'settings_read', 'expectedUsername' => 'TestPilot'], $two, $two['zyrion_local_csrf']);
     expect_status($read, 200);
     if (($read[1]['revision'] ?? null) !== $revision || ($read[1]['settings'] ?? null) !== $settings) {

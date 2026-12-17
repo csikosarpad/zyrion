@@ -1,38 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isLanguage, text, type Language, type TextKey } from '@/i18n';
 import { isAudioSettings, type AudioSettings } from '@/game/AudioSettings';
+import { accountRequest as request, AccountRequestError as RequestError, csrfCookie } from '@/account';
+import { useGameStore } from '@/store';
 
 type Settings = { language: Language; audio: AudioSettings };
 type SettingsSnapshot = { revision: string | null; settings: Settings | null };
 type AccountError = 'invalid_username' | 'invalid_email' | 'invalid_password' | 'invalid_login'
   | 'duplicate' | 'rate_limited' | 'conflict' | 'unauthorized' | 'unavailable';
-
-class RequestError extends Error {
-  constructor(readonly code: AccountError) { super(code); }
-}
-
-function csrfCookie(): string | null {
-  const entry = document.cookie.split('; ').find(part => part.startsWith('zyrion_local_csrf='));
-  return entry ? entry.slice('zyrion_local_csrf='.length) : null;
-}
-
-async function request(action: string, values: Record<string, unknown> = {}): Promise<unknown> {
-  const csrf = csrfCookie();
-  const response = await fetch('/api/local-account.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
-    body: JSON.stringify({ action, ...values }),
-    credentials: 'same-origin',
-  });
-  const result: unknown = await response.json();
-  if (!response.ok) {
-    const code = typeof result === 'object' && result !== null && 'error' in result ? result.error : null;
-    const errors: AccountError[] = ['invalid_username', 'invalid_email', 'invalid_password', 'invalid_login',
-      'duplicate', 'rate_limited', 'conflict', 'unauthorized', 'unavailable'];
-    throw new RequestError(errors.find(value => value === code) ?? 'unavailable');
-  }
-  return result;
-}
 
 function accountName(value: unknown): string {
   if (typeof value !== 'object' || value === null || !('status' in value) || value.status !== 'ok'
@@ -74,6 +49,7 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
   const [error, setError] = useState<AccountError | null>(null);
   const [settings, setSettings] = useState<SettingsSnapshot | null>(null);
   const [message, setMessage] = useState<TextKey | null>(null);
+  const activeAccount = useGameStore(state => state.accountName);
   const t = (key: TextKey) => text(language, key);
 
   function report(cause: unknown): void {
@@ -82,7 +58,8 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
       setUsername(null);
       setSettings(null);
     }
-    setError(cause instanceof RequestError ? cause.code : 'unavailable');
+    const code = cause instanceof RequestError ? cause.code : 'unavailable';
+    setError(code in errorKeys ? code as AccountError : 'unavailable');
   }
 
   async function restore(expectedName: string): Promise<void> {
@@ -134,6 +111,7 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
     try {
       if (!username) throw new Error('Account session is unavailable.');
       if (action === 'logout') {
+        if (!useGameStore.getState().leaveAccount()) throw new Error('Could not restore guest progress.');
         await request('logout', { expectedUsername: username }); setUsername(null); setSettings(null);
       } else if (action === 'load') {
         const current = snapshot(await request('settings_read', { expectedUsername: username }));
@@ -171,13 +149,21 @@ export function LocalAccount({ language, audio, onApply, disabled }: {
       {username ? <>
         <p>{t('accountSignedIn')} <strong>{username}</strong></p>
         <div className="account-actions">
+          <button type="button" disabled={busy || activeAccount === username}
+            onClick={() => {
+              if (!username) return;
+              setBusy(true);
+              void useGameStore.getState().openAccount(username).finally(() => setBusy(false));
+            }}>{t('accountPlay')}</button>
+          {activeAccount && <button type="button" disabled={busy}
+            onClick={() => useGameStore.getState().leaveAccount()}>{t('accountGuest')}</button>}
           <button type="button" disabled={busy} onClick={() => void perform('load')}>{t('accountLoadSettings')}</button>
           <button type="button" disabled={busy || !settings} onClick={() => void perform('save')}>{t('accountSaveSettings')}</button>
           <button type="button" disabled={busy} onClick={() => void perform('logout')}>{t('accountLogout')}</button>
         </div>
       </> : <form onSubmit={event => void submit(event)}>
         <label>{t('accountUsername')}<input name="username" required minLength={3} maxLength={32}
-          autoComplete="username" pattern="[A-Za-z0-9_-]+" /></label>
+          autoComplete="username" pattern={'[A-Za-z0-9_\\-]+'} /></label>
         {mode === 'register' && <label>{t('accountEmail')}<input name="email" type="email" required
           maxLength={254} autoComplete="email" /></label>}
         <label>{t('accountPassword')}<input name="password" type="password" required

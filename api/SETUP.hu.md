@@ -26,10 +26,11 @@ változtatja meg automatikusan a vendég beállításait. Az alábbi hét tábl�
 kizárólag tesztkörnyezetben telepíthető a 008-as migráció; éles használatra
 ez még nem kész.
 
-A 009–012-es migráció és a [futamkezelő](./lib/account-runs.php) elkülönített
-adatbázison, kizárólag helyi futamvégponttal tesztelt alap; éles eredmény-API
-és kliensszinkron még nincs. Ezeket a lenti SQL nem telepíti, és éles
-használatra nem készültek el.
+A 009–013-as migráció, a [futamkezelő](./lib/account-runs.php) és a
+[haladáskezelő](./lib/account-progress.php) a helyi fióktesztben már össze van
+kötve a játékkal. A felszerelés árait és korlátait a PHP és TypeScript közös
+[szabályfájlból](../src/shared/shopRules.json) olvassa; a játékértékek nem változtak.
+Ezeket a lenti SQL nem telepíti; éles eredmény-API és telepítés még nincs.
 
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
 adatbázis-kódot nem telepítik. Ne töltsd fel őket kézzel éles használatra, amíg
@@ -400,27 +401,29 @@ tárhelyet nem érik el.
 
 ### Fiókfelület kipróbálása
 
-Ezen a gépen a külön `zyrion_test_account_dev` adatbázis az 001–003 és 008
-migrációkat tartalmazza; konfigurációja a webgyökéren kívüli
+Ezen a gépen a külön `zyrion_test_account_dev` adatbázis konfigurációja a webgyökéren kívüli
 `%LOCALAPPDATA%\Zyrion\test-tools\database-account-dev-config.php`.
-A fiókfelülethez ez elegendő; a futamvégpontot jelenleg csak az automatizált,
-összes szükséges migrációt és archívumot létrehozó elkülönített teszt használja.
+A lenti előkészítő a hiányzó fiók-, archívum-, haladás- és felszereléstáblákat
+hozza létre, a meglévő fiókok és mentések törlése nélkül. A jelenlegi kampányt
+és jutalomszabályokat megbízható szerverfájlból archiválja.
 A fiókvégpont csak kifejezett engedélyezéssel, loopback címen, azonos eredetről
 és `zyrion_test_` kezdetű helyi adatbázissal működik. **Nem éles API, ne
-telepítsd szerverre.** A jelszó-helyreállítás, a fiókos haladás és a futam
-mentése még nem készült el; a vendégmentés helyi marad.
+telepítsd szerverre.** A jelszó-helyreállítás és a félbehagyott futam pontos
+folytatása még nem készült el; a vendégmentés helyi marad.
 
 Indítsd az adatbázist az alábbi 1. lépés szerint, majd egy második terminálban:
 
 ```powershell
 . "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
+php -d extension=mbstring scripts\prepare-local-account.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
+# Csak sikeres előkészítés után indítsd a kiszolgálót.
 $env:ZYRION_LOCAL_ACCOUNT = '1'
 $env:ZYRION_LOCAL_ACCOUNT_CONFIG = "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
 $bytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
 $env:ZYRION_LOCAL_ACCOUNT_RATE_KEY = [BitConverter]::ToString($bytes).Replace('-', '')
-php -S 127.0.0.1:18888 scripts\local-account-router.php
+php -d extension=mbstring -S 127.0.0.1:18888 scripts\local-account-router.php
 ```
 
 Egy harmadik terminálban futtasd, majd nyisd meg a Vite által kiírt helyi címet:
@@ -431,6 +434,19 @@ pnpm dev
 ```
 
 A hangárban a **Bejelentkezés** gombbal regisztrálhatsz és bejelentkezhetsz.
+A **Játék a fiókkal** külön fiókos haladásra vált; semmit nem másol át a
+vendégmentésből. A **Vissza vendégmódba** vagy kijelentkezés visszaállítja a
+vendégmentést. A kiválasztott fiók a következő megnyitáskor visszatöltődik.
+A győzelmet, vereséget, kreditet, XP-t, pályafeloldást és felszerelést a szerver
+őrzi; a függő futamok külön helyi sorban maradnak hálózati hiba esetén.
+Automatikus újrapróbálás történik kapcsolódáskor és 30 másodpercenként a
+hangárban; kézi **Szinkronizálás / újrapróbálás** is elérhető. Függő
+jutalom nem költhető el. Ismételt futam-ID nem okoz újabb jóváírást.
+Másik eszközön elfogadott eredménnyel való eltérésnél látható a becsült és
+jóváírt jutalom; a vásárlási revízióütközés külön szinkronizálást igényel.
+Első offline használathoz előzőleg betöltött helyi fiókmentés kell.
+Vendégimport és pontos futamfolytatás még nincs; a fiókos játék csak helyben
+tesztelhető, nem éles kiadás.
 A nyelvet és hangerőt külön gombbal lehet a fiókba menteni, illetve onnan
 betölteni; belépéskor nem írjuk felül a helyi beállításokat. Két munkamenet
 közötti ütközésnél előbb be kell tölteni az aktuális fiókbeállításokat.

@@ -23,10 +23,11 @@ detection. The local UI explicitly loads or saves account settings and detects
 conflicts; signing in does not automatically overwrite guest settings. Migration 008 can be applied separately after
 the seven tables below in an isolated test environment; it is not production-ready.
 
-Migrations 009–012 and the [run module](./lib/account-runs.php) are a foundation
-tested in an isolated database through a local-only run endpoint. A production
-results API and client synchronization are not implemented. The SQL below does
-not install them; they are not production-ready.
+Migrations 009–013, the [run module](./lib/account-runs.php) and the
+[progress module](./lib/account-progress.php) are connected to the game in the
+local account test. PHP and TypeScript read equipment prices and limits from
+the same [rules file](../src/shared/shopRules.json), preserving existing values.
+The SQL below does not install them; production results APIs and deployment are not ready.
 
 This guide stays in the project: the current FTP commands deploy neither this
 guide nor the new database code. Do not upload them manually for production
@@ -382,31 +383,44 @@ bypasses protection and must not be used. **Production release is not yet approv
 
 ### Try the account UI
 
-On this machine the dedicated `zyrion_test_account_dev` database contains
-migrations 001–003 and 008. Its private configuration is outside the web root at
+On this machine the dedicated `zyrion_test_account_dev` database's private configuration is outside the web root at
 `%LOCALAPPDATA%\Zyrion\test-tools\database-account-dev-config.php`.
-This is sufficient for the account UI; the run endpoint is currently used only
-by the isolated automated test, which creates its required migrations and archives.
+The preparation command below creates missing account, archive, progress and
+equipment tables without deleting existing accounts or saves, then archives the
+current campaign and reward rules from trusted server files.
 The account endpoint requires explicit enablement, loopback, same-origin
 requests and a local database whose name begins with `zyrion_test_`. **It is
-not a production API; do not deploy it.** Password recovery, account progress
-and mid-run saves are not implemented; guest progress remains local.
+not a production API; do not deploy it.** Password recovery and exact mid-run
+resumption are not implemented; guest progress remains local.
 
 Start the database as described below, then in a second terminal:
 
 ```powershell
 . "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
+php -d extension=mbstring scripts\prepare-local-account.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
+# Start the server only after successful preparation.
 $env:ZYRION_LOCAL_ACCOUNT = '1'
 $env:ZYRION_LOCAL_ACCOUNT_CONFIG = "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
 $bytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
 $env:ZYRION_LOCAL_ACCOUNT_RATE_KEY = [BitConverter]::ToString($bytes).Replace('-', '')
-php -S 127.0.0.1:18888 scripts\local-account-router.php
+php -d extension=mbstring -S 127.0.0.1:18888 scripts\local-account-router.php
 ```
 
 In a third terminal run `pnpm dev` with `$env:VITE_LOCAL_ACCOUNT = '1'`, then
-open Vite's local URL. Register or sign in from the hangar. Language and audio
+open Vite's local URL. Register or sign in from the hangar.
+**Play with account** selects separate account progress without copying any
+guest data. **Return to guest** or logout restores the guest save. The selected
+account is restored on the next visit. The server stores victories, defeats,
+credits, XP, level unlocks and equipment. A separate local queue retains pending
+runs during connection failures, with retries on reconnect, every 30 seconds in
+the hangar, or through **Sync / retry**. Pending rewards cannot be spent.
+Repeated run IDs cannot duplicate rewards. Cross-device reconciliation shows
+estimated versus credited rewards; stale purchases require synchronization.
+Offline play requires a previously loaded account cache. Guest import and exact
+mid-run resumption remain unimplemented; this is a local test, not a production release.
+Language and audio
 settings are saved and loaded explicitly; login does not overwrite local
 settings. If another session changes them, load the current account settings
 before saving again. The automated HTTP and browser test uses a separate,

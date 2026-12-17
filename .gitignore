@@ -167,3 +167,7 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+
+# personal documents
+docs/elesitesi-allapot.hu.md

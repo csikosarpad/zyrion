@@ -18,6 +18,10 @@
 - Az ellenőrzött `public/levels.json` kampányt az előrehaladás store importja előtt töltsd be. A szerkesztővel mentett kampányértékek az irányadók; a kapcsolódó teszteket és dokumentációt igazítsd hozzájuk. FTP-telepítéskor az explicit frissítés kivételével őrizd meg a szerveren szerkesztett kampányt; meglévő pályaazonosítót ne számozz át.
 - A hullám- és kapu-ID pályán és típuson belül egyedi, tartós legyen; törölt ID ne legyen újrahasználható. A jutalom a hullám ID-jét és tagpozícióját, illetve a kapu ID-jét használja. Régi kampány játék előtt kifejezett szerkesztői mentést igényel; a TypeScript- és PHP-validáció maradjon összhangban.
 
+## Backendkommunikáció
+- A backenddel, PHP-val, adatbázissal és telepítéssel kapcsolatos témákat alaposan és világosan magyarázd el, naprakész backendes előismeretek feltételezése nélkül; tiszteld a felhasználó frontendes tapasztalatát, és az ismeretlen fogalmakat ne lekezelően magyarázd.
+- A backendes teendőket sorrendben írd le: hol történik az adott lépés, miért szükséges, mik az előfeltételei, mi a várt eredmény, hogyan ellenőrizhető, és milyen kockázatai vannak. Különböztesd meg az ellenőrzött tényeket a feltételezésektől és a nem ellenőrzött lépésektől.
+
 ## Mérnöki minőség
 - A projekt 9/10-es senior-readiness célja felé haladást a [fejlesztési terv](../docs/senior-readiness-roadmap.hu.md) alapján kövesd. A pontszám a projekt érettségét jelöli, nem egy fejlesztő személyes teljesítményét.
 - Viselkedésmódosítás előtt ellenőrizd a tényleges implementációt és adatokat. Oldd fel a kampányadatok, kód, projektirányelvek, README és státuszdokumentumok közötti ellentmondásokat; jóváhagyott játékmeneti értéket ne módosíts csendben.

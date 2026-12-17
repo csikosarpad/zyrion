@@ -214,9 +214,10 @@ test('mobile hangar shows current funds and fullscreen follows browser state', {
     const fullscreen = nav.locator('.fullscreen-toggle');
     await fullscreen.tap();
     await page.waitForFunction(() => document.fullscreenElement === document.documentElement);
-    assert.equal(await fullscreen.getAttribute('aria-pressed'), 'true');
+    await nav.locator('.fullscreen-toggle[aria-pressed="true"]').waitFor();
     await fullscreen.tap();
     await page.waitForFunction(() => document.fullscreenElement === null);
+    await nav.locator('.fullscreen-toggle[aria-pressed="false"]').waitFor();
 
     await page.evaluate(() => {
       let active = null;
@@ -231,10 +232,10 @@ test('mobile hangar shows current funds and fullscreen follows browser state', {
       };
     });
     await fullscreen.tap();
-    assert.equal(await fullscreen.getAttribute('aria-pressed'), 'true');
+    await nav.locator('.fullscreen-toggle[aria-pressed="true"]').waitFor();
     assert.equal(await fullscreen.innerText(), 'EXIT FULL SCREEN');
     await page.evaluate(() => document.exitFullscreen());
-    assert.equal(await fullscreen.getAttribute('aria-pressed'), 'false');
+    await nav.locator('.fullscreen-toggle[aria-pressed="false"]').waitFor();
     await page.evaluate(() => {
       document.documentElement.requestFullscreen = async () => { throw new Error('denied'); };
     });

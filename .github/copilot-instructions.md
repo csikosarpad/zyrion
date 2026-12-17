@@ -18,6 +18,10 @@
 - Load the validated `public/levels.json` campaign before importing the progress store. Treat editor-saved campaign values as authoritative and update dependent tests and documentation to match. Preserve existing server-edited campaigns during FTP deployment unless explicitly updating them; never renumber existing level IDs.
 - Persist unique wave and gate IDs per level and type; never reuse deleted IDs. Reward claims use wave ID and member position or gate ID. Legacy campaigns require an explicit editor save before gameplay; keep TypeScript and PHP validation aligned.
 
+## Backend Communication
+- Explain backend, PHP, database and deployment topics thoroughly and clearly without assuming current backend expertise; respect the user's frontend experience and explain unfamiliar concepts without being patronizing.
+- For backend procedures, give ordered steps, where each action happens, why it is needed, prerequisites, expected results, verification and relevant risks. Distinguish verified facts from assumptions and unverified steps.
+
 ## Engineering Quality
 - Track the project's progress toward a 9/10 senior-readiness target in [the roadmap](../docs/senior-readiness-roadmap.hu.md). Treat the score as project maturity, not an individual performance rating.
 - Before behavior changes, verify the current implementation and data. Resolve contradictions between campaign data, code, project instructions, README and status docs; do not silently change approved gameplay values.

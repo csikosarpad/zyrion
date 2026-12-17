@@ -174,6 +174,20 @@ test('dry-run plans uploads and pruning without changing the remote server', () 
   assert.ok(!update.operations.some(op => op.action === 'download'));
 });
 
+test('default frontend deployment preserves the campaign, backend and old assets', () => {
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  const uploads = result.operations.filter(op => op.action === 'upload');
+  assert.ok(uploads.some(op => op.path === '/public_html/zyrion/index.html'));
+  for (const name of ['levels.json', 'config.php', '.htaccess']) {
+    assert.ok(!uploads.some(op => op.path === `/public_html/zyrion/${name}`));
+  }
+  for (const name of ['api', 'lib']) {
+    assert.ok(!uploads.some(op => op.path.startsWith(`/public_html/zyrion/${name}/`)));
+  }
+  assert.ok(!result.operations.some(op => ['remove', 'rules-post', 'campaign-post'].includes(op.action)));
+});
+
 test('uploads assets before HTML, skips unchanged hashes and prunes only stale assets', () => {
   const result = run(['--prune-assets']);
   assert.equal(result.status, 0, result.stderr);

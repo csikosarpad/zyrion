@@ -5,8 +5,9 @@
 ## Current status
 
 The database connection, first account-table migration, identity validation,
-account storage, authentication, login limits and session foundations can be tested locally. Registration and
-sign-in endpoints, browser integration, the results API and production deployment are not
+account storage, authentication, login limits and session foundations can be tested locally.
+An explicitly enabled local-only account endpoint and UI are available for
+testing; public account and results APIs and production deployment are not
 implemented. The existing level editor API and its configuration are independent.
 
 The [run results plan](../docs/run-results-plan.en.md#account-integration-remaining-work--2026-12-14)
@@ -18,9 +19,14 @@ The separate [008 migration](./migrations/008-account-settings.sql) and
 [settings module](./lib/account-settings.php) are internal, testable foundations
 only. They handle language, mute and both volume values in a transaction with
 session and CSRF validation, session-derived ownership and revision conflict
-detection. There is no public endpoint or browser synchronization, and guest
-settings are not overwritten. Migration 008 can be applied separately after
+detection. The local UI explicitly loads or saves account settings and detects
+conflicts; signing in does not automatically overwrite guest settings. Migration 008 can be applied separately after
 the seven tables below in an isolated test environment; it is not production-ready.
+
+Migrations 009–012 and the [run module](./lib/account-runs.php) are a foundation
+tested in an isolated database through a local-only run endpoint. A production
+results API and client synchronization are not implemented. The SQL below does
+not install them; they are not production-ready.
 
 This guide stays in the project: the current FTP commands deploy neither this
 guide nor the new database code. Do not upload them manually for production
@@ -374,6 +380,45 @@ bypasses protection and must not be used. **Production release is not yet approv
 
 ## Local test on Windows
 
+### Try the account UI
+
+On this machine the dedicated `zyrion_test_account_dev` database contains
+migrations 001–003 and 008. Its private configuration is outside the web root at
+`%LOCALAPPDATA%\Zyrion\test-tools\database-account-dev-config.php`.
+This is sufficient for the account UI; the run endpoint is currently used only
+by the isolated automated test, which creates its required migrations and archives.
+The account endpoint requires explicit enablement, loopback, same-origin
+requests and a local database whose name begins with `zyrion_test_`. **It is
+not a production API; do not deploy it.** Password recovery, account progress
+and mid-run saves are not implemented; guest progress remains local.
+
+Start the database as described below, then in a second terminal:
+
+```powershell
+. "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
+$env:ZYRION_LOCAL_ACCOUNT = '1'
+$env:ZYRION_LOCAL_ACCOUNT_CONFIG = "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$env:ZYRION_LOCAL_ACCOUNT_RATE_KEY = [BitConverter]::ToString($bytes).Replace('-', '')
+php -S 127.0.0.1:18888 scripts\local-account-router.php
+```
+
+In a third terminal run `pnpm dev` with `$env:VITE_LOCAL_ACCOUNT = '1'`, then
+open Vite's local URL. Register or sign in from the hangar. Language and audio
+settings are saved and loaded explicitly; login does not overwrite local
+settings. If another session changes them, load the current account settings
+before saving again. The automated HTTP and browser test uses a separate,
+randomly named database:
+
+```powershell
+pnpm run test:account:local "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+```
+
+Never use test databases for production player data. Ctrl+C stops the local
+servers; stopping MariaDB can affect other local tests.
+
 On this machine, the separate `zyrion_local` database on MariaDB
 `127.0.0.1:13316` has migrations 001–007 and archived snapshots of the campaign
 and reward rules at setup time. Its private configuration is
@@ -422,8 +467,8 @@ database's** credentials and pass its path to the test.
 
 [001-accounts.sql](./migrations/001-accounts.sql) creates the empty account
 table. The database rejects identical normalized username and email keys; the
-locally tested validator generates these keys. Registration and email verification
-are not implemented yet. New addresses start with `email_verified = 0`; the
+locally tested validator generates these keys. Registration is available only
+through the local test endpoint; email verification is not implemented. New addresses start with `email_verified = 0`; the
 future application must allow use of an unverified account.
 
 ## Account credential rules
@@ -438,8 +483,8 @@ future application must allow use of an unverified account.
   inputs over 72 bytes to prevent silent bcrypt truncation. Never log passwords
   or hashes or return them to the client.
 
-These rules do not constitute account management: HTTP integration for sessions
-and login limits, request protection and email recovery are still required.
+These rules and the local HTTP test do not constitute production account
+management: public HTTP integration and email recovery are still required.
 
 Database operations live in the [accounts module](./lib/accounts.php).
 Creating an account requires a caller-owned transaction and returns neither a

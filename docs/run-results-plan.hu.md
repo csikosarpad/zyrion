@@ -4,8 +4,9 @@
 
 **Állapot:** a haladás és a lezárt vendégfutamok előzménye a böngésző
 `localStorage` tárába mentődik. Pályánként és nehézségenként az első győzelem
-helyben hivatalos. Nincs játékosfiók vagy szerveres eredménytár; a meglévő
-PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
+helyben hivatalos. A fiókfelület és a fiókos beállítások külön engedélyezett
+helyi tesztben próbálhatók ki; éles játékosfiók vagy szerveres eredménytár
+még nincs.
 
 **Új igény — 2026-12-17:** fiókhoz kötött, eszközök közötti haladás és
 beállítások, valamint a szünetmenüből indított „mentés és kilépés” utáni
@@ -14,7 +15,8 @@ eszközök ütközésekor ne lehessen csendben felülírni a meglévő mentést.
 Ezek még nincsenek megvalósítva. A hangerő és némítás jelenleg csak helyben
 marad meg a böngészőben. A nyelv és hangbeállítás fiókos tárolásához külön
 adatbázis-migráció és belső, munkamenettel védett, revízióütközést kezelő modul
-készült; nyilvános API és szinkronizáció még nincs.
+készült; a helyi tesztben a beállítások külön tölthetők be és menthetők.
+Nyilvános API és játékmenet-szinkronizáció még nincs.
 
 ## Jóváhagyott irány — 2026-12-14
 
@@ -34,6 +36,8 @@ készült; nyilvános API és szinkronizáció még nincs.
   pályán pedig egyik sem.
 - A kampány- és jutalomszabály-verziókat megőrizzük; ismeretlen verziójú
   offline futam függőben marad, amíg biztonságosan nem számolható el.
+- Egy fiók pályánként és nehézségenként külön félbehagyott futamot őrizhet.
+  Egy meglévő mentés nem írható felül csendben, eszközök közötti ütközésnél sem.
 - A meglévő helyi haladás első fiókhoz kapcsolását előnézet és jóváhagyás
   előzi meg. Csak még haladást és eredményt nem tartalmazó fiókba
   importálható; máskülönben a vendégmentés és a fiók változatlanul megmarad,
@@ -66,7 +70,8 @@ kontextus szükséges. A fiókos szinkronizálás még nincs kész.
 ### Fiókbekötés: hátralévő munka — 2026-12-14
 
 A fiókadatok, a belépési korlátozás, a munkamenetek és a jelszó-helyreállítás
-belső alapjai helyben tesztelhetők; ezek még nem használható nyilvános API-k.
+belső alapjai helyben tesztelhetők; regisztráció, belépés és a beállítások
+helyi HTTP- és böngészőtesztje is elérhető. Ezek nem nyilvános API-k.
 A következő lépések nem igénylik a már meglévő vendégmentés felülírását:
 
 1. **Fiók-API:** regisztráció, be- és kijelentkezés, munkamenet-ellenőrzés
@@ -80,6 +85,9 @@ A következő lépések nem igénylik a már meglévő vendégmentés felülír�
    API a futamokhoz, első győzelemhez, felszereléshez, feloldásokhoz és
    jutalomigényekhez. Az eredmény, az újraszámolt jutalom és a haladás közös
    tranzakcióba kerül; az ismételt futam-ID nem okozhat dupla jóváírást.
+   A futameredmények és jutalmak tranzakciós tárolási alapja kizárólag helyi
+   tesztvégponton és elkülönített adatbázison tesztelt; a felszereléshez és a
+   klienshez még nincs kapcsolva.
 4. **Kliensszinkron:** tartós, újraküldhető függő futamok, státuszok és
    konfliktuskezelés; offline fiókos vásárlás tiltása a jóváhagyott szabály
    szerint. Vendégadatot csak előnézet és jóváhagyás után, üres fiókba
@@ -175,8 +183,8 @@ kézbesítés, a végpont és a teljes visszaélés elleni védelem még hiányz
   tesztelhető. A futásidejű értékekből generált jutalomszabály-pillanatkép
   és hash-ellenőrzött archívuma hitelesített, kézi archiválással helyben
   tesztelhető. A szerveres újraszámolás alapja az archivált célpontokkal és
-  szabályokkal helyben tesztelt; a feltöltés előtti archiválás még opcionális, az
-  újraszámolás nincs tranzakciós mentéshez vagy eredmény-API-hoz kötve.
+  szabályokkal és tranzakciós tárolással helyben tesztelt. A feltöltés előtti
+  archiválás még opcionális, éles eredmény-API pedig nincs.
   A futás közbeni jutalomkezelő már megőrzi a megsemmisített célpontok
   azonosítóit és a szabálypillanatképet, de ezeket még nem menti vagy küldi el.
 - A `contentHash` **ne** legyen a hivatalos eredmény egyediségének része:

@@ -11,6 +11,7 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "pnpm run validate-levels && tsx --tsconfig tsconfig.app.json --test src/game/rules.test.ts",
     "test:php": "tsx --tsconfig tsconfig.app.json scripts/test-php-validation.ts && php scripts/test-versioned-campaign.php && php scripts/test-account-credentials.php",
+    "test:account:local": "php scripts/test-local-account-integration.php",
     "test:smtp": "php scripts/test-smtp.php",
     "measure:projectiles": "tsx --tsconfig tsconfig.app.json scripts/measure-projectile-pool.ts",
     "test:deploy": "node --test scripts/deploy-ftp.test.mjs scripts/archive-reward-rules.test.mjs",

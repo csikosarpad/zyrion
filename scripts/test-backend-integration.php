@@ -13,6 +13,7 @@ require __DIR__ . '/../api/lib/account-settings.php';
 require __DIR__ . '/../api/lib/campaign-archive.php';
 require __DIR__ . '/../api/lib/reward-rules-archive.php';
 require __DIR__ . '/../api/lib/run-reconciliation.php';
+require __DIR__ . '/../api/lib/account-runs.php';
 require __DIR__ . '/../api/lib/password-resets.php';
 require __DIR__ . '/../api/lib/password-reset-limits.php';
 require __DIR__ . '/../api/lib/password-recovery.php';
@@ -130,7 +131,8 @@ try {
     $testDb = open_database(array_replace($config, ['database' => $database]));
     foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql',
         '004-campaign-archive.sql', '005-reward-rules-archive.sql', '006-password-resets.sql',
-        '007-password-reset-rate-limits.sql', '008-account-settings.sql'] as $file) {
+        '007-password-reset-rate-limits.sql', '008-account-settings.sql', '009-account-progress.sql',
+        '010-account-difficulties.sql', '011-account-levels.sql', '012-account-runs.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $testDb->exec($sql);
@@ -787,6 +789,152 @@ try {
         if ($error->getMessage() !== 'Invalid server reward claims.') throw $error;
     }
     $testDb->rollBack();
+    $currentRules = json_decode($rules, false, 32, JSON_THROW_ON_ERROR);
+    $testDb->beginTransaction();
+    $runAccount = create_account($testDb, 'RunPilot', 'run@example.test', 'test-password-12');
+    $otherRunAccount = create_account($testDb, 'RunOther', 'runother@example.test', 'test-password-12');
+    $testDb->commit();
+    $run = [
+        'id' => '00000000-0000-4000-8000-000000000001',
+        'campaignHash' => $campaignHash,
+        'rulesHash' => $rulesHash,
+        'difficulty' => 'easy',
+        'level' => 1,
+        'score' => 100,
+        'won' => false,
+        'defeatedTargets' => [$scout],
+    ];
+    try {
+        submit_account_run($testDb, $runAccount['id'], $run);
+        throw new RuntimeException('An account run without a transaction was accepted.');
+    } catch (LogicException $error) {
+        if ($error->getMessage() !== 'Account progression requires a transaction.') throw $error;
+    }
+    $testDb->beginTransaction();
+    $unknown = $run;
+    $unknown['rulesHash'] = 'sha256:' . str_repeat('0', 64);
+    if (submit_account_run($testDb, $runAccount['id'], $unknown) !== ['status' => 'unknown_version']) {
+        throw new RuntimeException('An unknown account run version was not left pending.');
+    }
+    $testDb->commit();
+    if ((int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_economy')->fetchColumn() !== 0) {
+        throw new RuntimeException('An unknown account run initialized progression.');
+    }
+    $testDb->beginTransaction();
+    $first = submit_account_run($testDb, $runAccount['id'], $run);
+    if ($first !== submit_account_run($testDb, $runAccount['id'], $run)) {
+        throw new RuntimeException('An account run retry was not idempotent.');
+    }
+    $secondDb->beginTransaction();
+    try {
+        submit_account_run($secondDb, $runAccount['id'], $run);
+        throw new RuntimeException('Concurrent account runs did not wait for the account lock.');
+    } catch (PDOException $error) {
+        if (($error->errorInfo[1] ?? null) !== 1205) throw $error;
+    } finally {
+        $secondDb->rollBack();
+    }
+    $testDb->commit();
+    $secondDb->beginTransaction();
+    if ($first !== submit_account_run($secondDb, $runAccount['id'], $run)) {
+        throw new RuntimeException('A concurrent retry did not return the committed result.');
+    }
+    $secondDb->commit();
+    $base = $currentRules->baseRewards->{$level['waves'][0]['kind']};
+    if ($first['credits'] !== $base || $first['xp'] !== $base || $first['official']
+        || $first['defeated'] !== 1 || $first['total'] !== $total) {
+        throw new RuntimeException('The first account run was not reconciled correctly.');
+    }
+    $testDb->beginTransaction();
+    $delete = $testDb->prepare('DELETE FROM zyrion_account_difficulties WHERE account_id = ? AND difficulty = ?');
+    $delete->execute([$runAccount['id'], 'normal']);
+    $corruptRun = $run;
+    $corruptRun['id'] = '00000000-0000-4000-8000-000000000007';
+    try {
+        submit_account_run($testDb, $runAccount['id'], $corruptRun);
+        throw new RuntimeException('Partial stored account progression was silently repaired.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Invalid stored account progression.') throw $error;
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $rolledBackRun = $run;
+    $rolledBackRun['id'] = '00000000-0000-4000-8000-000000000006';
+    submit_account_run($testDb, $runAccount['id'], $rolledBackRun);
+    $testDb->rollBack();
+    $select = $testDb->prepare('SELECT COUNT(*) FROM zyrion_account_runs WHERE account_id = ? AND run_id = ?');
+    $select->execute([$runAccount['id'], $rolledBackRun['id']]);
+    if ((int)$select->fetchColumn() !== 0) throw new RuntimeException('A rolled-back account run was retained.');
+    $testDb->beginTransaction();
+    $conflict = $run;
+    $conflict['score']++;
+    try {
+        submit_account_run($testDb, $runAccount['id'], $conflict);
+        throw new RuntimeException('A conflicting account run ID was accepted.');
+    } catch (DomainException $error) {
+        if ($error->getMessage() !== 'Run ID already belongs to a different result.') throw $error;
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $locked = $run;
+    $locked['id'] = '00000000-0000-4000-8000-000000000002';
+    $locked['level'] = 2;
+    $locked['defeatedTargets'] = [];
+    try {
+        submit_account_run($testDb, $runAccount['id'], $locked);
+        throw new RuntimeException('A locked account level was accepted.');
+    } catch (DomainException $error) {
+        if ($error->getMessage() !== 'Level is not unlocked.') throw $error;
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $repeat = $run;
+    $repeat['id'] = '00000000-0000-4000-8000-000000000003';
+    $partial = submit_account_run($testDb, $runAccount['id'], $repeat);
+    if ($partial['credits'] !== intdiv($base * $currentRules->repeatCreditPercent, 100)
+        || $partial['xp'] !== intdiv($base * $currentRules->repeatXpPercent, 100)) {
+        throw new RuntimeException('A repeat account claim was not reduced.');
+    }
+    $testDb->commit();
+    $testDb->beginTransaction();
+    $win = $run;
+    $win['id'] = '00000000-0000-4000-8000-000000000004';
+    $win['won'] = true;
+    $win['defeatedTargets'] = ['boss'];
+    $victory = submit_account_run($testDb, $runAccount['id'], $win);
+    $testDb->commit();
+    if (!$victory['official'] || $victory['credits'] !== $currentRules->baseRewards->boss) {
+        throw new RuntimeException('The first account victory was not official.');
+    }
+    $testDb->beginTransaction();
+    $win['id'] = '00000000-0000-4000-8000-000000000005';
+    $replay = submit_account_run($testDb, $runAccount['id'], $win);
+    $levelTwo = submit_account_run($testDb, $runAccount['id'], $locked);
+    $isolated = submit_account_run($testDb, $otherRunAccount['id'], $run);
+    $testDb->commit();
+    if ($replay['official'] || $replay['credits'] !== 0 || $replay['xp'] !== 0
+        || $levelTwo['status'] !== 'saved' || $isolated['credits'] !== $base) {
+        throw new RuntimeException('Account replay, progression or isolation failed.');
+    }
+    $select = $testDb->prepare(
+        'SELECT official_run_id FROM zyrion_account_levels WHERE account_id = ? AND difficulty = ? AND level_id = ?'
+    );
+    $select->execute([$runAccount['id'], 'easy', 1]);
+    if ($select->fetchColumn() !== $victory['id']) {
+        throw new RuntimeException('A replay changed the official account result.');
+    }
+    $select = $testDb->prepare('SELECT credits, xp FROM zyrion_account_economy WHERE account_id = ?');
+    $select->execute([$runAccount['id']]);
+    $balance = $select->fetch(PDO::FETCH_ASSOC);
+    if ((int)$balance['credits'] !== $first['credits'] + $partial['credits'] + $victory['credits']
+        || (int)$balance['xp'] !== $first['xp'] + $partial['xp'] + $victory['xp']) {
+        throw new RuntimeException('Account rewards were not committed exactly once.');
+    }
+    $delete = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id IN (?, ?)');
+    $delete->execute([$runAccount['id'], $otherRunAccount['id']]);
+    if ((int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_runs')->fetchColumn() !== 0) {
+        throw new RuntimeException('Deleting an account did not remove its runs.');
+    }
     try {
         archived_campaign_levels($testDb, 'invalid');
         throw new RuntimeException('An invalid campaign hash was accepted.');

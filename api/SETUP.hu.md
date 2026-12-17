@@ -6,8 +6,9 @@
 
 Az adatbázis-kapcsolat és az első, fióktáblát létrehozó migráció helyben
 tesztelhető, ahogy a fiókadatok validálása, mentése, hitelesítése és a belépési
-korlátozás, valamint a szerveroldali munkamenet alapja is. Nincs még
-regisztrációs vagy bejelentkezési végpont, böngészős integráció, eredmény-API vagy éles telepítés. A meglévő
+korlátozás, valamint a szerveroldali munkamenet alapja is. A kizárólag helyi
+teszthez készült fiókvégpont és bejelentkezési felület már kipróbálható;
+nyilvános fiók-API, eredmény-API és éles telepítés még nincs. A meglévő
 pályaszerkesztő API-ja és konfigurációja ettől független.
 
 A fiókbekötés hátralévő feladatait és az elfogadott vendég/szinkronizálási
@@ -19,10 +20,16 @@ A külön [008-as migráció](./migrations/008-account-settings.sql) és a
 [beállításkezelő](./lib/account-settings.php) egyelőre csak belső, tesztelhető
 alap: a nyelvet, némítást és két hangerőt munkamenet- és CSRF-ellenőrzéssel,
 tranzakcióban kezeli. Az ütközésvizsgálat revízióhoz kötött, a tulajdonost
-a munkamenet adja. Nincs hozzá nyilvános végpont vagy böngészős szinkron;
-nem írja át a vendég beállításait. Az alábbi hét táblához külön,
+a munkamenet adja. Helyben a felület külön gombbal olvashatja és mentheti a
+beállításokat, ütközésnél nem írja felül az újabb verziót; a belépés nem
+változtatja meg automatikusan a vendég beállításait. Az alábbi hét táblához külön,
 kizárólag tesztkörnyezetben telepíthető a 008-as migráció; éles használatra
 ez még nem kész.
+
+A 009–012-es migráció és a [futamkezelő](./lib/account-runs.php) elkülönített
+adatbázison, kizárólag helyi futamvégponttal tesztelt alap; éles eredmény-API
+és kliensszinkron még nincs. Ezeket a lenti SQL nem telepíti, és éles
+használatra nem készültek el.
 
 Ez az útmutató a projektben marad: a jelenlegi FTP-parancsok sem ezt, sem az új
 adatbázis-kódot nem telepítik. Ne töltsd fel őket kézzel éles használatra, amíg
@@ -391,6 +398,51 @@ Kézi FTP-felülírás megkerüli a védelmet, ezért nem használható.
 Az alábbiak a külön létrehozott helyi tesztkörnyezetre vonatkoznak; az éles
 tárhelyet nem érik el.
 
+### Fiókfelület kipróbálása
+
+Ezen a gépen a külön `zyrion_test_account_dev` adatbázis az 001–003 és 008
+migrációkat tartalmazza; konfigurációja a webgyökéren kívüli
+`%LOCALAPPDATA%\Zyrion\test-tools\database-account-dev-config.php`.
+A fiókfelülethez ez elegendő; a futamvégpontot jelenleg csak az automatizált,
+összes szükséges migrációt és archívumot létrehozó elkülönített teszt használja.
+A fiókvégpont csak kifejezett engedélyezéssel, loopback címen, azonos eredetről
+és `zyrion_test_` kezdetű helyi adatbázissal működik. **Nem éles API, ne
+telepítsd szerverre.** A jelszó-helyreállítás, a fiókos haladás és a futam
+mentése még nem készült el; a vendégmentés helyi marad.
+
+Indítsd az adatbázist az alábbi 1. lépés szerint, majd egy második terminálban:
+
+```powershell
+. "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
+$env:ZYRION_LOCAL_ACCOUNT = '1'
+$env:ZYRION_LOCAL_ACCOUNT_CONFIG = "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$env:ZYRION_LOCAL_ACCOUNT_RATE_KEY = [BitConverter]::ToString($bytes).Replace('-', '')
+php -S 127.0.0.1:18888 scripts\local-account-router.php
+```
+
+Egy harmadik terminálban futtasd, majd nyisd meg a Vite által kiírt helyi címet:
+
+```powershell
+$env:VITE_LOCAL_ACCOUNT = '1'
+pnpm dev
+```
+
+A hangárban a **Bejelentkezés** gombbal regisztrálhatsz és bejelentkezhetsz.
+A nyelvet és hangerőt külön gombbal lehet a fiókba menteni, illetve onnan
+betölteni; belépéskor nem írjuk felül a helyi beállításokat. Két munkamenet
+közötti ütközésnél előbb be kell tölteni az aktuális fiókbeállításokat.
+Az automatizált HTTP- és böngészőteszt külön, véletlen nevű adatbázist használ:
+
+```powershell
+pnpm run test:account:local "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+```
+
+A tesztadatbázisokat ne használd éles játékosadatokhoz. A helyi kiszolgálókat
+Ctrl+C állítja le; az adatbázis leállítása más helyi teszteket is érinthet.
+
 A jelen gépen a `127.0.0.1:13316` MariaDB-ben létrejött a külön `zyrion_local`
 adatbázis az 001–007 migrációkkal, valamint az akkori kampány és jutalomszabályok
 archív példányával. Privát konfigurációja a
@@ -437,8 +489,8 @@ kerülnek az adott **tesztadatbázis** adatai; a tesztnek annak elérési útjá
 
 Az [001-accounts.sql](./migrations/001-accounts.sql) a fiókok üres tábláját
 hozza létre. Az adatbázis az azonos normalizált felhasználónév- és e-mail-kulcsot
-elutasítja. A kulcsokat a helyben tesztelt validáló állítja elő; a regisztráció
-és az e-mail megerősítésének végpontja még nincs megvalósítva. Az új cím `email_verified = 0` értékkel indul; a későbbi
+elutasítja. A kulcsokat a helyben tesztelt validáló állítja elő; regisztráció
+csak a helyi tesztvégponton érhető el, e-mail-megerősítés még nincs. Az új cím `email_verified = 0` értékkel indul; a későbbi
 alkalmazásnak a még nem megerősített fiók használatát is engednie kell.
 
 ## Fiókadatok szabályai
@@ -453,9 +505,8 @@ alkalmazásnak a még nem megerősített fiók használatát is engednie kell.
   hosszabb bemenetet is elutasítja, hogy a bcrypt ne csonkíthassa észrevétlenül.
   Jelszót és hash-t nem szabad naplózni vagy a kliensnek visszaküldeni.
 
-Ezek még nem jelentenek kész fiókkezelést: a munkamenet és a belépési
-korlátozás HTTP-integrációja, a kérések védelme és az e-mailes helyreállítás
-is szükséges.
+Ezek és a helyi HTTP-teszt még nem jelentenek éles fiókkezelést: a nyilvános
+HTTP-integráció és az e-mailes helyreállítás is szükséges.
 
 Az adatbázis-műveletek a [fiókkezelő modulban](./lib/accounts.php) találhatók;
 a fiók létrehozója a hívó által indított tranzakciót igényel, és sem jelszót,

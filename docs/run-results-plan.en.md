@@ -6,15 +6,15 @@ Intentional abort still discards the run; device conflicts must not silently
 overwrite an existing save. These features are not implemented yet. Volume
 and mute currently persist only in the browser. A separate migration and
 internal session-protected settings module provide revision conflict handling
-for account language and audio settings; no public API or synchronization
-exists yet.
+for account language and audio settings. An opt-in local test can explicitly
+save and load those settings; no public API or gameplay synchronization exists yet.
 
 [Magyar](./run-results-plan.hu.md) · [Campaign plan](./scalable-replay-plan.en.md)
 
 **Status:** progress and finished guest-run history live in browser
 `localStorage`. The first win per level and difficulty is official locally.
-There are no player accounts or server-side results; the existing PHP endpoint
-belongs to the level editor, not player authentication.
+Accounts and account settings can be tried in a local-only test; production
+player accounts and server-side results do not exist yet.
 
 ## Approved direction — 2026-12-14
 
@@ -32,6 +32,8 @@ belongs to the level editor, not player authentication.
   35% credits and XP, rounded down, and completed levels give neither reward.
 - Preserve campaign and reward-rule versions; offline runs with an unknown
   version remain pending until they can be reconciled safely.
+- An account can retain a separate suspended run per level and difficulty.
+  Existing saves must not be silently overwritten, including across devices.
 - The first link of existing local progress to an account requires a preview
   and confirmation. Import is allowed only into an account without progress or
   results; otherwise both the guest save and account remain unchanged, without
@@ -65,7 +67,8 @@ synchronization is not implemented.
 ### Account integration: remaining work — 2026-12-14
 
 Account data, login throttling, sessions and password recovery have locally
-testable internal foundations; they are not yet usable public APIs. The
+testable internal foundations. Registration, login and settings also have a
+local HTTP and browser test, but no usable public API. The
 following work must not overwrite existing guest saves:
 
 1. **Account API:** registration, sign-in, sign-out, session checks and
@@ -78,6 +81,9 @@ following work must not overwrite existing guest saves:
    for runs, first victories, equipment, unlocks and reward claims. Commit the
    result, recalculated reward and progression in one transaction; retries
    with the same run ID must not duplicate credit.
+   The transactional run and reward storage foundation is tested through a
+   local-only endpoint and isolated database, but not connected to equipment
+   or the client.
 4. **Client synchronization:** persist pending runs for retry and show their
    status and conflicts; prohibit offline account purchases as approved.
    Import guest data only into an empty account after preview and confirmation.
@@ -166,8 +172,8 @@ are still missing.
   through the editor, campaign deploy tool and initial registration is locally
   testable. A runtime-derived reward-rule snapshot and hash-checked archive
   are locally tested with authenticated archival. Pre-upload archival remains
-  optional. A reconciliation foundation is locally tested against archived
-  targets and rules, but has no transactional storage or results API yet.
+  optional. Reconciliation and transactional storage are locally tested
+  against archived targets and rules, but there is no production results API yet.
   The in-run reward tracker retains defeated target IDs and the rule snapshot
   in memory, but does not yet save or submit them.
 - Do **not** include `contentHash` in official-result uniqueness: a server

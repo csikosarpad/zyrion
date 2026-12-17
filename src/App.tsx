@@ -20,6 +20,7 @@ import { useGameStore } from '@/store';
 import { biomeName, format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { InfoDialog } from '@/InfoDialog';
 import { LoadoutSummary } from '@/LoadoutSummary';
+import { LocalAccount } from '@/LocalAccount';
 
 const sourceNotes: Record<Language, string> = {
   'hu-HU': sourceNotesHu, 'en-US': sourceNotesEn, 'de-DE': sourceNotesDe,
@@ -524,6 +525,14 @@ export function App() {
           {(['hangar', 'settings'] as const).map(panel =>
             <button key={panel} type="button" aria-pressed={rightPanel === panel}
               onClick={() => setRightPanel(panel)}>{t(panel)}</button>)}
+          {import.meta.env.DEV && import.meta.env.VITE_LOCAL_ACCOUNT === '1' &&
+            <LocalAccount language={language} audio={audioSettings} disabled={run !== null}
+              onApply={settings => {
+                setLanguage(settings.language);
+                setAudioSettings(settings.audio);
+                audio.current?.setEnabled(settings.audio.enabled);
+                setAudioEnabled(settings.audio.enabled);
+              }} />}
         </div>
         <div hidden={rightPanel === 'settings'}>
         <div className="mobile-hangar-wallet">{wallet()}</div>

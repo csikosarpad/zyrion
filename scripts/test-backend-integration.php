@@ -699,7 +699,7 @@ try {
     if ($campaign === false) throw new RuntimeException('Could not read the test campaign.');
     $campaignMeta = json_decode($campaign, true, 512, JSON_THROW_ON_ERROR)['meta'];
     $campaignHash = $campaignMeta['contentHash'];
-    $levelsJson = json_object_values(ltrim($campaign, " \t\r\n"))[':levels'];
+    $levelsJson = validate_versioned_campaign($campaign);
     try {
         archive_campaign($testDb, $campaign);
         throw new RuntimeException('Campaign archival without a transaction was accepted.');
@@ -718,9 +718,14 @@ try {
 
     $testDb->beginTransaction();
     $campaignMeta['editorVersion'] = 'archive-test';
-    $metadataChange = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":' . $levelsJson . '}';
+    $metadataChange = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":'
+        . json_object_values(ltrim($campaign, " \t\r\n"))[':levels'] . '}';
+    $canonicalCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":' . $levelsJson . '}';
+    $legacyInsert = $testDb->prepare('INSERT INTO zyrion_campaign_archive (content_hash, levels_json) VALUES (?, ?)');
+    $legacyInsert->execute([hex2bin(substr($campaignHash, 7)), $levelsJson]);
     if (archive_campaign($testDb, $campaign) !== $campaignHash
-        || archive_campaign($testDb, $metadataChange) !== $campaignHash) {
+        || archive_campaign($testDb, $metadataChange) !== $campaignHash
+        || archive_campaign($testDb, $canonicalCampaign) !== $campaignHash) {
         throw new RuntimeException('Identical campaign levels did not share an archive entry.');
     }
     $testDb->commit();
@@ -788,9 +793,19 @@ try {
     } catch (InvalidArgumentException $error) {
         if ($error->getMessage() !== 'Invalid campaign hash.') throw $error;
     }
+    $changedLevels = preg_replace_callback(
+        '/"bossHealth":([0-9]+)/',
+        static fn (array $match): string => '"bossHealth":' . ((int)$match[1] + 1),
+        $levelsJson,
+        1,
+        $changes
+    );
+    if ($changedLevels === null || $changes !== 1) throw new RuntimeException('Could not prepare an updated campaign.');
+    $tamperedCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR)
+        . ',"levels":' . $changedLevels . '}';
     $testDb->beginTransaction();
     try {
-        archive_campaign($testDb, str_replace('"bossHealth":2200', '"bossHealth":2201', $campaign));
+        archive_campaign($testDb, $tamperedCampaign);
         throw new RuntimeException('A campaign with a mismatched hash was archived.');
     } catch (RuntimeException $error) {
         if (!str_contains($error->getMessage(), 'digest does not match')) throw $error;
@@ -808,14 +823,6 @@ try {
         $testDb->rollBack();
     }
 
-    $changedLevels = preg_replace_callback(
-        '/"bossHealth":([0-9]+)/',
-        static fn (array $match): string => '"bossHealth":' . ((int)$match[1] + 1),
-        $levelsJson,
-        1,
-        $changes
-    );
-    if ($changedLevels === null || $changes !== 1) throw new RuntimeException('Could not prepare an updated campaign.');
     $campaignMeta['contentHash'] = 'sha256:' . hash('sha256', $changedLevels);
     $updatedCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR)
         . ',"levels":' . $changedLevels . '}';
@@ -828,7 +835,7 @@ try {
         }
         $baseHash = 'sha256:' . hash('sha256', $campaign);
         try {
-            save_campaign_body($levelsFile, str_replace(',"levels":[', ',"levels":[ ', $updatedCampaign), $baseHash, $testDb);
+            save_campaign_body($levelsFile, $tamperedCampaign, $baseHash, $testDb);
             throw new RuntimeException('An invalid campaign was saved.');
         } catch (RuntimeException $error) {
             if (!str_contains($error->getMessage(), 'digest does not match')) throw $error;
@@ -907,10 +914,18 @@ try {
             $address = stream_socket_get_name($socket, false);
             fclose($socket);
             if (!is_string($address)) throw new RuntimeException('Could not determine the HTTP test port.');
+            $serverEnv = getenv();
+            $serverEnv['ZYRION_COMPOSER_AUTOLOAD'] = getenv('ZYRION_COMPOSER_AUTOLOAD')
+                ?: realpath(__DIR__ . '/../api/vendor/autoload.php');
+            if (!is_string($serverEnv['ZYRION_COMPOSER_AUTOLOAD'])) {
+                throw new RuntimeException('Could not locate the Composer autoloader.');
+            }
             $server = proc_open(
                 [PHP_BINARY, '-S', $address, '-t', $directory, $router],
                 [0 => ['pipe', 'r'], 1 => ['file', $serverLog, 'a'], 2 => ['file', $serverLog, 'a']],
-                $pipes
+                $pipes,
+                null,
+                $serverEnv
             );
             if (!is_resource($server)) throw new RuntimeException('Could not start the local HTTP test server.');
             fclose($pipes[0]);

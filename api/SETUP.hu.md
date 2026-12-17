@@ -218,8 +218,9 @@ SHOW CREATE TABLE zyrion_password_reset_rate_limits;
 ```
 
 A [kampányarchívum modulja](./lib/campaign-archive.php) tranzakcióban,
-validálás után a `contentHash` alatt megőrzi a pontos `levels` JSON-t; olvasáskor
-újra ellenőrzi a hash-t. Azonos tartalom nem hoz létre új bejegyzést. A
+validálás után a `contentHash` alatt megőrzi az RFC 8785 szerinti kanonikus
+`levels` JSON-t; olvasáskor újra ellenőrzi a hash-t. A korábbi kanonikus
+bejegyzések továbbra is használhatók, azonos tartalom nem hoz létre új bejegyzést. A
 validálás nem igazolja, hogy a kampány megbízható forrásból származik:
 archiválást csak a későbbi megbízható szerkesztési/telepítési folyamat végezhet.
 A [jutalomszabály-archívum](./lib/reward-rules-archive.php) tranzakcióban
@@ -261,11 +262,33 @@ szükséges. A nyilvános végpont
 és a tényleges SMTP-kézbesítés még nincs kész. Tokent vagy SMTP-jelszót ne
 tegyél Gitbe, webgyökérbe, naplóba vagy beszélgetésbe.
 
+### Kampányvalidálási függőségek
+
+A PHP-kampánymentés és -archiválás PHP 8.2 vagy újabb verziót, `mbstring`
+bővítményt és az `api/composer.lock` szerinti Composer-csomagokat igényli.
+Helyben engedélyezd az `mbstring` és `openssl` bővítményt, majd futtasd:
+
+```powershell
+composer --working-dir=api install --no-dev --no-scripts --no-plugins
+pnpm run test:php
+```
+
+Éles környezetben telepítsd vagy másold a teljes létrejött `api/vendor`
+könyvtárat a webgyökéren kívülre, és a webes PHP-folyamat megbízható
+környezetében állítsd be a `ZYRION_COMPOSER_AUTOLOAD` változót a másolt
+`vendor/autoload.php` abszolút útvonalára. A PHP-nak olvasnia kell ezt a
+könyvtárat; ne legyen nyilvánosan letölthető. E beállítás nélkül csak a helyi
+`api/vendor/autoload.php` az alapértelmezés, fejlesztési célra. Az új PHP
+végpont feltöltése előtt ellenőrizd a webes PHP-verziót, bővítményt és
+környezeti változót; az FTP-parancs nem telepíti a függőségeket. Hiányukban
+a mentés 503 hibával leáll. Az opcionális archívum külön tesztkörnyezethez
+tartozó további moduljait az alábbi leírás szerint külön kell telepíteni.
+
 ### SMTP kipróbálása helyben
 
 1. A fejlesztői PHP-ban engedélyezd az `openssl` bővítményt, és telepítsd a
    [Composer](https://getcomposer.org/download/) eszközt. Az `api/composer.lock`
-   rögzíti a PHPMailer verzióját és licencét.
+   rögzíti a csomagok verzióját és licencét; a telepítéshez `mbstring` is kell.
 2. A projekt gyökeréből futtasd:
 
    ```powershell

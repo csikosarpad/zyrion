@@ -37,9 +37,10 @@ Az éles tárhely PHP-only: a szerver külön PHP-validátort és hash-ellenőrz
 futtat, nem a Zodot. A TypeScript/PHP paritás a `pnpm run test:php` paranccsal
 ellenőrizhető; a két implementáció frissítése együtt szükséges. A hash nem
 hitelesítés, a mentési token továbbra is szükséges.
-A PHP a beküldött `levels` JSON bájtjainak hash-ét ellenőrzi, de nem bizonyítja
-önállóan az RFC 8785 kanonikus alakot. Az editor mindig kanonikus adatot küld;
-eltérő, nem kanonikus adatnál a játék közös validátora elutasíthatja a fájlt.
+A PHP a `levels` értékét RFC 8785 szerint kanonizálja a hash ellenőrzése előtt.
+Az eltérő formázás nem változtatja meg a tartalomazonosítót; az ismétlődő
+objektumkulcsokat elutasítja. A fájlütközéshez használt hash továbbra is az
+eredeti fájl bájtjait vizsgálja.
 
 Régi tömbformátumú kampány esetén előbb készíts külön mentést a tényleges
 szerveres fájlról. Telepítsd az új PHP végpontot és frontendet, majd az editorban
@@ -87,7 +88,10 @@ deploy nem írja felül a szerveres kampányt.
    például a szerveren a
    `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"` paranccsal előállítottra.
    A `config.php` nincs verziókezelésben, és közvetlen HTTP-kéréssel tiltott.
-3. Győződj meg róla, hogy a PHP a webhelyen aktív és HTTPS-en keresztül
+3. Telepítsd előbb a Composer-függőségeket a webgyökéren kívül, és állítsd be
+   a `ZYRION_COMPOSER_AUTOLOAD` környezeti változót a PHP webes folyamatában;
+   szükséges a PHP 8.2+ és az `mbstring`. A pontos lépések az
+   [API-útmutatóban](../api/SETUP.hu.md) találhatók. Győződj meg róla, hogy a PHP a webhelyen aktív és HTTPS-en keresztül
    szolgálja ki az API-t, az API írhatja a gyökérben
    lévő `levels.json`-t, és ugyanoda létrehozhatja a `levels.json.bak` fájlt.
    Az API rögzített célfájlra ír, hitelesítést, PHP-kampányvalidálást és
@@ -115,7 +119,9 @@ A normál FTP telepítő megőrzi az `api/`
 fájlokat. A már telepített PHP API frissítésére használd a
 `pnpm run deploy:api:ftp` parancsot; előnézet: `pnpm run deploy:api:ftp --dry-run`.
 Csak a meglévő `api/save-levels.php` íródik felül; a `config.php`, `.htaccess`
-és a kampány érintetlen. A parancs nem készít másolatot: előtte töltsd le
+és a kampány érintetlen, a Composer-függőségeket nem tölti fel és nem ellenőrzi.
+Az új végpont feltöltése előtt ezeket külön telepíteni kell, különben a mentés
+503 hibával leáll. A parancs nem készít másolatot: előtte töltsd le
 a szerveres PHP-fájlt biztonságos helyre. Hiányzó API esetén a parancs leáll;
 az első telepítés a fenti kézi lépéseket igényli.
 

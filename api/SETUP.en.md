@@ -214,8 +214,9 @@ SHOW CREATE TABLE zyrion_password_reset_rate_limits;
 ```
 
 The [campaign archive module](./lib/campaign-archive.php) validates and stores
-the exact `levels` JSON under its `contentHash` in a transaction; reads verify
-the hash again. Identical content shares an entry. Validation does not prove a
+the RFC 8785 canonical `levels` JSON under its `contentHash` in a transaction;
+reads verify the hash again. Previously archived canonical entries remain
+usable; identical content shares an entry. Validation does not prove a
 campaign comes from a trusted source: only the future trusted editing/deployment
 process may archive it.
 
@@ -256,11 +257,32 @@ this still requires a secure delivery design. A public endpoint and actual SMTP 
 implemented yet. Do not put tokens or SMTP passwords in Git, the web root,
 logs or conversations.
 
+### Campaign validation dependencies
+
+PHP campaign saves and archival require PHP 8.2 or newer, `mbstring`, and the
+Composer packages pinned by `api/composer.lock`. Locally enable `mbstring` and
+`openssl`, then run:
+
+```powershell
+composer --working-dir=api install --no-dev --no-scripts --no-plugins
+pnpm run test:php
+```
+
+For production, install or copy the complete resulting `api/vendor` directory
+outside the web root and set `ZYRION_COMPOSER_AUTOLOAD` in the trusted web PHP
+process environment to the absolute path of the copied `vendor/autoload.php`.
+PHP must be able to read it; it must not be publicly downloadable. Without
+this setting, the local `api/vendor/autoload.php` is the development default.
+Before uploading the new endpoint, verify the web PHP version, extension and
+environment setting; FTP does not install dependencies. Missing dependencies
+cause saves to fail with 503. The optional archive's additional modules must
+be installed separately in a test environment as described below.
+
 ### Test SMTP locally
 
 1. Enable the `openssl` extension in development PHP and install
    [Composer](https://getcomposer.org/download/). `api/composer.lock` pins the
-   PHPMailer version and records its license.
+   package versions and licenses; installation also requires `mbstring`.
 2. From the project root run:
 
    ```powershell

@@ -12,12 +12,27 @@ if (($argv[1] ?? '') === '--save-worker') {
     exit;
 }
 
+$originalAutoload = getenv('ZYRION_COMPOSER_AUTOLOAD');
+putenv('ZYRION_COMPOSER_AUTOLOAD=' . __DIR__ . DIRECTORY_SEPARATOR . 'missing-autoload.php');
+try {
+    canonical_campaign_json('[]');
+    throw new LogicException('Missing canonicalization dependency was accepted.');
+} catch (LogicException $error) {
+    if ($error->getMessage() !== 'Campaign canonicalization dependencies are unavailable.') throw $error;
+} finally {
+    putenv($originalAutoload === false
+        ? 'ZYRION_COMPOSER_AUTOLOAD' : 'ZYRION_COMPOSER_AUTOLOAD=' . $originalAutoload);
+}
+echo "PASS: missing canonicalization dependency fails closed\n";
+
 $campaign = json_decode(file_get_contents(dirname(__DIR__) . DIRECTORY_SEPARATOR . 'public'
     . DIRECTORY_SEPARATOR . 'levels.json'), true, 512, JSON_THROW_ON_ERROR);
 if (isset($campaign['levels'])) {
     $campaign = $campaign['levels'];
 }
-$levels = json_encode($campaign, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+$levels = canonical_campaign_json(json_encode(
+    $campaign, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+));
 $meta = [
     'schemaVersion' => 1,
     'editorVersion' => '1.0.0',
@@ -67,11 +82,11 @@ $extra_meta = $meta;
 $extra_meta['extra'] = true;
 check_case('unknown metadata property', envelope($levels, $extra_meta), 'unexpected property');
 $spaced_levels = " [ \n" . substr($levels, 1, -1) . "\n ] ";
-$spaced_meta = $meta;
-$spaced_meta['contentHash'] = 'sha256:' . hash('sha256', trim($spaced_levels));
-check_case('hash includes whitespace inside value only', '{"meta":' . json_encode($spaced_meta)
+check_case('hash ignores whitespace inside levels', '{"meta":' . json_encode($meta)
     . ',"levels":' . $spaced_levels . '}');
-check_case('changed bytes invalidate hash', envelope(str_replace('":', '" :', $levels), $meta), 'digest does not match');
+check_case('changed formatting preserves hash', envelope(str_replace('":', '" :', $levels), $meta));
+check_case('changed content invalidates hash', envelope(str_replace('"bossHealth":', '"bossHealth":1,"unused":', $levels), $meta), 'digest does not match');
+check_case('nested duplicate key rejected', envelope(str_replace('"bossHealth":', '"bossHealth":1,"bossHealth":', $levels), $meta), 'Duplicate');
 check_case('duplicate levels', '{"levels":[],"lev\u0065ls":' . $levels . ',"meta":' . $object_meta . '}', 'Duplicate');
 check_case('duplicate metadata', '{"levels":' . $levels . ',"meta":{"schemaVersion":1,"schema\u0056ersion":1}}', 'Duplicate');
 check_case('missing levels', '{"meta":' . $object_meta . '}', 'levels:');
@@ -108,17 +123,17 @@ $invalid_campaign = $campaign;
 unset($invalid_campaign[0]['waves'][0]['id']);
 $invalid_levels = json_encode($invalid_campaign, JSON_THROW_ON_ERROR);
 $invalid_meta = $meta;
-$invalid_meta['contentHash'] = 'sha256:' . hash('sha256', $invalid_levels);
+$invalid_meta['contentHash'] = 'sha256:' . hash('sha256', canonical_campaign_json($invalid_levels));
 check_case('legacy wave ID rejected', envelope($invalid_levels, $invalid_meta), 'event ID is required');
 $invalid_campaign = $campaign;
 $invalid_campaign[0]['gates'][1]['id'] = $invalid_campaign[0]['gates'][0]['id'];
 $invalid_levels = json_encode($invalid_campaign, JSON_THROW_ON_ERROR);
-$invalid_meta['contentHash'] = 'sha256:' . hash('sha256', $invalid_levels);
+$invalid_meta['contentHash'] = 'sha256:' . hash('sha256', canonical_campaign_json($invalid_levels));
 check_case('duplicate gate ID rejected', envelope($invalid_levels, $invalid_meta), 'duplicate event ID');
 $invalid_campaign = $campaign;
 $invalid_campaign[0]['bossHealth'] = 100000;
 $invalid_levels = json_encode($invalid_campaign, JSON_THROW_ON_ERROR);
-$invalid_meta['contentHash'] = 'sha256:' . hash('sha256', $invalid_levels);
+$invalid_meta['contentHash'] = 'sha256:' . hash('sha256', canonical_campaign_json($invalid_levels));
 check_case('combat budget enforced', envelope($invalid_levels, $invalid_meta), 'combatBudget');
 
 foreach ([null, '', 'sha256:' . str_repeat('A', 64), 'sha256:' . str_repeat('0', 63)] as $bad_base) {

@@ -36,9 +36,9 @@ The production host supports PHP only, so the endpoint uses a separate PHP
 validator and hash check, not Zod. Run `pnpm run test:php` to check parity and
 update both implementations together. The hash is not authentication; the
 editor token is still required.
-PHP checks the hash of the submitted `levels` bytes but does not independently
-prove RFC 8785 canonicalization. The editor always sends canonical data; the
-game's shared validator can reject noncanonical data submitted by other means.
+PHP canonicalizes `levels` using RFC 8785 before checking its hash. Formatting
+does not change the content identity; duplicate object keys are rejected.
+The conflict hash still covers the exact original file bytes.
 
 For an older array-format campaign, first back up the actual server file.
 Deploy the new PHP endpoint and frontend, then save the migration in the
@@ -83,7 +83,10 @@ server's campaign.
    on the server with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`),
    then upload `config.php` to the server's `api/` directory. It is ignored by
    version control and direct HTTP requests to it are denied.
-3. Ensure PHP is enabled and the API is served over HTTPS. The API must be
+3. First install Composer dependencies outside the web root and set
+   `ZYRION_COMPOSER_AUTOLOAD` for the web PHP process. PHP 8.2+ and `mbstring`
+   are required; see the [API guide](../api/SETUP.en.md). Ensure PHP is enabled
+   and the API is served over HTTPS. The API must be
    able to write the root `levels.json` and create `levels.json.bak` beside it.
    It only writes that fixed file, authenticates requests and checks the
    campaign and hash in PHP. If the schema or allowed types change, update the
@@ -107,7 +110,8 @@ and run `pnpm run deploy:ftp:levels`; do not overwrite it directly over FTP.
 The regular FTP deploy preserves `api/`. To update an existing PHP endpoint,
 run `pnpm run deploy:api:ftp`; preview with `pnpm run deploy:api:ftp --dry-run`.
 Only the existing `api/save-levels.php` is overwritten; `config.php`, `.htaccess`
-and the campaign remain untouched. No backup is created: first download the
+and the campaign remain untouched. Composer dependencies are neither uploaded
+nor checked: install them first or saves return 503. No backup is created: first download the
 remote PHP file to a secure location. The command stops if the endpoint is
 missing; initial setup still requires the manual steps above.
 

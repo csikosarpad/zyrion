@@ -12,9 +12,7 @@ function archive_campaign(PDO $db, string $body): string
     if (strlen($body) > MAX_CAMPAIGN_BYTES) {
         throw new InvalidArgumentException('Campaign exceeds the maximum size.');
     }
-    validate_versioned_campaign($body);
-    $values = json_object_values(ltrim($body, " \t\r\n"));
-    $levels = $values[':levels'];
+    $levels = validate_versioned_campaign($body);
     $hash = hash('sha256', $levels, true);
 
     $insert = $db->prepare(

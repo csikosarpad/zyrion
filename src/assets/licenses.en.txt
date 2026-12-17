@@ -12,6 +12,10 @@ Concept Art, Sprites, and Environmental Textures
 - Tool: Nano Banana 2 (Google AI Image Generator)
 - Usage: Spaceship and boss designs, enemy units, modular terrain props, biome background textures, and hangar concept art
 
+Hangar loadout schematic
+- Source: user-provided plan/new-design.jpg
+- File: loadout-schematic.png — extracted detail with transparent background
+
 --------------------------------------------------------------------
 
 [ MUSIC ]

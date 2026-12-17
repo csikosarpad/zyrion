@@ -50,7 +50,9 @@ pnpm verify
 ```
 
 `pnpm verify` futtatja a buildet, játékteszteket, kampányvalidációt,
-deploy-teszteket és sprite-előkészítő teszteket; az első hibánál megáll.
+deploy-teszteket, böngészős UI-teszteket és sprite-előkészítő teszteket;
+az első hibánál megáll. A böngészős tesztek első futtatása előtt telepítsd
+a Chromium headless shellt: `pnpm exec playwright install --only-shell chromium`.
 Ugyanezt a parancsot futtatja a pull request CI is. A szigorú TypeScript
 ellenőrzés és a célzott tesztek mellett jelenleg nincs külön lintelő vagy
 formázó eszköz: nem vezetünk be ilyen függőséget önmagáért, visszatérő
@@ -163,8 +165,8 @@ pnpm run test:deploy
 - Négy pálya, pályánként eltérő ellenségkészlettel és boss-harccal.
 - A boss előtti szakasz hossza az 1–4. pályán 60 / 90 / 120 / 150 másodperc; a boss-harc ezen felül értendő.
 - A frissített kampány pályánkénti szerkezete: 1. 19 hullám és 5 kapu, 2200 boss-páncél;
-  2. 21 hullám és 4 kapu, 3600 boss-páncél; 3. 19 hullám és 5 kapu, 5000 boss-páncél;
-  4. 21 hullám és 5 kapu, 6500 boss-páncél. A hullámok és kapuk pontos időpontját,
+  2. 21 hullám és 4 kapu, 3600 boss-páncél; 3. 19 hullám és 5 kapu, 4700 boss-páncél;
+  4. 21 hullám és 5 kapu, 6000 boss-páncél. A hullámok és kapuk pontos időpontját,
   összeállítását és azonosítóit a [levels.json](./public/levels.json) tartalmazza.
 - A csomagok a 12. másodperctől az első pályán 12, később 18 másodpercenként jelennek meg, csak ha
   felvételük hasznos: az energia 25 páncélt, a pajzs 25 pajzsot tölt vissza,
@@ -244,14 +246,14 @@ pnpm run test:deploy
   nyelven látható. Mind a négy nehézség feloldás után indítható; a Nightmare
   továbbra is csak a Hard teljesítése után érhető el. Hibás vagy
   részleges új mentést a játék nem ír felül.
-- A későbbi nehézségek jóváhagyott kezdeti szorzói már a számításokban vannak:
-  Easy 1,00×/1,00×/1,00×, Normal 1,25×/1,10×/1,15×, Hard
-  1,50×/1,25×/1,30×, Nightmare 1,80×/1,40×/1,50×
+- A nehézségek jóváhagyott szorzói:
+  Easy 1,00×/1,00×/1,00×, Normal 2,00×/1,85×/1,15×, Hard
+  3,20×/3,00×/1,30×, Nightmare 4,40×/4,10×/1,50×
   (ellenségpáncél és bosspajzs / ellenségsebzés / kredit és XP).
   Ezek a meglévő skálázásra rakódnak; a kapu harci tulajdonságai és a
   pontszám nem változnak. A szorzott célpontjutalom előbb lefelé kerekül,
   és a korábban igényelt jutalom 35%-a ebből, külön lefelé kerekítve jár.
-  A felhasználó a jelenlegi nehézségi egyensúlyt elfogadta.
+  A 2026-12-15-én megadott harci szorzók játékpróbája még hátravan.
 - A hangárból demó indítható, és 20 másodperc inaktivitás után automatikusan
   elindul az első pályán. Menetenként véletlenszerűen kezdő, haladó vagy profi pilóta
   irányítja a saját fejlesztett demóhajót; a szint rövid ideig látható. A pilóták
@@ -300,6 +302,10 @@ pnpm run test:deploy
   150 / 300 / 450 / 600 / 750 / 900 / 1050 / 1200 CR; az újonnan vásárolt fegyver MK.1-ről indul.
   A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
   pajzsgenerátor határától függetlenül.
+  A páncélzat és a pajzsgenerátor MK.1–MK.10 között fejleszthető, nehézségi
+  feloldás nélkül. A kilenc fejlesztés ára modulonként 150 / 300 / 450 / 600 /
+  750 / 900 / 1050 / 1200 / 1350 CR. A meglévő mentések fejlesztései megmaradnak;
+  szintenként továbbra is +30 páncél, illetve +25 pajzs jár.
   A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
   a halvány háttércsík pedig kategórián belül közös skálán a tényleges erőt.
   Főfegyvernél ez az összesített sebzés/mp, másodlagosnál a sebzés/aktiválás;
@@ -346,9 +352,12 @@ pnpm run test:deploy
   Pályamenet közben a nyelvváltás nem indítja újra a játékot.
 - A zene automatikusan indul, ha a böngésző engedélyezi; egyébként az első
   kattintás vagy billentyűnyomás oldja fel a hangindítást. A hangok az M
-  billentyűvel vagy a hanggombbal némíthatók. A zene 15%-os hangerővel indul;
-  a zene és az effektek hangereje külön állítható.
+  billentyűvel vagy a hanggombbal némíthatók. Alapértelmezésben a zene 15%-os;
+  a zene és az effektek külön hangereje és a némítás a böngészőben megmarad.
 - Az előrehaladás a böngésző `localStorage` tárában marad, az adott originhez kötve.
+  Indításkor az Easy nehézség legmagasabb feloldott, még nem teljesített pályája
+  az alapértelmezett; nehézségváltáskor az adott nehézség szerint választunk.
+  Ha mind teljesült, a legmagasabb feloldott pálya indítható újra.
   A hangárban a győzelmek és vereségek előzménye is látható; az első győzelem
   hivatalos, a régi, ismeretlen eredményű teljesítés nem pótolható ismétléssel.
   Az adatokat a böngésző törlése vagy kvótája érintheti. Mentési hiba esetén
@@ -520,10 +529,10 @@ finoman pulzáló fénymaszkkal; nem okoznak ütközést vagy sebzést.
 
 | Pálya | Alapszín | Főbb dekorációk | Boss páncél / pajzs |
 | --- | --- | --- | --- |
-| Neonkohó / Neon Forge | `#091422`, orbitális ipari zóna | ládák, radar, platform, napelemek | 2200 / 550 |
+| Neonkohó / Neon Forge | `#132d4e`, orbitális ipari zóna | lassú köd és gyorsabb, magas felhők | 2200 / 550 |
 | Kristályhasadék / Crystal Rift | `#160f24`, kristályos hegyvilág | lassú folyóköd és gyorsabb, magas felhők | 3600 / 900 |
-| Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 5000 / 1250 |
-| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6500 / 1625 |
+| Magmamag / Magma Core | `#0b1c19`, vulkanikus reaktorkomplexum | generátor, hűtőtorony, tartályok, csőplatform, rakományláda | 4700 / 1175 |
+| Sarkvidéki Front / Polar Front | `#10232c`, antarktiszi kutatóbázis | jégsziklák, jégcsúcsok, hótorlaszok, kutatóállomás és sátrak | 6000 / 1500 |
 
 A bossértékek alapértékek, ezekre kerül a meglévő hajófüggő skálázás.
 A JSON `backgroundColor` mezője a renderelő hatjegyű hex alapszíne;
@@ -546,14 +555,14 @@ Az alapképre rajzolt terep csak díszlet:
 nem változtatja meg az ütközést, sebzést vagy pályaórát.
 A `terrain.props` a pályán engedélyezett dekorációk listája, a
 `terrain.structures` hat elemű padlóminta `terrain.decorations: "props"` esetén.
-A 2. pálya `"clouds"` módot használ: a két dekorációlista üres, így nem rajzolunk
+A jelenlegi 1. és 2. pálya `"clouds"` módot használ: a két dekorációlista üres, így nem rajzolunk
 lebegő ládákat, platformokat, árnyékokat vagy neon padlókereteket.
 A [terrain-clouds-sprites-01.jpg](./plan/images/terrain-clouds-sprites-01.jpg) négy
 feliratmentes frame-jéből öt széles ködfoszlány (0,9 pixel/delta, alpha 0,10)
 úszik az alap felett, a folyó középső sávjában; fölöttük hat könnyebb felhő
 (4,6 pixel/delta, alpha 0,18) mozog. Mindkét réteg a hajók/lövedékek mögött
 marad, a sprite-ok újrahasznosulnak, szünetben a mozgás megáll. A harci lövegek,
-energiakapuk és pályaidő változatlanok; az 1. és 3. pálya dekorációi megmaradnak.
+energiakapuk és pályaidő ettől nem változnak; a 3. és 4. pálya `props` módot használ.
 A neveket a
 [game-state.ts](./src/types/game-state.ts) típusai rögzítik.
 A kezdeti elhelyezés és minden chunk-újrahasznosítás csak az adott pálya
@@ -682,8 +691,8 @@ négyzetes lecsengéssel nullához tart, csökkentve a késői képkockák négy
 
 A [gameplay_02.jpg](./plan/images/gameplay_02.jpg) alapján a boss keskeny, szegmentált,
 vörös életerősávot kapott cián műszaki kerettel és százalékos kijelzéssel.
-A boss alap-páncéléletereje 2200 / 3600 / 5000; ezen felül 25% pajzsot
-kap (alapértéken 550 / 900 / 1250), ugyanazzal a hajófüggő skálázással, regeneráció nélkül.
+A boss alap-páncéléletereje 2200 / 3600 / 4700 / 6000; ezen felül 25% pajzsot
+kap (alapértéken 550 / 900 / 1175 / 1500), ugyanazzal a hajófüggő skálázással, regeneráció nélkül.
 A lövedék először a pajzsot sebzi, a fennmaradó sebzés a páncélra kerül.
 Az alsó HUD és a boss felső kijelzője külön szegmentált pajzs- és páncélsávot
 mutat százalékos feliratokkal. Ezek az elsődleges állapotkijelzések; a hajók

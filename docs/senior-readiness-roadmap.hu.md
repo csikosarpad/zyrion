@@ -23,6 +23,21 @@ Az egyszeri hivatalos pályaeredmények és a lehetséges fiókos mentés
 adatkonzisztencia- és biztonsági kérdései a
 [futameredmények tervében](./run-results-plan.hu.md) szerepelnek.
 
+**2026-12-17 — helyi fiókos játékbekötés:** külön vendég- és fiókmentés,
+tranzakciós futamjutalom, szerveres felszerelésvásárlás és tartós offline
+újraküldés került a helyi tesztbe. A kétböngészős regresszió az elveszett
+válasz utáni idempotens újraküldést, a jutalomkorrekciót, a felszerelés
+visszatöltését és a vendégadatok megőrzését vizsgálja. Ez még nem éles
+fiókkiadás: a vendégimport, pontos futamfolytatás, éles helyreállítás és
+telepítési próba hiányzik; a teljes projekt pontszámát nem emeljük pusztán
+ettől a részlépéstől.
+
+**2026-12-17 — MK.10 védelem:** a páncél és pajzsgenerátor közös kliens-/szerveres
+fejlesztési határa MK.10-re nőtt. Regresszió ellenőrzi az árazást, a felső határt,
+a régi mentés továbbfejlesztését és a fiókos visszatöltést; a `pnpm verify`
+és a helyi fiókos integrációs teszt sikeres. Kézi egyensúlyteszt még nem történt;
+ez a változtatás önmagában nem módosítja a projekt pontszámát.
+
 ## Követési pontozás
 
 Minden mérföldkő után pontozd újra az alábbi öt területet. A pontszám
@@ -47,7 +62,7 @@ nélkül maradjon „—”.
 Rögzítve: **2026-12-11**. Kiindulási audit: a `677f39a` commit.
 
 - A production build és a kampányvalidáció sikeres.
-- A kampányfrissítés után a harcipont-teszt a frissített
+- A 2026-12-11-i kampányfrissítés után a harcipont-teszt az akkori
   193 / 266 / 351 / 422 pontos kampányértékeket rögzíti; a validáció és
   az aktuális tesztkészletet minden kampányváltozásnál újra ellenőrizni kell.
 - Az FTP-deploy tesztek 9/9, a sprite-előkészítő tesztek 26/26 eredménnyel
@@ -75,7 +90,9 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
 - [x] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
   egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
   a jelenlegi pálya tényleges pontszámától. A frissített kampányértékek
-  193 / 266 / 351 / 422 pont, és a teszt ezt rögzíti.
+  2026-12-15-én 193 / 266 / 351 / 417 pont volt, és akkor a teszt ezt rögzítette.
+  A 2026-12-17-én szerkesztett kampányban ezek 193 / 266 / 353 / 409 pont;
+  a kampányértékek irányadók, a tesztet és a dokumentációt hozzájuk igazítjuk.
 - [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
   variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
   típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.

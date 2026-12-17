@@ -1,4 +1,5 @@
 import type { Difficulty, DifficultyMultipliers, SpectralPattern } from '@/types/game-state';
+import shopRules from '@/shared/shopRules.json';
 import type { EnemyFleet, EnemyKind } from '@/types/enemy';
 import type {
   EnemyLoadout,
@@ -185,9 +186,9 @@ interface CoreConfig {
 export const CORE_CONFIG = {
   difficulties: {
     easy: { healthPercent: 100, damagePercent: 100, rewardPercent: 100 },
-    normal: { healthPercent: 125, damagePercent: 110, rewardPercent: 115 },
-    hard: { healthPercent: 150, damagePercent: 125, rewardPercent: 130 },
-    nightmare: { healthPercent: 180, damagePercent: 140, rewardPercent: 150 },
+    normal: { healthPercent: 200, damagePercent: 185, rewardPercent: 115 },
+    hard: { healthPercent: 320, damagePercent: 300, rewardPercent: 130 },
+    nightmare: { healthPercent: 440, damagePercent: 410, rewardPercent: 150 },
   },
   viewport: { width: 720, height: 1280 },
   timing: { framesPerSecond: 60, maximumDeltaTime: 3 },
@@ -265,7 +266,7 @@ export const CORE_CONFIG = {
     },
   },
   weapons: {
-    prices: { plasma: 0, kinetic: 0, laser: 0, energyWave: 500, bomb: 750 },
+    prices: shopRules.prices,
     primary: {
       baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
       speed: { plasma: 17, kinetic: 20, laser: 24 },
@@ -284,9 +285,9 @@ export const CORE_CONFIG = {
       blastVisualDuration: 30, bombLaunchOffset: 180,
     },
   },
-  upgrades: { defenseLimit: 4, weaponLimitByDifficulty: { easy: 5, normal: 6, hard: 7, nightmare: 8 }, basePrice: 150 },
+  upgrades: shopRules.upgrades,
   progression: {
-    weaponUnlockLevels: { plasma: 1, kinetic: 2, laser: 3, energyWave: 1, bomb: 1 },
+    weaponUnlockLevels: shopRules.weaponUnlockLevels,
     calibrationUnlockLevel: 4, calibrationDamageMultiplier: 1.25, calibrationDefenseMultiplier: 1.2,
     repeatCreditPercent: 35, repeatXpPercent: 35,
   },

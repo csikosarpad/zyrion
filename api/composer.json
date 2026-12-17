@@ -3,8 +3,10 @@
   "description": "Zyrion backend dependencies",
   "type": "project",
   "require": {
-    "php": ">=8.1",
+    "php": ">=8.2",
+    "ext-mbstring": "*",
     "ext-openssl": "*",
+    "accredifysg/php-json-canonicalize": "^1.1.1",
     "phpmailer/phpmailer": "^7.5"
   }
 }

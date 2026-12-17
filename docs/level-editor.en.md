@@ -36,9 +36,9 @@ The production host supports PHP only, so the endpoint uses a separate PHP
 validator and hash check, not Zod. Run `pnpm run test:php` to check parity and
 update both implementations together. The hash is not authentication; the
 editor token is still required.
-PHP checks the hash of the submitted `levels` bytes but does not independently
-prove RFC 8785 canonicalization. The editor always sends canonical data; the
-game's shared validator can reject noncanonical data submitted by other means.
+PHP canonicalizes `levels` using RFC 8785 before checking its hash. Formatting
+does not change the content identity; duplicate object keys are rejected.
+The conflict hash still covers the exact original file bytes.
 
 For an older array-format campaign, first back up the actual server file.
 Deploy the new PHP endpoint and frontend, then save the migration in the
@@ -83,7 +83,10 @@ server's campaign.
    on the server with `php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"`),
    then upload `config.php` to the server's `api/` directory. It is ignored by
    version control and direct HTTP requests to it are denied.
-3. Ensure PHP is enabled and the API is served over HTTPS. The API must be
+3. First install Composer dependencies outside the web root and set
+   `ZYRION_COMPOSER_AUTOLOAD` for the web PHP process. PHP 8.2+ and `mbstring`
+   are required; see the [API guide](../api/SETUP.en.md). Ensure PHP is enabled
+   and the API is served over HTTPS. The API must be
    able to write the root `levels.json` and create `levels.json.bak` beside it.
    It only writes that fixed file, authenticates requests and checks the
    campaign and hash in PHP. If the schema or allowed types change, update the
@@ -107,7 +110,8 @@ and run `pnpm run deploy:ftp:levels`; do not overwrite it directly over FTP.
 The regular FTP deploy preserves `api/`. To update an existing PHP endpoint,
 run `pnpm run deploy:api:ftp`; preview with `pnpm run deploy:api:ftp --dry-run`.
 Only the existing `api/save-levels.php` is overwritten; `config.php`, `.htaccess`
-and the campaign remain untouched. No backup is created: first download the
+and the campaign remain untouched. Composer dependencies are neither uploaded
+nor checked: install them first or saves return 503. No backup is created: first download the
 remote PHP file to a secure location. The command stops if the endpoint is
 missing; initial setup still requires the manual steps above.
 
@@ -153,13 +157,68 @@ reference budgets of 169, 233, 307 and 367 points. The permitted range is
 reference +/-15%; from level five onward the reference grows by 16% per level.
 These are initial balancing values to refine through playtesting. Keep the
 frontend and `api/save-levels.php` validator values in sync.
-As of 2026-12-13, the calculated campaign values are 193 / 266 / 351 / 422
+As of 2026-12-17, the calculated campaign values are 193 / 266 / 353 / 409
 points. The first remains within its reference range; the second and fourth
-are within their respective allowed ranges, and the third remains within
-260–353 points. These values apply the
+are within their respective allowed ranges, and the third is at the upper limit
+of its 260–353-point range. These values apply the
 [editor's weighted formula](../src/game/level-budget.ts) to the waves, boss
 health and gates in `public/levels.json`. They are data-derived editor metrics,
 not playtest or device measurements.
+
+### Future campaign-change analysis — assessment
+
+**Status:** proposal, not implemented. The validated, editor-saved
+`public/levels.json` is authoritative; analysis must not overwrite
+intentional campaign edits. Thresholds for “significant” changes and possible
+corrections have not been approved.
+
+The current combat score does not measure, for example, wave timing density or
+actual combat difficulty. In the 2026-12-17 edit, level 3 boss armor fell from
+5000 to 4700 (−6%), while the score rose from 351 to 353 due to wave changes.
+A single total therefore cannot describe every balancing impact.
+
+**Suggested first step:** before saving, the editor compares the loaded
+campaign with the proposed one by level, wave and gate ID. The report shows
+added, removed and changed events, boss armor, level duration, wave composition
+and timing, gates and combat score, plus estimated boss-fight time and
+available rewards for stated loadouts and difficulties. Clearly report absolute
+and percentage changes, new or missing baselines and calculation assumptions.
+Theoretical estimates are not playtests.
+
+Keep analysis separate from the existing save-blocking validation: initially it
+only informs and may suggest changes, without automatically correcting gameplay
+or overwriting approved values. If another editor saves meanwhile, retain the
+existing revision-conflict handling and recompute the comparison against the
+new base. Account for local and online saves and for analyzing a campaign
+downloaded from the server later; the PHP host cannot be assumed to run CI or
+development tools.
+
+**Storage options:**
+
+- **No separate storage:** recalculate the report from the two campaigns. If a
+  trustworthy previous version is unavailable, report that rather than
+  assuming no change.
+- **Versioned configuration file:** later store approved thresholds or balance
+  parameters. Server-editable settings need separate validation, authorization
+  and loading; some current combat configuration is compiled into the build.
+  If both game and PHP consume it, matching rules and parity tests are needed.
+- **Database:** useful for version history, approvals, multiple editors or
+  future account reconciliation. The existing optional campaign archive can
+  provide a foundation, but complete account saving is not implemented.
+
+If configuration later affects gameplay, publish and snapshot matching
+campaign and configuration versions consistently at run start. Interrupted
+saves, conflicts or invalid loads must not silently produce a mixed version.
+Preserve campaign and rule versions needed for earlier runs; do not
+automatically alter saved progress or rewards. See the
+[run results and accounts plan](./run-results-plan.en.md).
+
+Future implementation should test formulas with stable fixtures and validate
+the current campaign against general rules. Documentation summaries may be
+generated from data, but regression expectations must not be automatically
+accepted; retain historical measurements with their dates. Thresholds,
+calculation scenarios, report presentation and storage, and which corrections
+could eventually be approved remain open decisions.
 
 ## Current limitations
 

@@ -1,18 +1,249 @@
-# Backend preparation and deployment
+# Step-by-step deployment and backend preparation
 
 [Magyar](./SETUP.hu.md) · [Run results plan](../docs/run-results-plan.en.md)
+
+## Beginner guide — start here
+
+**Important:** only the **guest-mode game is currently deployable to production**.
+Account sign-in and server-side saves can only be tested locally.
+Following this guide does not enable them in production; implementation work
+is still required. Do not remove the local endpoint's test restrictions.
+
+| Your goal | Follow | Result |
+| --- | --- | --- |
+| Update the existing live game | Part A, steps 1–8 | Updated game with browser-local saves, without account sign-in. |
+| First deployment to a new host | Part A, using the marked first-deployment alternative | Guest game over HTTPS; the level editor needs separate installation. |
+| Enable production account saves | Part B | Preparation checklist and mandatory stop point; not an executable production rollout yet. |
+| Test accounts locally or read implementation details | The remaining sections | Isolated testing, without production player data. |
+
+### A. Deploy the game without account sign-in
+
+#### 1. Open the project and check the tools
+
+1. Open the `zyrion` project folder in VS Code.
+2. Select **Terminal → New Terminal**, using PowerShell.
+3. Run the following commands in the project root: the folder containing
+   [package.json](../package.json).
+
+   ```powershell
+   node --version
+   pnpm --version
+   python --version
+   ```
+
+Node.js 22.18 or newer and Python 3.12 are required. The exact pnpm version
+is specified by `packageManager` in `package.json`. If a command is not found,
+install that tool using its official instructions first:
+[Node.js](https://nodejs.org/en/download),
+[pnpm](https://pnpm.io/installation),
+[Python](https://www.python.org/downloads/).
+Then open a new terminal. These tools run on your computer; the static game
+does not require Node.js or Python on the web host.
+
+**Check the result after every command below. Stop on any error instead of
+continuing to the next step.**
+
+#### 2. Install project dependencies
+
+During initial preparation, or when dependency manifests have changed:
+
+```powershell
+pnpm install --frozen-lockfile
+```
+
+```powershell
+python -m pip install -r scripts\requirements.txt
+```
+
+Before running browser tests for the first time:
+
+```powershell
+pnpm exec playwright install --only-shell chromium
+```
+
+These commands neither upload the game nor create a production database.
+
+#### 3. Back up the server
+
+1. Using DirectAdmin's file manager or an FTPS client, locate the current
+   game directory, for example `/public_html/zyrion`.
+2. Download the entire existing directory to a separate, non-public backup
+   location. Confirm that `index.html`, `assets` and `levels.json` are in
+   the copy. A backup may contain private configuration; do not commit or
+   share it.
+3. Do not delete anything from the original server directory.
+
+The uploader **does not automatically create a complete backup**.
+For a first deployment with no existing game at the destination, this backup
+is unnecessary. Browser-local guest saves are not part of the server copy.
+
+#### 4. Configure the upload
+
+If `.env.deploy.local` already exists in the project root, review it;
+**do not overwrite it with the template**. Otherwise run:
+
+```powershell
+Copy-Item -LiteralPath '.env.deploy.example' -Destination '.env.deploy.local'
+```
+
+Open the new file in VS Code. Fill in the
+[template](../.env.deploy.example) fields using information from your host:
+
+| Field | What to enter |
+| --- | --- |
+| `FTP_HOST` | The FTPS hostname matching the certificate, not an arbitrary IP address. |
+| `FTP_USER` | The FTP username supplied by the host. |
+| `FTP_PASSWORD` | Leave empty; the terminal prompts without displaying it during upload. |
+| `FTP_REMOTE_DIR` | The game's server directory, for example `/public_html/zyrion`. The final directory name must be `zyrion`. |
+| `FTP_SECURE` | Usually `true`; use `implicit` for implicit FTPS as instructed by the host. Do not switch to unencrypted FTP to bypass certificate errors. |
+| `FTP_PORT` | Only if specified by the host; the template leaves this commented out. |
+| `DEPLOY_PUBLIC_URL` | The game's actual HTTPS URL with a trailing `/`. Replace the template URL when deploying to another website. |
+
+`DEPLOY_EDITOR_TOKEN` is not required for a normal game update.
+Never send passwords or tokens in conversation, or upload this private file
+to the website or Git.
+
+#### 5. Verify and build the game
+
+```powershell
+pnpm verify
+```
+
+**Expected result:** the command completes without errors. It runs the build
+and automated test suite, placing production files in `dist`.
+Nothing is deployed yet. If any check fails, do not continue.
+
+`pnpm run build` can also create a production build separately, but does not
+run the full test suite.
+
+#### 6. Preview the upload
+
+For an existing deployment:
+
+```powershell
+pnpm run deploy:ftp:only --dry-run
+```
+
+This signs in to the server and lists files without modifying them.
+Check the destination. It should report that the existing `levels.json`
+is preserved, protecting the campaign edited on the server. A dry run does
+not verify write permissions or replace browser checks.
+
+**First deployment:** if the destination `zyrion` directory and its
+subdirectories do not exist yet, use the next step's first-deployment
+command. A dry run cannot verify directory creation. If the destination
+already exists but has no `levels.json`, the uploader stops: prepare a
+separately verified initial campaign first, rather than bypassing this guard.
+
+#### 7. Upload the verified build
+
+Update an existing deployment:
+
+```powershell
+pnpm run deploy:ftp:only
+```
+
+Only for a **first deployment** requiring missing destination directories,
+use this instead:
+
+```powershell
+pnpm run deploy:ftp:only --create-target
+```
+
+The parent directory must already exist. Run only the command appropriate to
+your situation. Do not modify sources after step 5; if anything changes,
+restart verification there.
+
+**Do not add `--update-levels` or `--prune-assets`.**
+A normal upload preserves the existing campaign and backend files; a first
+deployment into a newly created destination also uploads the build's campaign.
+This procedure installs neither the level editor nor PHP account APIs or
+a database. First-time level editor installation has its own
+[guide](../docs/level-editor.en.md).
+
+**Expected result:** the uploader confirms that the live URL serves the
+new `index.html`, then completes successfully. An error after upload may mean
+the server was already partially or fully changed; do not assume an automatic
+rollback occurred.
+
+#### 8. Check the website and know how to roll back
+
+1. Open the configured HTTPS URL. Use `Ctrl+F5` if necessary;
+   **do not clear site data**, as this can remove local guest saves.
+2. Check the hangar, level list, language switching and audio settings.
+3. Start a short game. Check rendering on a phone as well.
+4. In the same browser, confirm that earlier progress remains.
+   Another domain, protocol or browser does not automatically inherit saves.
+5. Account sign-in is not expected in this guest-mode production release.
+
+To roll back, upload the frontend `assets` and other frontend files from
+step 3's backup using FTPS, with `index.html` last. Do not overwrite the
+campaign, `api`, `lib`, `.htaccess` or private configuration during a frontend
+rollback. Do not delete new assets to troubleshoot.
+This does not restore browser-local guest saves; if the new version already
+changed the save format, backward compatibility needs separate verification.
+Refresh and check the website again. This frontend rollback alone will not
+be sufficient for a future database-backed account release.
+
+### B. Production accounts — preparation and stop point
+
+Read this part if you also want sign-in and server-side saves.
+**Do not run the SQL examples below on a production database yet.**
+
+1. **Check the host:** HTTPS, 64-bit PHP 8.2 or newer, `pdo_mysql`, `mbstring`,
+   `openssl`, InnoDB-capable MySQL/MariaDB and PHP-readable configuration
+   outside the public directory are required. Check the website's PHP
+   configuration, not just your computer's.
+2. **Isolate the trial:** arrange a separate test website and test database
+   with the provider, without real player data. This alone does not make
+   the loopback-only local account endpoint deployable there.
+3. **Prepare access:** a separate application database user, private
+   configuration location, SMTP access, backups and restoration capability.
+   Store secrets only in your own private location.
+4. **Stop here.** The following still needs implementation in the program
+   and deployer, not configuration in the hosting control panel:
+   - Production HTTPS account, settings, progress and results APIs, with
+     secure cookies, origin/CSRF checks, limits and error handling.
+   - Password recovery page and endpoint, and an actual SMTP delivery test.
+   - Production installation and version alignment of the full migration
+     sequence, PHP dependencies, shared rules and campaign/reward archives.
+   - Production account UI connected to the production API.
+     `VITE_LOCAL_ACCOUNT=1` **does not** enable the local test UI in production.
+   - Multi-device, offline and failure checks on the test website, database
+     backup and restoration trials, and a final production rollout sequence.
+
+**Account deployment can continue only once this work is implemented and
+verified.** No current command or configuration flag replaces the missing
+implementation. The following sections are technical and local testing
+references, not production migrations to execute after the steps above.
 
 ## Current status
 
 The database connection, first account-table migration, identity validation,
-account storage, authentication, login limits and session foundations can be tested locally. Registration and
-sign-in endpoints, browser integration, the results API and production deployment are not
+account storage, authentication, login limits and session foundations can be tested locally.
+An explicitly enabled local-only account endpoint and UI are available for
+testing; public account and results APIs and production deployment are not
 implemented. The existing level editor API and its configuration are independent.
 
 The [run results plan](../docs/run-results-plan.en.md#account-integration-remaining-work--2026-12-14)
 summarizes the remaining account integration and approved guest/synchronization
 rules. The SQL below is currently for local or isolated testing and does not
 yet include the future result tables.
+
+The separate [008 migration](./migrations/008-account-settings.sql) and
+[settings module](./lib/account-settings.php) are internal, testable foundations
+only. They handle language, mute and both volume values in a transaction with
+session and CSRF validation, session-derived ownership and revision conflict
+detection. Sign-in automatically loads saved account settings; without saved
+settings, the language and audio values at sign-in remain. Manual loading and
+saving remain available with conflict detection. Migration 008 can be applied separately after
+the seven tables below in an isolated test environment; it is not production-ready.
+
+Migrations 009–013, the [run module](./lib/account-runs.php) and the
+[progress module](./lib/account-progress.php) are connected to the game in the
+local account test. PHP and TypeScript read equipment prices and limits from
+the same [rules file](../src/shared/shopRules.json), applying the same limits.
+The SQL below does not install them; production results APIs and deployment are not ready.
 
 This guide stays in the project: the current FTP commands deploy neither this
 guide nor the new database code. Do not upload them manually for production
@@ -206,8 +437,9 @@ SHOW CREATE TABLE zyrion_password_reset_rate_limits;
 ```
 
 The [campaign archive module](./lib/campaign-archive.php) validates and stores
-the exact `levels` JSON under its `contentHash` in a transaction; reads verify
-the hash again. Identical content shares an entry. Validation does not prove a
+the RFC 8785 canonical `levels` JSON under its `contentHash` in a transaction;
+reads verify the hash again. Previously archived canonical entries remain
+usable; identical content shares an entry. Validation does not prove a
 campaign comes from a trusted source: only the future trusted editing/deployment
 process may archive it.
 
@@ -217,14 +449,15 @@ on reads. `pnpm run generate:reward-rules` generates the snapshot from the
 runtime configuration; the build checks it matches. Regenerate it when values
 change; algorithm changes also require new backward-compatible version handling.
 Validation does not establish trusted provenance: only a trusted operator may
-archive rules. Archival is opt-in, and the results API and handling
-offline runs with unknown versions are not implemented yet.
+archive rules. Archival is opt-in. Keeping unknown-version offline runs
+pending works in the local account test; a production results API is not ready.
 
 The [server reconciliation module](./lib/run-reconciliation.php) is a locally
 tested foundation: it requires 64-bit PHP, uses targets from the archived
 campaign and server-owned claims, and does not calculate for unknown hashes.
-It has no public endpoint or transactional run storage yet; its future caller
-must lock and save the run, reward and claims together. Client-reported
+It has no public production endpoint. The local account test's
+[run module](./lib/account-runs.php) locks and saves the run, reward and claims
+together in a transaction. Client-reported
 destructions are not proof of actual gameplay.
 
 The [password recovery foundation](./lib/password-resets.php) stores only a
@@ -248,11 +481,32 @@ this still requires a secure delivery design. A public endpoint and actual SMTP 
 implemented yet. Do not put tokens or SMTP passwords in Git, the web root,
 logs or conversations.
 
+### Campaign validation dependencies
+
+PHP campaign saves and archival require PHP 8.2 or newer, `mbstring`, and the
+Composer packages pinned by `api/composer.lock`. Locally enable `mbstring` and
+`openssl`, then run:
+
+```powershell
+composer --working-dir=api install --no-dev --no-scripts --no-plugins
+pnpm run test:php
+```
+
+For production, install or copy the complete resulting `api/vendor` directory
+outside the web root and set `ZYRION_COMPOSER_AUTOLOAD` in the trusted web PHP
+process environment to the absolute path of the copied `vendor/autoload.php`.
+PHP must be able to read it; it must not be publicly downloadable. Without
+this setting, the local `api/vendor/autoload.php` is the development default.
+Before uploading the new endpoint, verify the web PHP version, extension and
+environment setting; FTP does not install dependencies. Missing dependencies
+cause saves to fail with 503. The optional archive's additional modules must
+be installed separately in a test environment as described below.
+
 ### Test SMTP locally
 
 1. Enable the `openssl` extension in development PHP and install
    [Composer](https://getcomposer.org/download/). `api/composer.lock` pins the
-   PHPMailer version and records its license.
+   package versions and licenses; installation also requires `mbstring`.
 2. From the project root run:
 
    ```powershell
@@ -338,11 +592,64 @@ logs or conversations.
    same HTTPS endpoint rather than uploading an existing campaign directly.
 
 The current version must be registered before account play starts. The
-reward-rule archive is locally testable, but mandatory pre-upload archival
-and handling unknown-version runs are not ready. Manual FTP replacement
+reward-rule archive and keeping unknown-version runs pending are locally
+testable, but mandatory production pre-upload archival is not ready. Manual FTP replacement
 bypasses protection and must not be used. **Production release is not yet approved.**
 
 ## Local test on Windows
+
+### Try the account UI
+
+On this machine the dedicated `zyrion_test_account_dev` database's private configuration is outside the web root at
+`%LOCALAPPDATA%\Zyrion\test-tools\database-account-dev-config.php`.
+The preparation command below creates missing account, archive, progress and
+equipment tables without deleting existing accounts or saves, then archives the
+current campaign and reward rules from trusted server files.
+The account endpoint requires explicit enablement, loopback, same-origin
+requests and a local database whose name begins with `zyrion_test_`. **It is
+not a production API; do not deploy it.** Password recovery and exact mid-run
+resumption are not implemented; guest progress remains local.
+
+Start the database as described below, then in a second terminal:
+
+```powershell
+. "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
+php -d extension=mbstring scripts\prepare-local-account.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
+# Start the server only after successful preparation.
+$env:ZYRION_LOCAL_ACCOUNT = '1'
+$env:ZYRION_LOCAL_ACCOUNT_CONFIG = "$env:LOCALAPPDATA\Zyrion\test-tools\database-account-dev-config.php"
+$bytes = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+$env:ZYRION_LOCAL_ACCOUNT_RATE_KEY = [BitConverter]::ToString($bytes).Replace('-', '')
+php -d extension=mbstring -S 127.0.0.1:18888 scripts\local-account-router.php
+```
+
+In a third terminal run `pnpm dev` with `$env:VITE_LOCAL_ACCOUNT = '1'`, then
+open Vite's local URL. Register or sign in from the hangar.
+Signing in automatically selects separate account progress without requiring
+**Play with account** or copying guest data. **Return to guest** or logout restores the guest save. The selected
+account is restored on the next visit. The server stores victories, defeats,
+credits, XP, level unlocks and equipment. A separate local queue retains pending
+runs during connection failures, with retries on reconnect, every 30 seconds in
+the hangar, or through **Sync / retry**. Pending rewards cannot be spent.
+Repeated run IDs cannot duplicate rewards. Cross-device reconciliation shows
+estimated versus credited rewards; stale purchases require synchronization.
+Offline play requires a previously loaded account cache. Guest import and exact
+mid-run resumption remain unimplemented; this is a local test, not a production release.
+Sign-in applies saved account language, mute and both volume values. Without saved
+settings, the language and audio values at sign-in remain. Restoring the selected
+account's session also loads its saved settings. Manual saving and loading remain
+available. If another session changes them, load the current account settings
+before saving again. The automated HTTP and browser test uses a separate,
+randomly named database:
+
+```powershell
+pnpm run test:account:local "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+```
+
+Never use test databases for production player data. Ctrl+C stops the local
+servers; stopping MariaDB can affect other local tests.
 
 On this machine, the separate `zyrion_local` database on MariaDB
 `127.0.0.1:13316` has migrations 001–007 and archived snapshots of the campaign
@@ -367,6 +674,7 @@ connect to the production host.
    . "$env:LOCALAPPDATA\Zyrion\test-tools\use-php.ps1"
    php scripts\test-database.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
    php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php"
+   php scripts\test-backend-integration.php "$env:LOCALAPPDATA\Zyrion\test-tools\database-test-config.php" --settings-only
    pnpm run test:php
    ```
 
@@ -391,8 +699,8 @@ database's** credentials and pass its path to the test.
 
 [001-accounts.sql](./migrations/001-accounts.sql) creates the empty account
 table. The database rejects identical normalized username and email keys; the
-locally tested validator generates these keys. Registration and email verification
-are not implemented yet. New addresses start with `email_verified = 0`; the
+locally tested validator generates these keys. Registration is available only
+through the local test endpoint; email verification is not implemented. New addresses start with `email_verified = 0`; the
 future application must allow use of an unverified account.
 
 ## Account credential rules
@@ -407,8 +715,8 @@ future application must allow use of an unverified account.
   inputs over 72 bytes to prevent silent bcrypt truncation. Never log passwords
   or hashes or return them to the client.
 
-These rules do not constitute account management: HTTP integration for sessions
-and login limits, request protection and email recovery are still required.
+These rules and the local HTTP test do not constitute production account
+management: public HTTP integration and email recovery are still required.
 
 Database operations live in the [accounts module](./lib/accounts.php).
 Creating an account requires a caller-owned transaction and returns neither a

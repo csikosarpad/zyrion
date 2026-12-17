@@ -410,7 +410,28 @@ function json_object_values(string $json): array
     return $values;
 }
 
-function validate_versioned_campaign(string $body): void
+function load_campaign_canonicalizer(): void
+{
+    $autoload = getenv('ZYRION_COMPOSER_AUTOLOAD');
+    if ($autoload === false || $autoload === '') {
+        $autoload = __DIR__ . '/vendor/autoload.php';
+    }
+    if (!is_file($autoload) || !extension_loaded('mbstring')) {
+        throw new LogicException('Campaign canonicalization dependencies are unavailable.');
+    }
+    require_once $autoload;
+    if (!class_exists(\Accredify\JsonCanonicalize\JCS::class)) {
+        throw new LogicException('Campaign canonicalization dependencies are unavailable.');
+    }
+}
+
+function canonical_campaign_json(string $json): string
+{
+    load_campaign_canonicalizer();
+    return (new \Accredify\JsonCanonicalize\JCS())->canonicalize($json);
+}
+
+function validate_versioned_campaign(string $body): string
 {
     $envelope = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
     $json = ltrim($body, " \t\r\n");
@@ -457,10 +478,12 @@ function validate_versioned_campaign(string $body): void
     if (!isset($values[':levels']) || $values[':levels'][0] !== '[') {
         throw new RuntimeException('levels: campaign must be a JSON array.');
     }
-    if (!hash_equals($hash, 'sha256:' . hash('sha256', $values[':levels']))) {
+    $levels = canonical_campaign_json($values[':levels']);
+    if (!hash_equals($hash, 'sha256:' . hash('sha256', $levels))) {
         throw new RuntimeException('meta.contentHash: digest does not match levels.');
     }
     validate_campaign($envelope['levels'], true);
+    return $levels;
 }
 
 class CampaignConflict extends RuntimeException
@@ -682,6 +705,12 @@ if (!preg_match('/^Bearer\s+(.+)$/i', trim($authorization), $matches)
 
 if ($method === 'GET') {
     try {
+        load_campaign_canonicalizer();
+    } catch (LogicException $error) {
+        error_log('Zyrion campaign canonicalization dependencies are unavailable.');
+        respond(503, 'Campaign validation is unavailable.');
+    }
+    try {
         $archive_db = open_campaign_archive_database($config, (string)($_SERVER['DOCUMENT_ROOT'] ?? ''));
         if ($archive_db === null) respond(503, 'Campaign archive is not configured.');
         $archive_db->query('SELECT content_hash FROM zyrion_campaign_archive LIMIT 0');
@@ -711,6 +740,9 @@ try {
     validate_versioned_campaign($body);
 } catch (JsonException $error) {
     respond(400, 'Invalid JSON: ' . $error->getMessage());
+} catch (LogicException $error) {
+    error_log('Zyrion campaign canonicalization dependencies are unavailable.');
+    respond(503, 'Campaign validation is unavailable.');
 } catch (RuntimeException $error) {
     respond(422, $error->getMessage());
 }

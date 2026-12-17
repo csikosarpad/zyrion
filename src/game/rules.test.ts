@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+import { LoadoutSummary } from '@/LoadoutSummary';
 import { Container, DOMAdapter, Graphics, Sprite, Texture, TextureSource, type Renderer } from 'pixi.js';
 import { EnergyGates } from '@/game/EnergyGates';
 import { EnemySimulation, type EnemyActor } from '@/game/EnemySimulation';
@@ -13,8 +17,9 @@ import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/RunRewards';
 import { rewardRulesSnapshot, serializeRewardRules } from '@/game/RewardRules';
 import { RunDefeats } from '@/game/RunDefeats';
+import { summarizeRunHistory } from '@/game/RunHistory';
 import { createPlaytestSession, playtestPresets } from '@/game/PlaytestSession';
-import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
+import { defaultLevelId, difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
@@ -37,7 +42,7 @@ import { Input } from '@/game/Input';
 import { acquireSaveSession } from '@/game/SaveSession';
 import { nextWaveOrientation, waveDirections } from '@/game/waveDirections';
 import { CORE_CONFIG } from '@/game/config/config';
-import { spawnZones, type DifficultyProgress, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
+import { spawnZones, type DifficultyProgress, type LocalRunRecord, type Progress, type RunCampaign, type Wave } from '@/types/game-state';
 import type { PlayerSpecial, ProjectileKind } from '@/types/weapon';
 import { HitGlow, type ProjectileVisual } from '@/game/visuals';
 import { biomeName, format, formatDefeats, isLanguage, languages, levelName, normalizeLanguage, text } from '@/i18n';
@@ -64,6 +69,88 @@ function asLegacy(value: Progress) {
   const { campaignProgress, ...shared } = value;
   return { ...shared, ...campaignProgress.difficulties.easy };
 }
+
+test('hangar shows equipment and upgrades together without a separate upgrades tab', async () => {
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true, value: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  });
+  let server: Awaited<ReturnType<typeof createServer>> | undefined;
+  try {
+    server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+    const catalog: typeof import('@/game/levels') = await server.ssrLoadModule('/src/game/levels.ts');
+    catalog.levels.push(...levels);
+    const { App } = await server.ssrLoadModule('/src/App.tsx');
+    const html = renderToStaticMarkup(createElement(App));
+    const rightColumn = html.slice(html.indexOf('<div class="right-column">'));
+    const tabs = rightColumn.match(/<div class="panel-tabs"[^>]*>(.*?)<\/div>/)?.[1];
+    const hangar = rightColumn.match(/<details class="sidebar-block" open="">([\s\S]*?)<\/details>/)?.[1];
+    const mobile = html.match(/<nav class="mobile-navigation"[^>]*>(.*?)<\/nav>/)?.[1];
+    assert.ok(tabs && hangar && mobile);
+    assert.match(tabs, />HANGÁR<\/button>/);
+    assert.match(tabs, />BEÁLLÍTÁSOK<\/button>/);
+    assert.doesNotMatch(tabs, />FEJLESZTÉSEK<\/button>/);
+    assert.match(hangar, /class="weapon-slot"/);
+    assert.match(hangar, /class="hangar-upgrades-heading"/);
+    assert.match(hangar, /Plazma fejlesztése/);
+    assert.doesNotMatch(hangar, /<div hidden=""/);
+    assert.doesNotMatch(mobile, />FEJLESZTÉSEK<\/span>/);
+    assert.equal((mobile.match(/<svg\b[^>]*aria-hidden="true"/g) ?? []).length, 4);
+    for (const label of ['HANGÁR', 'KÜLDETÉSEK', 'BEÁLLÍTÁSOK']) {
+      assert.ok(mobile.includes(`<span>${label}</span></button>`));
+    }
+    const audio = rightColumn.match(/<details class="sidebar-block audio-controls" open="">([\s\S]*?)<\/details>/)?.[1];
+    const controls = rightColumn.match(/<details class="sidebar-block controls" open="">([\s\S]*?)<\/details>/)?.[1];
+    assert.ok(audio && controls);
+    assert.equal((audio.match(/<input type="range"/g) ?? []).length, 2);
+    assert.equal((audio.match(/<output aria-hidden="true">\d+%<\/output>/g) ?? []).length, 2);
+    assert.match(controls, /<ul class="control-list">/);
+    for (const key of ['W A S D', 'CTRL', 'P', 'SPACE', 'T', 'V', 'M']) {
+      assert.ok(controls.includes(`<kbd>${key}</kbd>`));
+    }
+  } finally {
+    await server?.close();
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('loadout summary reflects equipped weapons, independent tiers and language', () => {
+  const render = (loadout: Progress, language: 'hu-HU' | 'en-US' | 'de-DE') =>
+    renderToStaticMarkup(createElement(LoadoutSummary, { loadout, language }));
+  for (const language of languages) {
+    const empty = render(progress, language);
+    assert.ok(empty.includes(text(language, progress.primaryWeapon)));
+    assert.ok(empty.includes('MK.1'));
+    assert.ok(!empty.includes('schematic-secondary'));
+    assert.equal((empty.match(/<path\b/g) ?? []).length, 1);
+    assert.equal((empty.match(/<circle\b/g) ?? []).length, 1);
+
+    const equipped = render({
+      ...progress, primaryWeapon: 'laser', secondaryWeapon: 'bomb',
+      weaponTiers: { ...progress.weaponTiers, laser: 2, bomb: 4 },
+    }, language);
+    assert.ok(equipped.includes(`class="schematic-callout schematic-primary"><dt>${text(language, 'primaryWeapon')}</dt><dd>${text(language, 'laser')} · MK.3`));
+    assert.ok(equipped.includes(`class="schematic-callout schematic-secondary"><dt>${text(language, 'secondaryWeapon')}</dt><dd>${text(language, 'bomb')} · MK.5`));
+    assert.equal((equipped.match(/<path\b/g) ?? []).length, 2);
+    assert.equal((equipped.match(/<circle\b/g) ?? []).length, 2);
+    assert.ok(!equipped.includes(text(language, 'noWeapon')));
+  }
+});
+
+test('quick stats count all available history, including replays but not defeats', () => {
+  const record: LocalRunRecord = {
+    id: 'record', difficulty: 'easy', contentHash: easyRun.contentHash, won: true, official: true,
+    level: 1, score: 100, defeats: { defeated: 1, total: 2 }, credits: 10, xp: 10,
+  };
+  const history = [
+    record,
+    { ...record, id: 'replay', official: false },
+    ...Array.from({ length: 21 }, (_, index) => ({ ...record, id: `defeat-${index}`, won: false, official: false })),
+  ];
+  assert.deepEqual(summarizeRunHistory([]), { runs: 0, victories: 0 });
+  assert.deepEqual(summarizeRunHistory(history), { runs: 23, victories: 2 });
+});
 
 test('information auto-scroll waits, moves slowly and stops on manual input or cleanup', () => {
   const originalRequest = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
@@ -1158,15 +1245,15 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
     const elapsed = laterLevel.duration * 0.7;
     for (const [difficulty, healthPercent, damagePercent, turretHealth] of [
-      ['easy', 100, 100, 608], ['normal', 125, 110, 760],
-      ['hard', 150, 125, 912], ['nightmare', 180, 140, 1094],
+      ['easy', 100, 100, 608], ['normal', 200, 185, 1215],
+      ['hard', 320, 300, 1944], ['nightmare', 440, 410, 2673],
     ] as const) {
       const scaledSpawner = new EnemySpawner({
         level: laterLevel, progress: upgraded, difficulty, sprites: { fleet },
         shipsLayer, shipLightLayer, groundLayer, effectLayer,
         getPlayer: () => player, orientTurret: () => {},
       });
-      for (const kind of ['scout', 'turret', 'boss'] as const) {
+      for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'boss'] as const) {
         const enemy = scaledSpawner.spawn(kind, 220, -60, elapsed);
         assert.ok(enemy);
         const scaling = enemyScalingFor(upgraded, elapsed, laterLevel.duration, kind, laterLevel.id);
@@ -2010,7 +2097,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 422]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 353, 409]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);
@@ -2056,8 +2143,8 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
   })), [
     { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
     { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
-    { id: 3, duration: 120, bossHealth: 5000, waveCount: 19, gateCount: 5 },
-    { id: 4, duration: 150, bossHealth: 6500, waveCount: 21, gateCount: 5 },
+    { id: 3, duration: 120, bossHealth: 4700, waveCount: 19, gateCount: 5 },
+    { id: 4, duration: 150, bossHealth: 6000, waveCount: 21, gateCount: 5 },
   ]);
 
   assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-3')?.count, 2);
@@ -2065,6 +2152,11 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
   assert.equal(levels[1]!.gates.find(gate => gate.id === 'legacy-gate-1')?.left, 60);
   assert.equal(levels[1]!.gates.find(gate => gate.id === 'legacy-gate-3')?.left, 48);
   assert.equal(levels[1]!.waves.find(wave => wave.id === 'w-8e7cfda7-4cbc-45b6-b2e0-d4f93946e435')?.count, 2);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-4')?.count, 4);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-6')?.count, 4);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-8')?.count, 10);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-14')?.count, 3);
+  assert.equal(levels[3]!.waves.find(wave => wave.id === 'legacy-wave-4')?.count, 3);
 });
 
 test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {
@@ -2779,13 +2871,16 @@ test('playtest accepts independent upgrade tiers without changing presets or oth
   assert.equal(noSecondary.progress.weaponTiers.energyWave, 0);
   assert.equal(noSecondary.progress.weaponTiers.bomb, 0);
   const maximum = createPlaytestSession(levels[0]!, levels, 'easy',
-    { ...playtestPresets.basic, primaryTier: 8, secondaryTier: 8 }, 'laser', 'bomb', easyRun.contentHash);
+    { ...playtestPresets.basic, primaryTier: 8, secondaryTier: 8, armor: 9, generator: 9 }, 'laser', 'bomb', easyRun.contentHash);
   assert.equal(maximum.progress.weaponTiers.laser, 8);
   assert.equal(maximum.progress.weaponTiers.bomb, 8);
+  assert.equal(maximum.progress.armor, 9);
+  assert.equal(maximum.progress.generator, 9);
 
   for (const invalid of [
     { ...playtestPresets.basic, primaryTier: -1 }, { ...playtestPresets.basic, secondaryTier: 9 },
-    { ...playtestPresets.basic, armor: 1.5 }, { ...playtestPresets.basic, generator: 5 },
+    { ...playtestPresets.basic, armor: 1.5 }, { ...playtestPresets.basic, armor: 10 },
+    { ...playtestPresets.basic, generator: 10 },
   ]) {
     assert.throws(() => createPlaytestSession(levels[0]!, levels, 'normal', invalid, 'plasma', null, easyRun.contentHash),
       /Invalid playtest upgrade/);
@@ -3049,7 +3144,7 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   assert.throws(() => purchase({ ...loadout, credits: 299 }, 'secondaryWeapon'), /kredit/);
 });
 
-test('MK.6 upgrades cost 750 credits per selected weapon without raising defense caps', () => {
+test('MK.6 upgrades cost 750 credits per selected weapon', () => {
   for (const kind of ['plasma', 'kinetic', 'laser', 'energyWave', 'bomb'] as const) {
     const loadout: Progress = { ...progress, credits: 750, ownedWeapons: kind === 'plasma' ? ['plasma'] : ['plasma', kind],
       weaponTiers: { ...progress.weaponTiers, [kind]: 4 } };
@@ -3061,8 +3156,25 @@ test('MK.6 upgrades cost 750 credits per selected weapon without raising defense
     assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /nehézséget/);
     assert.throws(() => purchase(equipWeapon({ ...loadout, credits: 749 }, kind), upgrade), /kredit/);
   }
-  assert.throws(() => purchase({ ...progress, credits: 10000, armor: 4 }, 'armor'), /maximális/);
-  assert.throws(() => purchase({ ...progress, credits: 10000, generator: 4 }, 'generator'), /maximális/);
+});
+
+test('armor and generator upgrade from MK.5 through MK.10 without unlocking higher difficulties', () => {
+  let state: Progress = { ...progress, credits: 20000, armor: 4, generator: 4 };
+  for (const [tier, price] of [[5, 750], [6, 900], [7, 1050], [8, 1200], [9, 1350]] as const) {
+    for (const upgrade of ['armor', 'generator'] as const) {
+      assert.throws(() => purchase({ ...state, credits: price - 1 }, upgrade), /kredit/);
+      const before = state;
+      state = purchase(state, upgrade);
+      assert.equal(state[upgrade], tier);
+      assert.equal(before[upgrade], tier - 1);
+      assert.equal(state.credits, before.credits - price);
+      assert.equal(state[upgrade === 'armor' ? 'generator' : 'armor'], before[upgrade === 'armor' ? 'generator' : 'armor']);
+      assert.deepEqual(state.weaponTiers, progress.weaponTiers);
+    }
+  }
+  assert.deepEqual(playerDefenseFor(state), { health: 370, maxHealth: 370, shield: 285, maxShield: 285 });
+  assert.throws(() => purchase(state, 'armor'), /maximális/);
+  assert.throws(() => purchase(state, 'generator'), /maximális/);
 });
 
 test('campaign difficulty unlocks MK.7 to MK.9 for each selected weapon and preserves earlier replays', () => {
@@ -3095,7 +3207,7 @@ test('approved difficulty tiers progressively lengthen the theoretical calibrate
   const calibrated = withEasy(progress, { unlockedLevel: 4 });
   let previousTime = 0;
   for (const [difficulty, tier, expectedSeconds] of [
-    ['easy', 5, 21.88], ['normal', 6, 24.86], ['hard', 7, 27.34], ['nightmare', 8, 30.29],
+    ['easy', 5, 20.56], ['normal', 6, 37.39], ['hard', 7, 54.83], ['nightmare', 8, 69.60],
   ] as const) {
     const loadout: Progress = {
       ...calibrated, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'laser'],
@@ -3466,6 +3578,47 @@ test('locale tags are canonical BCP 47 values with explicit casing', () => {
   assert.equal(normalizeLanguage('invalid_locale'), null);
 });
 
+test('default level is the highest unlocked unfinished level or highest unlocked replay', () => {
+  const difficulty = newCampaignProgress().difficulties.easy;
+  assert.equal(defaultLevelId(difficulty, [1, 2, 4]), 1);
+  assert.equal(defaultLevelId({ ...difficulty, unlockedLevel: 4, completedLevels: [2, 4] }, [1, 2, 4]), 1);
+  assert.equal(defaultLevelId({ ...difficulty, unlockedLevel: 9, completedLevels: [1, 2, 4] }, [1, 2, 4]), 4);
+  assert.throws(() => defaultLevelId(difficulty, []));
+});
+
+test('audio settings survive reload and invalid saved settings are not overwritten', async () => {
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const data = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const first: typeof import('../store.ts') = await import(new URL('../store.ts?audio-first', import.meta.url).href);
+    first.useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0, effectsVolume: 0.6 });
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?audio-reload', import.meta.url).href);
+    assert.deepEqual(reload.useGameStore.getState().audioSettings, { enabled: false, musicVolume: 0, effectsVolume: 0.6 });
+    const invalid = '{"enabled":true,"musicVolume":2,"effectsVolume":0.5}';
+    data.set('zyrion.audio.v1', invalid);
+    const broken: typeof import('../store.ts') = await import(new URL('../store.ts?audio-invalid', import.meta.url).href);
+    assert.equal(broken.useGameStore.getState().error, 'settingsError');
+    broken.useGameStore.getState().setAudioSettings({ enabled: true, musicVolume: 0.5, effectsVolume: 0.5 });
+    assert.equal(data.get('zyrion.audio.v1'), invalid);
+    data.delete('zyrion.audio.v1');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: () => { throw new Error('Storage unavailable'); },
+    } });
+    const unavailable: typeof import('../store.ts') = await import(new URL('../store.ts?audio-write-error', import.meta.url).href);
+    unavailable.useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0.2, effectsVolume: 0.3 });
+    assert.equal(unavailable.useGameStore.getState().error, 'settingsError');
+    assert.equal(data.has('zyrion.audio.v1'), false);
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
 test('one save session holds the lock until the owning tab releases it', async () => {
   let held = false;
   const locks: LockManager = {
@@ -3633,6 +3786,38 @@ test('rewards, claims and completion are isolated by difficulty and survive relo
     assert.throws(() => new RunRewards(1, finalProgress, { ...easyRun, difficulty: 'hard' }), /Zárolt/);
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('MK.5 defense saves upgrade to MK.10 and reload without losing progress', async () => {
+  const savedProgress: Progress = { ...progress, credits: 20000, armor: 4, generator: 4 };
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(savedProgress)]]);
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?defense-mk10', import.meta.url).href);
+    const { useGameStore } = module;
+    assert.equal(useGameStore.getState().saveBlocked, false);
+    for (let tier = 5; tier <= 9; tier++) {
+      useGameStore.getState().buy('armor');
+      useGameStore.getState().buy('generator');
+      assert.equal(useGameStore.getState().progress.armor, tier);
+      assert.equal(useGameStore.getState().progress.generator, tier);
+    }
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?defense-mk10-reload', import.meta.url).href);
+    assert.equal(reload.useGameStore.getState().saveBlocked, false);
+    assert.deepEqual(reload.useGameStore.getState().progress, useGameStore.getState().progress);
+    const { progressSchema } = await import('@/account');
+    assert.equal(progressSchema.safeParse(reload.useGameStore.getState().progress).success, true);
+    for (const upgrade of ['armor', 'generator'] as const) {
+      assert.equal(progressSchema.safeParse({ ...savedProgress, [upgrade]: 10 }).success, false);
+    }
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
 

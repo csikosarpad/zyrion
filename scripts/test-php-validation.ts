@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import canonicalize from 'canonicalize';
 import { CORE_CONFIG } from '@/game/config/config';
 import { getLevelCatalogIssues } from '@/game/levels';
-import { validateCampaign } from '@/shared/campaignValidation';
+import { createCampaign, validateCampaign } from '@/shared/campaignValidation';
 import { ENEMY_ESCAPE_Y, enemyProfileFor, enemySpawnY } from '@/game/rules';
 import { zonedWaveBounds } from '@/game/WaveSpawns';
 import { spawnZones, type Level, type Wave } from '@/types/game-state';
@@ -95,3 +96,34 @@ for (const [index, item] of cases.entries()) {
   else assert.match(String(result), item.error ?? /levels\[3\]\.waves\[1\]: overlapping waves/, `${item.name}: PHP`);
   console.log(`PASS: ${item.name}`);
 }
+
+const canonicalInputs = [
+  JSON.stringify(campaign, null, 2),
+  '{"z":1.0,"a":1e-6,"x":1e+21,"negative":-0,"fraction":333333333.33333329}',
+  '{"\\ufb33":"ש","\\ud83d\\ude02":"😂","text":"\\u2028\\u2029 / \\n","empty":{},"list":[]}',
+];
+const canonicalOutput: unknown = JSON.parse(execSync('php scripts/test-campaign-canonicalization.php', {
+  input: JSON.stringify(canonicalInputs), encoding: 'utf8',
+}));
+assert.deepEqual(canonicalOutput, canonicalInputs.map(input => canonicalize(JSON.parse(input))));
+console.log('PASS: PHP and JavaScript canonical JSON parity');
+
+const unicodeCampaign = structuredClone(campaign);
+unicodeCampaign[0]!.name.en = 'Harbor 😂 \u2028';
+const fixture = await createCampaign(unicodeCampaign, 'parity-test');
+const reverseKeys = (_key: string, value: unknown): unknown => {
+  if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    return Object.fromEntries(Object.entries(value).reverse());
+  }
+  return value;
+};
+const envelopeInputs = [
+  JSON.stringify(fixture, reverseKeys, 2).replace(/"id": 1(?=[,\r\n])/, '"id": 1e0'),
+  JSON.stringify(fixture),
+];
+assert.ok(envelopeInputs[0]!.includes('"id": 1e0'));
+const envelopeOutput: unknown = JSON.parse(execSync('php scripts/test-campaign-canonicalization.php --envelopes', {
+  input: JSON.stringify(envelopeInputs), encoding: 'utf8',
+}));
+assert.deepEqual(envelopeOutput, envelopeInputs.map(() => canonicalize(fixture.levels)));
+console.log('PASS: PHP accepts reordered, reformatted JavaScript-hashed campaigns');

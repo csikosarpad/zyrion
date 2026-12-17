@@ -13,6 +13,13 @@ export function levelRewardEligibility(progress: DifficultyProgress, level: numb
   return Object.keys(progress.rewardClaims[level] ?? {}).length > 0 ? 'partial' : 'full';
 }
 
+export function defaultLevelId(progress: DifficultyProgress, levelIds: readonly number[]): number {
+  const available = levelIds.filter(id => id <= progress.unlockedLevel);
+  if (available.length === 0) throw new GameRuleError('invalidLevel');
+  const unfinished = available.filter(id => !progress.completedLevels.includes(id));
+  return Math.max(...(unfinished.length ? unfinished : available));
+}
+
 export function newDifficultyProgress(): DifficultyProgress {
   return { rewardClaims: {}, unlockedLevel: 1, completedLevels: [] };
 }

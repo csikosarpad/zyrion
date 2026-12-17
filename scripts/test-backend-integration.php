@@ -9,9 +9,11 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../api/lib/database.php';
 require __DIR__ . '/../api/lib/login.php';
+require __DIR__ . '/../api/lib/account-settings.php';
 require __DIR__ . '/../api/lib/campaign-archive.php';
 require __DIR__ . '/../api/lib/reward-rules-archive.php';
 require __DIR__ . '/../api/lib/run-reconciliation.php';
+require __DIR__ . '/../api/lib/account-runs.php';
 require __DIR__ . '/../api/lib/password-resets.php';
 require __DIR__ . '/../api/lib/password-reset-limits.php';
 require __DIR__ . '/../api/lib/password-recovery.php';
@@ -55,8 +57,9 @@ if (isset($argv[1]) && $argv[1] === '--reset-rate-worker') {
     exit;
 }
 
-if ($argc !== 2 || !is_file($argv[1])) {
-    fwrite(STDERR, "Usage: php scripts/test-backend-integration.php <private-config.php>\n");
+$settingsOnly = $argc === 3 && $argv[2] === '--settings-only';
+if (($argc !== 2 && !$settingsOnly) || !is_file($argv[1])) {
+    fwrite(STDERR, "Usage: php scripts/test-backend-integration.php <private-config.php> [--settings-only]\n");
     exit(1);
 }
 $config = require $argv[1];
@@ -128,7 +131,8 @@ try {
     $testDb = open_database(array_replace($config, ['database' => $database]));
     foreach (['001-accounts.sql', '002-login-rate-limits.sql', '003-account-sessions.sql',
         '004-campaign-archive.sql', '005-reward-rules-archive.sql', '006-password-resets.sql',
-        '007-password-reset-rate-limits.sql'] as $file) {
+        '007-password-reset-rate-limits.sql', '008-account-settings.sql', '009-account-progress.sql',
+        '010-account-difficulties.sql', '011-account-levels.sql', '012-account-runs.sql', '013-account-equipment.sql'] as $file) {
         $sql = file_get_contents(__DIR__ . '/../api/migrations/' . $file);
         if ($sql === false) throw new RuntimeException('Could not read the migration.');
         $testDb->exec($sql);
@@ -192,6 +196,101 @@ try {
 
     $secondDb = open_database(array_replace($config, ['database' => $database]));
     $secondDb->exec('SET SESSION innodb_lock_wait_timeout = 1');
+    $testDb->beginTransaction();
+    $otherDevice = create_account_session($testDb, $account['id']);
+    $testDb->commit();
+    $settings = ['language' => 'hu-HU', 'audio' => ['enabled' => false, 'musicVolume' => 0.0, 'effectsVolume' => 0.6]];
+    $testDb->beginTransaction();
+    if (read_account_settings($testDb, $session['token'], str_repeat('0', 64)) !== ['status' => 'unauthorized']
+        || write_account_settings($testDb, $session['token'], str_repeat('0', 64), null, $settings) !== ['status' => 'unauthorized']
+        || read_account_settings($testDb, $session['token'], $rotatedCsrf)
+            !== ['status' => 'ok', 'revision' => null, 'settings' => null]) {
+        throw new RuntimeException('Account settings authorization or empty state failed.');
+    }
+    $createdSettings = write_account_settings($testDb, $session['token'], $rotatedCsrf, null, $settings);
+    $testDb->commit();
+    if ($createdSettings['status'] !== 'ok') throw new RuntimeException('Account settings creation failed.');
+    $secondDb->beginTransaction();
+    $loadedSettings = read_account_settings($secondDb, $otherDevice['token'], $otherDevice['csrf']);
+    $secondDb->commit();
+    if ($loadedSettings['status'] !== 'ok' || $loadedSettings['revision'] !== $createdSettings['revision']
+        || $loadedSettings['settings'] !== $settings) {
+        throw new RuntimeException('Account settings were not restored on another session.');
+    }
+    $changedSettings = ['language' => 'de-DE', 'audio' => ['enabled' => true, 'musicVolume' => 0.3, 'effectsVolume' => 1.0]];
+    $secondDb->beginTransaction();
+    $updatedSettings = write_account_settings($secondDb, $otherDevice['token'], $otherDevice['csrf'], $createdSettings['revision'], $changedSettings);
+    $secondDb->commit();
+    $testDb->beginTransaction();
+    $stale = write_account_settings($testDb, $session['token'], $rotatedCsrf, $createdSettings['revision'], $settings);
+    $noBase = write_account_settings($testDb, $session['token'], $rotatedCsrf, null, $settings);
+    $current = read_account_settings($testDb, $session['token'], $rotatedCsrf);
+    $testDb->commit();
+    if ($updatedSettings['status'] !== 'ok' || $updatedSettings['revision'] === $createdSettings['revision']
+        || $stale !== ['status' => 'conflict', 'revision' => $updatedSettings['revision']]
+        || $noBase !== $stale || $current['settings'] !== $changedSettings) {
+        throw new RuntimeException('Account settings conflict handling failed.');
+    }
+    foreach ([
+        ['language' => 'en-US', 'audio' => ['enabled' => true, 'musicVolume' => 1.1, 'effectsVolume' => 0]],
+        ['language' => 'en', 'audio' => ['enabled' => true, 'musicVolume' => 0, 'effectsVolume' => 0]],
+        ['language' => 'en-US', 'audio' => ['enabled' => true, 'musicVolume' => 0]],
+    ] as $invalidSettings) {
+        try {
+            validate_account_settings($invalidSettings);
+            throw new RuntimeException('Invalid account settings were accepted.');
+        } catch (InvalidArgumentException $error) {
+            if (!str_starts_with($error->getMessage(), 'Invalid account')) throw $error;
+        }
+    }
+    $testDb->beginTransaction();
+    $rolledBackSettings = write_account_settings($testDb, $session['token'], $rotatedCsrf, $updatedSettings['revision'], $settings);
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $current = read_account_settings($testDb, $session['token'], $rotatedCsrf);
+    $testDb->commit();
+    if ($rolledBackSettings['status'] !== 'ok' || $current['revision'] !== $updatedSettings['revision']
+        || $current['settings'] !== $changedSettings) {
+        throw new RuntimeException('Rolled-back account settings were retained.');
+    }
+    $testDb->beginTransaction();
+    write_account_settings($testDb, $session['token'], $rotatedCsrf, $updatedSettings['revision'], $settings);
+    $secondDb->beginTransaction();
+    try {
+        write_account_settings($secondDb, $otherDevice['token'], $otherDevice['csrf'], $updatedSettings['revision'], $changedSettings);
+        throw new RuntimeException('Account settings lock did not protect concurrent sessions.');
+    } catch (PDOException $error) {
+        if (($error->errorInfo[1] ?? null) !== 1205) throw $error;
+    } finally {
+        $secondDb->rollBack();
+        $testDb->rollBack();
+    }
+    $testDb->beginTransaction();
+    $separateAccount = create_account($testDb, 'SettingsPilot', 'settings@example.test', 'test-password-12');
+    $separateSession = create_account_session($testDb, $separateAccount['id']);
+    $separateRead = read_account_settings($testDb, $separateSession['token'], $separateSession['csrf']);
+    $crossAccount = write_account_settings($testDb, $separateSession['token'], $separateSession['csrf'], $updatedSettings['revision'], $settings);
+    if ($separateRead !== ['status' => 'ok', 'revision' => null, 'settings' => null]
+        || $crossAccount !== ['status' => 'conflict', 'revision' => null]) {
+        throw new RuntimeException('Account settings were visible across accounts.');
+    }
+    if (write_account_settings($testDb, $separateSession['token'], $separateSession['csrf'], null, $settings)['status'] !== 'ok') {
+        throw new RuntimeException('Could not save separate account settings.');
+    }
+    $deleteSeparate = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id = ?');
+    $deleteSeparate->execute([$separateAccount['id']]);
+    if ((int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_settings')->fetchColumn() !== 1) {
+        throw new RuntimeException('Account deletion did not remove its settings.');
+    }
+    if (!revoke_account_session($testDb, $otherDevice['token'], $otherDevice['csrf'])) {
+        throw new RuntimeException('Could not revoke the second settings session.');
+    }
+    $testDb->commit();
+
+    if ($settingsOnly) {
+        echo "PASS: account settings authorization, persistence, conflicts, validation and locking\n";
+        return;
+    }
     $testDb->beginTransaction();
     if (authorize_account_session($testDb, $session['token'], $rotatedCsrf) !== $account) {
         throw new RuntimeException('Session could not be locked.');
@@ -271,12 +370,16 @@ try {
     $testDb->beginTransaction();
     $disposable = create_account($testDb, 'Disposable', 'disposable@example.test', 'test-password-12');
     $disposableSession = create_account_session($testDb, $disposable['id']);
+    if (write_account_settings($testDb, $disposableSession['token'], $disposableSession['csrf'], null, $settings)['status'] !== 'ok') {
+        throw new RuntimeException('Could not save disposable account settings.');
+    }
     $testDb->commit();
     $deleteAccount = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id = ?');
     $deleteAccount->execute([$disposable['id']]);
     $testDb->beginTransaction();
     if (authorize_account_session($testDb, $disposableSession['token'], $disposableSession['csrf']) !== null
-        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_sessions')->fetchColumn() !== 0) {
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_sessions')->fetchColumn() !== 0
+        || (int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_settings')->fetchColumn() !== 1) {
         throw new RuntimeException('Account deletion did not cascade to sessions.');
     }
     $testDb->commit();
@@ -598,7 +701,7 @@ try {
     if ($campaign === false) throw new RuntimeException('Could not read the test campaign.');
     $campaignMeta = json_decode($campaign, true, 512, JSON_THROW_ON_ERROR)['meta'];
     $campaignHash = $campaignMeta['contentHash'];
-    $levelsJson = json_object_values(ltrim($campaign, " \t\r\n"))[':levels'];
+    $levelsJson = validate_versioned_campaign($campaign);
     try {
         archive_campaign($testDb, $campaign);
         throw new RuntimeException('Campaign archival without a transaction was accepted.');
@@ -617,9 +720,14 @@ try {
 
     $testDb->beginTransaction();
     $campaignMeta['editorVersion'] = 'archive-test';
-    $metadataChange = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":' . $levelsJson . '}';
+    $metadataChange = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":'
+        . json_object_values(ltrim($campaign, " \t\r\n"))[':levels'] . '}';
+    $canonicalCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR) . ',"levels":' . $levelsJson . '}';
+    $legacyInsert = $testDb->prepare('INSERT INTO zyrion_campaign_archive (content_hash, levels_json) VALUES (?, ?)');
+    $legacyInsert->execute([hex2bin(substr($campaignHash, 7)), $levelsJson]);
     if (archive_campaign($testDb, $campaign) !== $campaignHash
-        || archive_campaign($testDb, $metadataChange) !== $campaignHash) {
+        || archive_campaign($testDb, $metadataChange) !== $campaignHash
+        || archive_campaign($testDb, $canonicalCampaign) !== $campaignHash) {
         throw new RuntimeException('Identical campaign levels did not share an archive entry.');
     }
     $testDb->commit();
@@ -681,15 +789,171 @@ try {
         if ($error->getMessage() !== 'Invalid server reward claims.') throw $error;
     }
     $testDb->rollBack();
+    $currentRules = json_decode($rules, false, 32, JSON_THROW_ON_ERROR);
+    $testDb->beginTransaction();
+    $runAccount = create_account($testDb, 'RunPilot', 'run@example.test', 'test-password-12');
+    $otherRunAccount = create_account($testDb, 'RunOther', 'runother@example.test', 'test-password-12');
+    $testDb->commit();
+    $run = [
+        'id' => '00000000-0000-4000-8000-000000000001',
+        'campaignHash' => $campaignHash,
+        'rulesHash' => $rulesHash,
+        'difficulty' => 'easy',
+        'level' => 1,
+        'score' => 100,
+        'won' => false,
+        'defeatedTargets' => [$scout],
+    ];
+    try {
+        submit_account_run($testDb, $runAccount['id'], $run);
+        throw new RuntimeException('An account run without a transaction was accepted.');
+    } catch (LogicException $error) {
+        if ($error->getMessage() !== 'Account progression requires a transaction.') throw $error;
+    }
+    $testDb->beginTransaction();
+    $unknown = $run;
+    $unknown['rulesHash'] = 'sha256:' . str_repeat('0', 64);
+    if (submit_account_run($testDb, $runAccount['id'], $unknown) !== ['status' => 'unknown_version']) {
+        throw new RuntimeException('An unknown account run version was not left pending.');
+    }
+    $testDb->commit();
+    if ((int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_economy')->fetchColumn() !== 0) {
+        throw new RuntimeException('An unknown account run initialized progression.');
+    }
+    $testDb->beginTransaction();
+    $first = submit_account_run($testDb, $runAccount['id'], $run);
+    if ($first !== submit_account_run($testDb, $runAccount['id'], $run)) {
+        throw new RuntimeException('An account run retry was not idempotent.');
+    }
+    $secondDb->beginTransaction();
+    try {
+        submit_account_run($secondDb, $runAccount['id'], $run);
+        throw new RuntimeException('Concurrent account runs did not wait for the account lock.');
+    } catch (PDOException $error) {
+        if (($error->errorInfo[1] ?? null) !== 1205) throw $error;
+    } finally {
+        $secondDb->rollBack();
+    }
+    $testDb->commit();
+    $secondDb->beginTransaction();
+    if ($first !== submit_account_run($secondDb, $runAccount['id'], $run)) {
+        throw new RuntimeException('A concurrent retry did not return the committed result.');
+    }
+    $secondDb->commit();
+    $base = $currentRules->baseRewards->{$level['waves'][0]['kind']};
+    if ($first['credits'] !== $base || $first['xp'] !== $base || $first['official']
+        || $first['defeated'] !== 1 || $first['total'] !== $total) {
+        throw new RuntimeException('The first account run was not reconciled correctly.');
+    }
+    $testDb->beginTransaction();
+    $delete = $testDb->prepare('DELETE FROM zyrion_account_difficulties WHERE account_id = ? AND difficulty = ?');
+    $delete->execute([$runAccount['id'], 'normal']);
+    $corruptRun = $run;
+    $corruptRun['id'] = '00000000-0000-4000-8000-000000000007';
+    try {
+        submit_account_run($testDb, $runAccount['id'], $corruptRun);
+        throw new RuntimeException('Partial stored account progression was silently repaired.');
+    } catch (RuntimeException $error) {
+        if ($error->getMessage() !== 'Invalid stored account progression.') throw $error;
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $rolledBackRun = $run;
+    $rolledBackRun['id'] = '00000000-0000-4000-8000-000000000006';
+    submit_account_run($testDb, $runAccount['id'], $rolledBackRun);
+    $testDb->rollBack();
+    $select = $testDb->prepare('SELECT COUNT(*) FROM zyrion_account_runs WHERE account_id = ? AND run_id = ?');
+    $select->execute([$runAccount['id'], $rolledBackRun['id']]);
+    if ((int)$select->fetchColumn() !== 0) throw new RuntimeException('A rolled-back account run was retained.');
+    $testDb->beginTransaction();
+    $conflict = $run;
+    $conflict['score']++;
+    try {
+        submit_account_run($testDb, $runAccount['id'], $conflict);
+        throw new RuntimeException('A conflicting account run ID was accepted.');
+    } catch (DomainException $error) {
+        if ($error->getMessage() !== 'Run ID already belongs to a different result.') throw $error;
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $locked = $run;
+    $locked['id'] = '00000000-0000-4000-8000-000000000002';
+    $locked['level'] = 2;
+    $locked['defeatedTargets'] = [];
+    try {
+        submit_account_run($testDb, $runAccount['id'], $locked);
+        throw new RuntimeException('A locked account level was accepted.');
+    } catch (DomainException $error) {
+        if ($error->getMessage() !== 'Level is not unlocked.') throw $error;
+    }
+    $testDb->rollBack();
+    $testDb->beginTransaction();
+    $repeat = $run;
+    $repeat['id'] = '00000000-0000-4000-8000-000000000003';
+    $partial = submit_account_run($testDb, $runAccount['id'], $repeat);
+    if ($partial['credits'] !== intdiv($base * $currentRules->repeatCreditPercent, 100)
+        || $partial['xp'] !== intdiv($base * $currentRules->repeatXpPercent, 100)) {
+        throw new RuntimeException('A repeat account claim was not reduced.');
+    }
+    $testDb->commit();
+    $testDb->beginTransaction();
+    $win = $run;
+    $win['id'] = '00000000-0000-4000-8000-000000000004';
+    $win['won'] = true;
+    $win['defeatedTargets'] = ['boss'];
+    $victory = submit_account_run($testDb, $runAccount['id'], $win);
+    $testDb->commit();
+    if (!$victory['official'] || $victory['credits'] !== $currentRules->baseRewards->boss) {
+        throw new RuntimeException('The first account victory was not official.');
+    }
+    $testDb->beginTransaction();
+    $win['id'] = '00000000-0000-4000-8000-000000000005';
+    $replay = submit_account_run($testDb, $runAccount['id'], $win);
+    $levelTwo = submit_account_run($testDb, $runAccount['id'], $locked);
+    $isolated = submit_account_run($testDb, $otherRunAccount['id'], $run);
+    $testDb->commit();
+    if ($replay['official'] || $replay['credits'] !== 0 || $replay['xp'] !== 0
+        || $levelTwo['status'] !== 'saved' || $isolated['credits'] !== $base) {
+        throw new RuntimeException('Account replay, progression or isolation failed.');
+    }
+    $select = $testDb->prepare(
+        'SELECT official_run_id FROM zyrion_account_levels WHERE account_id = ? AND difficulty = ? AND level_id = ?'
+    );
+    $select->execute([$runAccount['id'], 'easy', 1]);
+    if ($select->fetchColumn() !== $victory['id']) {
+        throw new RuntimeException('A replay changed the official account result.');
+    }
+    $select = $testDb->prepare('SELECT credits, xp FROM zyrion_account_economy WHERE account_id = ?');
+    $select->execute([$runAccount['id']]);
+    $balance = $select->fetch(PDO::FETCH_ASSOC);
+    if ((int)$balance['credits'] !== $first['credits'] + $partial['credits'] + $victory['credits']
+        || (int)$balance['xp'] !== $first['xp'] + $partial['xp'] + $victory['xp']) {
+        throw new RuntimeException('Account rewards were not committed exactly once.');
+    }
+    $delete = $testDb->prepare('DELETE FROM zyrion_accounts WHERE id IN (?, ?)');
+    $delete->execute([$runAccount['id'], $otherRunAccount['id']]);
+    if ((int)$testDb->query('SELECT COUNT(*) FROM zyrion_account_runs')->fetchColumn() !== 0) {
+        throw new RuntimeException('Deleting an account did not remove its runs.');
+    }
     try {
         archived_campaign_levels($testDb, 'invalid');
         throw new RuntimeException('An invalid campaign hash was accepted.');
     } catch (InvalidArgumentException $error) {
         if ($error->getMessage() !== 'Invalid campaign hash.') throw $error;
     }
+    $changedLevels = preg_replace_callback(
+        '/"bossHealth":([0-9]+)/',
+        static fn (array $match): string => '"bossHealth":' . ((int)$match[1] + 1),
+        $levelsJson,
+        1,
+        $changes
+    );
+    if ($changedLevels === null || $changes !== 1) throw new RuntimeException('Could not prepare an updated campaign.');
+    $tamperedCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR)
+        . ',"levels":' . $changedLevels . '}';
     $testDb->beginTransaction();
     try {
-        archive_campaign($testDb, str_replace('"bossHealth":2200', '"bossHealth":2201', $campaign));
+        archive_campaign($testDb, $tamperedCampaign);
         throw new RuntimeException('A campaign with a mismatched hash was archived.');
     } catch (RuntimeException $error) {
         if (!str_contains($error->getMessage(), 'digest does not match')) throw $error;
@@ -707,14 +971,6 @@ try {
         $testDb->rollBack();
     }
 
-    $changedLevels = preg_replace_callback(
-        '/"bossHealth":([0-9]+)/',
-        static fn (array $match): string => '"bossHealth":' . ((int)$match[1] + 1),
-        $levelsJson,
-        1,
-        $changes
-    );
-    if ($changedLevels === null || $changes !== 1) throw new RuntimeException('Could not prepare an updated campaign.');
     $campaignMeta['contentHash'] = 'sha256:' . hash('sha256', $changedLevels);
     $updatedCampaign = '{"meta":' . json_encode($campaignMeta, JSON_THROW_ON_ERROR)
         . ',"levels":' . $changedLevels . '}';
@@ -727,7 +983,7 @@ try {
         }
         $baseHash = 'sha256:' . hash('sha256', $campaign);
         try {
-            save_campaign_body($levelsFile, str_replace(',"levels":[', ',"levels":[ ', $updatedCampaign), $baseHash, $testDb);
+            save_campaign_body($levelsFile, $tamperedCampaign, $baseHash, $testDb);
             throw new RuntimeException('An invalid campaign was saved.');
         } catch (RuntimeException $error) {
             if (!str_contains($error->getMessage(), 'digest does not match')) throw $error;
@@ -806,10 +1062,18 @@ try {
             $address = stream_socket_get_name($socket, false);
             fclose($socket);
             if (!is_string($address)) throw new RuntimeException('Could not determine the HTTP test port.');
+            $serverEnv = getenv();
+            $serverEnv['ZYRION_COMPOSER_AUTOLOAD'] = getenv('ZYRION_COMPOSER_AUTOLOAD')
+                ?: realpath(__DIR__ . '/../api/vendor/autoload.php');
+            if (!is_string($serverEnv['ZYRION_COMPOSER_AUTOLOAD'])) {
+                throw new RuntimeException('Could not locate the Composer autoloader.');
+            }
             $server = proc_open(
                 [PHP_BINARY, '-S', $address, '-t', $directory, $router],
                 [0 => ['pipe', 'r'], 1 => ['file', $serverLog, 'a'], 2 => ['file', $serverLog, 'a']],
-                $pipes
+                $pipes,
+                null,
+                $serverEnv
             );
             if (!is_resource($server)) throw new RuntimeException('Could not start the local HTTP test server.');
             fclose($pipes[0]);

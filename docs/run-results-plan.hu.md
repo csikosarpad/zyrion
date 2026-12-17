@@ -4,8 +4,21 @@
 
 **Állapot:** a haladás és a lezárt vendégfutamok előzménye a böngésző
 `localStorage` tárába mentődik. Pályánként és nehézségenként az első győzelem
-helyben hivatalos. Nincs játékosfiók vagy szerveres eredménytár; a meglévő
-PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
+helyben hivatalos. A fiókfelület és a fiókos beállítások külön engedélyezett
+helyi tesztben próbálhatók ki; éles játékosfiók vagy szerveres eredménytár
+még nincs. A helyi tesztben belépéskor automatikusan bekapcsol a külön fiókos
+haladás, eredmény- és felszerelésmentés; a vendégmentés megmarad.
+
+**Új igény — 2026-12-17:** fiókhoz kötött, eszközök közötti haladás és
+beállítások, valamint a szünetmenüből indított „mentés és kilépés” utáni
+pontos futamfolytatás. A szándékos megszakítás továbbra is törli a futamot;
+eszközök ütközésekor ne lehessen csendben felülírni a meglévő mentést.
+Pontos futamfolytatás még nincs. A hangerő és némítás alapértelmezésben helyben
+marad meg a böngészőben. A nyelv és hangbeállítás fiókos tárolásához külön
+adatbázis-migráció és belső, munkamenettel védett, revízióütközést kezelő modul
+készült. Belépéskor a mentett beállítások automatikusan betöltődnek; mentés
+nélkül a belépéskori nyelv és hangerő marad. Kézi betöltés és mentés is elérhető.
+Nyilvános API még nincs; a fiókos szinkronizálás csak a külön helyi tesztben érhető el.
 
 ## Jóváhagyott irány — 2026-12-14
 
@@ -25,6 +38,8 @@ PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
   pályán pedig egyik sem.
 - A kampány- és jutalomszabály-verziókat megőrizzük; ismeretlen verziójú
   offline futam függőben marad, amíg biztonságosan nem számolható el.
+- Egy fiók pályánként és nehézségenként külön félbehagyott futamot őrizhet.
+  Egy meglévő mentés nem írható felül csendben, eszközök közötti ütközésnél sem.
 - A meglévő helyi haladás első fiókhoz kapcsolását előnézet és jóváhagyás
   előzi meg. Csak még haladást és eredményt nem tartalmazó fiókba
   importálható; máskülönben a vendégmentés és a fiók változatlanul megmarad,
@@ -52,12 +67,15 @@ egy írásban mentődnek. Az előzmény a hangárban lapozható. A tárolást a 
 kvótája korlátozza; írási hiba esetén figyelmeztetés és újrapróbálás jelenik meg,
 a még nem mentett adatok csak a fül memóriájában élnek. Sérült előzmény blokkolja
 az írást. Az éles játék egyszerre egy fülön futhat; Web Locks és biztonságos
-kontextus szükséges. A fiókos szinkronizálás még nincs kész.
+kontextus szükséges. A helyi fiókteszt külön tárolja a fiókos gyorsítótárat
+és a függő futamokat. Győzelem és vereség automatikusan feltöltődik; a
+hálózati hiba után ugyanazokkal az azonosítókkal próbálkozunk újra.
 
 ### Fiókbekötés: hátralévő munka — 2026-12-14
 
 A fiókadatok, a belépési korlátozás, a munkamenetek és a jelszó-helyreállítás
-belső alapjai helyben tesztelhetők; ezek még nem használható nyilvános API-k.
+belső alapjai helyben tesztelhetők; regisztráció, belépés és a beállítások
+helyi HTTP- és böngészőtesztje is elérhető. Ezek nem nyilvános API-k.
 A következő lépések nem igénylik a már meglévő vendégmentés felülírását:
 
 1. **Fiók-API:** regisztráció, be- és kijelentkezés, munkamenet-ellenőrzés
@@ -65,16 +83,23 @@ A következő lépések nem igénylik a már meglévő vendégmentés felülír�
    eredetellenőrzés, korlátozás és hibaválaszok biztonságos összekötése;
    SMTP tényleges kézbesítésének ellenőrzése külön tesztkörnyezetben.
 2. **Fiókfelület:** HU/EN/DE űrlapok, hibák és munkamenet-állapot;
-   a vendégjáték továbbra is elérhető. A bejelentkezés önmagában még nem
-   jelenti a haladás szerveres tárolását.
+   a vendégjáték továbbra is elérhető. A helyi tesztben a belépés automatikusan
+   betölti a fiókos haladást és a mentett beállításokat; a szinkronizálás
+   sikerét vagy hibáját a felület külön jelzi.
 3. **Szerveres előrehaladás és eredmények:** új migrációk és hitelesített
    API a futamokhoz, első győzelemhez, felszereléshez, feloldásokhoz és
    jutalomigényekhez. Az eredmény, az újraszámolt jutalom és a haladás közös
    tranzakcióba kerül; az ismételt futam-ID nem okozhat dupla jóváírást.
+   A futameredmények, jutalmak, felszerelés és kliens bekötése kizárólag helyi
+   tesztvégponton és elkülönített adatbázison már kipróbálható.
 4. **Kliensszinkron:** tartós, újraküldhető függő futamok, státuszok és
    konfliktuskezelés; offline fiókos vásárlás tiltása a jóváhagyott szabály
    szerint. Vendégadatot csak előnézet és jóváhagyás után, üres fiókba
    szabad átvenni.
+   A tartós függő futamok, újraküldés, szerveres jutalomkorrekció és
+   revízióvédett vásárlás a helyi tesztben működik. Vendégimport még nincs:
+   a külön fiókos haladás belépéskor automatikusan aktiválódik, a vendégmentés
+   változatlanul megmarad. Szinkronizálás nélkül nincs fiókos vásárlás.
 5. **Kiadás előtti ellenőrzés:** helyi PHP/MySQL integráció, jogosultsági,
    párhuzamossági, helyreállítási és offline tesztek; éles SMTP és
    tárhelyjogosultságok ellenőrzése, mentési/visszaállítási próba. Az
@@ -166,10 +191,10 @@ kézbesítés, a végpont és a teljes visszaélés elleni védelem még hiányz
   tesztelhető. A futásidejű értékekből generált jutalomszabály-pillanatkép
   és hash-ellenőrzött archívuma hitelesített, kézi archiválással helyben
   tesztelhető. A szerveres újraszámolás alapja az archivált célpontokkal és
-  szabályokkal helyben tesztelt; a feltöltés előtti archiválás még opcionális, az
-  újraszámolás nincs tranzakciós mentéshez vagy eredmény-API-hoz kötve.
-  A futás közbeni jutalomkezelő már megőrzi a megsemmisített célpontok
-  azonosítóit és a szabálypillanatképet, de ezeket még nem menti vagy küldi el.
+  szabályokkal és tranzakciós tárolással helyben tesztelt. A feltöltés előtti
+  archiválás még opcionális, éles eredmény-API pedig nincs.
+  A helyi fióktesztben a futam lezárása tartósan menti, majd elküldi a
+  megsemmisített célpontokat és a szabálypillanatkép hash-ét.
 - A `contentHash` **ne** legyen a hivatalos eredmény egyediségének része:
   szerveres kampányszerkesztés vagy FTP-deploy nem teremthet új hivatalos
   teljesítést ugyanarra a játékos–nehézség–pálya hármasra. A szerkeszthető

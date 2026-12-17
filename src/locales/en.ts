@@ -90,7 +90,7 @@ const en: Translations = {
   saveWriteError: 'Saving failed. Progress will only remain in this session.',
   maxUpgrade: 'This module is already at maximum level.', insufficientCredits: 'Not enough credits.',
   purchaseError: 'Purchase failed.', skinCreditsError: 'Not enough credits for this skin.',
-  invalidLevel: 'Locked or unknown level.', settingsError: 'The language preference could not be saved or loaded.',
+  invalidLevel: 'Locked or unknown level.', settingsError: 'Settings could not be saved or loaded.',
   audioSettings: 'AUDIO SETTINGS',
   soundOn: 'ENABLE SOUND (M)', soundOff: 'DISABLE SOUND (M)', musicVolume: 'Music', effectsVolume: 'Effects',
   mute: 'mute / unmute', audioBlocked: 'Your browser requires a click or key press to start audio.',

@@ -88,7 +88,7 @@ const hu = {
   saveWriteError: 'A mentés sikertelen. Az előrehaladás csak ebben a munkamenetben marad meg.',
   maxUpgrade: 'A modul már maximális szintű.', insufficientCredits: 'Nincs elegendő kredit.',
   purchaseError: 'A vásárlás sikertelen.', skinCreditsError: 'Nincs elegendő kredit a skinhez.',
-  invalidLevel: 'Zárolt vagy ismeretlen pálya.', settingsError: 'A nyelvi beállítás nem menthető vagy nem tölthető be.',
+  invalidLevel: 'Zárolt vagy ismeretlen pálya.', settingsError: 'A beállítások nem menthetők vagy nem tölthetők be.',
   audioSettings: 'HANGBEÁLLÍTÁSOK',
   soundOn: 'HANG BEKAPCSOLÁSA (M)', soundOff: 'HANG KIKAPCSOLÁSA (M)', musicVolume: 'Zene', effectsVolume: 'Effektek',
   mute: 'némítás / feloldás', audioBlocked: 'A böngésző a hangindításhoz kattintást vagy billentyűnyomást kér.',

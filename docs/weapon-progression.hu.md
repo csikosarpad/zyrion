@@ -132,8 +132,8 @@ elméleti modell, nem játékmeneti vagy hardvermérés. A fejlesztési költsé
 | MK.8 | 864 | 16,3 mp | 4200 CR |
 | MK.10 | 1680 | 8,4 mp | 6750 CR |
 
-A harcidő folyamatos találatokat feltételez minden csővel, másodlagos fegyver
-nélkül, a jelenlegi 5000 alappáncéllal, 25% pajzzsal és 2,25× felszerelésskálázással.
+A fenti történeti számítás folyamatos találatokat feltételez minden csővel, másodlagos fegyver
+nélkül, az akkori 5000 alappáncéllal, 25% pajzzsal és 2,25× felszerelésskálázással.
 Nem tartalmazza a boss beérkezését, a kitérő manővereket és a megsemmisítési levezetést.
 
 Az MK.10 több mint háromszoros tűzerőt adna a jelenlegi MK.6-hoz képest, miközben
@@ -149,8 +149,9 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
   +25% alapsebzést kapnak, változatlan hatótávval és újratöltéssel.
 - Az új, 2026-12-15-én megadott nehézségi harci szorzókkal a 3. pálya
   bossára, kalibrált lézerrel, másodlagos fegyver nélkül, minden cső folyamatos
-  találatával számolt elméleti idők: Easy/MK.6 21,9; Normal/MK.7 39,8;
-  Hard/MK.8 58,3; Nightmare/MK.9 74,0 másodperc. Ez nem játékpróba.
+  találatával, a 2026-12-17-i kampány 4700 boss-páncéljával számolt elméleti
+  idők: Easy/MK.6 20,6; Normal/MK.7 37,4; Hard/MK.8 54,8;
+  Nightmare/MK.9 69,6 másodperc. Ez nem játékpróba.
 
 ## Ellenfelek és gazdaság
 

@@ -90,7 +90,7 @@ const de: Translations = {
   saveWriteError: 'Speichern fehlgeschlagen. Der Fortschritt bleibt nur in dieser Sitzung erhalten.',
   maxUpgrade: 'Dieses Modul hat bereits die höchste Stufe.', insufficientCredits: 'Nicht genügend Credits.',
   purchaseError: 'Kauf fehlgeschlagen.', skinCreditsError: 'Nicht genügend Credits für diese Lackierung.',
-  invalidLevel: 'Gesperrter oder unbekannter Level.', settingsError: 'Die Spracheinstellung konnte nicht gespeichert oder geladen werden.',
+  invalidLevel: 'Gesperrter oder unbekannter Level.', settingsError: 'Die Einstellungen konnten nicht gespeichert oder geladen werden.',
   audioSettings: 'AUDIOEINSTELLUNGEN',
   soundOn: 'TON EINSCHALTEN (M)', soundOff: 'TON AUSSCHALTEN (M)', musicVolume: 'Musik', effectsVolume: 'Effekte',
   mute: 'Ton aus / an', audioBlocked: 'Dein Browser benötigt einen Klick oder Tastendruck, um Audio zu starten.',

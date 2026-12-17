@@ -1,5 +1,11 @@
 # Run results and player accounts plan
 
+**New request — 2026-12-17:** account-linked progress and settings across
+devices, plus exact run resumption after a pause-menu “save and exit”.
+Intentional abort still discards the run; device conflicts must not silently
+overwrite an existing save. These features are not implemented yet. Volume
+and mute currently persist only in the browser.
+
 [Magyar](./run-results-plan.hu.md) · [Campaign plan](./scalable-replay-plan.en.md)
 
 **Status:** progress and finished guest-run history live in browser

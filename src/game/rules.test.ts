@@ -19,7 +19,7 @@ import { rewardRulesSnapshot, serializeRewardRules } from '@/game/RewardRules';
 import { RunDefeats } from '@/game/RunDefeats';
 import { summarizeRunHistory } from '@/game/RunHistory';
 import { createPlaytestSession, playtestPresets } from '@/game/PlaytestSession';
-import { difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
+import { defaultLevelId, difficultyAvailability, levelRewardEligibility, newCampaignProgress } from '@/game/CampaignProgress';
 import { startAutoScroll } from '@/autoScroll';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
 import { chooseDemoSkill, DemoPilot, demoLoadout, type DemoWorld } from '@/game/DemoPilot';
@@ -78,6 +78,8 @@ test('hangar shows equipment and upgrades together without a separate upgrades t
   let server: Awaited<ReturnType<typeof createServer>> | undefined;
   try {
     server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+    const catalog: typeof import('@/game/levels') = await server.ssrLoadModule('/src/game/levels.ts');
+    catalog.levels.push(...levels);
     const { App } = await server.ssrLoadModule('/src/App.tsx');
     const html = renderToStaticMarkup(createElement(App));
     const rightColumn = html.slice(html.indexOf('<div class="right-column">'));
@@ -2095,7 +2097,7 @@ test('accepted wave spacing fits the pool during capped-frame enemy simulation',
 });
 
 test('combat budget uses current campaign baselines and rejects levels outside their range', () => {
-  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 351, 417]);
+  assert.deepEqual(levels.map(calculateLevelCombatPoints), [193, 266, 353, 409]);
   assert.deepEqual(combatBudgetRange(1), { minimum: 144, maximum: 194 });
   assert.deepEqual(combatBudgetRange(5), { minimum: 363, maximum: 489 });
   assert.equal(calculateLevelCombatPoints(null), null);
@@ -2141,7 +2143,7 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
   })), [
     { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
     { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
-    { id: 3, duration: 120, bossHealth: 5000, waveCount: 19, gateCount: 5 },
+    { id: 3, duration: 120, bossHealth: 4700, waveCount: 19, gateCount: 5 },
     { id: 4, duration: 150, bossHealth: 6000, waveCount: 21, gateCount: 5 },
   ]);
 
@@ -2150,6 +2152,11 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
   assert.equal(levels[1]!.gates.find(gate => gate.id === 'legacy-gate-1')?.left, 60);
   assert.equal(levels[1]!.gates.find(gate => gate.id === 'legacy-gate-3')?.left, 48);
   assert.equal(levels[1]!.waves.find(wave => wave.id === 'w-8e7cfda7-4cbc-45b6-b2e0-d4f93946e435')?.count, 2);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-4')?.count, 4);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-6')?.count, 4);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-8')?.count, 10);
+  assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-14')?.count, 3);
+  assert.equal(levels[3]!.waves.find(wave => wave.id === 'legacy-wave-4')?.count, 3);
 });
 
 test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {
@@ -3180,7 +3187,7 @@ test('approved difficulty tiers progressively lengthen the theoretical calibrate
   const calibrated = withEasy(progress, { unlockedLevel: 4 });
   let previousTime = 0;
   for (const [difficulty, tier, expectedSeconds] of [
-    ['easy', 5, 21.88], ['normal', 6, 39.77], ['hard', 7, 58.33], ['nightmare', 8, 74.04],
+    ['easy', 5, 20.56], ['normal', 6, 37.39], ['hard', 7, 54.83], ['nightmare', 8, 69.60],
   ] as const) {
     const loadout: Progress = {
       ...calibrated, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'laser'],
@@ -3549,6 +3556,47 @@ test('locale tags are canonical BCP 47 values with explicit casing', () => {
   assert.equal(normalizeLanguage('de-DE'), 'de-DE');
   assert.equal(normalizeLanguage('en-GB'), null);
   assert.equal(normalizeLanguage('invalid_locale'), null);
+});
+
+test('default level is the highest unlocked unfinished level or highest unlocked replay', () => {
+  const difficulty = newCampaignProgress().difficulties.easy;
+  assert.equal(defaultLevelId(difficulty, [1, 2, 4]), 1);
+  assert.equal(defaultLevelId({ ...difficulty, unlockedLevel: 4, completedLevels: [2, 4] }, [1, 2, 4]), 1);
+  assert.equal(defaultLevelId({ ...difficulty, unlockedLevel: 9, completedLevels: [1, 2, 4] }, [1, 2, 4]), 4);
+  assert.throws(() => defaultLevelId(difficulty, []));
+});
+
+test('audio settings survive reload and invalid saved settings are not overwritten', async () => {
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const data = new Map<string, string>();
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const first: typeof import('../store.ts') = await import(new URL('../store.ts?audio-first', import.meta.url).href);
+    first.useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0, effectsVolume: 0.6 });
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?audio-reload', import.meta.url).href);
+    assert.deepEqual(reload.useGameStore.getState().audioSettings, { enabled: false, musicVolume: 0, effectsVolume: 0.6 });
+    const invalid = '{"enabled":true,"musicVolume":2,"effectsVolume":0.5}';
+    data.set('zyrion.audio.v1', invalid);
+    const broken: typeof import('../store.ts') = await import(new URL('../store.ts?audio-invalid', import.meta.url).href);
+    assert.equal(broken.useGameStore.getState().error, 'settingsError');
+    broken.useGameStore.getState().setAudioSettings({ enabled: true, musicVolume: 0.5, effectsVolume: 0.5 });
+    assert.equal(data.get('zyrion.audio.v1'), invalid);
+    data.delete('zyrion.audio.v1');
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+      getItem: (key: string) => data.get(key) ?? null,
+      setItem: () => { throw new Error('Storage unavailable'); },
+    } });
+    const unavailable: typeof import('../store.ts') = await import(new URL('../store.ts?audio-write-error', import.meta.url).href);
+    unavailable.useGameStore.getState().setAudioSettings({ enabled: false, musicVolume: 0.2, effectsVolume: 0.3 });
+    assert.equal(unavailable.useGameStore.getState().error, 'settingsError');
+    assert.equal(data.has('zyrion.audio.v1'), false);
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
 });
 
 test('one save session holds the lock until the owning tab releases it', async () => {

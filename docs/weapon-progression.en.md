@@ -141,8 +141,8 @@ in `rules.ts` and the base price in `config.ts`.
 | MK.8 | 864 | 16.3 s | 4200 CR |
 | MK.10 | 1680 | 8.4 s | 6750 CR |
 
-These times assume continuous hits from every barrel, no secondary weapon,
-the current 5000 base armor, 25% shield and 2.25× loadout scaling.
+These historical times assume continuous hits from every barrel, no secondary weapon,
+the then-current 5000 base armor, 25% shield and 2.25× loadout scaling.
 They exclude boss entry, evasive movement and the destruction outro.
 
 MK.10 would deliver more than three times the current MK.6 firepower while
@@ -157,8 +157,9 @@ the loadout-based health multiplier has already reached its cap.
   without changing range or cooldown.
 - With the new difficulty combat multipliers supplied on 2026-12-15, the level 3
   boss, a calibrated laser without a secondary and with continuous hits from
-  all barrels gives theoretical times of Easy/MK.6 21.9, Normal/MK.7 39.8,
-  Hard/MK.8 58.3 and Nightmare/MK.9 74.0 seconds. These are not playtests.
+  all barrels and the 2026-12-17 campaign's 4700 boss armor gives theoretical
+  times of Easy/MK.6 20.6, Normal/MK.7 37.4, Hard/MK.8 54.8 and
+  Nightmare/MK.9 69.6 seconds. These are not playtests.
 
 ## Enemies and economy
 

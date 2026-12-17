@@ -40,7 +40,9 @@ the panels instead of squeezing the game into an unreadable area.
   reward and resistance information. Mark completed levels with a check and
   locked levels with a padlock. Indicators must reflect actual progress on
   the selected difficulty; locked levels cannot be started. Use the validated
-  level list rather than hardcoding four entries.
+  level list rather than hardcoding four entries. The start button defaults to
+  the highest unlocked unfinished level for the selected difficulty, or the
+  highest unlocked level if all are complete.
 - **Quick Stats:** a block for real, currently available data and run
   history. History must remain height-limited, scrollable and paginated.
   Daily rewards, leaderboards and fabricated values must not appear as

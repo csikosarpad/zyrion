@@ -164,13 +164,73 @@ Az első négy pálya referenciaértéke a jelenlegi kampány sorrendjében 169,
 a referencia pályánként 16%-kal nő. Ezek kiinduló egyensúlyi értékek, amelyeket
 játékpróbák alapján kell finomítani. A frontend és az `api/save-levels.php`
 validátorában ugyanazokat az értékeket kell tartani.
-2026-12-15-i állapot: a frissített kampány számított értékei
-193 / 266 / 351 / 417 pont. Az első pálya továbbra is a referencia sávjában,
+2026-12-17-i állapot: a frissített kampány számított értékei
+193 / 266 / 353 / 409 pont. Az első pálya továbbra is a referencia sávjában,
 a második és a negyedik a saját határán belül, a harmadik pedig a megengedett
-260–353 pontos sávon belül marad. Az értékek a `public/levels.json` hullámaira,
+260–353 pontos sáv felső határán van. Az értékek a `public/levels.json` hullámaira,
 boss-életerejére és kapuira az [editor súlyozási képletét](../src/game/level-budget.ts)
 alkalmazva adódnak. Ez adatból számolt editor-mérőszám, nem játékpróba vagy
 eszközmérés.
+
+### Jövőbeli kampányváltozás-elemzés — felmérés
+
+**Állapot:** javaslat, még nincs megvalósítva. A szerkesztővel mentett,
+validált `public/levels.json` az irányadó; az elemzés nem írhatja felül a
+szándékosan módosított pályát. A „jelentős” változás határai és a lehetséges
+korrekciók még nincsenek jóváhagyva.
+
+A jelenlegi harcipont nem méri például a hullámok időbeli sűrűségét vagy a
+tényleges harci nehézséget. A 2026-12-17-i szerkesztésnél a 3. boss páncélja
+5000-ről 4700-ra csökkent (−6%), miközben a hullámváltozásokkal együtt a
+harcipont 351-ről 353-ra nőtt. Ezért egyetlen összpontszám nem elég az
+egyensúlyi hatás megítéléséhez.
+
+**Javasolt első lépés:** mentés előtt az editor hasonlítsa össze a betöltött
+és a menteni kívánt kampányt, pálya-, hullám- és kapuazonosító alapján. A
+jelentés mutassa a hozzáadott, törölt és módosított eseményeket, a boss
+páncélját, pályaidőt, hullámösszetételt és -időzítést, kapukat, harcipontot,
+valamint megfelelően megadott felszereléssel és nehézséggel a becsült
+boss-harcidőt és elérhető jutalmat. Az abszolút és százalékos eltéréseket,
+az új vagy hiányzó összehasonlítási alapot és a számítás feltételezéseit
+egyértelműen jelezze. Az elméleti becslés nem játékpróba.
+
+Az elemzés különbözzön a jelenlegi, mentést blokkoló validációtól: kezdetben
+csak tájékoztatást és esetleges javaslatot adjon, automatikus játékmeneti
+korrekció és a már jóváhagyott értékek átírása nélkül. Ha más szerkesztő
+közben mentett, a meglévő verzióütközés-kezelés maradjon érvényben; az
+összehasonlítást az új alaphoz újra el kell készíteni. A helyi és online
+mentést, valamint a szerverről később letöltött kampány elemzését is figyelembe
+kell venni; nem feltételezhető, hogy a PHP-s szerveren a CI vagy a fejlesztői
+eszközök futnak.
+
+**Tárolási lehetőségek:**
+
+- **Külön tároló nélkül:** a jelentés az összehasonlított kampányokból
+  újraszámolható. Ha nincs megbízható korábbi verzió, ezt jelezni kell, nem
+  szabad változatlanságot feltételezni.
+- **Verziózott konfigurációs fájl:** később jóváhagyott küszöböket vagy
+  balanszparamétereket tartalmazhat. A szerveren módosítható beállítás külön
+  validálást, jogosultságkezelést és betöltést igényel; a jelenlegi harci
+  konfiguráció egy része a buildbe fordul. Ha a játék és a PHP is használja,
+  egyező szabályok és paritástesztek szükségesek.
+- **Adatbázis:** indokolt lehet verziótörténethez, jóváhagyásokhoz, több
+  szerkesztőhöz vagy későbbi fiókos elszámoláshoz. A meglévő opcionális
+  kampányarchívum alap lehet, de a teljes fiókos mentés még nem kész.
+
+Ha később a konfiguráció játékmenetet befolyásol, a kampány és a konfiguráció
+összetartozó verzióját biztonságosan, egymással összhangban kell közzétenni,
+és a futam elején rögzíteni; félbeszakadt mentés, ütközés vagy hibás betöltés
+nem eredményezhet észrevétlen vegyes verziót. A korábbi futamokhoz szükséges
+kampány- és szabályverziókat meg kell őrizni; a mentett haladás és jutalom
+nem módosítható automatikusan. Részletek: [futameredmények és fiókok](./run-results-plan.hu.md).
+
+A későbbi megvalósításnál a képleteket stabil tesztadatokkal, az aktuális
+kampányt általános validációval érdemes ellenőrizni. Adatból generált
+összefoglaló készülhet a dokumentációhoz, de regressziós elvárásokat ne
+fogadjon el automatikusan; a történeti mérések dátummal maradjanak meg.
+Nyitott döntés a jelentőség küszöbe, a számítási forgatókönyvek, a jelentés
+megjelenítése és tárolása, valamint hogy később milyen korrekciót lehessen
+egyáltalán jóváhagyni.
 
 ## Jelenlegi korlátok
 

@@ -75,7 +75,9 @@ ellenőrizd újra a kódot, a kampányt és az aktuális teszteredményeket.
 - [x] Javítsd a harcipont-teszt elvárását vagy a kampányt a jóváhagyott
   egyensúlyi döntés szerint. Különböztesd meg a tervezési referenciaértéket
   a jelenlegi pálya tényleges pontszámától. A frissített kampányértékek
-  2026-12-15-én 193 / 266 / 351 / 417 pont, és a teszt ezt rögzíti.
+  2026-12-15-én 193 / 266 / 351 / 417 pont volt, és akkor a teszt ezt rögzítette.
+  A 2026-12-17-én szerkesztett kampányban ezek 193 / 266 / 353 / 409 pont;
+  a kampányértékek irányadók, a tesztet és a dokumentációt hozzájuk igazítjuk.
 - [x] Döntsd el a `variant` mező szerepét. Jóváhagyva 2026-12-11: a runtime- és
   variáns-artwork-támogatás elhalasztva; az editor nem kínálja fel a mezőt, a
   típus és a validáció kompatibilitásból megmarad, a dokumentáció jelzi a korlátot.

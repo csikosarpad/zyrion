@@ -150,6 +150,41 @@ test('mobile navigation and settings remain usable in each language', { timeout:
   }
 });
 
+test('default mission and audio preferences survive reload', { timeout: 60000 }, async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(baseUrl);
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.setState(state => ({
+        progress: { ...state.progress, campaignProgress: {
+          ...state.progress.campaignProgress, difficulties: {
+            ...state.progress.campaignProgress.difficulties,
+            easy: { rewardClaims: {}, unlockedLevel: 3, completedLevels: [1, 2] },
+          },
+        } },
+      }));
+      useGameStore.getState().retrySave();
+    });
+    await page.locator('.panel-tabs').getByRole('button', { name: 'BEÁLLÍTÁSOK' }).click();
+    const music = page.getByRole('slider', { name: 'Zene' });
+    const effects = page.getByRole('slider', { name: 'Effektek' });
+    await music.fill('0.4');
+    await effects.fill('0.6');
+    await page.locator('.sound-toggle').click();
+    await page.reload();
+    await page.locator('.panel-tabs').getByRole('button', { name: 'BEÁLLÍTÁSOK' }).click();
+    assert.equal(Number(await music.inputValue()), 0.4);
+    assert.equal(Number(await effects.inputValue()), 0.6);
+    assert.equal(await page.locator('.sound-toggle').getAttribute('aria-pressed'), 'false');
+    await page.locator('.standby-panel .primary').click();
+    assert.match(await page.locator('.arena-top').innerText(), /03/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('mobile hangar shows current funds and fullscreen follows browser state', { timeout: 60000 }, async () => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true });
   try {

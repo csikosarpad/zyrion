@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { Game } from '@/game/Game';
 import { RunRewards } from '@/game/RunRewards';
 import { summarizeRunHistory } from '@/game/RunHistory';
-import { difficultyAvailability, levelRewardEligibility } from '@/game/CampaignProgress';
+import { defaultLevelId, difficultyAvailability, levelRewardEligibility } from '@/game/CampaignProgress';
 import { CORE_CONFIG } from '@/game/config/config';
 import { demoLoadout } from '@/game/DemoPilot';
-import { AudioManager, DEFAULT_MUSIC_VOLUME, type AudioScene } from '@/game/AudioManager';
+import { AudioManager, type AudioScene } from '@/game/AudioManager';
 import { SpriteAssetError } from '@/game/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
 import { getCampaignContentHash, levels } from '@/game/levels';
@@ -131,10 +131,10 @@ function MobileNavigationIcon({ section }: { section: 'hangar' | 'missions' | 's
 }
 
 export function App() {
-  const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage } = useGameStore();
+  const { progress, error, result, history, historySaved, saveBlocked, retrySave, buy, buyWeapon, selectWeapon, selectSkin, language, setLanguage, audioSettings, setAudioSettings } = useGameStore();
   const [run, setRun] = useState<{ level: Level; loadout: Progress; campaign: RunCampaign; demo: boolean; id: number } | null>(null);
   const [pendingEarnings, setPendingEarnings] = useState<Pick<RunEarnings, 'credits' | 'xp'> | null>(null);
-  const [startLevelId, setStartLevelId] = useState(1);
+  const [startLevelId, setStartLevelId] = useState(() => defaultLevelId(progress.campaignProgress.difficulties.easy, levels.map(level => level.id)));
   const [difficulty, setDifficulty] = useState<Difficulty>('easy');
   const [rightPanel, setRightPanel] = useState<'hangar' | 'settings'>('hangar');
   const [mobileMenu, setMobileMenu] = useState<'missions' | 'hangar' | 'settings' | null>(null);
@@ -145,11 +145,10 @@ export function App() {
   const [previewError, setPreviewError] = useState<TextKey | null>(null);
   const [phase, setPhase] = useState<RunPhase>('waves');
   const [paused, setPaused] = useState(false);
-  const [audioEnabled, setAudioEnabled] = useState(true);
+  const [audioEnabled, setAudioEnabled] = useState(audioSettings.enabled);
   const [audioError, setAudioError] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
-  const [musicVolume, setMusicVolume] = useState(DEFAULT_MUSIC_VOLUME);
-  const [effectsVolume, setEffectsVolume] = useState(0.25);
+  const { musicVolume, effectsVolume } = audioSettings;
   const audio = useRef<AudioManager | null>(null);
   const demoDialog = useRef<HTMLDialogElement>(null);
   const abortDialog = useRef<HTMLDialogElement>(null);
@@ -187,12 +186,15 @@ export function App() {
     setAudioError(false);
     manager.setEnabled(enabled);
     setAudioEnabled(enabled);
-  }, []);
+    setAudioSettings({ ...useGameStore.getState().audioSettings, enabled });
+  }, [setAudioSettings]);
 
   useEffect(() => {
     const manager = new AudioManager(() => { setAudioError(true); setAudioEnabled(false); }, setAudioBlocked);
     audio.current = manager;
-    manager.setEnabled(true);
+    const settings = useGameStore.getState().audioSettings;
+    manager.setVolumes(settings.musicVolume, settings.effectsVolume);
+    manager.setEnabled(settings.enabled);
     return () => { audio.current = null; manager.destroy(); };
   }, []);
   useEffect(() => {
@@ -356,7 +358,7 @@ export function App() {
   }
 
   function backToHangar(): void {
-    if (!run?.demo && result?.won) setStartLevelId(Math.min(result.level + 1, levels.length));
+    if (!run?.demo && result?.won) setStartLevelId(defaultLevelId(progress.campaignProgress.difficulties[difficulty], levels.map(level => level.id)));
     demoPromptPending.current = false;
     setDemoPrompt(false);
     setPendingEarnings(null);
@@ -448,7 +450,7 @@ export function App() {
                   return;
                 }
                 setDifficulty(next);
-                setStartLevelId(1);
+                setStartLevelId(defaultLevelId(progress.campaignProgress.difficulties[next], levels.map(level => level.id)));
               }}>
               {difficultyIds.map(id => {
                 const availability = difficultyAvailability(progress.campaignProgress, id);
@@ -598,9 +600,9 @@ export function App() {
           <summary className="section-heading"><h2>{t('audioSettings')}</h2></summary>
           <button className="sound-toggle" aria-pressed={audioEnabled} onClick={toggleSound}>{t(audioEnabled ? 'soundOff' : 'soundOn')}</button>
           <label><span>{t('musicVolume')}</span><input type="range" min="0" max="1" step="0.05" value={musicVolume}
-            onChange={event => setMusicVolume(Number(event.target.value))} /><output aria-hidden="true">{Math.round(musicVolume * 100)}%</output></label>
+            onChange={event => setAudioSettings({ ...audioSettings, musicVolume: Number(event.target.value) })} /><output aria-hidden="true">{Math.round(musicVolume * 100)}%</output></label>
           <label><span>{t('effectsVolume')}</span><input type="range" min="0" max="1" step="0.05" value={effectsVolume}
-            onChange={event => setEffectsVolume(Number(event.target.value))} /><output aria-hidden="true">{Math.round(effectsVolume * 100)}%</output></label>
+            onChange={event => setAudioSettings({ ...audioSettings, effectsVolume: Number(event.target.value) })} /><output aria-hidden="true">{Math.round(effectsVolume * 100)}%</output></label>
           {audioBlocked && <p className="audio-hint" role="status">{t('audioBlocked')}</p>}
         </details>
         <details className="sidebar-block controls" open>

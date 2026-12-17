@@ -7,6 +7,13 @@
 helyben hivatalos. Nincs játékosfiók vagy szerveres eredménytár; a meglévő
 PHP-végpont a pályaszerkesztőé, nem játékosazonosító szolgáltatás.
 
+**Új igény — 2026-12-17:** fiókhoz kötött, eszközök közötti haladás és
+beállítások, valamint a szünetmenüből indított „mentés és kilépés” utáni
+pontos futamfolytatás. A szándékos megszakítás továbbra is törli a futamot;
+eszközök ütközésekor ne lehessen csendben felülírni a meglévő mentést.
+Ezek még nincsenek megvalósítva. A hangerő és némítás jelenleg csak helyben
+marad meg a böngészőben.
+
 ## Jóváhagyott irány — 2026-12-14
 
 - A fiók opcionális; vendégként is lehet játszani. A kezdeti fiókos

@@ -1,5 +1,6 @@
 import { Howl, Howler } from 'howler';
 import type { ShotSound } from '@/types/weapon';
+import { DEFAULT_AUDIO_SETTINGS } from '@/game/AudioSettings';
 import ambientUrl from '@/assets/audio/energysound-dark-cyberpunk-synthwave-505274.mp3?url';
 import bossUrl from '@/assets/audio/kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3?url';
 import shot1 from '@/assets/audio/se_lax6qotnt7krqdib.mp3?url';
@@ -12,7 +13,6 @@ import gateUrl from '@/assets/audio/rayon-plasma-laser-fulgurant_se_b4hm5titeabf
 import sentinelWaveUrl from '@/assets/audio/freesound_community-braam-6150.mp3?url';
 
 export type AudioScene = 'hangar' | 'gameplay' | 'boss' | 'outro' | 'silent';
-export const DEFAULT_MUSIC_VOLUME = 0.15;
 const shotIndices: Record<Exclude<ShotSound, 'sentinelWave'>, number> = {
   plasma: 0, triplePlasma: 1, enemyLaser: 3, enemyPlasma: 1,
   bossLaser: 4, bossCannon: 2, turretCannon: 5,
@@ -31,8 +31,8 @@ export class AudioManager {
   private enabled = false;
   private paused = false;
   private hidden = document.hidden;
-  private musicVolume = DEFAULT_MUSIC_VOLUME;
-  private effectsVolume = 0.25;
+  private musicVolume = DEFAULT_AUDIO_SETTINGS.musicVolume;
+  private effectsVolume = DEFAULT_AUDIO_SETTINGS.effectsVolume;
   private onError: () => void;
   private onBlocked: (blocked: boolean) => void;
   private abort = new AbortController();

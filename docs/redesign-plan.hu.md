@@ -40,7 +40,9 @@ alkalmazkodjanak, ne nyomják össze olvashatatlanra a játékot.
   meglévő jutalom-/ellenállásinformációk. A teljesített pályát pipa, a zároltat
   lakat jelölje. A jelölések az aktuális nehézség tényleges haladását
   tükrözzék; a zárolt pálya nem indítható. A megjelenítés a validált
-  pályalistából készüljön, ne négy rögzített elemből.
+  pályalistából készüljön, ne négy rögzített elemből. Az indítógomb az adott
+  nehézség legmagasabb feloldott, még teljesítetlen pályáját indítja, vagy ha
+  mind teljesült, a legmagasabb feloldott pályát.
 - **Quick Stats:** a jelenleg is rendelkezésre álló, valódi adatok és a
   futamelőzmény számára szolgáló blokk. Az előzmény maradjon korlátozott
   magasságú, görgethető és lapozható. Napi jutalom, ranglista vagy kitalált

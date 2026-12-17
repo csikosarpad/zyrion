@@ -1,6 +1,6 @@
 # Pálya- és nehézségi szorzók felmérése
 
-**Állapot:** 2026-12-15-i kiinduló felmérés, nem új játékszabály vagy
+**Állapot:** 2026-12-15-i kiinduló felmérés, a kampányértékek 2026-12-17-én frissítve; nem új játékszabály vagy
 megvalósítási döntés. A számok elméleti példák, nem játékpróbák. A cél egy
 később könnyen paraméterezhető kulcstábla előkészítése úgy, hogy a megszerzett
 fejlesztések előnye is megmaradjon.
@@ -36,7 +36,7 @@ pályán belüli szorzót. A bossértékek a jelenlegi kampányból származnak.
 |---|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 12 | 24 | 48 | 36 | 180 | 2200 | 550 |
 | 2 | 18 | 30 | 54 | 42 | 210 | 3600 | 900 |
-| 3 | 24 | 36 | 60 | 48 | 240 | 5000 | 1250 |
+| 3 | 24 | 36 | 60 | 48 | 240 | 4700 | 1175 |
 | 4 | 30 | 42 | 66 | 54 | 270 | 6000 | 1500 |
 
 Az airborne egységek alap páncélja pályánként 6-tal, a lövegé 30-cal nő.
@@ -99,7 +99,7 @@ belüli erősödés miatt nagyobb lehet.
 |---|---:|---:|---:|---:|
 | 1 | 6188 | 12375 | 19800 | 27225 |
 | 2 | 10125 | 20250 | 32400 | 44550 |
-| 3 | 14063 | 28125 | 45000 | 61875 |
+| 3 | 13219 | 26438 | 42300 | 58163 |
 | 4 | 16875 | 33750 | 54000 | 74250 |
 
 A példában a Normal 1. boss 12375 védelme csak a lézerrel,

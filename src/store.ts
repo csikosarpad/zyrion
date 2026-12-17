@@ -7,6 +7,7 @@ import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@
 import { levels } from '@/game/levels';
 import { createRunRecord, parseRunHistory } from '@/game/RunHistory';
 import { CORE_CONFIG } from '@/game/config/config';
+import { DEFAULT_AUDIO_SETTINGS, isAudioSettings, type AudioSettings } from '@/game/AudioSettings';
 
 const SAVE_KEY = 'zyrion.progress.v1';
 const LEGACY_LANGUAGES: Record<string, Language> = { hu: 'hu-HU', en: 'en-US', de: 'de-DE' };
@@ -128,11 +129,26 @@ function loadLanguage(): { language: Language; error: TextKey | null } {
   }
 }
 
+function loadAudioSettings(): { settings: AudioSettings; error: TextKey | null } {
+  try {
+    const raw = localStorage.getItem('zyrion.audio.v1');
+    if (raw === null) return { settings: DEFAULT_AUDIO_SETTINGS, error: null };
+    const settings: unknown = JSON.parse(raw);
+    if (!isAudioSettings(settings)) throw new Error('Invalid audio settings.');
+    return { settings, error: null };
+  } catch (error) {
+    console.error('Zyrion audio settings loading failed', error);
+    return { settings: DEFAULT_AUDIO_SETTINGS, error: 'settingsError' };
+  }
+}
+
 interface Store {
   progress: Progress;
   error: TextKey | null;
   language: Language;
   setLanguage: (language: Language) => void;
+  audioSettings: AudioSettings;
+  setAudioSettings: (settings: AudioSettings) => void;
   saveBlocked: boolean;
   result: RunResult | null;
   history: LocalRunRecord[];
@@ -147,6 +163,7 @@ interface Store {
 
 const loaded = load();
 const preference = loadLanguage();
+const audioPreference = loadAudioSettings();
 export const useGameStore = create<Store>((set, get) => {
   function save(progress: Progress, history = get().history): boolean {
     set({ progress, history });
@@ -166,8 +183,26 @@ export const useGameStore = create<Store>((set, get) => {
   }
   return {
     progress: loaded.progress, history: loaded.history, historySaved: loaded.error === null,
-    error: loaded.error ?? preference.error, saveBlocked: loaded.error !== null, result: null,
+    error: loaded.error ?? preference.error ?? audioPreference.error, saveBlocked: loaded.error !== null, result: null,
     language: preference.language,
+    audioSettings: audioPreference.settings,
+    setAudioSettings: settings => {
+      if (!isAudioSettings(settings)) {
+        console.error('Zyrion audio settings are invalid');
+        set({ error: 'settingsError' });
+        return;
+      }
+      set({ audioSettings: settings });
+      if (audioPreference.error) {
+        set({ error: 'settingsError' });
+        return;
+      }
+      try { localStorage.setItem('zyrion.audio.v1', JSON.stringify(settings)); }
+      catch (error) {
+        console.error('Zyrion audio settings saving failed', error);
+        set({ error: 'settingsError' });
+      }
+    },
     retrySave: () => { if (!get().saveBlocked) save(get().progress); },
     setLanguage: language => {
       set({ language });

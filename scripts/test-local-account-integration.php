@@ -210,6 +210,31 @@ try {
     expect_status(local_request($address, $equipmentRequest, $one, $csrf), 409);
     $restoredProgress = local_request($address, $progressRequest, $one, $csrf);
     if ($restoredProgress[1] !== $upgraded[1]) throw new RuntimeException('Equipment was not restored in a separate session.');
+    $fund = $db->prepare('UPDATE zyrion_account_economy SET credits = 20000 WHERE account_id = (SELECT id FROM zyrion_accounts WHERE username = ?)');
+    $fund->execute(['TestPilot']);
+    if ($fund->rowCount() !== 1) throw new RuntimeException('Could not fund the defense upgrade test.');
+    $defense = local_request($address, $progressRequest, $two, $two['zyrion_local_csrf']);
+    expect_status($defense, 200);
+    foreach (['armor', 'generator'] as $upgrade) {
+        for ($tier = $defense[1]['progress'][$upgrade]; $tier < 9; $tier++) {
+            $equipmentRequest['revision'] = $defense[1]['revision'];
+            $equipmentRequest['command']['value'] = $upgrade;
+            $next = local_request($address, $equipmentRequest, $two, $two['zyrion_local_csrf']);
+            expect_status($next, 200);
+            if (($next[1]['progress'][$upgrade] ?? null) !== $tier + 1
+                || ($next[1]['progress']['credits'] ?? null) !== $defense[1]['progress']['credits'] - 150 * ($tier + 1)) {
+                throw new RuntimeException('Defense upgrades did not reach MK.10 at the expected price.');
+            }
+            $defense = $next;
+        }
+        $equipmentRequest['revision'] = $defense[1]['revision'];
+        $capped = local_request($address, $equipmentRequest, $two, $two['zyrion_local_csrf']);
+        expect_status($capped, 422);
+        if (($capped[1]['error'] ?? null) !== 'maxUpgrade') throw new RuntimeException('Defense upgraded beyond MK.10.');
+    }
+    $restoredDefense = local_request($address, $progressRequest, $one, $csrf);
+    expect_status($restoredDefense, 200);
+    if ($restoredDefense[1] !== $defense[1]) throw new RuntimeException('MK.10 defenses were not restored in a separate session.');
     $read = local_request($address, ['action' => 'settings_read', 'expectedUsername' => 'TestPilot'], $two, $two['zyrion_local_csrf']);
     expect_status($read, 200);
     if (($read[1]['revision'] ?? null) !== $revision || ($read[1]['settings'] ?? null) !== $settings) {

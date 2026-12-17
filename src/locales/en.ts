@@ -39,7 +39,7 @@ const en: Translations = {
   playtestWarning: 'Isolated test: player progress is neither read nor saved. Every run starts with fresh rewards.',
   playtestLoadout: 'TEST LOADOUT',
   playtestBasic: 'Basic: MK.1 weapons, no defense upgrades',
-  playtestAdvanced: 'Advanced: MK.6 primary, MK.4 secondary, maximum defense',
+  playtestAdvanced: 'Advanced: MK.6 primary, MK.4 secondary, MK.5 defense',
   playtestCustom: 'Custom loadout', playtestTier: '{item} level',
   playtestCalibration: 'All levels are unlocked in this test; frontline calibration is active.',
   playtestStart: 'START TEST', playtestExit: 'END TEST',

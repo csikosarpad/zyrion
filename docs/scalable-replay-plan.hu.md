@@ -253,7 +253,11 @@ Megvalósított, elfogadott szorzók:
   célpont elpusztítását feltételezi, és nem becslés egy átlagos futamra.
 - A 2026-12-15-én másodszor megemelt harci szorzók játékpróbája még hátravan;
   az Easy-menet és a jutalomszorzók változatlanok.
-- Maximális, kalibrált védelemnél a 456 összes páncél és pajzs mellett a
+- A páncélzat és pajzsgenerátor külön-külön MK.1–MK.10 között fejleszthető,
+  nehézségi feloldás nélkül. Egy fejlesztés ára 150 CR szorozva a cél
+  nullától számított szintjével, MK.10-nél 1350 CR. A szintenkénti +30 páncél
+  és +25 pajzs, valamint a meglévő mentések fejlesztései változatlanok.
+- A rögzített MK.5 kalibrált védelemnél a 456 összes páncél és pajzs mellett a
   Nightmare boss érintési sebzése elméletileg 553,5/mp; ez megközelítőleg
   0,82 másodperc folyamatos érintkezés alatt kimeríti a védelmet. Ez számítás,
   nem játékpróba, és a pajzs regenerációját nem számolja.
@@ -280,8 +284,9 @@ Megvalósított, elfogadott szorzók:
   külön, új jutalomigényekkel indul, eredménye és jutalma nem marad meg.
 - Mindhárom főfegyver és az opcionális energiahullám vagy bomba választható.
   Az alap profil MK.1 fegyvereket és fejlesztés nélküli védelmet, a
-  fejlesztett MK.6 főfegyvert, MK.4 másodlagos fegyvert és maximális
-  páncél-/generátorfejlesztést használ. A négy szint egyénileg is állítható;
+  fejlesztett változatlanul MK.6 főfegyvert, MK.4 másodlagos fegyvert és MK.5
+  páncél-/generátorfejlesztést használ. A páncél és generátor MK.10-ig
+  választható. A négy szint egyénileg is állítható;
   az indító a kiválasztott összeállítás elérhetőségét és árát nem ellenőrzi.
   A frontkalibráció minden tesztben aktív. Saját mentett felszerelés, hangárbeli vásárlás és
   ismételt igények ebben az elkülönített módban nem vizsgálhatók.

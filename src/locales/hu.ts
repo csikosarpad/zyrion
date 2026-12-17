@@ -37,7 +37,7 @@ const hu = {
   playtestWarning: 'Elkülönített teszt: nem olvas és nem ment játékoshaladást. Minden futam új jutalmakkal indul.',
   playtestLoadout: 'TESZTFELSZERELÉS',
   playtestBasic: 'Alap: MK.1 fegyverek, fejlesztés nélküli védelem',
-  playtestAdvanced: 'Fejlesztett: MK.6 főfegyver, MK.4 másodlagos, maximális védelem',
+  playtestAdvanced: 'Fejlesztett: MK.6 főfegyver, MK.4 másodlagos, MK.5 védelem',
   playtestCustom: 'Egyéni felszerelés', playtestTier: '{item} szintje',
   playtestCalibration: 'A tesztben minden pálya feloldott; a frontkalibráció aktív.',
   playtestStart: 'TESZT INDÍTÁSA', playtestExit: 'TESZT BEFEJEZÉSE',

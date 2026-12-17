@@ -32,6 +32,12 @@ fiókkiadás: a vendégimport, pontos futamfolytatás, éles helyreállítás é
 telepítési próba hiányzik; a teljes projekt pontszámát nem emeljük pusztán
 ettől a részlépéstől.
 
+**2026-12-17 — MK.10 védelem:** a páncél és pajzsgenerátor közös kliens-/szerveres
+fejlesztési határa MK.10-re nőtt. Regresszió ellenőrzi az árazást, a felső határt,
+a régi mentés továbbfejlesztését és a fiókos visszatöltést; a `pnpm verify`
+és a helyi fiókos integrációs teszt sikeres. Kézi egyensúlyteszt még nem történt;
+ez a változtatás önmagában nem módosítja a projekt pontszámát.
+
 ## Követési pontozás
 
 Minden mérföldkő után pontozd újra az alábbi öt területet. A pontszám

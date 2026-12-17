@@ -2871,13 +2871,16 @@ test('playtest accepts independent upgrade tiers without changing presets or oth
   assert.equal(noSecondary.progress.weaponTiers.energyWave, 0);
   assert.equal(noSecondary.progress.weaponTiers.bomb, 0);
   const maximum = createPlaytestSession(levels[0]!, levels, 'easy',
-    { ...playtestPresets.basic, primaryTier: 8, secondaryTier: 8 }, 'laser', 'bomb', easyRun.contentHash);
+    { ...playtestPresets.basic, primaryTier: 8, secondaryTier: 8, armor: 9, generator: 9 }, 'laser', 'bomb', easyRun.contentHash);
   assert.equal(maximum.progress.weaponTiers.laser, 8);
   assert.equal(maximum.progress.weaponTiers.bomb, 8);
+  assert.equal(maximum.progress.armor, 9);
+  assert.equal(maximum.progress.generator, 9);
 
   for (const invalid of [
     { ...playtestPresets.basic, primaryTier: -1 }, { ...playtestPresets.basic, secondaryTier: 9 },
-    { ...playtestPresets.basic, armor: 1.5 }, { ...playtestPresets.basic, generator: 5 },
+    { ...playtestPresets.basic, armor: 1.5 }, { ...playtestPresets.basic, armor: 10 },
+    { ...playtestPresets.basic, generator: 10 },
   ]) {
     assert.throws(() => createPlaytestSession(levels[0]!, levels, 'normal', invalid, 'plasma', null, easyRun.contentHash),
       /Invalid playtest upgrade/);
@@ -3141,7 +3144,7 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   assert.throws(() => purchase({ ...loadout, credits: 299 }, 'secondaryWeapon'), /kredit/);
 });
 
-test('MK.6 upgrades cost 750 credits per selected weapon without raising defense caps', () => {
+test('MK.6 upgrades cost 750 credits per selected weapon', () => {
   for (const kind of ['plasma', 'kinetic', 'laser', 'energyWave', 'bomb'] as const) {
     const loadout: Progress = { ...progress, credits: 750, ownedWeapons: kind === 'plasma' ? ['plasma'] : ['plasma', kind],
       weaponTiers: { ...progress.weaponTiers, [kind]: 4 } };
@@ -3153,8 +3156,25 @@ test('MK.6 upgrades cost 750 credits per selected weapon without raising defense
     assert.throws(() => purchase({ ...upgraded, credits: 10000 }, upgrade), /nehézséget/);
     assert.throws(() => purchase(equipWeapon({ ...loadout, credits: 749 }, kind), upgrade), /kredit/);
   }
-  assert.throws(() => purchase({ ...progress, credits: 10000, armor: 4 }, 'armor'), /maximális/);
-  assert.throws(() => purchase({ ...progress, credits: 10000, generator: 4 }, 'generator'), /maximális/);
+});
+
+test('armor and generator upgrade from MK.5 through MK.10 without unlocking higher difficulties', () => {
+  let state: Progress = { ...progress, credits: 20000, armor: 4, generator: 4 };
+  for (const [tier, price] of [[5, 750], [6, 900], [7, 1050], [8, 1200], [9, 1350]] as const) {
+    for (const upgrade of ['armor', 'generator'] as const) {
+      assert.throws(() => purchase({ ...state, credits: price - 1 }, upgrade), /kredit/);
+      const before = state;
+      state = purchase(state, upgrade);
+      assert.equal(state[upgrade], tier);
+      assert.equal(before[upgrade], tier - 1);
+      assert.equal(state.credits, before.credits - price);
+      assert.equal(state[upgrade === 'armor' ? 'generator' : 'armor'], before[upgrade === 'armor' ? 'generator' : 'armor']);
+      assert.deepEqual(state.weaponTiers, progress.weaponTiers);
+    }
+  }
+  assert.deepEqual(playerDefenseFor(state), { health: 370, maxHealth: 370, shield: 285, maxShield: 285 });
+  assert.throws(() => purchase(state, 'armor'), /maximális/);
+  assert.throws(() => purchase(state, 'generator'), /maximális/);
 });
 
 test('campaign difficulty unlocks MK.7 to MK.9 for each selected weapon and preserves earlier replays', () => {
@@ -3766,6 +3786,38 @@ test('rewards, claims and completion are isolated by difficulty and survive relo
     assert.throws(() => new RunRewards(1, finalProgress, { ...easyRun, difficulty: 'hard' }), /Zárolt/);
   } finally {
     Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('MK.5 defense saves upgrade to MK.10 and reload without losing progress', async () => {
+  const savedProgress: Progress = { ...progress, credits: 20000, armor: 4, generator: 4 };
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(savedProgress)]]);
+  const originalStorage = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => { data.set(key, value); },
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?defense-mk10', import.meta.url).href);
+    const { useGameStore } = module;
+    assert.equal(useGameStore.getState().saveBlocked, false);
+    for (let tier = 5; tier <= 9; tier++) {
+      useGameStore.getState().buy('armor');
+      useGameStore.getState().buy('generator');
+      assert.equal(useGameStore.getState().progress.armor, tier);
+      assert.equal(useGameStore.getState().progress.generator, tier);
+    }
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?defense-mk10-reload', import.meta.url).href);
+    assert.equal(reload.useGameStore.getState().saveBlocked, false);
+    assert.deepEqual(reload.useGameStore.getState().progress, useGameStore.getState().progress);
+    const { progressSchema } = await import('@/account');
+    assert.equal(progressSchema.safeParse(reload.useGameStore.getState().progress).success, true);
+    for (const upgrade of ['armor', 'generator'] as const) {
+      assert.equal(progressSchema.safeParse({ ...savedProgress, [upgrade]: 10 }).success, false);
+    }
+  } finally {
+    if (originalStorage) Object.defineProperty(globalThis, 'localStorage', originalStorage);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
 

@@ -302,6 +302,10 @@ pnpm run test:deploy
   150 / 300 / 450 / 600 / 750 / 900 / 1050 / 1200 CR; az újonnan vásárolt fegyver MK.1-ről indul.
   A fegyverszintek felső határát külön `MAX_WEAPON_UPGRADE` kezeli, a páncél és
   pajzsgenerátor határától függetlenül.
+  A páncélzat és a pajzsgenerátor MK.1–MK.10 között fejleszthető, nehézségi
+  feloldás nélkül. A kilenc fejlesztés ára modulonként 150 / 300 / 450 / 600 /
+  750 / 900 / 1050 / 1200 / 1350 CR. A meglévő mentések fejlesztései megmaradnak;
+  szintenként továbbra is +30 páncél, illetve +25 pajzs jár.
   A gombokon az MK-felirat és a szegmensek a saját fejlesztési szintet mutatják,
   a halvány háttércsík pedig kategórián belül közös skálán a tényleges erőt.
   Főfegyvernél ez az összesített sebzés/mp, másodlagosnál a sebzés/aktiválás;

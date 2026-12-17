@@ -62,7 +62,7 @@ találatok, a kivédés és más harci szabályok is befolyásolják.
 ## 4. Összehasonlító mintatáblák
 
 **Rögzített példa:** Easy után megtartott, kalibrált MK.6 lézer és MK.4
-energiahullám, maximális páncél és generátor. Elméleti tűzerő: 642,9 + 21,9
+energiahullám, MK.5 páncél és generátor. Elméleti tűzerő: 642,9 + 21,9
 sebzés/mp; védelem: 264 páncél + 192 pajzs. Az ellenfelek felszereléses
 páncélszorzója eléri a 2,25×, sebzésszorzója az 1,50× korlátot.
 Ugyanez a felszerelés szerepel **minden** oszlopban: nem feltételezünk új

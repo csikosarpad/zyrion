@@ -227,7 +227,11 @@ Implemented, accepted multipliers:
   assumes every target is destroyed; it is not an estimate of a typical run.
 - The combat multipliers raised a second time on 2026-12-15 still need playtesting;
   Easy gameplay and reward multipliers remain unchanged.
-- Against maximum calibrated defense of 456 combined armor and shield,
+- Armor and shield generators now upgrade independently from MK.1 to MK.10,
+  without difficulty unlocks. Each upgrade costs 150 CR times its target
+  zero-based tier, up to 1350 CR for MK.10. Per-tier capacity gains remain
+  +30 armor and +25 shield; existing saves retain their upgrades.
+- Against the fixed MK.5 calibrated defense of 456 combined armor and shield,
   Nightmare boss contact deals a theoretical 553.5 damage per second,
   exhausting defense in about 0.82 seconds of continuous contact. This is
   calculated, not playtested, and excludes shield regeneration.
@@ -251,8 +255,9 @@ Implemented, accepted multipliers:
   fresh reward claims, and neither its result nor rewards are persisted.
 - All three primaries and the optional energy wave or bomb are selectable.
   The basic profile has MK.1 weapons and no defense upgrades; the advanced
-  profile has an MK.6 primary, MK.4 secondary and maximum armor/generator
-  upgrades. All four upgrade tiers can also be chosen independently; the
+  profile retains an MK.6 primary, MK.4 secondary and MK.5 armor/generator
+  upgrades. Armor and generator can be selected up to MK.10.
+  All four upgrade tiers can also be chosen independently; the
   launcher does not check affordability or availability. Frontline calibration
   is active for every test. The
   player's saved loadout, hangar purchases and repeated claims cannot be tested

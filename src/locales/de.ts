@@ -39,7 +39,7 @@ const de: Translations = {
   playtestWarning: 'Isolierter Test: Der Spielfortschritt wird weder gelesen noch gespeichert. Jeder Lauf beginnt mit neuen Belohnungen.',
   playtestLoadout: 'TESTAUSRÜSTUNG',
   playtestBasic: 'Basis: MK.1 Waffen, keine Verteidigungsausbaustufen',
-  playtestAdvanced: 'Fortgeschritten: MK.6 Hauptwaffe, MK.4 Sekundärwaffe, maximale Verteidigung',
+  playtestAdvanced: 'Fortgeschritten: MK.6 Hauptwaffe, MK.4 Sekundärwaffe, MK.5 Verteidigung',
   playtestCustom: 'Individuelle Ausrüstung', playtestTier: 'Stufe: {item}',
   playtestCalibration: 'Im Test sind alle Level freigeschaltet; die Frontkalibrierung ist aktiv.',
   playtestStart: 'TEST STARTEN', playtestExit: 'TEST BEENDEN',

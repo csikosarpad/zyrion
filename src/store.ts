@@ -1,15 +1,15 @@
 import { create } from 'zustand';
 import type { CampaignProgress, DifficultyProgress, LocalRunRecord, Progress, RunCampaign, RunEarnings, RunResult, RunRewardEvidence, Skin, Upgrade } from '@/types/game-state';
-import { assertPlayable, isCampaignProgress, isCompletedLevels, isRewardClaims, newCampaignProgress, unlockCompletedDifficulties } from '@/game/CampaignProgress';
+import { assertPlayable, isCampaignProgress, isCompletedLevels, isRewardClaims, newCampaignProgress, unlockCompletedDifficulties } from '@/game/progression/CampaignProgress';
 import { completedProgress, defaultWeapons, equipWeapon, grantCampaignWeapons, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
 import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
 import { levels } from '@/game/levels';
-import { createRunRecord, parseRunHistory } from '@/game/RunHistory';
+import { createRunRecord, parseRunHistory } from '@/game/progression/RunHistory';
 import { CORE_CONFIG } from '@/game/config/config';
-import { DEFAULT_AUDIO_SETTINGS, isAudioSettings, type AudioSettings } from '@/game/AudioSettings';
+import { DEFAULT_AUDIO_SETTINGS, isAudioSettings, type AudioSettings } from '@/game/audio/AudioSettings';
 import { accountCacheSchema, accountRequest, accountSnapshotSchema, AccountRequestError, runPayload, type PendingAccountRun, type AccountAdjustment } from '@/account';
-import { serializeRewardRules } from '@/game/RewardRules';
+import { serializeRewardRules } from '@/game/progression/RewardRules';
 import shopRules from '@/shared/shopRules.json';
 
 const SAVE_KEY = 'zyrion.progress.v1';

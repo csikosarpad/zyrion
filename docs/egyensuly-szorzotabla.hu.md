@@ -7,7 +7,7 @@ fejlesztések előnye is megmaradjon.
 
 Források: [harci konfiguráció](../src/game/config/config.ts),
 [skálázási szabályok](../src/game/rules.ts),
-[ellenfél létrehozása](../src/game/EnemySpawner.ts),
+[ellenfél létrehozása](../src/game/enemies/EnemySpawner.ts),
 [aktuális kampány](../public/levels.json).
 
 ## 1. Jelenlegi nehézségi kulcsok

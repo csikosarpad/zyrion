@@ -12,7 +12,7 @@ rules remain active until changed.
 
 ## Current behavior
 
-- [RunRewards](../src/game/RunRewards.ts) accumulates run credits, XP and
+- [RunRewards](../src/game/progression/RunRewards.ts) accumulates run credits, XP and
   claims. [App](../src/App.tsx) passes them to the
   [store](../src/store.ts) only at the end. Victory and defeat save rewards;
   abort discards them.

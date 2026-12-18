@@ -1,6 +1,6 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { ExplosionKind, ExplosionState } from '@/types/game-state';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 import { clamp, EXPLOSION_FRAME_TIME, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 

@@ -155,7 +155,7 @@ eszközös mérés továbbra is szükséges.
 ### Aktuális atlaszleltár — 2026-12-11
 
 A kampány- és atlaszlistát a `public/levels.json` és a
-`src/game/SpriteAssets.ts` alapján határoztam meg. A pályánkénti sorok a loader
+`src/game/assets/SpriteAssets.ts` alapján határoztam meg. A pályánkénti sorok a loader
 által kért atlaszokat összegzik; a PNG- és JSON-méretek a fájlok bájtméreteiből
 vannak mérve. Az RGBA8 érték becslése a PNG IHDR-szélesség × magasság × 4
 képlettel készült, MiB-ra váltva. Ez nem valós eszköz- vagy GPU-mérés, nem

@@ -1,12 +1,12 @@
 import { Container, Graphics } from 'pixi.js';
-import type { EnemyActor } from '@/game/EnemySimulation';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import type { Input } from '@/game/Input';
 import type { PickupSystem } from '@/game/PickupSystem';
-import type { PlayerSpecials } from '@/game/PlayerSpecials';
-import type { ProjectileSystem } from '@/game/ProjectileSystem';
-import type { HostileBombSystem } from '@/game/HostileBombSystem';
-import type { EnergyGates } from '@/game/EnergyGates';
-import type { SpectralWaves } from '@/game/SpectralWaves';
+import type { PlayerSpecials } from '@/game/combat/PlayerSpecials';
+import type { ProjectileSystem } from '@/game/combat/ProjectileSystem';
+import type { HostileBombSystem } from '@/game/combat/HostileBombSystem';
+import type { EnergyGates } from '@/game/world/EnergyGates';
+import type { SpectralWaves } from '@/game/combat/SpectralWaves';
 import { clamp, HEIGHT, WIDTH } from '@/game/rules';
 
 interface OutroShip {

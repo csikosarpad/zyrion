@@ -1,5 +1,5 @@
 import { Container, Graphics } from 'pixi.js';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 
 const DURATION = 36;
 const FADE_DURATION = 18;

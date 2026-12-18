@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs';
-import { rewardRulesSnapshot, serializeRewardRules } from '../src/game/RewardRules';
+import { rewardRulesSnapshot, serializeRewardRules } from '../src/game/progression/RewardRules';
 
 const file = new URL('../public/reward-rules.json', import.meta.url);
 const expected = serializeRewardRules(rewardRulesSnapshot());

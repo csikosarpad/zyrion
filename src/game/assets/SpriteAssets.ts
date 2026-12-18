@@ -40,7 +40,7 @@ import type {
 } from '@/types/game-state';
 import type { PrimaryWeaponKind } from '@/types/weapon';
 import type { EnemyFleet, EnemyKind } from '@/types/enemy';
-import { SharedSheetOwner } from '@/game/AssetLifecycle';
+import { SharedSheetOwner } from '@/game/assets/AssetLifecycle';
 
 export interface TerrainProp { body: Texture; light: Texture }
 export interface PaintedSprite { body: Texture; mask: Texture }

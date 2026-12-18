@@ -1,7 +1,7 @@
 import type { DemoSkill, DefenseState, EnergyGateWave, PickupKind, Progress, Skin } from '@/types/game-state';
 import type { EnemyKind } from '@/types/enemy';
 import { CORE_CONFIG } from '@/game/config/config';
-import { newCampaignProgress } from '@/game/CampaignProgress';
+import { newCampaignProgress } from '@/game/progression/CampaignProgress';
 import { clamp, defaultWeapons, gatePhase, HEIGHT, isPickupUseful, PLAYER_POINTER_SPEED, WIDTH } from '@/game/rules';
 
 interface Point { x: number; y: number }

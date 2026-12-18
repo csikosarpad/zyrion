@@ -31,8 +31,9 @@ import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/combat/SpectralWaves';
-import { damageGatePole, segmentCircleEntry, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, beamContact, bossCombatPhase, bossHoverOffset, circleContactFraction, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, segmentHitsCircle, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, turnTowards, weaponFor } from '@/game/rules';
+import { damageGatePole, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, bossCombatPhase, bossHoverOffset, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, weaponFor } from '@/game/rules';
 import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, unlockedWeaponUpgrade, weaponAvailable } from '@/game/rules';
+import { beamContact, circleContactFraction, segmentCircleEntry, segmentHitsCircle, turnTowards } from '@/game/shared/geometry';
 import { Pool } from '@/game/shared/Pool';
 import { PickupSystem } from '@/game/PickupSystem';
 import { WaveScheduler } from '@/game/world/WaveScheduler';
@@ -2622,6 +2623,8 @@ test('swept projectile entry identifies the nearer target and catches tangency a
   assert.equal(segmentCircleEntry(0, 0, 0, 0, 0, 0, 37), 0);
   assert.equal(segmentCircleEntry(100, 0, 100, 0, 0, 0, 37), null);
   assert.equal(segmentCircleEntry(0, 100, 0, 80, 0, 0, 37), null);
+  assert.equal(segmentCircleEntry(10, 0, 20, 0, 0, 0, 10), 0);
+  assert.equal(segmentCircleEntry(20, 0, 10, 0, 0, 0, 10), 1);
 });
 
 test('gate paint follows damage, disabling and pooled reuse', () => {

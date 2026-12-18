@@ -30,7 +30,12 @@ meg a projekt pontszámát. A következő lépésben az ellenség-, harci, pály
 kampányprogressziós modulok, valamint a közös pool is külön almappába kerültek; a `pnpm verify`,
 a lövedékpool-mérő és a Chromium playtest-indítása sikeres. A külön
 `pnpm run test:php` ellenőrzést a helyi PHP indulásakor blokkolt sodium
-bővítmény figyelmeztetése megakasztotta; a PHP-paritás ezért nincs igazolva.
+bővítmény figyelmeztetése először megakasztotta; a tiltás feloldása után
+az újrafuttatás sikeres. A fiókos integrációs teszthez szükséges helyi
+tesztadatbázis-környezet továbbra sem áll rendelkezésre.
+Az általános geometriai és swept ütközési függvények külön modulba kerültek,
+a korábbi importok megtartásával; a meglévő és kiegészített határesetekkel a
+`pnpm verify` sikeres.
 
 **2026-12-17 — helyi fiókos játékbekötés:** külön vendég- és fiókmentés,
 tranzakciós futamjutalom, szerveres felszerelésvásárlás és tartós offline

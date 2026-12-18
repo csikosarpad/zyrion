@@ -242,7 +242,7 @@ egyáltalán jóváhagyni.
 
 - Csak a már regisztrált flotta-, padló-, tereptárgy- és struktúratípusok
   választhatók. Új grafika vagy típus hozzáadásához a
-  [SpriteAssets betöltőjét](../src/game/SpriteAssets.ts), a típusokat és az
+  [SpriteAssets betöltőjét](../src/game/assets/SpriteAssets.ts), a típusokat és az
   atlaszokat is regisztrálni kell.
 - Importálás csak JSON-szintaktikailag és kampánysémában érvényes fájlt fogad el.
 - Az átfedő hullámok nem léphetik túl a normál ellenségpool kapacitását.

@@ -1,6 +1,6 @@
 import { Howl, Howler } from 'howler';
 import type { ShotSound } from '@/types/weapon';
-import { DEFAULT_AUDIO_SETTINGS } from '@/game/AudioSettings';
+import { DEFAULT_AUDIO_SETTINGS } from '@/game/audio/AudioSettings';
 import ambientUrl from '@/assets/audio/energysound-dark-cyberpunk-synthwave-505274.mp3?url';
 import bossUrl from '@/assets/audio/kaazoom-dystopia-1-min-edit-aggressive-electronic-rock-music-474546.mp3?url';
 import shot1 from '@/assets/audio/se_lax6qotnt7krqdib.mp3?url';

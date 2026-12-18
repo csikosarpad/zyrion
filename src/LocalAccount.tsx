@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { isLanguage, text, type Language, type TextKey } from '@/i18n';
-import { isAudioSettings, type AudioSettings } from '@/game/AudioSettings';
+import { isAudioSettings, type AudioSettings } from '@/game/audio/AudioSettings';
 import { accountRequest as request, AccountRequestError as RequestError, csrfCookie } from '@/account';
 import { useGameStore } from '@/store';
 

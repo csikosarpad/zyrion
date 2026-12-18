@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isCampaignProgress } from '@/game/CampaignProgress';
-import { parseRunHistory } from '@/game/RunHistory';
+import { isCampaignProgress } from '@/game/progression/CampaignProgress';
+import { parseRunHistory } from '@/game/progression/RunHistory';
 import { difficultyIds, type Progress } from '@/types/game-state';
 import { playerWeaponKinds } from '@/types/weapon';
 import shopRules from '@/shared/shopRules.json';

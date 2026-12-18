@@ -3,7 +3,7 @@ import { isPlayerWeapon, isPrimaryWeapon, type LoadoutDps, type PlayerSpecial, t
 import type { EnemyFleet, EnemyKind, EnemyScaling } from '@/types/enemy';
 import { GameRuleError } from '@/i18n';
 import { CORE_CONFIG, type EnemyProfile } from '@/game/config/config';
-import { assertPlayable, unlockCompletedDifficulties } from '@/game/CampaignProgress';
+import { assertPlayable, unlockCompletedDifficulties } from '@/game/progression/CampaignProgress';
 import { waveDirections } from '@/game/waveDirections';
 
 export type { EnemyProfile } from '@/game/config/config';

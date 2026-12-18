@@ -14,7 +14,7 @@ játékszabályok bevezetéséig a jelenlegi működés érvényes.
 
 ## Kiindulás
 
-- A [RunRewards](../src/game/RunRewards.ts) a futam alatt külön gyűjti a
+- A [RunRewards](../src/game/progression/RunRewards.ts) a futam alatt külön gyűjti a
   kreditet, XP-t és igényeket. Az [App](../src/App.tsx) jelenleg csak a menet
   végén adja át ezeket a [store](../src/store.ts) `finish` műveletének.
   Győzelem és vereség ment; megszakítás eldobja a futam jutalmait.

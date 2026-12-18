@@ -1,6 +1,6 @@
 import { Container, Sprite } from 'pixi.js';
-import type { PaintedSprite } from '@/game/SpriteAssets';
-import { Pool } from '@/game/Pool';
+import type { PaintedSprite } from '@/game/assets/SpriteAssets';
+import { Pool } from '@/game/shared/Pool';
 import { HEIGHT, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 
 interface Wreck {

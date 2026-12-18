@@ -1,6 +1,6 @@
-import type { EnemyDamageTarget } from '@/game/EnemyCombat';
-import type { EnemyActor } from '@/game/EnemySimulation';
-import type { PooledProjectile } from '@/game/ProjectileSystem';
+import type { EnemyDamageTarget } from '@/game/enemies/EnemyCombat';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
+import type { PooledProjectile } from '@/game/combat/ProjectileSystem';
 import { CORE_CONFIG } from '@/game/config/config';
 import { clamp, enemyProfileFor, segmentCircleEntry } from '@/game/rules';
 

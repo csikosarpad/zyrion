@@ -1,10 +1,10 @@
 import { Container, Sprite } from 'pixi.js';
 import type { ProjectileKind } from '@/types/weapon';
-import type { EnemyDamageTarget } from '@/game/EnemyCombat';
-import type { EnemyActor } from '@/game/EnemySimulation';
+import type { EnemyDamageTarget } from '@/game/enemies/EnemyCombat';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import type { ProjectileVisual } from '@/game/visuals';
 import type { PlayerSpecial } from '@/types/weapon';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 import { playerSpecialHits, segmentCircleEntry, segmentHitsCircle } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 

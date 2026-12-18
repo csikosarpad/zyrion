@@ -1,8 +1,8 @@
 import { Container, Sprite } from 'pixi.js';
 import type { EnergyGateDefense, EnergyGateWave, GateSide } from '@/types/game-state';
 import type { PlayerSpecial } from '@/types/weapon';
-import type { SpriteAssets } from '@/game/SpriteAssets';
-import { Pool } from '@/game/Pool';
+import type { SpriteAssets } from '@/game/assets/SpriteAssets';
+import { Pool } from '@/game/shared/Pool';
 import { beamContact, damageGatePole, ENEMY_TARGET_CAPACITY, GATE_DAMAGE_PER_SECOND, GATE_POLE_HEALTH, GATE_POLE_RADIUS, gateActiveSeconds, gatePhase, gateSoundActive, HEIGHT, playerSpecialHits, segmentCircleEntry, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 

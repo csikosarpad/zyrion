@@ -1,6 +1,6 @@
 import type { EnergyGateWave, Progress, RewardClaimSet, RewardRulesSnapshot, RunCampaign, RunEarnings, RunRewardEvidence, Wave } from '@/types/game-state';
-import { assertPlayable } from '@/game/CampaignProgress';
-import { rewardRulesSnapshot } from '@/game/RewardRules';
+import { assertPlayable } from '@/game/progression/CampaignProgress';
+import { rewardRulesSnapshot } from '@/game/progression/RewardRules';
 
 export function waveRewardId(wave: Wave, slot: number): string {
   if (!wave.id) throw new Error('Missing wave reward identity');

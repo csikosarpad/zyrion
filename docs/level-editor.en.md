@@ -224,7 +224,7 @@ could eventually be approved remain open decisions.
 
 - Only registered fleet, floor, prop and structure kinds can be selected. New
   graphics or kinds also need registration in the
-  [SpriteAssets loader](../src/game/SpriteAssets.ts), types and atlases.
+  [SpriteAssets loader](../src/game/assets/SpriteAssets.ts), types and atlases.
 - Import accepts only syntactically valid JSON that also passes campaign
   validation.
 - Overlapping waves must fit the normal enemy pool. Validation conservatively

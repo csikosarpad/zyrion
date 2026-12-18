@@ -6,7 +6,7 @@ import { CORE_CONFIG } from '@/game/config/config';
 import { getLevelCatalogIssues } from '@/game/levels';
 import { createCampaign, validateCampaign } from '@/shared/campaignValidation';
 import { ENEMY_ESCAPE_Y, enemyProfileFor, enemySpawnY } from '@/game/rules';
-import { zonedWaveBounds } from '@/game/WaveSpawns';
+import { zonedWaveBounds } from '@/game/world/WaveSpawns';
 import { spawnZones, type Level, type Wave } from '@/types/game-state';
 
 const campaign: Level[] = (await validateCampaign(JSON.parse(readFileSync('public/levels.json', 'utf8')))).levels;

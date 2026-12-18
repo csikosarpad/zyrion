@@ -491,10 +491,10 @@ vagy bossviselkedést. Ezekhez kódmódosítás és új build kell:
    új mezőknél gondoskodj a régi JSON-ok kompatibilitásáról.
 2. Állítsd be a fegyvereket, mozgást, sebzést és bossmintákat a
    [szabályokban](./src/game/rules.ts); a speciális hullámok a
-   [SpectralWaves](./src/game/SpectralWaves.ts), a játékbeli létrehozás és
+   [SpectralWaves](./src/game/combat/SpectralWaves.ts), a játékbeli létrehozás és
    bossmozgás a [Game](./src/game/Game.ts) része.
 3. Az új képeket a [sprite-előkészítővel](./scripts/prepare_sprites.py)
-   alakítsd át és az atlaszokat a [SpriteAssets](./src/game/SpriteAssets.ts)
+   alakítsd át és az atlaszokat a [SpriteAssets](./src/game/assets/SpriteAssets.ts)
    betöltéséhez, medencéihez és a megfelelő megjelenítéshez kapcsold. Új hanghoz
    a hangkezelést és a három nyelvű forrásmegjelölést is frissítsd.
 4. Adj célzott validációs, harci és mentési teszteket, ellenőrizd a három
@@ -628,7 +628,7 @@ A három `energy`, `shield` és `xp` csomag forrása a
 [packages.png](./plan/packages.png); átlátszó, vágott runtime-atlasza
 `python scripts\prepare_sprites.py packages` paranccsal generálható újra.
 
-A [SpriteAssets](./src/game/SpriteAssets.ts) `Assets.load` után `Spritesheet.parse()`
+A [SpriteAssets](./src/game/assets/SpriteAssets.ts) `Assets.load` után `Spritesheet.parse()`
 segítségével tölti be a frame-eket. A PNG-k Vite által hash-elt URL-jeit használja;
 a JSON bekerül a bundle-be, ezért az éles környezetben nincs szükség a `plan` mappára.
 A PNG-források megosztott cache-ben maradnak, a pályamenet saját frame-textúrái

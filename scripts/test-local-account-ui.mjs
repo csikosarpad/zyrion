@@ -149,11 +149,11 @@ try {
     assert.equal(reloaded.pending[0]?.id, pendingId, JSON.stringify({ reloaded, errors }));
     await page.evaluate(async () => {
       const { useGameStore } = await import('/src/store.ts');
-      const { RunRewards, waveRewardId } = await import('/src/game/RunRewards.ts');
+      const { RunRewards, waveRewardId } = await import('/src/game/progression/RunRewards.ts');
       const { levels, getCampaignContentHash } = await import('/src/game/levels.ts');
       const run = { difficulty: 'easy', contentHash: getCampaignContentHash(), levelIds: levels.map(level => level.id) };
       const { CORE_CONFIG } = await import('/src/game/config/config.ts');
-      const { RunDefeats } = await import('/src/game/RunDefeats.ts');
+      const { RunDefeats } = await import('/src/game/progression/RunDefeats.ts');
       const rewards = new RunRewards(1, useGameStore.getState().progress, run);
       const id = waveRewardId(levels[0].waves[0], 0);
       rewards.award(id, CORE_CONFIG.enemies.profiles[levels[0].waves[0].kind].reward);

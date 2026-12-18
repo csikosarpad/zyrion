@@ -2,9 +2,9 @@ import { Container, Sprite } from 'pixi.js';
 import type { EnemyKind } from '@/types/enemy';
 import type { Difficulty, Level, Progress } from '@/types/game-state';
 import { CORE_CONFIG } from '@/game/config/config';
-import type { EnemyActor } from '@/game/EnemySimulation';
-import { Pool } from '@/game/Pool';
-import type { SpriteAssets } from '@/game/SpriteAssets';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
+import { Pool } from '@/game/shared/Pool';
+import type { SpriteAssets } from '@/game/assets/SpriteAssets';
 import { HitGlow } from '@/game/visuals';
 import {
   MAX_ENEMY_POOL_SIZE, enemyBaseHealth, enemyLoadoutFor, enemyProfileFor, enemyScalingFor,

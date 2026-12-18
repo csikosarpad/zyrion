@@ -23,6 +23,15 @@ Az egyszeri hivatalos pályaeredmények és a lehetséges fiókos mentés
 adatkonzisztencia- és biztonsági kérdései a
 [futameredmények tervében](./run-results-plan.hu.md) szerepelnek.
 
+**2026-12-18 — játékmappák rendezése:** az audio- és assetmodulok külön
+almappát kaptak, működésük módosítása nélkül. A `pnpm verify` és a fejlesztői
+playtest Chromium-indítása sikeres; ez a részlépés önmagában nem változtatja
+meg a projekt pontszámát. A következő lépésben az ellenség-, harci, pálya- és
+kampányprogressziós modulok, valamint a közös pool is külön almappába kerültek; a `pnpm verify`,
+a lövedékpool-mérő és a Chromium playtest-indítása sikeres. A külön
+`pnpm run test:php` ellenőrzést a helyi PHP indulásakor blokkolt sodium
+bővítmény figyelmeztetése megakasztotta; a PHP-paritás ezért nincs igazolva.
+
 **2026-12-17 — helyi fiókos játékbekötés:** külön vendég- és fiókmentés,
 tranzakciós futamjutalom, szerveres felszerelésvásárlás és tartós offline
 újraküldés került a helyi tesztbe. A kétböngészős regresszió az elveszett

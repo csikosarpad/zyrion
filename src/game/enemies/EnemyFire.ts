@@ -1,4 +1,4 @@
-import type { EnemyActor } from '@/game/EnemySimulation';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import type { HostileWeaponKind, ProjectileKind, ShotSound } from '@/types/weapon';
 import { hostileShotAngle, hostileWeaponFor } from '@/game/rules';
 

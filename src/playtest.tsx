@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { AudioManager } from '@/game/AudioManager';
+import { AudioManager } from '@/game/audio/AudioManager';
 import { CORE_CONFIG } from '@/game/config/config';
 import { Game } from '@/game/Game';
 import { getCampaignContentHash, levels, loadLevelCatalog } from '@/game/levels';
 import { createPlaytestSession, playtestPresets, type PlaytestLoadout, type PlaytestSession } from '@/game/PlaytestSession';
-import { RunRewards } from '@/game/RunRewards';
+import { RunRewards } from '@/game/progression/RunRewards';
 import { MAX_WEAPON_UPGRADE } from '@/game/rules';
 import { format, formatDefeats, languageLabels, languages, levelName, text, type Language, type TextKey } from '@/i18n';
 import { difficultyIds, type Difficulty, type RunEarnings, type RunResult } from '@/types/game-state';

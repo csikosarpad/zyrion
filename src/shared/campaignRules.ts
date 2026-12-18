@@ -3,7 +3,7 @@ import { ENEMY_ESCAPE_Y, enemyProfileFor, enemySpawnY, MAX_ENEMY_POOL_SIZE, WIDT
 import { CORE_CONFIG } from '@/game/config/config';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { enemyFleetKinds, enemyVariantKinds } from '@/types/enemy';
-import { zonedWaveBounds } from '@/game/WaveSpawns';
+import { zonedWaveBounds } from '@/game/world/WaveSpawns';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

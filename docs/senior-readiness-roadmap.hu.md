@@ -37,6 +37,14 @@ Az általános geometriai és swept ütközési függvények külön modulba ker
 a korábbi importok megtartásával; a meglévő és kiegészített határesetekkel a
 `pnpm verify` sikeres.
 
+**2026-12-22 — felszerelés és progresszió:** a vásárlási, felszerelési és
+pályateljesítési szabályok a `game/progression/LoadoutProgress.ts` modulba
+kerültek. A store közvetlenül használja, a korábbi `rules.ts` exportok
+kompatibilitásból megmaradtak. A meglévő vásárlási és mentési regressziók,
+valamint a teljes `pnpm verify` és a helyi fiókos integrációs teszt sikeres;
+a projekt pontszáma ettől nem változik.
+A többi szabály és a nagyobb rendszerek további bontása nyitott feladat.
+
 **2026-12-17 — helyi fiókos játékbekötés:** külön vendég- és fiókmentés,
 tranzakciós futamjutalom, szerveres felszerelésvásárlás és tartós offline
 újraküldés került a helyi tesztbe. A kétböngészős regresszió az elveszett

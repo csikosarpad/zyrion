@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { CampaignProgress, DifficultyProgress, LocalRunRecord, Progress, RunCampaign, RunEarnings, RunResult, RunRewardEvidence, Skin, Upgrade } from '@/types/game-state';
 import { assertPlayable, isCampaignProgress, isCompletedLevels, isRewardClaims, newCampaignProgress, unlockCompletedDifficulties } from '@/game/progression/CampaignProgress';
-import { completedProgress, defaultWeapons, equipWeapon, grantCampaignWeapons, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/rules';
+import { completedProgress, defaultWeapons, equipWeapon, grantCampaignWeapons, MAX_UPGRADE, MAX_WEAPON_UPGRADE, purchase, purchaseWeapon } from '@/game/progression/LoadoutProgress';
 import { isPlayerWeapon, isPrimaryWeapon, isSecondaryWeapon, playerWeaponKinds, type PlayerWeaponKind, type WeaponTiers } from '@/types/weapon';
 import { GameRuleError, normalizeLanguage, type Language, type TextKey } from '@/i18n';
 import { levels } from '@/game/levels';

@@ -1,8 +1,8 @@
 import { BlurFilter, Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from 'pixi.js';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 import type { SpectralPattern } from '@/types/game-state';
 import type { EnemyFleet } from '@/types/enemy';
-import type { EnemyActor } from '@/game/EnemySimulation';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import { clamp, HEIGHT, SPECTRAL_DAMAGE, SPECTRAL_SPEED, SPECTRAL_WARNING, spectralPatternsFor, spectralWaveHits, WIDTH } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 

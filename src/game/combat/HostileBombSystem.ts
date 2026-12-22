@@ -1,5 +1,5 @@
 import { Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 import { playerSpecialHits, steerBomberBomb, HEIGHT, WIDTH } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 import type { PlayerSpecial } from '@/types/weapon';

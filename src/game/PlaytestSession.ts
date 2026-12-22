@@ -1,4 +1,4 @@
-import { newCampaignProgress } from '@/game/CampaignProgress';
+import { newCampaignProgress } from '@/game/progression/CampaignProgress';
 import { CORE_CONFIG } from '@/game/config/config';
 import { demoLoadout } from '@/game/DemoPilot';
 import { defaultWeapons, MAX_WEAPON_UPGRADE } from '@/game/rules';

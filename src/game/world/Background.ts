@@ -1,6 +1,6 @@
 import { Container, Graphics, Sprite, TilingSprite, Texture, type Renderer } from 'pixi.js';
 import { HEIGHT, TERRAIN_SCROLL_SPEED, WIDTH } from '@/game/rules';
-import type { SpriteAssets, TerrainProp } from '@/game/SpriteAssets';
+import type { SpriteAssets, TerrainProp } from '@/game/assets/SpriteAssets';
 import type { Level, TerrainStructureKind } from '@/types/game-state';
 import { CORE_CONFIG } from '@/game/config/config';
 

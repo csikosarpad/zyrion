@@ -135,7 +135,7 @@ or PixiJS GPU profiling was performed.
 ### Current atlas inventory — 2026-12-11
 
 The campaign and atlas dependencies were derived from `public/levels.json` and
-`src/game/SpriteAssets.ts`. Per-level rows summarize atlases requested by the
+`src/game/assets/SpriteAssets.ts`. Per-level rows summarize atlases requested by the
 loader. PNG and JSON sizes were measured from file byte counts. RGBA8 is an
 estimate calculated as PNG IHDR width × height × 4, converted to MiB. This is
 not a physical-device or GPU measurement, excludes PixiJS/browser overhead and

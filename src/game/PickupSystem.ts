@@ -1,6 +1,6 @@
 import { Container, Sprite, type Texture } from 'pixi.js';
 import type { DefenseState, PickupKind, RunPhase } from '@/types/game-state';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 import { applyPickup, clamp, isPickupUseful, segmentCircleEntry, HEIGHT, WIDTH } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 

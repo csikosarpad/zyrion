@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Game } from '@/game/Game';
-import { RunRewards } from '@/game/RunRewards';
-import { summarizeRunHistory } from '@/game/RunHistory';
-import { defaultLevelId, difficultyAvailability, levelRewardEligibility } from '@/game/CampaignProgress';
+import { RunRewards } from '@/game/progression/RunRewards';
+import { summarizeRunHistory } from '@/game/progression/RunHistory';
+import { defaultLevelId, difficultyAvailability, levelRewardEligibility } from '@/game/progression/CampaignProgress';
 import { CORE_CONFIG } from '@/game/config/config';
 import { demoLoadout } from '@/game/DemoPilot';
-import { AudioManager, type AudioScene } from '@/game/AudioManager';
-import { SpriteAssetError } from '@/game/SpriteAssets';
+import { AudioManager, type AudioScene } from '@/game/audio/AudioManager';
+import { SpriteAssetError } from '@/game/assets/SpriteAssets';
 import { HangarPreview } from '@/game/HangarPreview';
 import { getCampaignContentHash, levels } from '@/game/levels';
 import sourceNotesHu from '@/assets/licenses.hu.txt?raw';

@@ -1,4 +1,4 @@
-import { gateRewardId, waveRewardId } from '@/game/RunRewards';
+import { gateRewardId, waveRewardId } from '@/game/progression/RunRewards';
 import type { Level, RunDefeatStats } from '@/types/game-state';
 
 export class RunDefeats {

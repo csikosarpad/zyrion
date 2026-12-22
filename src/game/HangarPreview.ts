@@ -1,8 +1,8 @@
 import { Application, type Ticker } from 'pixi.js';
 import type { Skin } from '@/types/game-state';
 import type { PrimaryWeaponKind } from '@/types/weapon';
-import { loadHangarSpriteAssets, type HangarSpriteAssets } from '@/game/SpriteAssets';
-import { retainAssetsUnlessDisposed } from '@/game/AssetLifecycle';
+import { loadHangarSpriteAssets, type HangarSpriteAssets } from '@/game/assets/SpriteAssets';
+import { retainAssetsUnlessDisposed } from '@/game/assets/AssetLifecycle';
 import { Ship } from '@/game/visuals';
 import { CORE_CONFIG } from '@/game/config/config';
 

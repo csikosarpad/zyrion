@@ -1,6 +1,6 @@
 import { Container, Graphics, Rectangle, Sprite, Texture, type Renderer } from 'pixi.js';
 import type { PlayerSpecial, SecondaryWeaponKind, WaveOrientation } from '@/types/weapon';
-import { Pool } from '@/game/Pool';
+import { Pool } from '@/game/shared/Pool';
 import { ENEMY_TARGET_CAPACITY, secondaryWeaponFor, TERRAIN_SCROLL_SPEED } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
 import { waveDirections } from '@/game/waveDirections';

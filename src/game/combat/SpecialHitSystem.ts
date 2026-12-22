@@ -1,6 +1,6 @@
 import type { PlayerSpecial, SecondaryWeapon, ShotSound } from '@/types/weapon';
-import type { EnemyActor } from '@/game/EnemySimulation';
-import type { EnemyDamageTarget } from '@/game/EnemyCombat';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
+import type { EnemyDamageTarget } from '@/game/enemies/EnemyCombat';
 import { playerSpecialHits } from '@/game/rules';
 
 export interface SpecialHitCallbacks {

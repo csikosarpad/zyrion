@@ -1,5 +1,5 @@
 import type { Texture } from 'pixi.js';
-import type { EnemyActor } from '@/game/EnemySimulation';
+import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import { applyDefenseDamage, enemyProfileFor } from '@/game/rules';
 
 export interface EnemyDamageTarget extends EnemyActor {

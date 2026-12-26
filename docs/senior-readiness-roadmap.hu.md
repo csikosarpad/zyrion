@@ -23,6 +23,11 @@ Az egyszeri hivatalos pályaeredmények és a lehetséges fiókos mentés
 adatkonzisztencia- és biztonsági kérdései a
 [futameredmények tervében](./run-results-plan.hu.md) szerepelnek.
 
+**2026-12-26 — új támadóhajók előkészítése:** három külön sprite-képkocka és
+[integrációs terv](./special-enemies.hu.md) készült. A játékbeli szerepek,
+kampány, szerveres paritás és játékpróba még hátravan; ez a részlépés nem
+változtatja a projekt pontszámát.
+
 **2026-12-18 — játékmappák rendezése:** az audio- és assetmodulok külön
 almappát kaptak, működésük módosítása nélkül. A `pnpm verify` és a fejlesztői
 playtest Chromium-indítása sikeres; ez a részlépés önmagában nem változtatja

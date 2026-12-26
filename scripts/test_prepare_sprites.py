@@ -16,6 +16,27 @@ from prepare_sprites import (
 
 
 class SpritePreparationTests(unittest.TestCase):
+    def test_special_aircraft_are_isolated_from_the_exploded_parts(self):
+        config = SHEETS["raider-special-fleet"]
+        atlas_path = ROOT / "src" / "assets" / "sprites" / "raider-special-fleet"
+        data = json.loads(atlas_path.with_suffix(".json").read_text(encoding="utf-8"))
+        self.assertEqual(set(data["frames"]), {"raider", "backstabber", "hook"})
+        self.assertEqual(data["meta"]["scale"], "1")
+        with Image.open(SOURCE_IMAGES / config["source"]) as artwork, \
+                Image.open(atlas_path.with_suffix(".png")) as atlas:
+            self.assertLessEqual(max(atlas.size), 2048)
+            for name in ("raider", "backstabber", "hook"):
+                with self.subTest(name=name):
+                    image = prepare_frame(artwork, config, name)
+                    alpha = image.getchannel("A")
+                    self.assertGreater(sum(value > 0 for value in alpha.get_flattened_data()), 1000)
+                    for point in ((0, 0), (image.width - 1, 0),
+                                  (0, image.height - 1), (image.width - 1, image.height - 1)):
+                        self.assertEqual(alpha.getpixel(point), 0)
+                    frame = data["frames"][name]["frame"]
+                    x, y, width, height = (frame[key] for key in ("x", "y", "w", "h"))
+                    self.assertEqual(atlas.crop((x, y, x + width, y + height)).tobytes(), image.tobytes())
+
     def test_composite_atlases_have_unique_frames_and_stay_within_texture_limits(self):
         for composite, members in COMPOSITES.items():
             with self.subTest(composite=composite):

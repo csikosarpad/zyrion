@@ -1,0 +1,74 @@
+{
+  "frames": {
+    "raider": {
+      "frame": {
+        "x": 4,
+        "y": 4,
+        "w": 223,
+        "h": 253
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 223,
+        "h": 253
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 223,
+        "h": 253
+      }
+    },
+    "backstabber": {
+      "frame": {
+        "x": 231,
+        "y": 4,
+        "w": 180,
+        "h": 248
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 180,
+        "h": 248
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 180,
+        "h": 248
+      }
+    },
+    "hook": {
+      "frame": {
+        "x": 415,
+        "y": 4,
+        "w": 176,
+        "h": 202
+      },
+      "rotated": false,
+      "trimmed": false,
+      "sourceSize": {
+        "w": 176,
+        "h": 202
+      },
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 176,
+        "h": 202
+      }
+    }
+  },
+  "meta": {
+    "app": "Zyrion local sprite preparation",
+    "image": "raider-special-fleet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 261
+    },
+    "scale": "1"
+  }
+}

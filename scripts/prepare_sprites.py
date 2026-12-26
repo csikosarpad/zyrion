@@ -22,6 +22,14 @@ def atlas_directory(name):
 
 
 SHEETS = {
+    "raider-special-fleet": {
+        "source": "raider_backstabber_hook-inspector.jpg",
+        "frames": {
+            "raider": (8, 250, 231, 503),
+            "backstabber": (496, 255, 676, 503),
+            "hook": (930, 270, 1106, 472),
+        },
+    },
     "player-core": {
         "source": "player-reference-tier3.png",
         "frames": {

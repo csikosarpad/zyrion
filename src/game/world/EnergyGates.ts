@@ -152,7 +152,10 @@ export class EnergyGates extends Container {
     return damage;
   }
 
-  hitProjectile(x1: number, y1: number, x2: number, y2: number, damage: number, maximumTime = 1): boolean {
+  hitProjectile(
+    x1: number, y1: number, x2: number, y2: number, damage: number, maximumTime = 1, minimumTime = 0,
+    impact?: { x: number; y: number },
+  ): boolean {
     let target: Gate | null = null;
     let targetSide: GateSide = 'left';
     let first = maximumTime;
@@ -163,7 +166,7 @@ export class EnergyGates extends Container {
         const pole = gate[side];
         const entry = segmentCircleEntry(x1 - pole.x, y1 - gate.previousY, x2 - pole.x, y2 - gate.body.y,
           0, 0, GATE_POLE_RADIUS);
-        if (entry !== null && entry <= first) {
+        if (entry !== null && entry >= minimumTime && entry <= first) {
           first = entry;
           target = gate;
           targetSide = side;
@@ -171,6 +174,10 @@ export class EnergyGates extends Container {
       }
     }
     if (!target) return false;
+    if (impact) {
+      impact.x = x1 + (x2 - x1) * first;
+      impact.y = y1 + (y2 - y1) * first;
+    }
     this.hit(target, targetSide, damage);
     return true;
   }

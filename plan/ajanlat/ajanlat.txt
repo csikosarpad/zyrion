@@ -1,0 +1,42 @@
+A Zyrion jelenlegi architektúrája már nagyon stabil alapokon nyugszik. Mivel a játékodban van adaptív nehézségi skálázás (a felszerelésed erejéhez igazodó ellenséges HP és sebzés) és pályaspecifikus ellenállás (pl. a plazma gyengülése a 2–3. pályán), a legnagyobb kihívás az, hogy a fejlesztés ne éreződjön büntetésnek.
+Én a dinamikus adaptív skálázás korlátozását és a Diablóból ismert „power spike” (erőugrás) pontok beépítését választanám, mert ez adja meg azt a katarzist, amiért a játékosok farmolnak, miközben megőrzi az árkád kihívást.
+
+1. A „Büntető skálázás” feloldása (Diablo-elv)
+
+Jelenleg a játék a hajód tűzerejének és védelmének négyzetgyökével skálázza az ellenfeleket. Ha a játékos fejleszt, az ellenfél is erősebb lesz – ez könnyen ahhoz vezethet, hogy a játékos úgy érzi, egy helyben toporog.
+• Hagyj meg tiszta erőugrásokat (Breakpoints): A Tyrianben és a Diablóban a fejlesztés nem csak lineáris sebzésnövelés, hanem mechanikai szintlépés. Nálad ilyen az MK.3-as szint (ahol két cső helyett hárommal lősz). Érdemes ezt továbbvinni: például MK.6-nál kaphatna a fegyver enyhe célkövetést vagy nagyobb lövedéksebességet/szélességet, amit az ellenséges HP-skálázás nem tud „semlegesíteni”.
+• Különítsd el a skálázást: Az adaptív skálázás (felszerelésfüggő szorzó) csak a Normal vagy Hard szinttől legyen aktív, vagy legyen jóval enyhébb. Easy módban a fejlesztés legyen tiszta jutalom: ha a játékos elakad, tudjon „túlfejlődni” (overlevel), ahogy a Diablóban egy nehezebb boss előtt.
+
+2. A Tyrian-féle „Power Budget” (Energiamenedzsment)
+
+A Tyrian zsenialitása abban rejlik, hogy nem csak fejleszted a fegyvereket, hanem egyensúlyoznod kell a generátorod kapacitásával.
+• Túlterhelés mechanika: Ha nálad nincs fogyó lőszer, bevezethetsz egy rejtett vagy HUD-on jelzett reaktor-terhelést. A folyamatos főfegyver-tüzelés és a másodlagos fegyverek (bomba/energiahullám) használata merítheti a pajzs-regenerációt, vagy lassíthatja az újratöltést.
+• Taktikai döntés: Ez arra kényszeríti a játékost, hogy ne csak nyomva tartsa a gombot, hanem váltson a fegyverek között, vagy időzítse a támadásait – pont úgy, mint a Diablóban a mana/erőforrás menedzsmentnél.
+
+3. Pálya-ellenállások és fegyvercsere (Tyrian-repertoár)
+
+Jelenleg a 2. pályától a plazma, a 3.-tól a lövedékes fegyver sebzése drasztikusan csökken (30%-ra, illetve 15%-ra). Ez jó ösztönző a váltásra, de frusztráló lehet, ha a játékos már rengeteg kreditet ölt a plazmába.
+• Szerepkör-alapú előnyök a büntetés helyett: Ahelyett, hogy a régi fegyvert használhatatlanná teszed, adj az új fegyvereknek speciális előnyt az adott pályán:
+	• Plazma: Legyen hatékonyabb az ellenséges pajzsok ellen.
+	• Lövedékes (Kinetic): Okozzon kritikus sebzést a páncélozott egységeknek (pl. Turret, Heavy).
+	• Impulzuslézer: Hatoljon át több célponton (piercing), ami a sűrű hullámoknál (pl. 19–21 hullámos pályák) hatalmas előny.
+• Újrahasznosítás / Átcsoportosítás: Ha megmarad a kemény ellenállás, engedd meg a hangárban, hogy a játékos kedvezményesen (pl. 70-80%-os áron) eladja vagy átkonvertálja a korábbi fegyver MK-szintjeit az újba, így nem érzi elvesztegetettnek a farmolást.
+
+4. Nehézségi szintek (Easy -> Nightmare)
+
+A jelenlegi szorzóid (pl. Nightmare-en 4,4× HP és 4,1× sebzés) klasszikus „bullet sponge” (golyószivacs) irányba vihetik a játékot, ahol egy hiba azonnal halálos, az ellenfelek pedig túl lassan fogynak.
+
+Nehézség	Javasolt fókusz (Diablo-modell)	Játékmeneti változás
+Easy	Történet és felfedezés	Nincs adaptív HP-skálázás; a fejlesztések azonnal érezhető fölényt adnak.
+Normal	Kiegyensúlyozott árkád	A jelenlegi szorzók ideálisak, a fegyverváltás taktikai előnyt jelent.
+Hard	Mechanikai kihívás	Az ellenfelek lövedékei gyorsabbak, a bomber és turret kitérési esélye magasabb.
+Nightmare	Mesterfokú optimalizálás	Új támadási minták (pl. a boss 50%-os rohamfázisa már 75%-nál elindul), nagyobb kredit/XP jutalom.
+
+4. Nehézségi szintek (Easy -> Nightmare)Exportálás Táblázatok-fájlba
+
+Gyakorlati tipp a teszteléshez (TTK – Time To Kill)
+
+A README-ben említetted, hogy az első boss ideális harcideje 20–46 másodperc között mozog. Ezt az arányt érdemes kiterjeszteni a kis hajókra is:
+• Egy Scout ne bírjon ki 0,5 másodpercnél több folyamatos tüzet az adott pálya ajánlott fegyverével.
+• Egy Heavy ne tartson tovább 2–3 másodpercnél.
+• Ha a Nightmare szinten a 4,4×-es HP miatt ez az idő megháromszorozódik, a képernyő megtelik ellenséggel, ami elkerülhetetlen sebzéshez vezet. Ilyenkor érdemes a HP-szorzót 2,5× – 3,0× körül maximalizálni, és inkább az ellenséges lövedékek sűrűségével növelni a nehézséget.

@@ -1,5 +1,5 @@
 export type ShotSound = 'plasma' | 'triplePlasma' | 'enemyLaser' | 'enemyPlasma' | 'bossLaser' | 'bossCannon' | 'turretCannon' | 'sentinelWave';
-export const primaryWeaponKinds = ['plasma', 'kinetic', 'laser'] as const;
+export const primaryWeaponKinds = ['kinetic', 'plasma', 'laser'] as const;
 export const secondaryWeaponKinds = ['energyWave', 'bomb'] as const;
 export const playerWeaponKinds = [...primaryWeaponKinds, ...secondaryWeaponKinds] as const;
 export type PrimaryWeaponKind = (typeof primaryWeaponKinds)[number];
@@ -48,6 +48,12 @@ export interface Weapon {
   speed: number;
   barrels: number;
   sound: ShotSound;
+  collisionRadius?: number;
+  splashRadius?: number;
+  splashDamageMultiplier?: number;
+  shieldMultiplier?: number;
+  piercing?: boolean;
+  heatFocus?: boolean;
 }
 
 export interface SecondaryWeapon {

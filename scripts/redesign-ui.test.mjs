@@ -352,7 +352,7 @@ test('hangar equipment and upgrades persist and stay locked during a run', { tim
     assert.equal(await page.locator('.schematic-secondary dd').textContent(), 'ENERGIAHULLÁM · MK.1');
     await page.getByRole('button', { name: 'Energiahullám fejlesztése: 150 CR +' }).click();
     assert.equal(await page.locator('.schematic-secondary dd').textContent(), 'ENERGIAHULLÁM · MK.2');
-    assert.equal(await page.locator('.schematic-primary dd').textContent(), 'PLAZMA · MK.1');
+    assert.equal(await page.locator('.schematic-primary dd').textContent(), 'LÖVEDÉK · MK.1');
     await page.reload();
     assert.equal(await page.locator('.schematic-secondary dd').textContent(), 'ENERGIAHULLÁM · MK.2');
     assert.match(await page.locator('.left-column .wallet').innerText(), /2\s?350 CR/);
@@ -364,6 +364,68 @@ test('hangar equipment and upgrades persist and stay locked during a run', { tim
     await page.locator('.game-host canvas').waitFor({ state: 'visible', timeout: 45000 });
     assert.equal(await page.getByRole('group', { name: 'ZWEITWAFFE' })
       .getByRole('button', { name: /ENERGIEWELLE/ }).isDisabled(), true);
+  } finally {
+    await context.close();
+  }
+});
+
+test('hangar orders unlocked primary weapons by campaign progression and preserves their tiers', { timeout: 60000 }, async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(baseUrl);
+    await page.locator('.ship-schematic').waitFor();
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.setState(state => ({
+        progress: {
+          ...state.progress,
+          primaryWeapon: 'kinetic',
+          ownedWeapons: ['plasma', 'kinetic'],
+          weaponTiers: { ...state.progress.weaponTiers, kinetic: 2 },
+          campaignProgress: {
+            ...state.progress.campaignProgress,
+            difficulties: {
+              ...state.progress.campaignProgress.difficulties,
+              easy: { ...state.progress.campaignProgress.difficulties.easy, unlockedLevel: 2 },
+            },
+          },
+        },
+      }));
+    });
+    const primary = page.getByRole('group', { name: 'FŐFEGYVER' });
+    const readWeapons = () => primary.locator('button').evaluateAll(buttons => buttons.map(button => ({
+      name: button.querySelector('span:not(.weapon-power)').textContent,
+      tier: button.querySelector('small').textContent,
+      selected: button.getAttribute('aria-pressed'),
+    })));
+    assert.deepEqual(await readWeapons(), [
+      { name: 'LÖVEDÉK', tier: 'MK.3', selected: 'true' },
+      { name: 'PLAZMA', tier: 'MK.1', selected: 'false' },
+    ]);
+    await primary.getByRole('button', { name: /PLAZMA/ }).click();
+    assert.equal(await page.locator('.schematic-primary dd').textContent(), 'PLAZMA · MK.1');
+    await page.evaluate(async () => {
+      const { useGameStore } = await import('/src/store.ts');
+      useGameStore.setState(state => ({
+        progress: {
+          ...state.progress,
+          ownedWeapons: [...state.progress.ownedWeapons, 'laser'],
+          campaignProgress: {
+            ...state.progress.campaignProgress,
+            difficulties: {
+              ...state.progress.campaignProgress.difficulties,
+              easy: { ...state.progress.campaignProgress.difficulties.easy, unlockedLevel: 3 },
+            },
+          },
+        },
+      }));
+    });
+    assert.deepEqual(await readWeapons(), [
+      { name: 'LÖVEDÉK', tier: 'MK.3', selected: 'false' },
+      { name: 'PLAZMA', tier: 'MK.1', selected: 'true' },
+      { name: 'LÉZER', tier: 'MK.1', selected: 'false' },
+    ]);
   } finally {
     await context.close();
   }

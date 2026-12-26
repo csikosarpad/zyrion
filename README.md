@@ -281,7 +281,7 @@ pnpm run test:deploy
 - Legfeljebb két fegyver szerelhető fel: egy főfegyver és egy opcionális
   másodlagos. Csere csak a hangárban, a birtokolt fegyverek között ingyenes;
   a készlet és a kiválasztás mentődik. Nincs fogyó lőszer.
-  A plazma alapból megvan, a lövedékes fegyver a 2., az impulzuslézer a 3.
+  A lövedékes fegyver alapból megvan, a plazma a 2., az impulzuslézer a 3.
   pálya feloldásakor ingyen jár, de nem szerelődik fel automatikusan.
   Az energiahullám 500 CR, a bomba 750 CR; vásárláskor a saját helyére kerül.
   Az energiahullám és a bomba továbbra is az 1. pályától elérhető. A korábban
@@ -290,14 +290,19 @@ pnpm run test:deploy
   A még fel nem oldott és nem birtokolt fegyverek nem jelennek meg a hangárban.
   Mind az öt fegyver külön MK.1–MK.9 szinttel rendelkezik. Az MK.7, MK.8 és
   MK.9 rendre a Normal, Hard és Nightmare feloldásával válik megvásárolhatóvá;
-  az elért szint minden nehézségen használható. A plazma/lövedék/lézer
+  az elért szint minden nehézségen használható. A lövedék/plazma/lézer
   alapsebzése 6 / 8 / 10; fejlesztésenként +2 sebzést kapnak.
-  A főfegyverek újratöltése 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
-  három csővel lőnek; sebességük 17 / 20 / 24 pixel/delta.
-  A plazma szárnylövései kissé széttartanak, a lövedék és a lézer egyenesen halad;
-  a lézer impulzusa fejlesztésenként látványban szélesedik, nem folyamatos sugár.
-  Az ellenállás a 2. pályán a plazma sebzését 30%-ra, a 3. pályától a plazmáét
-  15%-ra, a lövedékét 30%-ra csökkenti. Ez minden ellenségre és kapuoszlopra
+  Az alap újratöltés 12-ről 7 deltaegységre csökken, MK.3-tól két helyett
+  három csővel lőnek; sebességük 20 / 16 / 26 pixel/delta.
+  A lövedék folyamatos tüzeléssel 1,5 másodperc alatt 6 deltaegységes időközig
+  gyorsul, szórása közben nő; MK.3-tól szélső csövei eleve széttartanak.
+  A plazma egyenes lövései 50 pixelen belül 50% sebzéssel érintik a többi
+  ellenfelet, és a pajzsnak 25% bónuszt okoznak. A lézer a célpont pajzsa és
+  páncélja után fennmaradó sebzéssel áthatol; öt egymást követő, azonos
+  célpontot érő találat után további találatai 15%-kal erősebbek. A lézer
+  impulzusa fejlesztésenként látványban szélesedik, nem folyamatos sugár.
+  Az ellenállás a 2. pályán a lövedék sebzését 30%-ra, a 3. pályától a
+  lövedékét 15%-ra, a plazmáét 20%-ra csökkenti. Ez minden ellenségre és kapuoszlopra
   hat, de a másodlagos fegyverekre nem. A korábbi pályák újrajátszásakor
   azok saját ellenállása érvényes; a régi fegyverrel a győzelem nem kizárt.
   A küldetéslista jelzi a választott főfegyverre érvényes csökkentést.
@@ -320,7 +325,8 @@ pnpm run test:deploy
   az újratöltés másodperceivel; üres hely esetén 0. A HUD e két érték összegét
   mutatja a menet elején rögzített fegyverzetből, az adott pálya ellenállásával,
   újratöltés közben változatlanul. A hangár értékei ellenállás nélküliek;
-  mindkettő elméleti érték, és minden cső folyamatos találatát feltételezi.
+  mindkettő elméleti érték, minden cső folyamatos találatát feltételezi, és
+  nem tartalmazza a túlpörgetés, pajzsbónusz, területi sebzés vagy hőfókusz hatását.
 - Az energiahullám a kilövési ponttól két oldalra 320-320 pixelig terjed,
   célpontonként hullámonként egyszer 30 alapsebzést okoz, 3 másodperces újratöltéssel.
   A folyamatos cián-fehér energiafrontot indítási villanás és rövid életű,
@@ -337,7 +343,7 @@ pnpm run test:deploy
   a játékost nem. A HUD mutatja a választott fegyvert és a másodlagos újratöltését;
   stílusuk a [hud.css](./src/game/hud.css) fájlban állítható.
   A poolozott hatások szünetben megállnak, levezetéskor és kilépéskor törlődnek.
-- A korábbi fegyverkészlet nélküli mentés plazma főfegyverrel és üres
+- A korábbi fegyverkészlet nélküli mentés lövedékes főfegyverrel és üres
   másodlagos hellyel töltődik be, a kreditek, fejlesztések és pályák megtartásával.
   A régi közös főfegyver-MK minden már megvásárolt főfegyverhez átkerül;
   a másodlagosak és a még meg nem vásárolt fegyverek MK.1-ről indulnak.
@@ -345,6 +351,12 @@ pnpm run test:deploy
   Hiányos vagy érvénytelen új készletnél a meglévő mentést nem írjuk felül.
   A már feloldott pályák ingyenes fegyvereit régi mentés is megkapja; korábbi
   vásárlásért nem jár visszatérítés, a meglévő fejlesztések megmaradnak.
+  A régi, már plazmát tartalmazó készlet megtartja a plazmát, felszerelését és
+  szintjét, és megkapja az alap lövedékes fegyvert. A szerveres fiók ugyanezt
+  a szabályt követi a helyi tesztkörnyezetben. A fiókos backend még nem
+  élesíthető; a frontend feltöltése nem frissíti a fiók API-ját vagy annak
+  közös shop-szabályait. A `deploy:api:ftp` is csak a pályaszerkesztő végpontját
+  frissíti, nem a fiókkezelést.
 - A hangár előnézete a tényleges hajómodellt mutatja; a festésváltás azonnal
   frissíti a színmaszkot, az előnézet újraindítása nélkül.
   A hajtómű finoman pulzál, a hajó enyhén előre-hátra és oldalirányban lebeg;

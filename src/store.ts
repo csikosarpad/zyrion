@@ -48,7 +48,8 @@ function isLoadout(value: unknown): value is SavedLoadout {
     && 'primaryWeapon' in value && isPrimaryWeapon(value.primaryWeapon)
     && 'secondaryWeapon' in value && (value.secondaryWeapon === null || isSecondaryWeapon(value.secondaryWeapon))
     && 'ownedWeapons' in value && Array.isArray(value.ownedWeapons) && value.ownedWeapons.every(isPlayerWeapon)
-    && value.ownedWeapons.includes('plasma') && value.ownedWeapons.includes(value.primaryWeapon)
+    && (value.ownedWeapons.includes('kinetic') || value.ownedWeapons.includes('plasma'))
+    && value.ownedWeapons.includes(value.primaryWeapon)
     && (value.secondaryWeapon === null || value.ownedWeapons.includes(value.secondaryWeapon))
     && new Set(value.ownedWeapons).size === value.ownedWeapons.length;
 }

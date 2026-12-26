@@ -57,7 +57,8 @@ measurements on a physical device.
 ## Status and objective
 
 The MK.9 maximum, difficulty-based progressive unlocks and seven-delta
-minimum firing interval are implemented. MK.10 remains unapproved.
+minimum base firing interval are implemented. Kinetic overdrive can reduce
+that interval to six delta units. Weapon MK.10 remains unapproved.
 
 The planned longer campaign, with increasingly difficult enemies, needs more
 upgrade opportunities. Upgrades should provide a meaningful advantage and make
@@ -84,22 +85,27 @@ Local storage is not tamper-proof and cannot establish a trusted leaderboard.
 - All five weapons store independent MK.1–MK.9 levels in `weaponTiers`.
   The cap is MK.6 on Easy; unlocking Normal, Hard and Nightmare raises it to
   MK.7, MK.8 and MK.9 respectively. Earned tiers remain usable on lower difficulties.
-- Plasma is owned initially; kinetic is granted free on unlocking level 2
+- Kinetic is owned initially; plasma is granted free on unlocking level 2
   and laser on unlocking level 3, including existing saves. Previous purchases
   are not refunded. Energy wave and bomb remain available from
   level 1 for their usual prices. Weapons already owned in older saves can
   still be equipped and upgraded; replaying earlier levels does not restrict
   the loadout. Locked weapons not already owned are hidden in the hangar.
 - MK.5 → MK.6 costs 750 CR per weapon; MK.7–9 cost 900 / 1050 / 1200 CR
-  respectively. Armor and generator still stop at MK.5.
+  respectively. Armor and generator stop at MK.10.
   Existing saved upgrades are preserved.
-- Primary base damage: plasma 6, kinetic 8, laser 10.
+- Primary base damage: kinetic 6, plasma 8, laser 10; speeds are 20/16/26
+  pixels per delta.
 - Each tier adds 2 damage; MK.3 replaces two barrels with three.
 - Firing interval: `max(7, 12 - tier)` delta units, where `tier = MK - 1`.
-- Plasma wing shots diverge by 0.06 radians, while kinetic and laser fire straight.
-  The laser pulse visually widens by 12% per tier; collision still uses its centerline.
-- On level 2 plasma deals 30% damage; from level 3 plasma deals 15% and kinetic
-  30% to all enemies and gate poles. Laser and secondaries are unaffected. This
+- Kinetic diverges from MK.3; sustained fire accelerates over 1.5 seconds to
+  a six-delta interval and spreads wider. Plasma and laser fire straight.
+  Plasma deals 50% splash damage within 50 pixels and 25% bonus shield damage.
+  Laser pierces with remaining damage and gains 15% heat focus after five
+  consecutive hits on the same target. The laser pulse visually widens by
+  12% per tier; collision still uses its centerline.
+- On level 2 kinetic deals 30% damage; from level 3 kinetic deals 15% and plasma
+  20% to all enemies and gate poles. Laser and secondaries are unaffected. This
   encourages switching but does not prohibit winning with older weapons.
 - Heavy and bomber base armor increases by 6 per level, like the existing scout
   and fighter progression; boss base stats remain unchanged.
@@ -118,6 +124,16 @@ Local storage is not tamper-proof and cannot establish a trusted leaderboard.
   the current reload state does not reduce the displayed rating. The hangar
   shows damage before resistance; the HUD applies the current level's resistance.
   Neither value guarantees that diverging shots actually hit the target.
+  The display and health scaling use the base firing interval and exclude
+  overdrive, splash, shield bonus and heat focus.
+
+Older saves without a loadout start with kinetic; existing plasma inventory,
+selection, upgrades and credits are preserved, with starter kinetic and unlocked
+campaign weapons added. Server accounts add missing weapons on read and persist
+them on the next equipment change. The account backend is currently suitable
+only for local testing, not production deployment. Normal FTP frontend deployment
+does not update the account API or shared shop rules; `deploy:api:ftp` updates
+only the level editor endpoint. See the [API guide](../api/SETUP.en.md).
 
 Sources: [weapon and scaling rules](../src/game/rules.ts),
 [levels](../public/levels.json), [progress type](../src/types/game-state.ts).
@@ -154,7 +170,8 @@ the loadout-based health multiplier has already reached its cap.
   keeps its own tier, including on earlier levels and lower difficulties.
 - Primary fire remains at MK.6's seven-delta interval; each tier still adds
   two base damage. Secondaries continue to gain 25% of base damage per tier,
-  without changing range or cooldown.
+  without changing range or cooldown. Kinetic overdrive can accelerate below
+  the base interval to six delta units.
 - With the new difficulty combat multipliers supplied on 2026-12-15, the level 3
   boss, a calibrated laser without a secondary and with continuous hits from
   all barrels and the 2026-12-17 campaign's 4700 boss armor gives theoretical

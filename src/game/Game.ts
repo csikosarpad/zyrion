@@ -27,7 +27,7 @@ import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { loadSpriteAssets, type SpriteAssets } from '@/game/assets/SpriteAssets';
 import { retainAssetsUnlessDisposed } from '@/game/assets/AssetLifecycle';
-import { ENEMY_TARGET_CAPACITY, enemyProfileFor, enemySpawnY, GATE_REWARD, loadoutDps, loadoutHealthMultiplier, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
+import { ENEMY_TARGET_CAPACITY, enemyProfileFor, enemySpawnY, GATE_REWARD, kineticOverdriveCooldown, loadoutDps, loadoutHealthMultiplier, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, primaryWeaponForProgress, secondaryWeaponForProgress, HEIGHT, WIDTH } from '@/game/rules';
 import { text, type Language } from '@/i18n';
 import { CORE_CONFIG } from '@/game/config/config';
 import { gateRewardId, waveRewardId } from '@/game/progression/RunRewards';
@@ -114,6 +114,7 @@ export class Game {
   private waveOrientation: WaveOrientation = 'side';
   private score = 0;
   private weapon: Weapon;
+  private kineticOverdrive = 0;
   private readonly primaryDamage: number;
   private readonly primaryWidth: number;
   private secondary: SecondaryWeapon | null;
@@ -245,10 +246,14 @@ export class Game {
     this.projectileSystem = new ProjectileSystem(projectileTextures(this.app.renderer),
       this.bulletLayer, this.projectileLightLayer, {
         damagePlayer: damage => this.damagePlayer(damage),
-        hitEnemy: (enemy, damage) => this.enemyDefense.block(enemy) ? false : this.enemyCombat.hit(enemy, damage),
+        hitEnemy: (enemy, damage, shieldMultiplier = 1) =>
+          this.enemyDefense.block(enemy) ? false : this.enemyCombat.hit(enemy, damage, shieldMultiplier),
+        projectileHit: (enemy, damage, shieldMultiplier) => this.enemyDefense.block(enemy)
+          ? { destroyed: false, remainingDamage: 0, applied: false }
+          : this.enemyCombat.hitProjectile(enemy, damage, shieldMultiplier),
         killEnemy: enemy => this.removeEnemy(enemy, true),
-        hitGate: (x1, y1, x2, y2, damage, maximumTime) =>
-          this.gates?.hitProjectile(x1, y1, x2, y2, damage, maximumTime) ?? false,
+        hitGate: (x1, y1, x2, y2, damage, maximumTime, minimumTime, impact) =>
+          this.gates?.hitProjectile(x1, y1, x2, y2, damage, maximumTime, minimumTime, impact) ?? false,
         shouldStop: () => this.isEnded() || this.isOutro(),
       });
     const playerWing = sprites.wingCannons[this.progress.primaryWeapon];
@@ -438,20 +443,27 @@ export class Game {
     this.ship.flame.scale.y = 0.8 + Math.sin(this.elapsed * 25) * 0.2;
     this.playerSimulation.advanceWeaponCooldowns(dt);
     const firing = this.demo || this.input.keys.has('ControlLeft') || this.input.keys.has('ControlRight') || this.input.pointer !== null;
+    const kinetic = this.progress.primaryWeapon === 'kinetic';
+    this.kineticOverdrive = kinetic && firing
+      ? Math.min(CORE_CONFIG.weapons.primary.kineticOverdriveDuration, this.kineticOverdrive + dt) : 0;
+    const overdrive = this.kineticOverdrive / CORE_CONFIG.weapons.primary.kineticOverdriveDuration;
     for (const command of this.input.waveCommands) {
       this.waveOrientation = command === 'side' ? 'side' : nextWaveOrientation(this.waveOrientation, false);
     }
     this.input.waveCommands.length = 0;
     if (firing && this.playerSimulation.primaryReady) {
       for (const [point, side] of [[this.ship.leftWing, -1], [this.ship.rightWing, 1]] as const) {
-        const angle = primaryShotAngle(this.progress.primaryWeapon, side);
+        const angle = primaryShotAngle(this.progress.primaryWeapon, side,
+          this.progress.weaponTiers[this.progress.primaryWeapon], overdrive);
         this.projectileSystem.fire(this.ship.x + point.x, this.ship.y + point.y,
           Math.sin(angle) * this.weapon.speed, -Math.cos(angle) * this.weapon.speed,
-          this.weapon.projectile, this.primaryDamage, this.primaryWidth);
+          this.weapon.projectile, this.primaryDamage, this.primaryWidth, this.weapon);
       }
       if (this.weapon.barrels === 3) this.projectileSystem.fire(this.ship.x, this.ship.y - 45, 0, -this.weapon.speed,
-        this.weapon.projectile, this.primaryDamage, this.primaryWidth);
-      this.playerSimulation.startPrimaryCooldown(this.weapon.cooldown);
+        this.weapon.projectile, this.primaryDamage, this.primaryWidth, this.weapon);
+      const cooldown = kinetic
+        ? kineticOverdriveCooldown(this.weapon.cooldown, this.kineticOverdrive) : this.weapon.cooldown;
+      this.playerSimulation.startPrimaryCooldown(cooldown);
       this.callbacks.shot?.(this.weapon.sound);
     }
     const secondary = this.progress.secondaryWeapon;

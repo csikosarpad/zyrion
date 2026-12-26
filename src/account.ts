@@ -46,7 +46,8 @@ export const progressSchema: z.ZodType<Progress> = z.strictObject({
   ownedWeapons: z.array(z.enum(playerWeaponKinds)),
   weaponTiers: z.strictObject({ plasma: weaponTier, kinetic: weaponTier, laser: weaponTier, energyWave: weaponTier, bomb: weaponTier }),
 }).refine(value => value.skins.includes(value.skin) && new Set(value.skins).size === value.skins.length
-  && value.ownedWeapons.includes('plasma') && value.ownedWeapons.includes(value.primaryWeapon)
+  && (value.ownedWeapons.includes('kinetic') || value.ownedWeapons.includes('plasma'))
+  && value.ownedWeapons.includes(value.primaryWeapon)
   && (value.secondaryWeapon === null || value.ownedWeapons.includes(value.secondaryWeapon))
   && new Set(value.ownedWeapons).size === value.ownedWeapons.length
   && playerWeaponKinds.every(kind => value.ownedWeapons.includes(kind) || value.weaponTiers[kind] === 0));

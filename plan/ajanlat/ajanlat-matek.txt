@@ -1,0 +1,63 @@
+A Zyrion jelenlegi adatai alapján (fegyver MK.1–9, 150–1350 CR-es fejlesztési lépések, valamint a 35%-os farmolási mechanika) érdemes egy aszimmetrikus, hatványfüggvény-alapú (power-law) skálázást alkalmazni.
+Azért ezt választanám a lineáris vagy tiszta négyzetgyökös képlet helyett, mert így a Diablo-féle „power spike” (erőugrás) megmarad: a játékos gyorsabban erősödik, mint ahogy az ellenfél HP-ja nő, így a fejlesztés valódi jutalom lesz, nem pedig csak az alapállapot visszaszerzése.
+
+1. Ellenfél HP (Páncél és Pajzs) Képlete
+
+A legnagyobb veszély a Nightmare szinten a „golyószivacs” (bullet sponge) hatás. A jelenlegi 4,4×-es szorzó és a 2,25×-es fegyverskálázás együtt majdnem 10-szeres (9,9×) HP-t eredményezne, ami megöli az árkád ritmust.
+Javasolt képlet:
+\(HP_{final}=HP_{base}\times M_{diff\_hp}\times (1+k_{stage}\times (S-1))\times \left(\frac{DPS_{player}}{DPS_{base}}\right)^{\alpha }\)
+• \(HP_{base}\): Az egység alappáncélja (pl. Boss: 2200, 3600, 4700, 6000).
+• \(S\): A pálya sorszáma (1–4).
+• \(k_{stage}\): Pályaszorzó (kis hajóknál javasolt: 0,12, tehát pályánként +12%).
+• \(\alpha \) (Adaptív kitevő): Ez szabályozza, mennyire „bünteti” a játék a fejlesztést.
+
+Nehézségi szint	\(M_{diff\_hp}\) (Alap szorzó)	\(\alpha \) (Adaptív kitevő)	Max. felszerelés-szorzó (Cap)	Eredmény (Játékélmény)
+Easy	1,00	0,00	1,00×	Tiszta erőfölény; a fejlesztés azonnal ledarálja az ellenfelet.
+Normal	1,45	0,25	1,50×	Kiegyensúlyozott; a fejlesztés érezhetően gyorsítja a harcot.
+Hard	2,00	0,35	1,80×	Kihívást jelent; a rossz fegyverválasztás már büntet.
+Nightmare	2,75	0,40	2,10×	Kemény, de az MK.9-es fegyverrel is tartható a 20–30 mp-es boss-idő.
+
+1. Ellenfél HP (Páncél és Pajzs) KépleteExportálás Táblázatok-fájlba
+
+2. Ellenfél Sebzés Képlete
+
+A sebzésnél a legfontosabb szabály a „One-Shot Protection” (egylövéses halál elleni védelem). Még Nightmare-en sem szabad, hogy egyetlen kósza lövedék azonnal megölje a teljesen fejlesztett hajót.
+Javasolt képlet:
+\(DMG_{final}=DMG_{base}\times M_{diff\_dmg}\times (1+0,10\times (S-1))\times \left(\frac{EHP_{player}}{EHP_{base}}\right)^{\beta }\)
+• \(EHP_{player}\): A játékos teljes effektív életereje (\(\text{Páncél} + \text{Pajzs}\)).
+• \(\beta \): Védelmi adaptáció (javasolt érték: 0,20 minden szinten, Easy-n 0,00).
+
+Nehézségi szint	\(M_{diff\_dmg}\) (Sebzés szorzó)	Lövedék sebesség szorzó	Tervezett hatás
+Easy	0,85	0,90×	Megbocsátó; több hibát is elbír a pajzs.
+Normal	1,25	1,00×	A pajzs 3–4 találatot bír ki, utána fedezékbe kell vonulni.
+Hard	1,75	1,15×	A gyorsabb lövedékek miatt a kitérés fontosabb, mint a tankolás.
+Nightmare	2,35	1,25×	A pajzs 1–2 nagy találatot nyel el; a bomba/hullám védekező használata kötelező.
+
+2. Ellenfél Sebzés KépleteExportálás Táblázatok-fájlba
+
+3. Kredit- és XP-görbe (Gazdasági egyensúly)
+
+A kódodban egy fegyver teljes kimaxolása (MK.1 \(\rightarrow \) MK.9) pontosan 5 400 CR, a páncél és pajzs (MK.1 \(\rightarrow \) MK.10) pedig 6 750 CR egyenként. Egy teljes, csúcsra járatott hajó (2 fegyver + páncél + pajzs) összesen 24 300 CR-be kerül.
+Mivel a pályák újrajátszásakor (győzelem előtt) 35%-os jutalom jár, a kredit-képletnek biztosítania kell, hogy:
+1. Normál végigjátszással (kevés farmolással) el lehessen érni az MK.5–6-os szintet a 4. pályára.
+2. Magasabb nehézségen a nagyobb jutalom fedezze a drágább MK.7–9-es fejlesztéseket.
+Javasolt képlet:
+\(CR_{drop}=\lfloor CR_{base}\times M_{diff\_cr}\times (1+0,25\times (S-1))\times R_{repeat}\rfloor \)
+• \(R_{repeat}\): 1,00 az első teljesítéskor, és 0,40 (a jelenlegi 0,35 helyett) ismételt farmoláskor, hogy ne legyen túl monoton a gyűjtögetés.
+
+Nehézségi szint	\(M_{diff\_cr}\) (Kredit szorzó)	Feloldható max. fegyver	Gazdasági cél
+Easy	1,00	MK.6	Elég kreditet ad a kényelmes végigjátszáshoz.
+Normal	1,35	MK.7	Fedezni tudja az MK.7-es fejlesztések (900 CR/lépés) költségét.
+Hard	1,80	MK.8	Gyorsítja a második fegyver és a védelem felhúzását MK.8-ra.
+Nightmare	2,40	MK.9	Bőséges kredit az utolsó, 1200–1350 CR-es lépésekhez.
+
+3. Kredit- és XP-görbe (Gazdasági egyensúly)Exportálás Táblázatok-fájlba
+
+4. Gyors ellenőrző számítás (Boss TTK – Time To Kill)
+
+Nézzük meg, hogyan viselkedik az 1. pálya Boss-a (2200 HP + 550 Pajzs = 2750 EHP) ezekkel a képletekkel, ha a játékos átlagos, az adott szinthez illő fegyverrel (pl. Normalon MK.4, Nightmare-en MK.8) támad:
+• Easy (MK.2 fegyver, ~80 DPS): \(\approx 34\text{ másodperc}\) (ideális tanulóidő).
+• Normal (MK.4 fegyver, ~150 DPS): \(2750 \times 1,45 \times 1,25 \approx 4984\text{ EHP} \rightarrow \approx 33\text{ másodperc}\).
+• Nightmare (MK.8 fegyver, ~320 DPS): \(2750 \times 2,75 \times 1,85 \approx 13990\text{ EHP} \rightarrow \approx 43\text{ másodperc}\) (a 30%-os energiafázis miatt pont elég hosszú, hogy izgalmas maradjon, de nem válik unalmassá).
+
+

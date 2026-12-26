@@ -84,8 +84,16 @@ interface CoreConfig {
       doubleBarrels: number;
       tripleBarrels: number;
       tripleBarrelTier: number;
-      plasmaSpreadAngle: number;
+      kineticSpreadAngle: number;
+      kineticOverdriveSpreadAngle: number;
+      kineticOverdriveDuration: number;
+      kineticOverdriveCooldown: number;
       laserWidthPerTier: number;
+      laserHeatHits: number;
+      laserHeatDamageMultiplier: number;
+      plasmaSplashRadius: number;
+      plasmaSplashDamageMultiplier: number;
+      plasmaShieldMultiplier: number;
     };
     secondary: Record<SecondaryWeaponKind, SecondaryWeapon>;
     secondaryDamagePerTier: number;
@@ -268,11 +276,14 @@ export const CORE_CONFIG = {
   weapons: {
     prices: shopRules.prices,
     primary: {
-      baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
-      speed: { plasma: 17, kinetic: 20, laser: 24 },
+      baseDamage: { kinetic: 6, plasma: 8, laser: 10 },
+      speed: { kinetic: 20, plasma: 16, laser: 26 },
       damagePerTier: 2, baseCooldown: 12, minimumCooldown: 7, cooldownReductionPerTier: 1,
       doubleBarrels: 2, tripleBarrels: 3, tripleBarrelTier: 2,
-      plasmaSpreadAngle: 0.06, laserWidthPerTier: 0.12,
+      kineticSpreadAngle: 0.04, kineticOverdriveSpreadAngle: 0.02,
+      kineticOverdriveDuration: 90, kineticOverdriveCooldown: 6,
+      laserWidthPerTier: 0.12, laserHeatHits: 5, laserHeatDamageMultiplier: 1.15,
+      plasmaSplashRadius: 50, plasmaSplashDamageMultiplier: 0.5, plasmaShieldMultiplier: 1.25,
     },
     secondary: {
       energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },

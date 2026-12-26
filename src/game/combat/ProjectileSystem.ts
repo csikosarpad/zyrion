@@ -3,7 +3,8 @@ import type { ProjectileKind } from '@/types/weapon';
 import type { EnemyDamageTarget } from '@/game/enemies/EnemyCombat';
 import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import type { ProjectileVisual } from '@/game/visuals';
-import type { PlayerSpecial } from '@/types/weapon';
+import type { PlayerSpecial, Weapon } from '@/types/weapon';
+import type { ProjectileHitResult } from '@/game/enemies/EnemyCombat';
 import { Pool } from '@/game/shared/Pool';
 import { playerSpecialHits, segmentCircleEntry, segmentHitsCircle } from '@/game/rules';
 import { CORE_CONFIG } from '@/game/config/config';
@@ -17,22 +18,27 @@ export interface PooledProjectile {
   vy: number;
   previousX: number;
   previousY: number;
+  weapon: Weapon | null;
+  laserHit: boolean;
   sprite: Sprite;
   glow: Sprite;
 }
 
 export interface ProjectileSystemCallbacks {
   damagePlayer: (damage: number) => void;
-  hitEnemy: (enemy: EnemyDamageTarget, damage: number) => boolean;
+  hitEnemy: (enemy: EnemyDamageTarget, damage: number, shieldMultiplier?: number) => boolean;
+  projectileHit?: (enemy: EnemyDamageTarget, damage: number, shieldMultiplier: number) => ProjectileHitResult;
   killEnemy: (enemy: EnemyActor) => void;
   hitGate: (
-    x1: number, y1: number, x2: number, y2: number, damage: number, maximumTime: number,
+    x1: number, y1: number, x2: number, y2: number, damage: number, maximumTime: number, minimumTime: number,
+    impact: { x: number; y: number },
   ) => boolean;
   shouldStop: () => boolean;
 }
 
 export class ProjectileSystem {
   readonly pool: Pool<PooledProjectile>;
+  private readonly gateImpact = { x: 0, y: 0 };
 
   constructor(
     private readonly visuals: Record<ProjectileKind, ProjectileVisual>,
@@ -54,19 +60,22 @@ export class ProjectileSystem {
       bulletLayer.addChild(sprite);
       return {
         active: false, kind: 'playerPlasma', sprite, glow, hostile: false, damage: 0,
-        vx: 0, vy: 0, previousX: 0, previousY: 0,
+        vx: 0, vy: 0, previousX: 0, previousY: 0, weapon: null, laserHit: false,
       };
     }, 'projectiles');
   }
 
-  fire(x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number, width = 1): void {
+  fire(
+    x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number, width = 1,
+    weapon: Weapon | null = null,
+  ): void {
     const bullet = this.pool.acquire();
     if (!bullet) return;
     const visual = this.visuals[kind];
     Object.assign(bullet, {
       kind,
       hostile: kind !== 'playerPlasma' && kind !== 'playerKinetic' && kind !== 'playerLaser',
-      damage, vx, vy, previousX: x, previousY: y,
+      damage, vx, vy, previousX: x, previousY: y, weapon, laserHit: false,
     });
     bullet.sprite.texture = visual.core;
     bullet.glow.texture = visual.glow;
@@ -112,26 +121,15 @@ export class ProjectileSystem {
           bullet.active = false;
         }
       } else {
-        let target: EnemyDamageTarget | null = null;
-        let first = 1;
-        for (const enemy of enemies) {
-          if (!enemy.active) continue;
-          const entry = segmentCircleEntry(bullet.previousX - enemy.previousX, bullet.previousY - enemy.previousY,
-            bullet.sprite.x - enemy.sprite.x, bullet.sprite.y - enemy.sprite.y, 0, 0, enemy.radius);
-          if (entry === null || entry > first) continue;
-          target = enemy;
-          first = entry;
-        }
-        if (this.callbacks.hitGate(bullet.previousX, bullet.previousY, bullet.sprite.x, bullet.sprite.y, bullet.damage, first)) {
-          bullet.active = false;
-        } else if (target) {
-          const killed = this.callbacks.hitEnemy(target, bullet.damage);
-          bullet.active = false;
-          if (killed) this.callbacks.killEnemy(target);
-        }
+        this.hitEnemies(bullet, enemies);
       }
       if (bullet.sprite.y < -50 || bullet.sprite.y > CORE_CONFIG.viewport.height + 50
-        || bullet.sprite.x < -50 || bullet.sprite.x > CORE_CONFIG.viewport.width + 50) bullet.active = false;
+        || bullet.sprite.x < -50 || bullet.sprite.x > CORE_CONFIG.viewport.width + 50) {
+        if (!bullet.hostile && bullet.kind === 'playerLaser' && bullet.weapon?.heatFocus && !bullet.laserHit) {
+          this.resetLaserHeat();
+        }
+        bullet.active = false;
+      }
       bullet.sprite.visible = bullet.active;
       bullet.glow.visible = bullet.active;
       if (this.callbacks.shouldStop()) return;
@@ -151,6 +149,7 @@ export class ProjectileSystem {
   }
 
   clear(): void {
+    this.resetLaserHeat();
     for (const bullet of this.pool.items) {
       bullet.active = false;
       bullet.sprite.visible = false;
@@ -164,4 +163,120 @@ export class ProjectileSystem {
       visual.glow.destroy(true);
     }
   }
+
+  private hitEnemies(bullet: PooledProjectile, enemies: readonly EnemyDamageTarget[]): void {
+    let earliestAllowed = 0;
+    for (let hitCount = 0; hitCount <= enemies.length; hitCount++) {
+      let target: EnemyDamageTarget | null = null;
+      let first = 1;
+      for (const enemy of enemies) {
+        if (!enemy.active) continue;
+        const entry = segmentCircleEntry(bullet.previousX - enemy.previousX, bullet.previousY - enemy.previousY,
+          bullet.sprite.x - enemy.sprite.x, bullet.sprite.y - enemy.sprite.y, 0, 0,
+          enemy.radius + (bullet.weapon?.collisionRadius ?? 0));
+        if (entry === null || entry < earliestAllowed || entry > first) continue;
+        target = enemy;
+        first = entry;
+      }
+      if (this.callbacks.hitGate(
+        bullet.previousX, bullet.previousY, bullet.sprite.x, bullet.sprite.y, bullet.damage, first, earliestAllowed, this.gateImpact,
+      )) {
+        const weapon = bullet.weapon;
+        if (weapon?.splashRadius && weapon.splashDamageMultiplier) {
+          this.hitSplash(null, enemies, bullet.damage * weapon.splashDamageMultiplier, weapon,
+            this.gateImpact.x, this.gateImpact.y);
+        }
+        this.resetLaserHeatForMiss(bullet);
+        bullet.active = false;
+        return;
+      }
+      if (!target) return;
+
+      const weapon = bullet.weapon;
+      const shieldMultiplier = weapon?.shieldMultiplier ?? 1;
+      const damage = weapon?.heatFocus && bullet.kind === 'playerLaser'
+        ? this.laserDamage(target, bullet.damage) : bullet.damage;
+      if (weapon?.piercing && !this.callbacks.projectileHit) {
+        throw new Error('Piercing projectiles require a projectileHit callback.');
+      }
+      const result = this.callbacks.projectileHit
+        ? this.callbacks.projectileHit(target, damage, shieldMultiplier)
+        : {
+          destroyed: this.callbacks.hitEnemy(target, damage, shieldMultiplier),
+          remainingDamage: 0,
+          applied: true,
+        };
+      if (!result.applied) {
+        this.resetLaserHeatForMiss(bullet);
+        bullet.active = false;
+        return;
+      }
+      if (bullet.kind === 'playerLaser' && weapon?.heatFocus) {
+        bullet.laserHit = true;
+        this.recordLaserHit(target);
+      }
+      if (result.destroyed) {
+        this.callbacks.killEnemy(target);
+        if (this.callbacks.shouldStop()) {
+          bullet.active = false;
+          return;
+        }
+      }
+      if (weapon?.splashRadius && weapon.splashDamageMultiplier) {
+        this.hitSplash(target, enemies, damage * weapon.splashDamageMultiplier, weapon, target.sprite.x, target.sprite.y);
+      }
+
+      if (!weapon?.piercing || !result.destroyed || result.remainingDamage <= 0 || this.callbacks.shouldStop()) {
+        bullet.active = false;
+        return;
+      }
+      bullet.damage = result.remainingDamage;
+      earliestAllowed = first;
+    }
+  }
+
+  private hitSplash(
+    source: EnemyDamageTarget | null, enemies: readonly EnemyDamageTarget[], damage: number, weapon: Weapon,
+    x: number, y: number,
+  ): void {
+    const radius = weapon.splashRadius!;
+    const radiusSquared = radius * radius;
+    for (const enemy of enemies) {
+      if (!enemy.active || enemy === source) continue;
+      const dx = enemy.sprite.x - x;
+      const dy = enemy.sprite.y - y;
+      if (dx * dx + dy * dy > radiusSquared) continue;
+      if (this.callbacks.hitEnemy(enemy, damage, weapon.shieldMultiplier)
+        && enemy.active) this.callbacks.killEnemy(enemy);
+      if (this.callbacks.shouldStop()) return;
+    }
+  }
+
+  private laserDamage(target: EnemyDamageTarget, damage: number): number {
+    return this.laserHeatTarget === target && this.laserHeatSpawnId === target.spawnId
+      && this.laserHeatHits >= CORE_CONFIG.weapons.primary.laserHeatHits
+      ? damage * CORE_CONFIG.weapons.primary.laserHeatDamageMultiplier : damage;
+  }
+
+  private recordLaserHit(target: EnemyDamageTarget): void {
+    if (this.laserHeatTarget === target && this.laserHeatSpawnId === target.spawnId) this.laserHeatHits++;
+    else {
+      this.laserHeatTarget = target;
+      this.laserHeatSpawnId = target.spawnId;
+      this.laserHeatHits = 1;
+    }
+  }
+
+  private resetLaserHeatForMiss(bullet: PooledProjectile): void {
+    if (bullet.kind === 'playerLaser' && bullet.weapon?.heatFocus) this.resetLaserHeat();
+  }
+
+  private resetLaserHeat(): void {
+    this.laserHeatTarget = null;
+    this.laserHeatHits = 0;
+  }
+
+  private laserHeatTarget: EnemyDamageTarget | null = null;
+  private laserHeatSpawnId = 0;
+  private laserHeatHits = 0;
 }

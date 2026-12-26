@@ -182,6 +182,10 @@ try {
     expect_status($progress, 200);
     if (($progress[1]['progress']['credits'] ?? null) !== $firstRun[1]['credits']
         || count($progress[1]['history'] ?? []) !== 1) throw new RuntimeException('Account progression was not restored.');
+    if (($progress[1]['progress']['primaryWeapon'] ?? null) !== 'kinetic'
+        || ($progress[1]['progress']['ownedWeapons'] ?? null) !== ['kinetic']) {
+        throw new RuntimeException('New accounts must begin with the kinetic weapon.');
+    }
     $equipmentRequest = [
         'action' => 'equipment_change', 'expectedUsername' => 'TestPilot',
         'revision' => $progress[1]['revision'], 'command' => ['kind' => 'upgrade', 'value' => 'armor'],
@@ -197,7 +201,8 @@ try {
     expect_status(local_request($address, $equipmentRequest, $two, $two['zyrion_local_csrf']), 409);
     $progress = local_request($address, $progressRequest, $two, $two['zyrion_local_csrf']);
     if (($progress[1]['progress']['campaignProgress']['difficulties']['easy']['unlockedLevel'] ?? null) !== $levels[1]['id']
-        || !in_array('kinetic', $progress[1]['progress']['ownedWeapons'] ?? [], true)) {
+        || !in_array('plasma', $progress[1]['progress']['ownedWeapons'] ?? [], true)
+        || ($progress[1]['progress']['primaryWeapon'] ?? null) !== 'kinetic') {
         throw new RuntimeException('Account victory did not unlock the next level and weapon.');
     }
     $equipmentRequest['revision'] = $progress[1]['revision'];

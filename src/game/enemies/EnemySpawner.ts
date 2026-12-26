@@ -1,11 +1,12 @@
 import { Container, Sprite } from 'pixi.js';
-import type { EnemyKind } from '@/types/enemy';
+import { isSpecialEnemyKind, type EnemyKind } from '@/types/enemy';
 import type { Difficulty, Level, Progress } from '@/types/game-state';
 import { CORE_CONFIG } from '@/game/config/config';
 import type { EnemyActor } from '@/game/enemies/EnemySimulation';
 import { Pool } from '@/game/shared/Pool';
 import type { SpriteAssets } from '@/game/assets/SpriteAssets';
 import { HitGlow } from '@/game/visuals';
+import { resetSpecialEnemyMotion } from '@/game/enemies/SpecialEnemyMotion';
 import {
   MAX_ENEMY_POOL_SIZE, enemyBaseHealth, enemyLoadoutFor, enemyProfileFor, enemyScalingFor,
   enemySpriteScale, hostileWeaponFor,
@@ -25,7 +26,7 @@ interface EnemySpawnerOptions {
   level: Level;
   progress: Progress;
   difficulty: Difficulty;
-  sprites: Pick<SpriteAssets, 'fleet'>;
+  sprites: Pick<SpriteAssets, 'fleet' | 'specialFleet'>;
   groundLayer: Container;
   shipsLayer: Container;
   shipLightLayer: Container;
@@ -68,6 +69,7 @@ export class EnemySpawner {
       options.effectLayer.addChild(hitGlow);
       return {
         active: false, spawnId: 0, previousX: 0, previousY: 0, sprite, paint, head, headPaint, shadow,
+        specialMotion: { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 },
         baseLight, hitGlow, kind: 'scout', weapon: 'laser', secondaryWeapon: null,
         health: 0, maxHealth: 0, shield: 0, maxShield: 0, radius: 28, age: 0, originX: 0,
         evadeCooldown: 0, evadeRemaining: 0, evadeDirection: 0,
@@ -114,7 +116,8 @@ export class EnemySpawner {
     foe.spectrumCooldown = 0;
 
     const fleet = sprites.fleet;
-    const texture = fleet[kind];
+    const special = isSpecialEnemyKind(kind);
+    const texture = special ? sprites.specialFleet?.[kind] : fleet[kind];
     if (!texture) throw new Error(`Missing enemy sprite: ${kind}`);
     foe.sprite.texture = texture;
     foe.sprite.rotation = 0;
@@ -122,13 +125,22 @@ export class EnemySpawner {
     const scale = enemySpriteScale(profile, texture.frame.width, texture.frame.height);
     foe.sprite.scale.set(scale.x, scale.y);
     foe.sprite.tint = 0xffffff;
-    foe.paint.visible = kind !== 'boss';
-    if (kind !== 'boss') foe.paint.texture = fleet.masks[kind];
+    foe.paint.visible = kind !== 'boss' && !special;
+    if (kind !== 'boss' && !special) foe.paint.texture = fleet.masks[kind];
     foe.paint.tint = level.accent;
     foe.paint.position.copyFrom(foe.sprite.position);
     foe.paint.scale.copyFrom(foe.sprite.scale);
     foe.paint.rotation = foe.sprite.rotation;
     foe.sprite.visible = true;
+    if (special) {
+      const side = x < CORE_CONFIG.viewport.width / 2 ? 1 : -1;
+      resetSpecialEnemyMotion(foe.specialMotion, kind, side, x, this.options.getPlayer()?.y ?? CORE_CONFIG.viewport.height / 2);
+      foe.sprite.position.set(foe.specialMotion.x, foe.specialMotion.y);
+      foe.sprite.rotation = foe.specialMotion.rotation;
+      foe.previousX = foe.sprite.x;
+      foe.previousY = foe.sprite.y;
+      foe.cooldown = 30 * foe.cooldownMultiplier;
+    }
     const light = turret ? fleet.turretHeadMask : kind === 'boss' ? fleet.bossLight : undefined;
     foe.head.visible = foe.headPaint.visible = foe.shadow.visible = turret;
     foe.baseLight.visible = light !== undefined;

@@ -25,12 +25,16 @@ function validate_reward_rules(string $body): void
     if (!$keysMatch($rules, [
         'version', 'algorithm', 'completedRewards', 'baseRewards',
         'difficultyPercent', 'repeatCreditPercent', 'repeatXpPercent',
-    ]) || $rules->version !== 1 || $rules->algorithm !== 'scaled-floor-then-repeat-floor'
+    ]) || !in_array($rules->version, [1, 2], true) || $rules->algorithm !== 'scaled-floor-then-repeat-floor'
         || $rules->completedRewards !== 'none') {
         throw new InvalidArgumentException('Unsupported reward rules.');
     }
+    $rewardKeys = ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'boss', 'gate'];
+    if ($rules->version === 2) {
+        array_push($rewardKeys, 'raider', 'backstabber', 'hook');
+    }
     if (!$rules->baseRewards instanceof stdClass
-        || !$keysMatch($rules->baseRewards, ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'boss', 'gate'])
+        || !$keysMatch($rules->baseRewards, $rewardKeys)
         || !$rules->difficultyPercent instanceof stdClass
         || !$keysMatch($rules->difficultyPercent, ['easy', 'normal', 'hard', 'nightmare'])) {
         throw new InvalidArgumentException('Invalid reward rules entries.');

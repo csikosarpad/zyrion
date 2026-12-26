@@ -5,7 +5,7 @@ export function rewardRulesSnapshot(): RewardRulesSnapshot {
   const { profiles } = CORE_CONFIG.enemies;
   const { difficulties, progression } = CORE_CONFIG;
   return {
-    version: 1,
+    version: 2,
     algorithm: 'scaled-floor-then-repeat-floor',
     completedRewards: 'none',
     baseRewards: {
@@ -13,6 +13,9 @@ export function rewardRulesSnapshot(): RewardRulesSnapshot {
       fighter: profiles.fighter.reward,
       heavy: profiles.heavy.reward,
       bomber: profiles.bomber.reward,
+      raider: profiles.raider.reward,
+      backstabber: profiles.backstabber.reward,
+      hook: profiles.hook.reward,
       turret: profiles.turret.reward,
       boss: profiles.boss.reward,
       gate: CORE_CONFIG.gates.reward,

@@ -3,8 +3,8 @@
     "schemaVersion": 1,
     "editorVersion": "0.1.0",
     "generatedBy": "Zyrion Level Editor",
-    "validatedAt": "2026-12-17T07:43:12.859Z",
-    "contentHash": "sha256:0fdf1d944f091ebb24710548d35a762dc04f08c50dbad48303ef987841514d42"
+    "validatedAt": "2026-12-26T19:02:57.867Z",
+    "contentHash": "sha256:539fa0471be33b9b580cdcf7d127841b73857ec8de19989c8d2873e682396c55"
   },
   "levels": [
     {
@@ -279,8 +279,15 @@
           "zone": "full"
         },
         {
+          "at": 24,
+          "count": 2,
+          "id": "special-raider-2",
+          "kind": "raider",
+          "zone": "left"
+        },
+        {
           "at": 27,
-          "count": 6,
+          "count": 4,
           "id": "legacy-wave-6",
           "kind": "fighter"
         },
@@ -298,7 +305,7 @@
         },
         {
           "at": 39,
-          "count": 6,
+          "count": 5,
           "id": "legacy-wave-9",
           "kind": "fighter"
         },
@@ -310,9 +317,16 @@
         },
         {
           "at": 51,
-          "count": 6,
+          "count": 5,
           "id": "legacy-wave-11",
           "kind": "fighter"
+        },
+        {
+          "at": 51,
+          "count": 2,
+          "id": "special-raider-1",
+          "kind": "raider",
+          "zone": "full"
         },
         {
           "at": 57,
@@ -334,9 +348,16 @@
         },
         {
           "at": 68,
-          "count": 6,
+          "count": 4,
           "id": "legacy-wave-15",
           "kind": "fighter"
+        },
+        {
+          "at": 71,
+          "count": 2,
+          "id": "special-raider-3",
+          "kind": "raider",
+          "zone": "right"
         },
         {
           "at": 74,
@@ -465,9 +486,16 @@
         },
         {
           "at": 19,
-          "count": 7,
+          "count": 4,
           "id": "legacy-wave-3",
           "kind": "fighter"
+        },
+        {
+          "at": 21,
+          "count": 2,
+          "id": "special-raider-1",
+          "kind": "raider",
+          "zone": "left"
         },
         {
           "at": 26,
@@ -478,7 +506,7 @@
         },
         {
           "at": 31,
-          "count": 7,
+          "count": 4,
           "id": "legacy-wave-5",
           "kind": "fighter"
         },
@@ -495,6 +523,13 @@
           "kind": "bomber"
         },
         {
+          "at": 46,
+          "count": 3,
+          "id": "special-backstabber-2",
+          "kind": "backstabber",
+          "zone": "full"
+        },
+        {
           "at": 50,
           "count": 10,
           "id": "legacy-wave-8",
@@ -508,9 +543,16 @@
         },
         {
           "at": 62,
-          "count": 8,
+          "count": 5,
           "id": "legacy-wave-10",
           "kind": "fighter"
+        },
+        {
+          "at": 64,
+          "count": 2,
+          "id": "special-raider-2",
+          "kind": "raider",
+          "zone": "right"
         },
         {
           "at": 69,
@@ -520,9 +562,16 @@
         },
         {
           "at": 75,
-          "count": 8,
+          "count": 5,
           "id": "legacy-wave-12",
           "kind": "fighter"
+        },
+        {
+          "at": 78,
+          "count": 3,
+          "id": "special-backstabber-3",
+          "kind": "backstabber",
+          "zone": "full"
         },
         {
           "at": 82,
@@ -538,9 +587,16 @@
         },
         {
           "at": 94,
-          "count": 8,
+          "count": 7,
           "id": "legacy-wave-15",
           "kind": "fighter"
+        },
+        {
+          "at": 94,
+          "count": 3,
+          "id": "special-backstabber-1",
+          "kind": "backstabber",
+          "zone": "full"
         },
         {
           "at": 101,
@@ -673,8 +729,15 @@
           "zone": "full"
         },
         {
+          "at": 34,
+          "count": 2,
+          "id": "special-raider-1",
+          "kind": "raider",
+          "zone": "left"
+        },
+        {
           "at": 37,
-          "count": 8,
+          "count": 5,
           "id": "legacy-wave-5",
           "kind": "fighter"
         },
@@ -691,8 +754,15 @@
           "kind": "heavy"
         },
         {
+          "at": 55,
+          "count": 2,
+          "id": "special-hook-2",
+          "kind": "hook",
+          "zone": "left"
+        },
+        {
           "at": 59,
-          "count": 8,
+          "count": 5,
           "id": "legacy-wave-8",
           "kind": "fighter"
         },
@@ -701,6 +771,13 @@
           "count": 2,
           "id": "legacy-wave-9",
           "kind": "bomber"
+        },
+        {
+          "at": 70,
+          "count": 3,
+          "id": "special-backstabber-1",
+          "kind": "backstabber",
+          "zone": "full"
         },
         {
           "at": 74,
@@ -716,7 +793,7 @@
         },
         {
           "at": 89,
-          "count": 9,
+          "count": 6,
           "id": "legacy-wave-12",
           "kind": "fighter"
         },
@@ -733,10 +810,24 @@
           "kind": "scout"
         },
         {
+          "at": 107,
+          "count": 2,
+          "id": "special-raider-2",
+          "kind": "raider",
+          "zone": "right"
+        },
+        {
           "at": 112,
-          "count": 8,
+          "count": 5,
           "id": "legacy-wave-15",
           "kind": "fighter"
+        },
+        {
+          "at": 112,
+          "count": 2,
+          "id": "special-hook-1",
+          "kind": "hook",
+          "zone": "full"
         },
         {
           "at": 119,
@@ -745,20 +836,34 @@
           "kind": "bomber"
         },
         {
+          "at": 124,
+          "count": 3,
+          "id": "special-backstabber-2",
+          "kind": "backstabber",
+          "zone": "full"
+        },
+        {
           "at": 127,
           "count": 3,
           "id": "legacy-wave-17",
           "kind": "turret"
         },
         {
+          "at": 132,
+          "count": 2,
+          "id": "special-hook-3",
+          "kind": "hook",
+          "zone": "right"
+        },
+        {
           "at": 134,
-          "count": 9,
+          "count": 7,
           "id": "legacy-wave-18",
           "kind": "fighter"
         },
         {
           "at": 142,
-          "count": 9,
+          "count": 7,
           "id": "legacy-wave-19",
           "kind": "fighter"
         },

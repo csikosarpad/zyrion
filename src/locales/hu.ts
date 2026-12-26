@@ -210,6 +210,7 @@ const hu = {
   editorWaves: 'ELLENSÉGHULLÁMOK', editorAddWave: 'HULLÁM HOZZÁADÁSA',
   editorGates: 'ENERGIAKAPUK', editorAddGate: 'KAPU HOZZÁADÁSA',
   editorTime: 'Idő (mp)', editorCount: 'Darab', editorKind: 'Típus',
+  editorRaider: 'Portyázó', editorBackstabber: 'Hátbatámadó', editorHook: 'Elfogó',
   editorSpawnZone: 'Spawn-zóna', editorSpawnDefault: 'Eredeti', editorSpawnLeft: 'Bal',
   editorSpawnCenter: 'Közép', editorSpawnRight: 'Jobb', editorSpawnFull: 'Teljes pálya',
   editorLeft: 'Bal pozíció',

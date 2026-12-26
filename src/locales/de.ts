@@ -212,6 +212,7 @@ const de: Translations = {
   editorWaves: 'FEINDWELLEN', editorAddWave: 'WELLE HINZUFÜGEN',
   editorGates: 'ENERGIESCHLEUSEN', editorAddGate: 'SCHLEUSE HINZUFÜGEN',
   editorTime: 'Zeit (Sek.)', editorCount: 'Anzahl', editorKind: 'Typ',
+  editorRaider: 'Plünderer', editorBackstabber: 'Heckangreifer', editorHook: 'Abfangjäger',
   editorSpawnZone: 'Spawn-Zone', editorSpawnDefault: 'Ursprünglich', editorSpawnLeft: 'Links',
   editorSpawnCenter: 'Mitte', editorSpawnRight: 'Rechts', editorSpawnFull: 'Ganze Breite',
   editorLeft: 'Linke Position',

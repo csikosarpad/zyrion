@@ -4,49 +4,68 @@
 
 ## Állapot
 
-A három hajó képkockája elkészült, de **a hajók még nem szerepelnek a játékban,
-a pályaszerkesztőben vagy a kampányban**. A kép nem animáció: az összeállított
-hajók melletti rajzok szétszedett alkatrészek.
+A három hajó szerepel a játékban, a pályaszerkesztőben és a 2–4. pálya
+kampányhullámaiban. Az értékek ideiglenesek, kézi játékpróbával még nem
+kiegyensúlyozottak. A kép nem animáció: az összeállított hajók melletti rajzok
+szétszedett alkatrészek.
 
 Az eredeti [sprite-lapon](../plan/images/raider_backstabber_hook-inspector.jpg)
 balról jobbra a jóváhagyott hozzárendelés: portyázó, hátbatámadó, elfogó.
 A három összeállított hajóból készült az elkülönített
 [`raider-special-fleet` atlasz](../src/assets/sprites/raider-special-fleet.png)
 és a hozzá tartozó [PixiJS-adat](../src/assets/sprites/raider-special-fleet.json).
-Az atlaszt a játék egyelőre nem tölti be. Újragenerálás a projekt gyökeréből:
+Az atlasz csak az azt használó pályákon töltődik be. Újragenerálás:
 
 ```powershell
 python scripts\prepare_sprites.py raider-special-fleet
 ```
 
-## Tervezett harci szerepek
+## Harci szerepek
 
-- **Portyázó (`raider`):** balról vagy jobbról, vízszintesen érkezik; követi a
-  játékos Y-helyzetét, gyors vízszintes lézerimpulzusokat lő, majd távozik.
+- **Portyázó (`raider`):** balról vagy jobbról, vízszintesen, 4 px/delta
+  sebességgel érkezik; legfeljebb 2 px/delta sebességgel követi a játékos
+  Y-helyzetét, 7 px/delta sebességű vízszintes lézerrel lő, majd távozik.
 - **Hátbatámadó (`backstabber`):** a játéktér alján, egy rögzített ponton
   0,8 másodpercig látható figyelmeztetés előzi meg. Alulról érkezik, felfelé
-  gyorsít és rövid távú plazmaszórással támad.
+  gyorsít, és 250 px-en belül háromágú plazmaszórással támad. A lövedékek
+  hatótávja is legfeljebb 250 px.
 - **Elfogó (`hook`):** felül, a szélen érkezik, az alsó harmadban éles
-  U-kanyart vesz, majd visszafelé repülve a játékosra tüzel.
+  U-kanyart vesz, majd 5 px/delta sebességgel visszafelé repülve a játékosra tüzel.
 
-A harci értékek ideiglenesen meghatározhatók, de még nincsenek beállítva vagy
-játékpróbával kiegyensúlyozva. A 2–4. pályán meglévő hullámok részleges
-cseréjével kerüljenek be; az érintett hullámok és pontos időpontok még nincsenek
-kiválasztva. A korábban használt hullámazonosítókat nem szabad újrahasználni:
-az új hullámok új jutalomazonosítókat kapnak, a korábbi igényléseket meg kell
-őrizni.
+A három szerep alapértéke 24 páncél és 15 CR; a szokásos pálya-, felszerelés-
+és nehézségskálázás érvényes. A portyázó alapsebzése 12, 45 delta
+újratöltéssel; a hátbatámadóé lövedékenként 12, 100 delta újratöltéssel;
+az elfogó a meglévő lézert használja.
+
+Az új hajók fokozatosan, több önálló hullámban jelennek meg:
+egy hullámban két portyázó vagy elfogó, illetve három hátbatámadó érkezik.
+A hátbatámadó csoportok a teljes szélességben kapnak véletlenszerű,
+egymástól elkülönített kezdőhelyet.
+
+- 2. pálya: portyázó a 24., 51. és 71. másodpercben.
+- 3. pálya: portyázó a 21. és 64., hátbatámadó a 46., 78. és 94. másodpercben.
+- 4. pálya: portyázó a 34. és 107., hátbatámadó a 70. és 124., elfogó az
+  55., 112. és 132. másodpercben.
+
+Az újabb hullámok meglévő vadászokat váltanak ki, így a harcipontszám nem
+változott. A régi hullámok azonosítói megmaradtak, de a létszám csökkenésével
+az alakzatuk megváltozhat. A kivett utolsó tagok korábbi jutalomigénylései
+megmaradnak a mentésben; az új azonosítójú hajók külön igénylések, ezért még
+nem teljesített pályán külön jutalmazhatók.
+
+## Jutalmak szerveres előkészítése
+
+A PHP-validátor már elfogadja a három új típust is tartalmazó 2-es verziójú
+jutalomszabályt, miközben az archivált 1-es verzió változatlanul érvényes.
+Ha egy kampányban szereplő típushoz az adott szabályzat nem tartalmaz jutalmat,
+a szerver elutasítja az össze nem illő párosítást; nem számol hiányzó értékkel. A kliens az új alapértékekkel 2-es
+verziójú pillanatképet állít elő. Az új PHP-kódot és jutalomszabályt későbbi
+használat előtt külön telepíteni és archiválni kell; telepítés most nem történt.
 
 ## Hátralévő megvalósítás és ellenőrzés
 
-- Az új szerepek külön típust, profilt, poolozott mozgást, lövést és jól látható
-  előjelzést kapjanak; szünetben és levezetéskor az életciklusuk illeszkedjen
-  a meglévő ellenfelekéhez.
-- Az atlasz csak az azt használó pályákon töltődjön be, és a sprite-nézetek
-  felszabadítása ne törölje a megosztott forrást.
-- A pályaszerkesztő, a TypeScript- és PHP-validáció, a harcipont- és
-  poolkapacitás-számítás, valamint a jutalomszabályok együtt kövessék az új
-  típusokat. Az archivált korábbi jutalomszabályokat továbbra is el kell fogadni.
 - A megváltoztatott kampányt külön validálni és telepíteni kell; a szokásos
   frontend-telepítés a szerveren szerkesztett kampányt megőrzi.
-- Automatizált mozgás-, figyelmeztetés-, mentés- és validációs tesztek mellett
-  kézi játékpróba szükséges a támadások olvashatóságához és egyensúlyához.
+- Az automatizált tesztek és böngészős indítás mellett kézi játékpróba szükséges
+  a figyelmeztetés olvashatóságához, a támadásokhoz és az egyensúlyhoz.
+  A szerveres adatbázisos integráció külön ellenőrzendő.

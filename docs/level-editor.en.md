@@ -11,6 +11,11 @@
 
 The editor is available in development and production builds at
 `?editor=levels`. It does not change the player interface or its save flow.
+The three-column layout separates terrain settings, a floor-backed level map
+and wave/gate editing. Select an event on the map to edit it on the right;
+event selectors also provide access to overlapping markers. On narrow screens
+the panels stack. The map is schematic and does not simulate movement,
+formations or gameplay.
 
 ## Versioned campaign
 

@@ -11,6 +11,11 @@
 
 Az editor fejlesztői módban és éles buildben is elérhető a `?editor=levels`
 címen. A játékosfelületet és annak mentésfolyamatát nem módosítja.
+Az új, háromoszlopos nézetben a terepbeállítások, a padlóval megjelenített
+pályatérkép és a hullám-/kapuszerkesztő külön helyet kap. A térképen kijelölt
+esemény mezői a jobb oldalon jelennek meg; az eseményválasztóval az egymást
+fedő jelölők is elérhetők. Keskeny képernyőn a panelek egymás alá kerülnek.
+A térkép sematikus: nem szimulálja a mozgást, az alakzatokat vagy a játékot.
 
 ## Verziózott kampány
 

@@ -3,6 +3,9 @@ const enemyPoints = {
   fighter: 2,
   heavy: 4,
   bomber: 3,
+  raider: 2,
+  backstabber: 2,
+  hook: 2,
   turret: 8,
 } as const;
 
@@ -33,6 +36,9 @@ export function calculateLevelCombatPoints(value: unknown): number | null {
       case 'fighter': points += enemyPoints.fighter * wave.count; break;
       case 'heavy': points += enemyPoints.heavy * wave.count; break;
       case 'bomber': points += enemyPoints.bomber * wave.count; break;
+      case 'raider': points += enemyPoints.raider * wave.count; break;
+      case 'backstabber': points += enemyPoints.backstabber * wave.count; break;
+      case 'hook': points += enemyPoints.hook * wave.count; break;
       case 'turret': points += enemyPoints.turret * wave.count; break;
       default: return null;
     }

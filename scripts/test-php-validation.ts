@@ -13,12 +13,13 @@ const campaign: Level[] = (await validateCampaign(JSON.parse(readFileSync('publi
 const cases: { name: string; campaign: Level[]; valid: boolean; serverValid?: boolean; error?: RegExp }[] = [
   { name: 'existing campaign', campaign, valid: true },
 ];
-const weights: Record<Wave['kind'], number> = { scout: 1, fighter: 2, heavy: 4, bomber: 3, turret: 8 };
+const weights: Record<Wave['kind'], number> = { scout: 1, fighter: 2, heavy: 4, bomber: 3, turret: 8, raider: 2, backstabber: 2, hook: 2 };
 const timing = CORE_CONFIG.timing;
 
-for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const) {
-  const boundary = (ENEMY_ESCAPE_Y - enemySpawnY(1)) / enemyProfileFor(kind).speed
-    / timing.framesPerSecond + 2 * timing.maximumDeltaTime / timing.framesPerSecond;
+for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', 'backstabber', 'hook'] as const) {
+  const travel = kind === 'raider' || kind === 'backstabber' || kind === 'hook'
+    ? 10 : (ENEMY_ESCAPE_Y - enemySpawnY(1)) / enemyProfileFor(kind).speed / timing.framesPerSecond;
+  const boundary = travel + 2 * timing.maximumDeltaTime / timing.framesPerSecond;
   for (const [offset, valid] of [[0, false], [0.001, true]] as const) {
     const fixture = structuredClone(campaign);
     const level = fixture[3]!;
@@ -60,7 +61,7 @@ for (const [name, kind, count, zone, valid] of [
   cases.push({ name, campaign: fixture, valid, error: /levels\[0\]\.waves\[0\]\.zone/ });
 }
 
-for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const) {
+for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', 'backstabber', 'hook'] as const) {
   for (const zone of spawnZones) {
     let maximum = 0;
     for (let count = 1; count <= 40; count++) {

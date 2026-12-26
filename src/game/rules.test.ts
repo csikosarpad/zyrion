@@ -12,6 +12,8 @@ import { EnemySpawner } from '@/game/enemies/EnemySpawner';
 import { EnemyCombat, type EnemyDamageTarget } from '@/game/enemies/EnemyCombat';
 import { EnemyDefense } from '@/game/enemies/EnemyDefense';
 import { EnemyFire } from '@/game/enemies/EnemyFire';
+import { AmbushWarnings } from '@/game/enemies/AmbushWarnings';
+import { resetSpecialEnemyMotion, specialEnemyEscaped, updateSpecialEnemyMotion, type SpecialEnemyMotion } from '@/game/enemies/SpecialEnemyMotion';
 import { ProjectileSystem } from '@/game/combat/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/progression/RunRewards';
@@ -60,6 +62,95 @@ levels.push(...(await validateCampaign(levelData)).levels);
 const progress: Progress = { credits: 400, xp: 0, campaignProgress: newCampaignProgress(), armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 const easyRun: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id), contentHash: levelData.meta.contentHash };
 const easyRunFor = (count: number): RunCampaign => ({ ...easyRun, levelIds: easyRun.levelIds.slice(0, count) });
+
+test('special enemy motion enters from either side and follows the player before leaving', () => {
+  const motion: SpecialEnemyMotion = { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+  for (const side of [-1, 1] as const) {
+    resetSpecialEnemyMotion(motion, 'raider', side, side === 1 ? 250 : 720 - 250, 600);
+    const startX = motion.x;
+    updateSpecialEnemyMotion(motion, 10, 800);
+    assert.equal(motion.x, startX + side * 40);
+    assert.equal(motion.y, 620);
+    assert.equal(specialEnemyEscaped(motion), false);
+    updateSpecialEnemyMotion(motion, 300, 800);
+    assert.equal(specialEnemyEscaped(motion), true);
+  }
+});
+
+test('backstabber accelerates upward consistently across delta sizes and resets on reuse', () => {
+  const first: SpecialEnemyMotion = { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+  const second = { ...first };
+  resetSpecialEnemyMotion(first, 'backstabber', 1, 300, 600);
+  resetSpecialEnemyMotion(second, 'backstabber', 1, 300, 600);
+  updateSpecialEnemyMotion(first, 200, 600);
+  for (let i = 0; i < 200; i++) updateSpecialEnemyMotion(second, 1, 600);
+  assert.equal(first.y, second.y);
+  assert.ok(first.y < HEIGHT);
+  assert.equal(specialEnemyEscaped(first), false);
+  updateSpecialEnemyMotion(first, 200, 600);
+  assert.equal(specialEnemyEscaped(first), true);
+  resetSpecialEnemyMotion(first, 'backstabber', -1, 500, 300);
+  assert.deepEqual([first.age, first.x, first.y, first.rotation], [0, 500, HEIGHT + 70, Math.PI]);
+});
+
+test('hook enters without premature escape, turns in the lower third, then exits above', () => {
+  for (const side of [-1, 1] as const) {
+    const motion: SpecialEnemyMotion = { kind: 'hook', side, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+    resetSpecialEnemyMotion(motion, 'hook', side, 0, 0);
+    updateSpecialEnemyMotion(motion, 1, 0);
+    assert.equal(specialEnemyEscaped(motion), false);
+    const approach = (HEIGHT * 2 / 3 + 70) / 5;
+    updateSpecialEnemyMotion(motion, approach - 1 + Math.PI * 70 / 10, 0);
+    assert.ok(Math.abs(motion.y - (HEIGHT * 2 / 3 + 70)) < 1e-8);
+    assert.ok(Math.abs(motion.x - (motion.originX + side * 70)) < 1e-8);
+    updateSpecialEnemyMotion(motion, Math.PI * 70 / 10 + 1, 0);
+    assert.ok(motion.y < HEIGHT * 2 / 3);
+    assert.equal(specialEnemyEscaped(motion), false);
+    updateSpecialEnemyMotion(motion, 300, 0);
+    assert.equal(specialEnemyEscaped(motion), true);
+  }
+});
+
+test('special enemy warning and travel fit the campaign pool reservation', () => {
+  for (const kind of ['raider', 'backstabber', 'hook'] as const) {
+    for (const x of [70, 359, 360, 650]) {
+      const motion: SpecialEnemyMotion = { kind, side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+      resetSpecialEnemyMotion(motion, kind, x < 360 ? 1 : -1, x, 700);
+      let frames = kind === 'backstabber' ? 48 : 0;
+      while (!specialEnemyEscaped(motion) && frames <= 600) {
+        updateSpecialEnemyMotion(motion, 1, 700);
+        frames++;
+      }
+      assert.ok(frames <= 600, `${kind} at ${x} exceeded the 10-second reservation`);
+    }
+  }
+});
+
+test('ambush warning remains fixed for 0.8 seconds and clears without spawning', () => {
+  const warnings = new AmbushWarnings();
+  const spawned: { x: number; id: string }[] = [];
+  const spawn = (x: number, id: string) => spawned.push({ x, id });
+  try {
+    warnings.schedule(260, 'enemy:ambush:0');
+    const marker = warnings.children[0]!;
+    assert.equal(marker.x, 260);
+    assert.equal(marker.visible, true);
+    warnings.update(47, spawn);
+    assert.equal(marker.x, 260);
+    assert.equal(spawned.length, 0);
+    warnings.update(1, spawn);
+    assert.deepEqual(spawned, [{ x: 260, id: 'enemy:ambush:0' }]);
+    assert.equal(marker.visible, false);
+    warnings.schedule(400, 'enemy:cancelled:0');
+    warnings.clear();
+    warnings.update(100, spawn);
+    assert.equal(spawned.length, 1);
+    assert.equal(marker.visible, false);
+  } finally {
+    warnings.destroy({ children: true });
+  }
+});
+
 function withEasy(value: Progress, changes: Partial<DifficultyProgress>): Progress {
   const campaign = value.campaignProgress;
   return { ...value, campaignProgress: { ...campaign, difficulties: {
@@ -231,6 +322,7 @@ function simulationEnemy(kind: EnemyActor['kind'], x: number, y: number): EnemyA
   const sprite = simulationDisplay(x, y);
   return {
     active: true, spawnId: 1, previousX: x, previousY: y, kind, weapon: 'laser', secondaryWeapon: null,
+    specialMotion: { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 },
     radius: 24, age: 0, originX: x, cooldown: 1, secondaryCooldown: 0, assaultCooldown: 1, spectrumCooldown: 1,
     evadeCooldown: 0, evadeRemaining: 0, evadeDirection: 0,
     health: 100, maxHealth: 100, shield: 0, maxShield: 0, damageMultiplier: 1, cooldownMultiplier: 1,
@@ -401,6 +493,24 @@ test('enemy firing preserves aimed and radial origins, directions, and configure
   assert.ok(Math.abs(projectiles[2].vx - 3.8) < 1e-9);
   assert.ok(Math.abs(projectiles[2].vy) < 1e-9);
   assert.deepEqual(sounds, ['enemyLaser', 'bossLaser']);
+});
+
+test('raider fires horizontal lasers and interceptor fires from its returning nose', () => {
+  const shots: { x: number; y: number; vx: number; vy: number }[] = [];
+  const fire = new EnemyFire({
+    projectile: (x, y, vx, vy) => shots.push({ x, y, vx, vy }),
+    shot: () => {},
+  });
+  const raider = simulationEnemy('raider', 200, 400);
+  fire.fire(raider, 'raiderLaser', { x: 100, y: 800 });
+  assert.ok(Math.abs(shots[0]!.vx + 7) < 1e-8);
+  assert.ok(Math.abs(shots[0]!.vy) < 1e-8);
+  assert.equal(shots[0]!.y, 400);
+  const hook = simulationEnemy('hook', 200, 400);
+  hook.sprite.rotation = Math.PI;
+  fire.fire(hook, 'laser', { x: 200, y: 100 });
+  assert.ok(Math.abs(shots[1]!.y - 365) < 1e-8);
+  assert.ok(shots[1]!.vy < 0);
 });
 
 test('wave scheduler emits due events once, in order, and catches up after a long frame', () => {
@@ -1180,7 +1290,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     level,
     progress,
     difficulty: 'easy',
-    sprites: { fleet },
+    sprites: { fleet, specialFleet: { raider: Texture.WHITE, backstabber: Texture.WHITE, hook: Texture.WHITE } },
     shipsLayer,
     shipLightLayer,
     groundLayer,
@@ -1198,6 +1308,18 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     assert.equal(scout.weapon, enemyLoadoutFor('scout', level.fleet).primary);
     assert.equal(scout.sprite.visible, true);
 
+    scout.active = false;
+    for (const kind of ['raider', 'backstabber', 'hook'] as const) {
+      const special = spawner.spawn(kind, 220, -60, 0);
+      assert.equal(special, scout);
+      assert.equal(special.kind, kind);
+      assert.equal(special.paint.visible, false);
+      assert.equal(special.specialMotion.kind, kind);
+      assert.equal(special.previousX, special.sprite.x);
+      assert.equal(special.previousY, special.sprite.y);
+      special.active = false;
+    }
+
     scout.evadeCooldown = 20;
     scout.evadeRemaining = 10;
     scout.evadeDirection = 1;
@@ -1205,7 +1327,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     const turret = spawner.spawn('turret', 150, -60, 0);
     assert.ok(turret);
     assert.equal(turret, scout);
-    assert.equal(turret.spawnId, 2);
+    assert.equal(turret.spawnId, 5);
     assert.equal(turret.kind, 'turret');
     assert.equal(turret.maxHealth, 180);
     assert.equal(turret.maxShield, 0);
@@ -1608,6 +1730,40 @@ test('projectile system preserves swept targeting, gate precedence, and special-
     projectiles.clear();
     bulletLayer.destroy({ children: true });
     glowLayer.destroy({ children: true });
+  }
+});
+
+test('limited hostile projectile range clips swept collisions and resets on reuse', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const damage: number[] = [];
+  const projectiles = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: value => damage.push(value),
+    hitEnemy: () => false,
+    killEnemy: () => {},
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    projectiles.fire(100, 400, 10, 0, 'plasma', 12, 1, null, 250);
+    const bullet = projectiles.pool.items[0]!;
+    assert.equal(projectiles.hasImminentThreat(371, 400), false);
+    projectiles.update(30, [], { x: 371, y: 400 });
+    assert.equal(bullet.sprite.x, 350);
+    assert.equal(bullet.glow.x, 350);
+    assert.equal(bullet.active, false);
+    assert.deepEqual(damage, []);
+    projectiles.fire(100, 400, 10, 0, 'plasma', 12, 1, null, 250);
+    projectiles.update(30, [], { x: 340, y: 400 });
+    assert.deepEqual(damage, [12]);
+    projectiles.fire(100, 400, 10, 0, 'laser', 12);
+    projectiles.update(30, [], { x: 700, y: 400 });
+    assert.equal(bullet.active, true);
+    assert.equal(bullet.sprite.x, 400);
+  } finally {
+    projectiles.clear();
+    bullets.destroy({ children: true });
+    glows.destroy({ children: true });
   }
 });
 
@@ -2335,9 +2491,9 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
     gateCount: level.gates.length,
   })), [
     { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
-    { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
-    { id: 3, duration: 120, bossHealth: 4700, waveCount: 19, gateCount: 5 },
-    { id: 4, duration: 150, bossHealth: 6000, waveCount: 21, gateCount: 5 },
+    { id: 2, duration: 90, bossHealth: 3600, waveCount: 24, gateCount: 4 },
+    { id: 3, duration: 120, bossHealth: 4700, waveCount: 24, gateCount: 5 },
+    { id: 4, duration: 150, bossHealth: 6000, waveCount: 28, gateCount: 5 },
   ]);
 
   assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-3')?.count, 2);
@@ -2350,6 +2506,24 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
   assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-8')?.count, 10);
   assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-14')?.count, 3);
   assert.equal(levels[3]!.waves.find(wave => wave.id === 'legacy-wave-4')?.count, 3);
+  const specialTimes = (levelIndex: number, kind: 'raider' | 'backstabber' | 'hook') =>
+    levels[levelIndex]!.waves.filter(wave => wave.kind === kind).map(wave => wave.at);
+  assert.deepEqual(specialTimes(1, 'raider'), [24, 51, 71]);
+  assert.deepEqual(specialTimes(2, 'raider'), [21, 64]);
+  assert.deepEqual(specialTimes(2, 'backstabber'), [46, 78, 94]);
+  assert.deepEqual(specialTimes(3, 'raider'), [34, 107]);
+  assert.deepEqual(specialTimes(3, 'backstabber'), [70, 124]);
+  assert.deepEqual(specialTimes(3, 'hook'), [55, 112, 132]);
+  for (const level of levels) {
+    for (const wave of level.waves) {
+      if (wave.kind === 'backstabber') {
+        assert.equal(wave.count, 3);
+        assert.equal(wave.zone, 'full');
+      } else if (wave.kind === 'raider' || wave.kind === 'hook') {
+        assert.equal(wave.count, 2);
+      }
+    }
+  }
 });
 
 test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {

@@ -172,7 +172,8 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
         });
       }
       if (wave.kind !== 'scout' && wave.kind !== 'fighter' && wave.kind !== 'heavy'
-        && wave.kind !== 'bomber' && wave.kind !== 'turret') {
+        && wave.kind !== 'bomber' && wave.kind !== 'turret' && wave.kind !== 'raider'
+        && wave.kind !== 'backstabber' && wave.kind !== 'hook') {
         issues.push({ path: `${wavePath}.kind`, code: 'wave-kind' });
       }
 
@@ -190,7 +191,8 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
         } else if (isFiniteNumber(wave.count) && Number.isInteger(wave.count)
           && wave.count >= 1 && wave.count <= MAX_ENEMY_POOL_SIZE
           && (wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'heavy'
-            || wave.kind === 'bomber' || wave.kind === 'turret')) {
+            || wave.kind === 'bomber' || wave.kind === 'turret' || wave.kind === 'raider'
+            || wave.kind === 'backstabber' || wave.kind === 'hook')) {
           const bounds = zonedWaveBounds(wave.kind, wave.count, zone);
           if (bounds.max <= bounds.min) {
             issues.push({ path: `${wavePath}.zone`, code: 'wave-zone-capacity' });
@@ -200,7 +202,8 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
 
       if (isFiniteNumber(wave.at) && isFiniteNumber(wave.count)
         && (wave.kind === 'scout' || wave.kind === 'fighter' || wave.kind === 'heavy'
-          || wave.kind === 'bomber' || wave.kind === 'turret')) {
+          || wave.kind === 'bomber' || wave.kind === 'turret' || wave.kind === 'raider'
+          || wave.kind === 'backstabber' || wave.kind === 'hook')) {
         validWaves.push({ at: wave.at, count: wave.count, kind: wave.kind });
       }
     });
@@ -220,8 +223,8 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
           break;
         }
         for (let i = 0; i < wave.count; i++) {
-          const travelTime = (ENEMY_ESCAPE_Y - enemySpawnY(i))
-            / enemyProfileFor(wave.kind).speed / timing.framesPerSecond;
+          const travelTime = wave.kind === 'raider' || wave.kind === 'backstabber' || wave.kind === 'hook'
+            ? 10 : (ENEMY_ESCAPE_Y - enemySpawnY(i)) / enemyProfileFor(wave.kind).speed / timing.framesPerSecond;
           activeUntil.push(wave.at + travelTime + margin);
         }
       }

@@ -1,7 +1,11 @@
 import type { HostileWeaponKind } from '@/types/weapon';
 import type { DefenseState } from '@/types/game-state';
 
-export type EnemyKind = 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret' | 'boss';
+export type SpecialEnemyKind = 'raider' | 'backstabber' | 'hook';
+export type EnemyKind = 'scout' | 'fighter' | 'heavy' | 'bomber' | SpecialEnemyKind | 'turret' | 'boss';
+export function isSpecialEnemyKind(kind: EnemyKind): kind is SpecialEnemyKind {
+  return kind === 'raider' || kind === 'backstabber' || kind === 'hook';
+}
 export const enemyFleetKinds = ['harbor', 'fortress', 'reactor', 'antarctic'] as const;
 export type EnemyFleet = (typeof enemyFleetKinds)[number];
 export const enemyVariantKinds = ['dart', 'winged', 'gunship'] as const;

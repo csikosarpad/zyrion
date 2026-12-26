@@ -18,6 +18,7 @@ export interface PooledProjectile {
   vy: number;
   previousX: number;
   previousY: number;
+  remainingDistance: number;
   weapon: Weapon | null;
   laserHit: boolean;
   sprite: Sprite;
@@ -60,14 +61,14 @@ export class ProjectileSystem {
       bulletLayer.addChild(sprite);
       return {
         active: false, kind: 'playerPlasma', sprite, glow, hostile: false, damage: 0,
-        vx: 0, vy: 0, previousX: 0, previousY: 0, weapon: null, laserHit: false,
+        vx: 0, vy: 0, previousX: 0, previousY: 0, remainingDistance: Infinity, weapon: null, laserHit: false,
       };
     }, 'projectiles');
   }
 
   fire(
     x: number, y: number, vx: number, vy: number, kind: ProjectileKind, damage: number, width = 1,
-    weapon: Weapon | null = null,
+    weapon: Weapon | null = null, maximumDistance = Infinity,
   ): void {
     const bullet = this.pool.acquire();
     if (!bullet) return;
@@ -75,7 +76,7 @@ export class ProjectileSystem {
     Object.assign(bullet, {
       kind,
       hostile: kind !== 'playerPlasma' && kind !== 'playerKinetic' && kind !== 'playerLaser',
-      damage, vx, vy, previousX: x, previousY: y, weapon, laserHit: false,
+      damage, vx, vy, previousX: x, previousY: y, remainingDistance: maximumDistance, weapon, laserHit: false,
     });
     bullet.sprite.texture = visual.core;
     bullet.glow.texture = visual.glow;
@@ -95,8 +96,10 @@ export class ProjectileSystem {
     const horizon = CORE_CONFIG.pickups.threatHorizon;
     for (const bullet of this.pool.items) {
       if (!bullet.active || !bullet.hostile) continue;
+      const speed = Math.hypot(bullet.vx, bullet.vy);
+      const duration = speed > 0 ? Math.min(horizon, bullet.remainingDistance / speed) : horizon;
       if (segmentHitsCircle(bullet.sprite.x, bullet.sprite.y,
-        bullet.sprite.x + bullet.vx * horizon, bullet.sprite.y + bullet.vy * horizon,
+        bullet.sprite.x + bullet.vx * duration, bullet.sprite.y + bullet.vy * duration,
         playerX, playerY, CORE_CONFIG.player.collisionRadius)) return true;
     }
     return false;
@@ -111,8 +114,13 @@ export class ProjectileSystem {
       if (!bullet.active) continue;
       bullet.previousX = bullet.sprite.x;
       bullet.previousY = bullet.sprite.y;
-      bullet.sprite.x += bullet.vx * dt;
-      bullet.sprite.y += bullet.vy * dt;
+      const speed = Math.hypot(bullet.vx, bullet.vy);
+      const travelTime = speed > 0 ? Math.min(dt, bullet.remainingDistance / speed) : dt;
+      bullet.sprite.x += bullet.vx * travelTime;
+      bullet.sprite.y += bullet.vy * travelTime;
+      if (Number.isFinite(bullet.remainingDistance)) {
+        bullet.remainingDistance = Math.max(0, bullet.remainingDistance - speed * travelTime);
+      }
       bullet.glow.position.copyFrom(bullet.sprite.position);
       if (bullet.hostile) {
         if (segmentHitsCircle(bullet.previousX, bullet.previousY, bullet.sprite.x, bullet.sprite.y,
@@ -123,6 +131,7 @@ export class ProjectileSystem {
       } else {
         this.hitEnemies(bullet, enemies);
       }
+      if (bullet.remainingDistance === 0) bullet.active = false;
       if (bullet.sprite.y < -50 || bullet.sprite.y > CORE_CONFIG.viewport.height + 50
         || bullet.sprite.x < -50 || bullet.sprite.x > CORE_CONFIG.viewport.width + 50) {
         if (!bullet.hostile && bullet.kind === 'playerLaser' && bullet.weapon?.heatFocus && !bullet.laserHit) {

@@ -1,4 +1,6 @@
 import type { Enemy, EnemyFleet } from '@/types/enemy';
+import { isSpecialEnemyKind } from '@/types/enemy';
+import { specialEnemyCanFire, specialEnemyEscaped, updateSpecialEnemyMotion, type SpecialEnemyMotion } from '@/game/enemies/SpecialEnemyMotion';
 import type { HostileWeaponKind } from '@/types/weapon';
 import { CORE_CONFIG } from '@/game/config/config';
 import {
@@ -39,6 +41,7 @@ interface EnemyHitGlow {
 }
 
 export interface EnemyActor extends Enemy {
+  specialMotion: SpecialEnemyMotion;
   sprite: EnemyDisplay;
   paint: EnemyDisplay;
   head: EnemyDisplay;
@@ -79,7 +82,11 @@ export class EnemySimulation {
       const oldY = enemy.sprite.y;
       enemy.previousX = oldX;
       enemy.previousY = oldY;
-      if (assault) {
+      if (isSpecialEnemyKind(enemy.kind)) {
+        updateSpecialEnemyMotion(enemy.specialMotion, dt, player.y);
+        enemy.sprite.position.set(enemy.specialMotion.x, enemy.specialMotion.y);
+        enemy.sprite.rotation = enemy.specialMotion.rotation;
+      } else if (assault) {
         const dx = player.x - oldX;
         const dy = player.y - oldY;
         const distance = Math.hypot(dx, dy);
@@ -115,7 +122,8 @@ export class EnemySimulation {
       enemy.hitGlow.update(dt);
       enemy.cooldown -= dt;
       if (enemy.secondaryWeapon) enemy.secondaryCooldown -= dt;
-      if (enemy.cooldown <= 0 && enemy.sprite.y > 100 && enemy.sprite.y < HEIGHT - 80) {
+      if (enemy.cooldown <= 0 && enemy.sprite.y > 100 && enemy.sprite.y < HEIGHT - 80
+        && (!isSpecialEnemyKind(enemy.kind) || specialEnemyCanFire(enemy.specialMotion, player.x, player.y))) {
         if (enemy.kind === 'bomber') this.callbacks.launchBomberBomb(enemy);
         else this.callbacks.fireWeapon(enemy, enemy.weapon);
         const cooldown = enemy.kind === 'bomber'
@@ -155,7 +163,9 @@ export class EnemySimulation {
         if (this.callbacks.shouldStop()) return;
         if (!boss && !turret) this.callbacks.removeEnemy(enemy, false);
       }
-      if (enemy.sprite.y > ENEMY_ESCAPE_Y) this.callbacks.removeEnemy(enemy, false);
+      if (isSpecialEnemyKind(enemy.kind) ? specialEnemyEscaped(enemy.specialMotion) : enemy.sprite.y > ENEMY_ESCAPE_Y) {
+        this.callbacks.removeEnemy(enemy, false);
+      }
     }
   }
 

@@ -25,6 +25,45 @@ after(async () => {
   await server?.close();
 });
 
+test('level editor map selects editable waves and gates on desktop and mobile', { timeout: 60000 }, async () => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${baseUrl}/?editor=levels`);
+    const inspector = page.locator('.level-editor-inspector');
+    await inspector.waitFor();
+    const wave = page.locator('.level-editor-preview-wave').nth(2);
+    await wave.click();
+    assert.equal(await wave.getAttribute('aria-pressed'), 'true');
+    assert.match(await inspector.locator('.level-editor-row code').first().innerText(), /legacy-wave-2/);
+    const gate = page.locator('.level-editor-preview-gate').nth(1);
+    await gate.click();
+    assert.equal(await gate.getAttribute('aria-pressed'), 'true');
+    assert.match(await inspector.locator('.level-editor-row code').nth(1).innerText(), /legacy-gate-1/);
+    await inspector.locator('summary').nth(1).click();
+    assert.equal(await inspector.locator('details').nth(1).getAttribute('open'), null);
+    await gate.click();
+    assert.notEqual(await inspector.locator('details').nth(1).getAttribute('open'), null);
+    const waveSelect = inspector.locator('.level-editor-event-select select').first();
+    await waveSelect.selectOption('4');
+    assert.match(await inspector.locator('.level-editor-row code').first().innerText(), /legacy-wave-4/);
+    await inspector.locator('.level-editor-row').first().getByRole('spinbutton').nth(1).fill('5');
+    assert.match(await page.locator('.level-editor-preview-wave').nth(4).innerText(), /5× scout/);
+    await inspector.getByRole('button', { name: 'HULLÁM HOZZÁADÁSA' }).click();
+    assert.match(await inspector.locator('.level-editor-row code').first().innerText(), /^w-/);
+    await inspector.locator('.level-editor-row').first().getByRole('button').click();
+    assert.equal(await page.locator('.level-editor-preview-wave').count(), 19);
+    await page.locator('.level-editor-languages button').filter({ hasText: 'EN' }).click();
+    assert.equal(await page.locator('.level-editor-preview-gate').nth(1).getAttribute('aria-pressed'), 'false');
+    await page.setViewportSize({ width: 375, height: 812 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
+    await waveSelect.selectOption('1');
+    assert.match(await inspector.locator('.level-editor-row code').first().innerText(), /legacy-wave-1/);
+  } finally {
+    await context.close();
+  }
+});
+
 test('short screens keep a started game visible and mobile menus pause it', { timeout: 90000 }, async () => {
   const context = await browser.newContext({ viewport: { width: 844, height: 390 } });
   try {

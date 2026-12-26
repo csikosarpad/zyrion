@@ -16,6 +16,7 @@ import { EnemyDefense } from '@/game/enemies/EnemyDefense';
 import { EnemySpawner, type EnemyInstance } from '@/game/enemies/EnemySpawner';
 import { EnemyCombat } from '@/game/enemies/EnemyCombat';
 import { EnemyFire } from '@/game/enemies/EnemyFire';
+import { AmbushWarnings } from '@/game/enemies/AmbushWarnings';
 import { ProjectileSystem } from '@/game/combat/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { PlayerSimulation } from '@/game/PlayerSimulation';
@@ -68,6 +69,7 @@ export class Game {
   private playerHitGlow: HitGlow | null = null;
   private projectileSystem: ProjectileSystem | null = null;
   private enemySpawner: EnemySpawner | null = null;
+  private ambushWarnings: AmbushWarnings | null = null;
   private get enemies(): readonly Foe[] | null { return this.enemySpawner?.items ?? null; }
   private explosions: ExplosionSystem | null = null;
   private blockEffects: BlockEffects | null = null;
@@ -107,8 +109,15 @@ export class Game {
   private readonly rewardIds = new Map<EnemyActor, string>();
   private readonly defeats: RunDefeats;
   private readonly spawnScheduledWave = (wave: Wave): void => {
-    this.waveSpawns.forEach(wave, (x, i) => this.spawn(wave.kind, x, enemySpawnY(i), waveRewardId(wave, i)));
+    this.waveSpawns.forEach(wave, (x, i) => {
+      const id = waveRewardId(wave, i);
+      if (wave.kind === 'backstabber') {
+        if (!this.ambushWarnings) throw new Error('Ambush warnings are not initialized.');
+        this.ambushWarnings.schedule(x, id);
+      } else this.spawn(wave.kind, x, enemySpawnY(i), id);
+    });
   };
+  private readonly spawnAmbush = (x: number, id: string): void => this.spawn('backstabber', x, HEIGHT + 70, id);
   private pickupNotice: PickupKind | null = null;
   private pickupNoticeTimer = 0;
   private waveOrientation: WaveOrientation = 'side';
@@ -143,7 +152,7 @@ export class Game {
     const power = loadoutDps(this.progress);
     this.weaponPower = power.primary * primaryDamageMultiplier(progress.primaryWeapon, level.id) + power.secondary;
     this.enemyFire = new EnemyFire({
-      projectile: (x, y, vx, vy, kind, damage) => this.projectileSystem?.fire(x, y, vx, vy, kind, damage),
+      projectile: (x, y, vx, vy, kind, damage, range) => this.projectileSystem?.fire(x, y, vx, vy, kind, damage, 1, null, range),
       shot: sound => this.callbacks.shot?.(sound),
     });
     this.enemyCombat = new EnemyCombat({
@@ -300,6 +309,10 @@ export class Game {
       getPlayer: () => this.ship,
       orientTurret: (enemy, dt, player) => this.enemySimulation.updateTurret(enemy, dt, player),
     });
+    if (this.level.waves.some(wave => wave.kind === 'backstabber')) {
+      this.ambushWarnings = new AmbushWarnings();
+      this.effectLayer.addChild(this.ambushWarnings);
+    }
     this.explosions = new ExplosionSystem(sprites.explosions, this.effectLayer);
     this.danger.alpha = 0;
     this.danger.visible = false;
@@ -475,6 +488,7 @@ export class Game {
       this.playerSimulation.startSecondaryCooldown(config.cooldown);
       if (secondary === 'energyWave') this.callbacks.shot?.(config.sound);
     }
+    this.ambushWarnings?.update(dt, this.spawnAmbush);
     this.waveScheduler.advance(this.level.waves, this.elapsed, this.spawnScheduledWave);
     if (this.elapsed >= this.level.duration && this.lifecycle.beginBoss()) {
       this.spawn('boss', WIDTH / 2, -100, 'boss');
@@ -538,6 +552,7 @@ export class Game {
 
   private beginOutro(x: number, y: number, won: boolean): void {
     if (!this.lifecycle.beginOutro(won)) return;
+    this.ambushWarnings?.clear();
     this.blockEffects?.clear();
     const presentation = this.outroPresentation;
     if (!presentation) throw new Error('Outro presentation is not initialized.');

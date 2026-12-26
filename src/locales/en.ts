@@ -212,6 +212,7 @@ const en: Translations = {
   editorWaves: 'ENEMY WAVES', editorAddWave: 'ADD WAVE',
   editorGates: 'ENERGY GATES', editorAddGate: 'ADD GATE',
   editorTime: 'Time (sec)', editorCount: 'Count', editorKind: 'Kind',
+  editorRaider: 'Raider', editorBackstabber: 'Backstabber', editorHook: 'Hook interceptor',
   editorSpawnZone: 'Spawn zone', editorSpawnDefault: 'Original', editorSpawnLeft: 'Left',
   editorSpawnCenter: 'Center', editorSpawnRight: 'Right', editorSpawnFull: 'Full width',
   editorLeft: 'Left position',

@@ -92,7 +92,8 @@ function validate_event_time($value, string $path, float $duration, bool $durati
 
 function level_combat_points(array $level): int
 {
-    $enemy_points = ['scout' => 1, 'fighter' => 2, 'heavy' => 4, 'bomber' => 3, 'turret' => 8];
+    $enemy_points = ['scout' => 1, 'fighter' => 2, 'heavy' => 4, 'bomber' => 3, 'turret' => 8,
+        'raider' => 2, 'backstabber' => 2, 'hook' => 2];
     $gate_points = ['constant' => 4, 'periodic' => 3];
     $points = (int)ceil((float)$level['bossHealth'] / 100);
     foreach ($level['waves'] as $wave) {
@@ -151,11 +152,12 @@ function validate_campaign($campaign, bool $require_ids = false): void
         'ice_barrier',
     ];
     $structures = ['platform', 'ventRound', 'ventSquare', 'panel', 'arrows'];
-    $wave_kinds = ['scout', 'fighter', 'heavy', 'bomber', 'turret'];
+    $wave_kinds = ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', 'backstabber', 'hook'];
     $variants = ['dart', 'winged', 'gunship'];
     $spawn_zones = ['left', 'center', 'right', 'full'];
     // Keep profile widths, margins and gap in sync with the game spawn rules.
-    $enemy_widths = ['scout' => 56, 'fighter' => 72, 'heavy' => 92, 'bomber' => 96, 'turret' => 76];
+    $enemy_widths = ['scout' => 56, 'fighter' => 72, 'heavy' => 92, 'bomber' => 96, 'turret' => 76,
+        'raider' => 72, 'backstabber' => 68, 'hook' => 68];
 
     foreach ($campaign as $level_index => $raw_level) {
         $path = "levels[$level_index]";
@@ -279,7 +281,8 @@ function validate_campaign($campaign, bool $require_ids = false): void
             }
             for ($i = 0; $i < $wave['count']; $i++) {
                 $spawn_y = ENEMY_SPAWN_Y - ($i % 2) * ENEMY_ROW_OFFSET;
-                $travel_time = (ENEMY_ESCAPE_Y - $spawn_y) / $enemy_speeds[$wave['kind']] / FRAMES_PER_SECOND;
+                $travel_time = in_array($wave['kind'], ['raider', 'backstabber', 'hook'], true)
+                    ? 10 : (ENEMY_ESCAPE_Y - $spawn_y) / $enemy_speeds[$wave['kind']] / FRAMES_PER_SECOND;
                 $active_until[] = $at + $travel_time + $margin;
             }
         }

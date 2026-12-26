@@ -13,7 +13,7 @@ import { EnemyCombat, type EnemyDamageTarget } from '@/game/enemies/EnemyCombat'
 import { EnemyDefense } from '@/game/enemies/EnemyDefense';
 import { EnemyFire } from '@/game/enemies/EnemyFire';
 import { AmbushWarnings } from '@/game/enemies/AmbushWarnings';
-import { resetSpecialEnemyMotion, specialEnemyEscaped, updateSpecialEnemyMotion, type SpecialEnemyMotion } from '@/game/enemies/SpecialEnemyMotion';
+import { resetSpecialEnemyMotion, specialEnemyCanFire, specialEnemyEscaped, updateSpecialEnemyMotion, type SpecialEnemyMotion } from '@/game/enemies/SpecialEnemyMotion';
 import { ProjectileSystem } from '@/game/combat/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/progression/RunRewards';
@@ -93,26 +93,79 @@ test('backstabber accelerates upward consistently across delta sizes and resets 
   assert.deepEqual([first.age, first.x, first.y, first.rotation], [0, 500, HEIGHT + 70, Math.PI]);
 });
 
-test('hook enters without premature escape, turns in the lower third, then exits above', () => {
+test('hook continuously returns after its lower and upper turns from either side', () => {
   for (const side of [-1, 1] as const) {
     const motion: SpecialEnemyMotion = { kind: 'hook', side, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
-    resetSpecialEnemyMotion(motion, 'hook', side, 0, 0);
+    resetSpecialEnemyMotion(motion, 'hook', side, side === 1 ? 150 : 570, 0);
     updateSpecialEnemyMotion(motion, 1, 0);
+    assert.equal(motion.y, -61);
+    assert.equal(specialEnemyCanFire(motion, 0, 0), false);
     assert.equal(specialEnemyEscaped(motion), false);
-    const approach = (HEIGHT * 2 / 3 + 70) / 5;
-    updateSpecialEnemyMotion(motion, approach - 1 + Math.PI * 70 / 10, 0);
+    const approach = (HEIGHT * 2 / 3 + 70) / 9;
+    updateSpecialEnemyMotion(motion, approach - 1 + Math.PI * 70 / 18, 0);
     assert.ok(Math.abs(motion.y - (HEIGHT * 2 / 3 + 70)) < 1e-8);
     assert.ok(Math.abs(motion.x - (motion.originX + side * 70)) < 1e-8);
-    updateSpecialEnemyMotion(motion, Math.PI * 70 / 10 + 1, 0);
+    updateSpecialEnemyMotion(motion, Math.PI * 70 / 18 + 1, 0);
     assert.ok(motion.y < HEIGHT * 2 / 3);
+    assert.equal(specialEnemyCanFire(motion, 0, 0), true);
     assert.equal(specialEnemyEscaped(motion), false);
-    updateSpecialEnemyMotion(motion, 300, 0);
-    assert.equal(specialEnemyEscaped(motion), true);
+    updateSpecialEnemyMotion(motion, approach - 1 + Math.PI * 70 / 18, 0);
+    assert.ok(Math.abs(motion.y + 140) < 1e-8);
+    assert.equal(specialEnemyCanFire(motion, 0, 0), false);
+    updateSpecialEnemyMotion(motion, Math.PI * 70 / 18 + 1, 0);
+    assert.ok(Math.abs(motion.y + 61) < 1e-8);
+    assert.ok(Math.abs(motion.x - motion.originX) < 1e-8);
+    assert.equal(specialEnemyEscaped(motion), false);
   }
 });
 
+test('fast interceptor keeps its health and fires on repeated passes during normal simulation', () => {
+  const enemy = simulationEnemy('hook', 0, -70);
+  resetSpecialEnemyMotion(enemy.specialMotion, 'hook', 1, 150, 1000);
+  const shots: number[] = [];
+  const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
+    fireWeapon: target => shots.push(target.sprite.y),
+    launchBomberBomb: () => assert.fail('interceptor cannot launch bombs'),
+    launchSpectralWave: () => assert.fail('interceptor cannot launch spectral waves'),
+    damagePlayer: () => assert.fail('distant interceptor must not collide with the player'),
+    removeEnemy: target => { target.active = false; },
+    shouldStop: () => false,
+  });
+  enemy.health = 42;
+  for (let frame = 0; frame < 800 && enemy.active; frame++) {
+    simulation.update([enemy], 1, frame, { x: 700, y: 1100 }, 700, 1100);
+  }
+  assert.equal(enemy.active, true);
+  assert.equal(enemy.health, 42);
+  assert.ok(shots.length >= 3);
+  assert.ok(shots.every(y => y > 100 && y < HEIGHT * 2 / 3));
+});
+
+test('interceptor survives player contact and keeps its existing health', () => {
+  const enemy = simulationEnemy('hook', 0, 0);
+  resetSpecialEnemyMotion(enemy.specialMotion, 'hook', 1, 150, 1000);
+  updateSpecialEnemyMotion(enemy.specialMotion, 40, 1000);
+  enemy.sprite.position.set(enemy.specialMotion.x, enemy.specialMotion.y);
+  enemy.health = 32;
+  let contacts = 0;
+  const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
+    fireWeapon: () => {},
+    launchBomberBomb: () => assert.fail('unexpected bomb'),
+    launchSpectralWave: () => assert.fail('unexpected wave'),
+    damagePlayer: () => { contacts++; },
+    removeEnemy: () => assert.fail('contact must not remove the interceptor'),
+    shouldStop: () => false,
+  });
+  simulation.update([enemy], 1, 1, { x: enemy.sprite.x, y: enemy.sprite.y }, enemy.sprite.x, enemy.sprite.y);
+  assert.equal(contacts, 1);
+  assert.equal(enemy.active, true);
+  assert.equal(enemy.health, 32);
+});
+
 test('special enemy warning and travel fit the campaign pool reservation', () => {
-  for (const kind of ['raider', 'backstabber', 'hook'] as const) {
+  for (const kind of ['raider', 'backstabber'] as const) {
     for (const x of [70, 359, 360, 650]) {
       const motion: SpecialEnemyMotion = { kind, side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
       resetSpecialEnemyMotion(motion, kind, x < 360 ? 1 : -1, x, 700);
@@ -1626,6 +1679,93 @@ test('evasion predicts primary shots, respects cooldown, delta time and screen b
   assert.equal(clampedFighter.originX, 50);
 });
 
+test('interceptor dodges predicted shots and keeps its complete turning path in bounds', () => {
+  const bullets = new Container();
+  const lights = new Container();
+  const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+    damagePlayer: () => {}, hitEnemy: () => false, killEnemy: () => {}, hitGate: () => false, shouldStop: () => false,
+  });
+  try {
+    const defense = new EnemyDefense(1, () => 0);
+    const hook = simulationEnemy('hook', 200, 200);
+    resetSpecialEnemyMotion(hook.specialMotion, 'hook', 1, 200, 1000);
+    hook.specialMotion.originX = 200;
+    hook.previousX = 200;
+    hook.previousY = 191;
+    system.fire(200, 400, 0, -20, 'playerPlasma', 1);
+    assert.equal(defense.move(hook, 200, 1, system.pool.items), 209);
+    assert.equal(hook.specialMotion.originX, 209);
+    assert.equal(hook.evadeCooldown, 120);
+    assert.equal(hook.evadeRemaining, 11);
+
+    hook.specialMotion.originX = 45;
+    hook.evadeCooldown = hook.evadeRemaining = 0;
+    hook.previousX = 45;
+    hook.sprite.position.set(45, 200);
+    system.clear();
+    system.fire(46, 400, 0, -20, 'playerPlasma', 1);
+    assert.equal(defense.move(hook, 45, 1, system.pool.items), 54);
+    assert.equal(hook.specialMotion.originX, 54);
+
+    const failure = simulationEnemy('hook', 200, 200);
+    resetSpecialEnemyMotion(failure.specialMotion, 'hook', 1, 200, 1000);
+    failure.specialMotion.originX = 200;
+    system.clear();
+    system.fire(200, 400, 0, -20, 'playerPlasma', 1);
+    assert.equal(new EnemyDefense(1, () => 0.6).move(failure, 200, 1, system.pool.items), 200);
+    assert.equal(failure.evadeCooldown, 120);
+  } finally {
+    bullets.destroy({ children: true });
+    lights.destroy({ children: true });
+  }
+});
+
+test('interceptor evasion changes projectile collision in the live simulation', () => {
+  function run(roll: number): number {
+    const state = simulationEnemy('hook', 0, 0);
+    resetSpecialEnemyMotion(state.specialMotion, 'hook', 1, 200, 1000);
+    updateSpecialEnemyMotion(state.specialMotion, 30, 1000);
+    const sprite = new Sprite(Texture.WHITE);
+    sprite.position.set(state.specialMotion.x, state.specialMotion.y);
+    const enemy: EnemyDamageTarget = { ...state, sprite, hitGlow: { ...state.hitGlow, flash() {} } };
+    enemy.cooldown = 1000;
+    const bullets = new Container();
+    const lights = new Container();
+    let hits = 0;
+    const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+      damagePlayer: () => assert.fail('unexpected player hit'),
+      hitEnemy: () => { hits++; return false; },
+      killEnemy: () => assert.fail('unexpected kill'),
+      hitGate: () => false,
+      shouldStop: () => false,
+    });
+    const defense = new EnemyDefense(1, () => roll);
+    const simulation = new EnemySimulation('harbor', {
+      moveEvasive: (actor, x, dt, rawX) => defense.move(actor, x, dt, system.pool.items, rawX),
+      fireWeapon: () => assert.fail('unexpected shot'),
+      launchBomberBomb: () => assert.fail('unexpected bomb'),
+      launchSpectralWave: () => assert.fail('unexpected wave'),
+      damagePlayer: () => assert.fail('unexpected contact'),
+      removeEnemy: () => assert.fail('unexpected removal'),
+      shouldStop: () => false,
+    });
+    try {
+      system.fire(enemy.sprite.x, 400, 0, -20, 'playerPlasma', 1);
+      for (let frame = 0; frame < 20; frame++) {
+        simulation.update([enemy], 1, frame / 60, { x: 700, y: 1100 }, 700, 1100);
+        system.update(1, [enemy], { x: 700, y: 1100 });
+      }
+      return hits;
+    } finally {
+      sprite.destroy();
+      bullets.destroy({ children: true });
+      lights.destroy({ children: true });
+    }
+  }
+  assert.equal(run(1), 1);
+  assert.equal(run(0), 0);
+});
+
 test('evasion changes the swept collision outcome during enemy simulation', () => {
   function run(roll: number, kind: 'scout' | 'fighter' = 'scout', level = 1, shotY = 700, shotSpeed = 20): number {
     const state = simulationEnemy(kind, 200, 200);
@@ -2390,6 +2530,18 @@ test('campaign validation rejects overlapping waves that can exhaust the enemy p
   ];
   assert.ok(getLevelCatalogIssues([level]).some(issue =>
     issue.path === 'levels[0].waves[2]' && issue.code === 'wave-capacity'));
+});
+
+test('persistent interceptors reserve pool slots for all later waves', () => {
+  const level = structuredClone(levels[3]!);
+  level.waves = [
+    { at: 1, count: 20, kind: 'hook' },
+    { at: 100, count: 21, kind: 'scout' },
+  ];
+  assert.ok(getLevelCatalogIssues([level]).some(issue =>
+    issue.path === 'levels[0].waves[1]' && issue.code === 'wave-capacity'));
+  level.waves[1]!.count = 20;
+  assert.ok(!getLevelCatalogIssues([level]).some(issue => issue.code === 'wave-capacity'));
 });
 
 test('wave capacity accounts for staggered rows and scheduling at the escape boundary', () => {

@@ -16,8 +16,8 @@ const cases: { name: string; campaign: Level[]; valid: boolean; serverValid?: bo
 const weights: Record<Wave['kind'], number> = { scout: 1, fighter: 2, heavy: 4, bomber: 3, turret: 8, raider: 2, backstabber: 2, hook: 2 };
 const timing = CORE_CONFIG.timing;
 
-for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', 'backstabber', 'hook'] as const) {
-  const travel = kind === 'raider' || kind === 'backstabber' || kind === 'hook'
+for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', 'backstabber'] as const) {
+  const travel = kind === 'raider' || kind === 'backstabber'
     ? 10 : (ENEMY_ESCAPE_Y - enemySpawnY(1)) / enemyProfileFor(kind).speed / timing.framesPerSecond;
   const boundary = travel + 2 * timing.maximumDeltaTime / timing.framesPerSecond;
   for (const [offset, valid] of [[0, false], [0.001, true]] as const) {
@@ -31,6 +31,18 @@ for (const kind of ['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', '
     ];
     cases.push({ name: `${kind} ${valid ? 'after' : 'at'} boundary`, campaign: fixture, valid });
   }
+}
+
+for (const [count, valid] of [[19, true], [20, false]] as const) {
+  const fixture = structuredClone(campaign);
+  const level = fixture[3]!;
+  level.gates = [];
+  level.bossHealth = (350 - count * weights.hook - 21 * weights.fighter) * 100;
+  level.waves = [
+    { id: 'persistent', at: 0, count, kind: 'hook' },
+    { id: 'later', at: 100, count: 21, kind: 'fighter' },
+  ];
+  cases.push({ name: `persistent hooks ${valid ? 'fit' : 'overflow'} later`, campaign: fixture, valid });
 }
 
 for (const kind of ['waves', 'gates'] as const) {

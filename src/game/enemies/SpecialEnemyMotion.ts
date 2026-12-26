@@ -21,8 +21,11 @@ const backstabberStartSpeed = 1.5;
 const backstabberAcceleration = 0.04;
 const backstabberMaxSpeed = CORE_CONFIG.enemies.profiles.backstabber.speed;
 const hookSpeed = CORE_CONFIG.enemies.profiles.hook.speed;
-const hookRadius = 70;
+export const hookRadius = 70;
 const hookTurnY = height * 2 / 3;
+const hookApproach = (hookTurnY + edge) / hookSpeed;
+const hookTurn = Math.PI * hookRadius / hookSpeed;
+const hookCycle = 2 * (hookApproach + hookTurn);
 
 export function resetSpecialEnemyMotion(
   motion: SpecialEnemyMotion, kind: SpecialEnemyKind, side: EntrySide, x: number, playerY: number,
@@ -54,33 +57,37 @@ export function updateSpecialEnemyMotion(motion: SpecialEnemyMotion, dt: number,
     motion.y = height + edge - distance;
     return;
   }
-  const approach = (hookTurnY + edge) / hookSpeed;
-  const turn = Math.PI * hookRadius / hookSpeed;
-  if (motion.age <= approach) {
-    motion.y = -edge + motion.age * hookSpeed;
-  } else if (motion.age < approach + turn) {
-    const angle = (motion.age - approach) * hookSpeed / hookRadius;
+  const phase = motion.age % hookCycle;
+  if (phase <= hookApproach) {
+    motion.x = motion.originX;
+    motion.y = -edge + phase * hookSpeed;
+    motion.rotation = 0;
+  } else if (phase < hookApproach + hookTurn) {
+    const angle = (phase - hookApproach) * hookSpeed / hookRadius;
     motion.x = motion.originX + motion.side * hookRadius * (1 - Math.cos(angle));
     motion.y = hookTurnY + hookRadius * Math.sin(angle);
     motion.rotation = -motion.side * angle;
-  } else {
+  } else if (phase < 2 * hookApproach + hookTurn) {
     motion.x = motion.originX + motion.side * hookRadius * 2;
-    motion.y = hookTurnY - (motion.age - approach - turn) * hookSpeed;
+    motion.y = hookTurnY - (phase - hookApproach - hookTurn) * hookSpeed;
     motion.rotation = Math.PI;
+  } else {
+    const angle = (phase - 2 * hookApproach - hookTurn) * hookSpeed / hookRadius;
+    motion.x = motion.originX + motion.side * hookRadius * (1 + Math.cos(angle));
+    motion.y = -edge - hookRadius * Math.sin(angle);
+    motion.rotation = -motion.side * (Math.PI + angle);
   }
 }
 
 export function specialEnemyEscaped(motion: SpecialEnemyMotion): boolean {
   if (motion.kind === 'raider') return motion.side === 1 ? motion.x > width + edge : motion.x < -edge;
-  if (motion.kind === 'hook') {
-    const returnAge = (hookTurnY + edge + Math.PI * hookRadius) / hookSpeed;
-    return motion.age > returnAge && motion.y < -edge;
-  }
+  if (motion.kind === 'hook') return false;
   return motion.y < -edge;
 }
 
 export function specialEnemyCanFire(motion: SpecialEnemyMotion, playerX: number, playerY: number): boolean {
   if (motion.kind === 'raider') return motion.x >= 0 && motion.x <= width;
   if (motion.kind === 'backstabber') return Math.hypot(motion.x - playerX, motion.y - playerY) <= 250;
-  return motion.age > (hookTurnY + edge + Math.PI * hookRadius) / hookSpeed;
+  const phase = motion.age % hookCycle;
+  return phase > hookApproach + hookTurn && phase < 2 * hookApproach + hookTurn;
 }

@@ -253,6 +253,8 @@ egyáltalán jóváhagyni.
 - Az átfedő hullámok nem léphetik túl a normál ellenségpool kapacitását.
   A validáció a mozgási profilokból, soronkénti indulási helyből és
   időzítési ráhagyással számol, úgy, mintha semelyik ellenséget nem lőnék le.
+  Az ismételten visszatérő elfogók a futam végéig foglalnak helyet;
+  ezért minden későbbi hullámmal együtt beleszámítanak a keretbe.
   Emiatt egy gyors kilövésekre építő, egyébként játszható pályát is
   elutasíthat; a korábban elfogadott egyedi kampányokat újra ellenőrizni kell.
   A boss külön helyet kap. A frontend és a PHP mentési API szabályait

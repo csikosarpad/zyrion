@@ -29,10 +29,15 @@ python scripts\prepare_sprites.py raider-special-fleet
   and fires a three-shot plasma spread within 250 px. The projectiles also
   expire after travelling 250 px.
 - **Interceptor (`hook`):** enters quickly at the top edge, performs a sharp
-  U-turn in the lower third, and fires at the player while returning at 5 px/delta.
+  U-turn in the lower third, and fires at the player while returning. It turns
+  again above the screen and repeats, including during the boss fight, until
+  destroyed or the run ends. Contact damages the player without removing it.
+  It travels at 9 px/delta and has a 60% chance to dodge predicted primary
+  shots at 9 px/delta for up to 12 delta, with 120 delta between attempts.
 
-Each has 24 base armor and a 15 CR base reward, subject to normal level,
-loadout and difficulty scaling. The raider deals 12 base damage with a 45-delta
+The raider and backstabber have 24 base armor; the interceptor has 48. Each
+awards 15 base CR, subject to normal level, loadout and difficulty scaling.
+The raider deals 12 base damage with a 45-delta
 cooldown; the backstabber deals 12 per projectile with a 100-delta cooldown;
 the interceptor uses the existing laser.
 

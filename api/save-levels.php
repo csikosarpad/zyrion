@@ -281,8 +281,9 @@ function validate_campaign($campaign, bool $require_ids = false): void
             }
             for ($i = 0; $i < $wave['count']; $i++) {
                 $spawn_y = ENEMY_SPAWN_Y - ($i % 2) * ENEMY_ROW_OFFSET;
-                $travel_time = in_array($wave['kind'], ['raider', 'backstabber', 'hook'], true)
-                    ? 10 : (ENEMY_ESCAPE_Y - $spawn_y) / $enemy_speeds[$wave['kind']] / FRAMES_PER_SECOND;
+                $travel_time = $wave['kind'] === 'hook' ? INF
+                    : (in_array($wave['kind'], ['raider', 'backstabber'], true)
+                        ? 10 : (ENEMY_ESCAPE_Y - $spawn_y) / $enemy_speeds[$wave['kind']] / FRAMES_PER_SECOND);
                 $active_until[] = $at + $travel_time + $margin;
             }
         }

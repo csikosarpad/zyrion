@@ -223,8 +223,9 @@ function collectLevelIssues(value: unknown, path: string, expectedId?: number): 
           break;
         }
         for (let i = 0; i < wave.count; i++) {
-          const travelTime = wave.kind === 'raider' || wave.kind === 'backstabber' || wave.kind === 'hook'
-            ? 10 : (ENEMY_ESCAPE_Y - enemySpawnY(i)) / enemyProfileFor(wave.kind).speed / timing.framesPerSecond;
+          const travelTime = wave.kind === 'hook' ? Infinity
+            : wave.kind === 'raider' || wave.kind === 'backstabber' ? 10
+              : (ENEMY_ESCAPE_Y - enemySpawnY(i)) / enemyProfileFor(wave.kind).speed / timing.framesPerSecond;
           activeUntil.push(wave.at + travelTime + margin);
         }
       }

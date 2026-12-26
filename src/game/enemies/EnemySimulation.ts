@@ -85,6 +85,10 @@ export class EnemySimulation {
       if (isSpecialEnemyKind(enemy.kind)) {
         updateSpecialEnemyMotion(enemy.specialMotion, dt, player.y);
         enemy.sprite.position.set(enemy.specialMotion.x, enemy.specialMotion.y);
+        if (enemy.kind === 'hook') {
+          enemy.sprite.x = this.callbacks.moveEvasive(enemy, enemy.specialMotion.x, dt, enemy.specialMotion.x);
+          enemy.specialMotion.x = enemy.sprite.x;
+        }
         enemy.sprite.rotation = enemy.specialMotion.rotation;
       } else if (assault) {
         const dx = player.x - oldX;
@@ -161,7 +165,7 @@ export class EnemySimulation {
         < enemy.radius + CORE_CONFIG.player.collisionRadius) {
         this.callbacks.damagePlayer(Math.round(25 * enemy.damageMultiplier));
         if (this.callbacks.shouldStop()) return;
-        if (!boss && !turret) this.callbacks.removeEnemy(enemy, false);
+        if (!boss && !turret && enemy.kind !== 'hook') this.callbacks.removeEnemy(enemy, false);
       }
       if (isSpecialEnemyKind(enemy.kind) ? specialEnemyEscaped(enemy.specialMotion) : enemy.sprite.y > ENEMY_ESCAPE_Y) {
         this.callbacks.removeEnemy(enemy, false);

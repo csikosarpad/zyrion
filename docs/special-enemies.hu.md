@@ -30,10 +30,16 @@ python scripts\prepare_sprites.py raider-special-fleet
   gyorsít, és 250 px-en belül háromágú plazmaszórással támad. A lövedékek
   hatótávja is legfeljebb 250 px.
 - **Elfogó (`hook`):** felül, a szélen érkezik, az alsó harmadban éles
-  U-kanyart vesz, majd 5 px/delta sebességgel visszafelé repülve a játékosra tüzel.
+  U-kanyart vesz, majd visszafelé repülve a játékosra tüzel. Felül ismét
+  megfordul és újra támad, a boss mellett is, amíg meg nem semmisül vagy a
+  futam véget nem ér. Ütközéskor sebzi a játékost, de nem tűnik el. A teljes
+  útvonalon 9 px/delta sebességgel halad. Az előre jelzett elsődleges
+  lövedékek elől 60% eséllyel 9 px/delta sebességű kitérést kezd,
+  legfeljebb 12 deltáig, két kísérlet között 120 delta várakozással.
 
-A három szerep alapértéke 24 páncél és 15 CR; a szokásos pálya-, felszerelés-
-és nehézségskálázás érvényes. A portyázó alapsebzése 12, 45 delta
+A portyázó és a hátbatámadó alapértéke 24 páncél, az elfogóé 48; mindhárom
+15 CR alapjutalmat ad. A szokásos pálya-, felszerelés- és nehézségskálázás
+érvényes. A portyázó alapsebzése 12, 45 delta
 újratöltéssel; a hátbatámadóé lövedékenként 12, 100 delta újratöltéssel;
 az elfogó a meglévő lézert használja.
 

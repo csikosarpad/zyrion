@@ -232,7 +232,9 @@ could eventually be approved remain open decisions.
   [SpriteAssets loader](../src/game/assets/SpriteAssets.ts), types and atlases.
 - Import accepts only syntactically valid JSON that also passes campaign
   validation.
-- Overlapping waves must fit the normal enemy pool. Validation conservatively
+- Overlapping waves must fit the normal enemy pool. Returning interceptors
+  reserve their slots until the run ends, including against all later waves.
+  Validation conservatively
   assumes enemies are never destroyed, using role speeds, staggered spawn rows
   and a timing margin. This can reject otherwise playable levels that rely on
   quick kills; previously accepted custom campaigns must be revalidated. The

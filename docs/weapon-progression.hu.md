@@ -62,7 +62,8 @@ nem játékpróbák vagy valós eszközön végzett mérések.
 ## Állapot és cél
 
 Az MK.9 maximum, a nehézség szerinti fokozatos feloldás és a 7 deltaegységes
-minimális tüzelési időköz megvalósult. Az MK.10 továbbra sem jóváhagyott.
+alap minimális tüzelési időköz megvalósult. A lövedék túlpörgetése ezt 6-ra
+csökkenti. Az MK.10 fegyverszint továbbra sem jóváhagyott.
 
 A tervezett hosszabb kampány egyre nehezebb ellenfeleihez több fejlesztési
 lehetőség szükséges. A cél, hogy a fejlesztések érezhető előnyt adjanak, a korábbi
@@ -73,7 +74,7 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
 - Mind az öt fegyver saját MK.1–MK.9 szintet tárol a `weaponTiers` mezőben.
   A maximum Easy esetén MK.6, a Normal, Hard és Nightmare feloldásával rendre
   MK.7, MK.8, MK.9. Az elért szint alacsonyabb nehézségen is megmarad.
-- A plazma alapból megvan; a lövedékes fegyver a 2., a lézer a 3. pálya
+- A lövedékes fegyver alapból megvan; a plazma a 2., a lézer a 3. pálya
   feloldásakor ingyen jár, régi mentésekben is. Korábbi vásárlásért nem jár
   visszatérítés. Az energia-hullám és a bomba változatlanul az
   1. pályától elérhető, elegendő kreditért. A régi mentésekben már birtokolt
@@ -82,14 +83,19 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
   fegyverek nem láthatók a hangárban.
 - Az MK.5 → MK.6 ára 750 CR, az MK.7–9 ára rendre 900 / 1050 / 1200 CR
   fegyverenként; a páncél és a generátor
-  maximuma továbbra is MK.5. A meglévő mentések fejlesztései megmaradnak.
-- Főfegyverek alapsebzése: plazma 6, lövedék 8, lézer 10.
+  maximuma MK.10. A meglévő mentések fejlesztései megmaradnak.
+- Főfegyverek alapsebzése: lövedék 6, plazma 8, lézer 10; sebességük
+  20/16/26 pixel/delta.
 - Szintenként +2 sebzés; két cső helyett MK.3-tól három cső.
 - Tüzelési időköz: `max(7, 12 - tier)` deltaegység, ahol `tier = MK - 1`.
-- A plazma szélső csövei 0,06 radiánnal széttartanak, a lövedék és a lézer
-  egyenes. A lézerimpulzus látható szélessége szintenként 12%-kal nő; az
+- A lövedék MK.3-tól széttart, folyamatos tűznél 1,5 másodperc alatt 6
+  deltaegységes időközig gyorsul és szórása nő. A plazma és a lézer egyenes.
+  A plazma 50 pixelen belül 50% területi sebzést és a pajzsnak 25% bónuszt ad.
+  A lézer a megmaradt sebzéssel áthatol, öt egymást követő találat után
+  ugyanarra a célpontra 15% hőfókuszbónuszt kap.
+  A lézerimpulzus látható szélessége szintenként 12%-kal nő; az
   ütközésvizsgálat továbbra is a lövedék középvonalát használja.
-- A 2. pályán a plazma 30%, a 3. pályától a plazma 15%, a lövedék 30%
+- A 2. pályán a lövedék 30%, a 3. pályától a lövedék 15%, a plazma 20%
   sebzést okoz minden ellenségnek és kapuoszlopnak. A lézer és a másodlagos
   fegyverek nem kapnak ilyen csökkentést. Ez ösztönzés, nem tiltás.
 - A heavy és bomber alappáncélja pályánként 6-tal nő, a scout és fighter
@@ -109,6 +115,17 @@ pályák újrajátszása könnyebb legyen, de a későbbi boss-harcok ne váljan
   adjuk össze; az újratöltés pillanatnyi állapota nem csökkenti ezt a kijelzést.
   A hangár a pályaellenállás előtti, a HUD az aktuális pályára korrigált értéket
   mutatja; a széttartó csövek tényleges találatait egyik sem garantálja.
+  A kijelzés és az életerő-skálázás az alap tűzütemmel számol, a túlpörgetés,
+  területi sebzés, pajzsbónusz és hőfókusz hatását nem tartalmazza.
+
+A régi, fegyverkészlet nélküli mentés lövedékkel indul; a meglévő plazma,
+kiválasztás, fejlesztések és kreditek megmaradnak, az alapfegyver és az
+elért pályák ingyenes fegyverei melléjük kerülnek. A szerver a hiányzó
+fegyvereket olvasáskor hozzáadja, majd a következő felszerelésmódosításkor
+menti. Ez a fiókos backend jelenleg csak helyi tesztelésre alkalmas, nem
+élesíthető. A szokásos FTP frontend-telepítés nem frissíti a fiók API-ját
+vagy a közös shop-szabályokat; a `deploy:api:ftp` is csak a pályaszerkesztő
+végpontját frissíti. A korlátokról lásd az [API-útmutatót](../api/SETUP.hu.md).
 
 Források: [fegyver- és skálázási szabályok](../src/game/rules.ts),
 [pályák](../public/levels.json), [előrehaladás típusa](../src/types/game-state.ts).
@@ -146,7 +163,8 @@ a felszerelésfüggő életerőszorzó már eléri a korlátját.
   alacsonyabb nehézségen is megmarad.
 - A főfegyvereknél az MK.6-os, 7 deltaegységes időköz nem csökken tovább;
   a +2 alapsebzés szintenként megmarad. A másodlagosok továbbra is szintenként
-  +25% alapsebzést kapnak, változatlan hatótávval és újratöltéssel.
+  +25% alapsebzést kapnak, változatlan hatótávval és újratöltéssel. A lövedék
+  új túlpörgetése az alap időköztől függetlenül 6-ig gyorsíthat.
 - Az új, 2026-12-15-én megadott nehézségi harci szorzókkal a 3. pálya
   bossára, kalibrált lézerrel, másodlagos fegyver nélkül, minden cső folyamatos
   találatával, a 2026-12-17-i kampány 4700 boss-páncéljával számolt elméleti

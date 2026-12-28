@@ -1,0 +1,42 @@
+Jelenleg a játék a 2. pályától a plazmát 30%-ra, a 3. pályától pedig a plazmát 15%-ra, a lövedékes fegyvert pedig 30%-ra vágja vissza. Ez játékmenet szempontjából azért rizikós, mert bünteti a korábbi befektetést: ha valaki a plazmát fejlesztette MK.4-re, a 3. pályán hirtelen gyengébb lesz vele, mint egy alap MK.1-es lézerrel, és teljesen használhatatlanná válik a régi fegyver.
+Én a drasztikus gyengítés helyett egy „lágy ellenállás + célpont-alapú bónusz” (Soft Resistance & Armor Type) rendszert építenék be. Így az új fegyver egyértelműen jobb választás az új pályán, de a régi, drágán fejlesztett fegyver is életképes marad (főleg, ha valaki kihívást keres, vagy még gyűjti a kreditet az új fejlesztésére).
+
+1. Javasolt új pálya-ellenállási mátrix (Alapsebzés-szorzók)
+
+A 85%-os büntetés (0,15×) helyett a maximum büntetés legyen 40–50% (tehát 0,50× – 0,60× sebzés), miközben az új fegyverek megkapják a teljes 100%-os (1,00×) hatékonyságot, sőt, bizonyos célpontok ellen extra bónuszt is.
+
+Pálya	Plazma (Plasma)	Lövedékes (Projectile)	Impulzuslézer (Pulse Laser)	Tervezett játékmeneti hatás
+1. Neonkohó	100% (1,00×)	(még zárolva)	(még zárolva)	Alapértelmezett, tiszta sebzés.
+2. Kristályhasadék	65% (0,65×)	100% (1,00×)	(még zárolva)	Egy MK.4-es plazma még működik, de az MK.2-es lövedék már hatékonyabb.
+3. Magmamag	50% (0,50×)	70% (0,70×)	100% (1,00×)	A plazma már érezhetően lassú, a lövedék még jó, a lézer dominál.
+4. Sarkvidéki Front	45% (0,45×)	65% (0,65×)	100% (1,00×)	A lézer az ideális, de egy kimaxolt lövedékes fegyverrel is teljesíthető.
+
+1. Javasolt új pálya-ellenállási mátrix (Alapsebzés-szorzók)Exportálás Táblázatok-fájlba
+
+2. Miért jobb ez a matek? (Konkrét összehasonlítás)
+
+Nézzük meg, mi történik a 3. pályán, ha a játékosnak van egy MK.5-ös Plazmája (14 sebzés/lövedék × 3 cső = 42 sebzés/lövés) és most kapta meg az ingyenes MK.1-es Impulzuslézert (10 sebzés/lövedék × 2 cső = 20 sebzés/lövés):
+• A régi rendszerben (15%-os szorzó):
+	• MK.5 Plazma: \(42 \times 0,15 = \mathbf{6,3}\) tényleges sebzés (használhatatlan, a játékos kénytelen azonnal váltani, a korábbi kreditjei elvesztek).
+	• MK.1 Lézer: \(20 \times 1,00 = \mathbf{20,0}\) tényleges sebzés.
+• Az új rendszerben (50%-os szorzó):
+	• MK.5 Plazma: \(42 \times 0,50 = \mathbf{21,0}\) tényleges sebzés (pont annyit sebez, mint az új alapfegyver, tehát nem gyengült le a hajója!).
+	• MK.2 Lézer (első fejlesztés után): \(24 \times 1,00 = \mathbf{24,0}\) tényleges sebzés (már egyetlen fejlesztés után megéri átváltani az új fegyverre).
+
+3. „Kő-Papír-Olló” bónuszok (Diablo-stílusú specializáció)
+
+Hogy a 4. pályán (és a magasabb nehézségi szinteken) ne csak az Impulzuslézer létezzen, érdemes a fegyvereknek védelmi típus szerinti szorzót adni. A játékodban már van Pajzs (Shield) és Páncél (Armor), így ez könnyen beépíthető a sebzésképletbe:
+• Plazma: +30% sebzés Pajzsra (1,30×), -15% Páncélra.
+	• Szerepe: A Bossok és a későbbi pajzsos egységek védelmét villámgyorsan leszedi, még a 3–4. pályán is!
+• Lövedékes (Kinetic): +25% sebzés Páncélra (1,25×) és a Földi lövegekre (Turret) / Kapuoszlopokra.
+	• Szerepe: A statikus, nehéz célpontok ellen ez a legjobb választás.
+• Impulzuslézer: 100% mindenre (nincs büntetése), és +15% kritikus esély a gyors, kitérő egységek (Scout, Fighter) ellen.
+	• Szerepe: Univerzális, gyors, megbízható főfegyver a sűrű hullámokhoz.
+
+4. Kiegészítő szabály: Másodlagos fegyverek
+
+A jelenlegi szabályzatod szerint a másodlagos fegyverekre (Energiahullám és Bomba) nem hat a pálya-ellenállás. Ezt mindenképp tartsd meg, mert ez adja a játékos biztonsági hálóját: ha egy új pályán még gyenge az elsődleges fegyvere, a másodlagos fegyverekkel (és azok 25%-os MK-bónuszával) át tudja vészelni a nehezebb hullámokat.
+Szeretnéd, ha:
+• Összeállítanám a teljes sebzésszámítási képletet (amely kezeli a pálya-ellenállást, a pajzs/páncél szorzókat és a másodlagos fegyvereket is)
+• Megterveznénk a fegyverek MK.1–MK.9 közötti mechanikai bónuszait (pl. mi történjen MK.6-on és MK.9-en a sebzésnövelésen túl)
+• Átnéznénk a 4. pálya (Sarkvidéki Front) ellenség-összeállítását, hogy melyik fegyver milyen hullám ellen legyen a leghatékonyabb

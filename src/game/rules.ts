@@ -169,6 +169,15 @@ export function applyDefenseDamage(target: DefenseState, damage: number): void {
   target.health = Math.max(0, target.health - (damage - absorbed));
 }
 
+export function applyEnemyDamage(target: DefenseState, damage: number, shieldMultiplier = 1): number {
+  const shieldCapacity = target.shield / shieldMultiplier;
+  const absorbed = Math.min(damage, shieldCapacity);
+  target.shield = Math.max(0, target.shield - absorbed * shieldMultiplier);
+  const overflow = Math.max(0, damage - absorbed - target.health);
+  target.health = Math.max(0, target.health - (damage - absorbed));
+  return overflow;
+}
+
 export function isPickupUseful(kind: PickupKind, target: DefenseState): boolean {
   if (kind === 'energy') return target.health < target.maxHealth;
   return target.shield < target.maxShield;
@@ -273,14 +282,14 @@ export function bossHoverOffset(fleet: EnemyFleet, age: number): number {
 }
 
 export const defaultWeapons: Pick<Progress, 'primaryWeapon' | 'secondaryWeapon' | 'ownedWeapons' | 'weaponTiers'> = {
-  primaryWeapon: 'plasma', secondaryWeapon: null, ownedWeapons: ['plasma'],
+  primaryWeapon: 'kinetic', secondaryWeapon: null, ownedWeapons: ['kinetic'],
   weaponTiers: { plasma: 0, kinetic: 0, laser: 0, energyWave: 0, bomb: 0 },
 };
 export const playerWeaponPrices: Record<PlayerWeaponKind, number> = CORE_CONFIG.weapons.prices;
 
 export function grantCampaignWeapons(progress: Progress): Progress {
   const ownedWeapons = [...progress.ownedWeapons];
-  for (const kind of ['kinetic', 'laser'] as const) {
+  for (const kind of ['kinetic', 'plasma', 'laser'] as const) {
     if (progress.campaignProgress.difficulties.easy.unlockedLevel >= CORE_CONFIG.progression.weaponUnlockLevels[kind] && !ownedWeapons.includes(kind)) {
       ownedWeapons.push(kind);
     }
@@ -338,16 +347,34 @@ export function weaponFor(tier: number, kind: PrimaryWeaponKind = 'plasma'): Wea
     cooldown: Math.max(config.minimumCooldown, config.baseCooldown - tier * config.cooldownReductionPerTier), speed: config.speed[kind],
     barrels: tier >= config.tripleBarrelTier ? config.tripleBarrels : config.doubleBarrels,
     sound: kind === 'laser' ? 'enemyLaser' : tier >= config.tripleBarrelTier ? 'triplePlasma' : 'plasma',
+    ...(kind === 'plasma' ? {
+      collisionRadius: 6,
+      splashRadius: config.plasmaSplashRadius,
+      splashDamageMultiplier: config.plasmaSplashDamageMultiplier,
+      shieldMultiplier: config.plasmaShieldMultiplier,
+    } : {}),
+    ...(kind === 'laser' ? { piercing: true, heatFocus: true } : {}),
   };
 }
 
 export function primaryDamageMultiplier(kind: PrimaryWeaponKind, level: number): number {
-  if (level >= 3) return kind === 'plasma' ? 0.15 : kind === 'kinetic' ? 0.3 : 1;
-  return level === 2 && kind === 'plasma' ? 0.3 : 1;
+  if (kind === 'kinetic') return level >= 3 ? 0.15 : level === 2 ? 0.3 : 1;
+  if (kind === 'plasma') return level >= 3 ? 0.2 : 1;
+  return 1;
 }
 
-export function primaryShotAngle(kind: PrimaryWeaponKind, side: -1 | 0 | 1): number {
-  return kind === 'plasma' ? side * CORE_CONFIG.weapons.primary.plasmaSpreadAngle : 0;
+export function primaryShotAngle(kind: PrimaryWeaponKind, side: -1 | 0 | 1, tier = 0, overdrive = 0): number {
+  const config = CORE_CONFIG.weapons.primary;
+  if (kind !== 'kinetic') return 0;
+  const spread = (tier >= config.tripleBarrelTier ? config.kineticSpreadAngle : 0)
+    + clamp(overdrive, 0, 1) * config.kineticOverdriveSpreadAngle;
+  return spread === 0 ? 0 : side * spread;
+}
+
+export function kineticOverdriveCooldown(baseCooldown: number, elapsed: number): number {
+  const config = CORE_CONFIG.weapons.primary;
+  const fraction = clamp(elapsed / config.kineticOverdriveDuration, 0, 1);
+  return baseCooldown + (config.kineticOverdriveCooldown - baseCooldown) * fraction;
 }
 
 export function primaryShotWidth(kind: PrimaryWeaponKind, tier: number): number {
@@ -432,7 +459,7 @@ export function enemyScalingFor(progress: Progress, elapsed: number, duration: n
 }
 
 export function loadoutHealthMultiplier(progress: Progress): number {
-  const firepower = loadoutDps(progress).total / playerWeaponPower('plasma', 0);
+  const firepower = loadoutDps(progress).total / playerWeaponPower('kinetic', 0);
   return Math.min(CORE_CONFIG.enemies.scaling.healthCap, Math.sqrt(firepower));
 }
 

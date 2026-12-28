@@ -1,0 +1,47 @@
+A Zyrion jelenlegi árazása (150–1350 CR lépések) és a pályánkénti ~20 hullám + 4–5 kapu + boss szerkezet alapján érdemes egy „nulla farmolásos alapívet” (Zero-Grind Baseline) beállítani Easy és Normal szinten, míg a farmolást (a 35–40%-os újrajátszási jutalmat) a Hard és Nightmare szintek, illetve a kiegészítő fejlesztések (másodlagos fegyver, max. páncél) motorjává tenni.
+Ezt azért választanám, mert egy árkád shoot 'em up játékban a legrosszabb élmény, ha a játékos elakad, és kényszerből ötször végig kell játszania ugyanazt a pályát, mielőtt továbbmehetne. A farmolás legyen választható biztonsági háló (ha valaki túl akar fejlődni egy boss előtt) vagy endgame cél (Nightmare-en a teljes MK.9-es arzenálhoz).
+
+1. A fejlesztési költségek mérlege (Jelenlegi árak alapján)
+
+Nézzük meg, mennyibe kerül a hajó fejlesztése a jelenlegi rules.ts áraid alapján:
+• Egy főfegyver (MK.1 → MK.6): \(150 + 300 + 450 + 600 + 750 = \mathbf{2\,250\text{ CR}}\) (ez az Easy/alap kampány vége).
+• Egy főfegyver (MK.1 → MK.9): \(2\,250 + 900 + 1\,050 + 1\,200 = \mathbf{5\,400\text{ CR}}\).
+• Páncél VAGY Pajzs (MK.1 → MK.6): \(\mathbf{2}\,\mathbf{250}\text{\ CR}\) (együtt a kettő: 4 500 CR).
+• Másodlagos fegyver megvétele (500–750 CR) + MK.5-ig fejlesztése (1 500 CR): \(\approx \mathbf{2}\,\mathbf{100}\text{\ CR}\).
+Következtetés: Egy kényelmes, MK.5–6-os szintre húzott „kampánykész” hajó összköltsége kb. 8 500 – 9 500 CR.
+
+2. Javasolt pályánkénti kreditbevétel (100%-os teljesítésnél)
+
+Ahhoz, hogy a játékos farmolás nélkül végig tudjon menni az Easy kampányon (és 1–2 újrapróbálkozással a Normalon), egy pálya első teljesítésének az alábbi összegeket kell adnia (a hullámok, kapuk és a boss együttes jutalmaként):
+
+Pálya	1. teljesítés (Easy / 1,0×)	1. teljesítés (Normal / 1,35×)	1. teljesítés (Hard / 1,8×)	1. teljesítés (Nightmare / 2,4×)	Mit tud belőle venni a játékos?
+1. Neonkohó	1 200 CR	1 620 CR	2 160 CR	2 880 CR	Plazma MK.3 (450 CR) + Páncél/Pajzs MK.2 (300 CR) + Energiahullám (500 CR).
+2. Kristályhasadék	1 800 CR	2 430 CR	3 240 CR	4 320 CR	Új Lövedékes fegyver MK.1 → MK.4 (900 CR) + Védelem MK.4-re (900 CR).
+3. Magmamag	2 500 CR	3 375 CR	4 500 CR	6 000 CR	Impulzuslézer MK.1 → MK.5 (1 500 CR) + Védelem/Másodlagos (1 000 CR).
+4. Sarkvidéki Front	3 500 CR	4 725 CR	6 300 CR	8 400 CR	Impulzuslézer MK.6 + Védelem MK.6 (Easy végére kész a fullos alap-hajó).
+ÖSSZESEN:	9 000 CR	12 150 CR	16 200 CR	21 600 CR	Pontosan fedezi a 8 500–9 500 CR-es kampányigényt!
+
+2. Javasolt pályánkénti kreditbevétel (100%-os teljesítésnél)Exportálás Táblázatok-fájlba
+
+3. Hogyan oszd el a kreditet egy pályán belül?
+
+A pályán belüli jutalmazásnál az a legfontosabb, hogy ha a játékos elbukik a bossnál, akkor is érezze, hogy haladt, és tudjon venni egy-két fejlesztést a következő próbálkozáshoz.
+• Kis ellenségek és hullámok (60%): A pálya összbevételének 60%-a essen ki a normál hajókból. Így még egy félbehagyott/elvesztett menet után is megvan az 1–2 fejlesztésre való pénz.
+• Energiakapuk és Turretek (15%): Ezek „bónusz célpontok” (jelenleg 35 CR/db). Ha a játékos mind az 5 kaput és a turreteket is kilövi, extra fejlesztési előnyhöz jut.
+• Boss legyőzése (25%): A maradék 25% csak a boss halálakor járjon – ez adja meg a nagy jutalmat a pálya lezárásakor, amiből rögtön felhúzhatja az új pályán ingyen kapott fegyvert MK.2–3-ra.
+
+4. A farmolás (újrajátszás) szerepe és korlátai
+
+Mivel nálad a teljesített pálya már nem ad kreditet, csak a még nem teljesített pálya ismétlése (győzelem előtt) ad csökkentett (jelenleg 35%-os) jutalmat, ez egy nagyon jó beépített fék a végtelen farmolás ellen.
+• Hány farm-kör kelljen egy elakadáshoz?
+	• Ha a játékos elakad a 3. pályán (amely 2 500 CR-t ér elsőre), és 35–40%-os farm-rátával megy rajta végig (vagy jut el a bossig), az körönként ~700–900 CR-t hoz.
+	• Ez pontosan 1 új fegyver- vagy páncélszintet jelent menetenként!
+	• Ökölszabály: Egy nehéz boss előtt maximum 2–3 farm-kör legyen elég ahhoz, hogy a játékos akkora erőugrást (pl. MK.3-ról MK.5-re) érjen el, amivel már át tudja törni a falat. Ha ennél több kör kell egyetlen fejlesztéshez, a játékos megunja és kilép.
+
+5. Költségcsökkentési tipp a fegyverváltáshoz (Sunk Cost védelem)
+
+Mivel a 2. és 3. pályán új alapfegyvereket kap a játékos (Lövedékes, majd Impulzuslézer), az első két fejlesztési lépés (MK.1 → MK.2 és MK.2 → MK.3) ára legyen egységesen alacsonyabb (pl. 100 CR és 200 CR a 150/300 helyett), hogy a pályaváltás után azonnal be lehessen üzemelni az új fegyvert, még akkor is, ha a játékos az előző pályán elköltötte minden kreditjét.
+Szeretnéd, ha:
+• Kiszámolnánk a konkrét ellenségenkénti CR-értékeket (Scout, Fighter, Heavy, Bomber, Turret, Boss) a levels.json hullámszámaihoz (19–21 hullám) igazítva
+• Megnéznénk a másodlagos fegyverek (Energiahullám vs. Bomba) ár-érték arányát, hogy mikor melyiket éri meg fejleszteni
+• Átnéznénk az XP-rendszer szerepét (jelenleg nem költhető el – adhatnánk neki passzív rangokat vagy kozmetikai jutalmakat)

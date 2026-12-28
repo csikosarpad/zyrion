@@ -1,5 +1,5 @@
 export type ShotSound = 'plasma' | 'triplePlasma' | 'enemyLaser' | 'enemyPlasma' | 'bossLaser' | 'bossCannon' | 'turretCannon' | 'sentinelWave';
-export const primaryWeaponKinds = ['plasma', 'kinetic', 'laser'] as const;
+export const primaryWeaponKinds = ['kinetic', 'plasma', 'laser'] as const;
 export const secondaryWeaponKinds = ['energyWave', 'bomb'] as const;
 export const playerWeaponKinds = [...primaryWeaponKinds, ...secondaryWeaponKinds] as const;
 export type PrimaryWeaponKind = (typeof primaryWeaponKinds)[number];
@@ -23,7 +23,8 @@ export function isPlayerWeapon(value: unknown): value is PlayerWeaponKind {
 export type ProjectileKind = 'playerPlasma' | 'playerKinetic' | 'playerLaser' | 'laser' | 'greenLaser' | 'plasma' | 'heavyPlasma' | 'flak' | 'turretBolt';
 export type WaveOrientation = 'side' | 'forward' | 'straightForward' | 'backward' | 'straightBackward' | 'leftForward' | 'rightForward';
 export type HostileWeaponKind = 'laser' | 'plasma' | 'bossFan' | 'bossCannon' | 'flak'
-  | 'plasmaSpread' | 'doubleFlak' | 'laserRing' | 'tripleCannon' | 'greenLaser' | 'reactorFan' | 'wideCannon' | 'reactorPlasma' | 'bossAssault';
+  | 'plasmaSpread' | 'doubleFlak' | 'laserRing' | 'tripleCannon' | 'greenLaser' | 'reactorFan' | 'wideCannon' | 'reactorPlasma' | 'bossAssault'
+  | 'raiderLaser' | 'ambushPlasma';
 
 export interface HostileWeapon {
   pattern: 'aimed' | 'radial';
@@ -34,6 +35,7 @@ export interface HostileWeapon {
   shots: number;
   spread: number;
   sound: ShotSound;
+  range?: number;
 }
 
 export interface EnemyLoadout {
@@ -48,6 +50,12 @@ export interface Weapon {
   speed: number;
   barrels: number;
   sound: ShotSound;
+  collisionRadius?: number;
+  splashRadius?: number;
+  splashDamageMultiplier?: number;
+  shieldMultiplier?: number;
+  piercing?: boolean;
+  heatFocus?: boolean;
 }
 
 export interface SecondaryWeapon {

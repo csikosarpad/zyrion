@@ -1,5 +1,5 @@
 .level-editor-shell {
-  max-width: 1500px;
+  max-width: 1920px;
   min-height: 100svh;
   margin: 0 auto;
   padding: 28px clamp(16px, 4vw, 56px) 48px;
@@ -185,21 +185,27 @@
 
 .level-editor-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
-  gap: 18px;
+  grid-template-columns: minmax(250px, 0.8fr) minmax(400px, 1.7fr) minmax(280px, 0.9fr);
+  grid-template-areas: "form preview inspector";
+  gap: 14px;
   align-items: start;
 }
 
-.level-editor-form {
+.level-editor-form,
+.level-editor-inspector {
   display: grid;
   gap: 14px;
 }
+
+.level-editor-form { grid-area: form; }
+.level-editor-inspector { grid-area: inspector; }
 
 .level-editor-panel {
   min-width: 0;
   border: 1px solid #1b2b3d;
   background: #0a1320;
   padding: 16px;
+  border-radius: 6px;
 
   & h2 {
     color: #dce8f0;
@@ -241,7 +247,7 @@
 
 .level-editor-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 12px;
 }
@@ -291,7 +297,7 @@
 
 .level-editor-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(65px, 1fr)) 30px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: end;
   gap: 8px;
   padding: 10px 0;
@@ -304,7 +310,8 @@
 }
 
 .level-editor-remove {
-  grid-column: -2;
+  grid-column: 2;
+  justify-self: end;
   width: 30px;
   height: 34px;
   border: 1px solid #563241;
@@ -314,9 +321,10 @@
 }
 
 .level-editor-preview-column {
-  position: sticky;
-  top: 16px;
+  grid-area: preview;
 }
+
+.level-editor-event-select { margin-bottom: 12px; }
 
 .level-editor-budget {
   margin: 12px 0;
@@ -400,15 +408,30 @@
 
 .level-editor-preview {
   position: relative;
-  width: min(100%, 400px);
-  aspect-ratio: 9 / 16;
+  width: 100%;
+  height: clamp(680px, 75vh, 1050px);
   overflow: hidden;
   margin: 12px auto;
   border: 1px solid #516375;
-  background-image:
-    linear-gradient(#ffffff0b 1px, transparent 1px),
-    linear-gradient(90deg, #ffffff0b 1px, transparent 1px);
-  background-size: 10% 10%;
+  background-size: cover;
+  background-position: center;
+}
+
+.level-editor-preview-zones {
+  position: absolute;
+  inset: 34px 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  pointer-events: none;
+
+  & span {
+    border-right: 1px solid #91a4b544;
+    background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(10% - 1px), #91a4b533 calc(10% - 1px), #91a4b533 10%);
+    color: #b6cbd8;
+    padding: 5px;
+    text-align: center;
+    font-size: 10px;
+  }
 }
 
 .level-editor-preview-header,
@@ -461,7 +484,10 @@
 
 .level-editor-preview-gate {
   position: absolute;
-  height: 7px;
+  z-index: 1;
+  height: 12px;
+  padding: 0;
+  border: 1px solid #9ff5ff;
   transform: translateY(-50%);
   background: #48e1ffb8;
   box-shadow: 0 0 8px #48e1ff88;
@@ -469,19 +495,44 @@
   &.periodic {
     background: repeating-linear-gradient(90deg, #f3c872 0 5px, transparent 5px 9px);
   }
+  &.selected,
+  &:focus-visible {
+    z-index: 4;
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
 }
 
 .level-editor-preview-wave {
   position: absolute;
-  left: 8px;
-  max-width: 75%;
-  padding: 3px 6px;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  width: 23%;
+  min-width: 0;
+  padding: 5px 6px;
   transform: translateY(-50%);
-  background: #07101ddd;
+  background: #101f30ef;
+  border: 1px solid #48657b;
   border-left: 2px solid #67e9f4;
   color: #e5f3f5;
-  font-size: 11px;
-  white-space: nowrap;
+  text-align: left;
+  font-size: 10px;
+
+  & span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & small { flex: none; }
+  &.selected,
+  &:focus-visible {
+    z-index: 4;
+    border-color: #67e9f4;
+    outline: 1px solid #67e9f4;
+    box-shadow: 0 0 10px #36cfe155;
+  }
 
   &.fighter,
   &.heavy {
@@ -509,20 +560,21 @@
   overflow-wrap: anywhere;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .level-editor-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(330px, 380px);
+    grid-template-columns: minmax(260px, 1fr) minmax(360px, 1.5fr);
+    grid-template-areas: "form preview" "inspector preview";
   }
 }
 
 @media (max-width: 900px) {
   .level-editor-layout {
     grid-template-columns: 1fr;
+    grid-template-areas: "preview" "inspector" "form";
   }
 
-  .level-editor-preview-column {
-    position: static;
-    grid-row: 1;
+  .level-editor-preview {
+    height: 680px;
   }
 }
 
@@ -545,10 +597,8 @@
 
 @media (max-width: 480px) {
   .level-editor-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) 30px;
-
     & .level-editor-remove {
-      grid-column: 3;
+      grid-column: 2;
       grid-row: 1;
     }
   }

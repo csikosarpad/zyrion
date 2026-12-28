@@ -1,6 +1,6 @@
 {
   "prices": { "plasma": 0, "kinetic": 0, "laser": 0, "energyWave": 500, "bomb": 750 },
-  "weaponUnlockLevels": { "plasma": 1, "kinetic": 2, "laser": 3, "energyWave": 1, "bomb": 1 },
+  "weaponUnlockLevels": { "plasma": 2, "kinetic": 1, "laser": 3, "energyWave": 1, "bomb": 1 },
   "upgrades": { "defenseLimit": 9, "weaponLimitByDifficulty": { "easy": 5, "normal": 6, "hard": 7, "nightmare": 8 }, "basePrice": 150 },
   "skinPrice": 100
 }

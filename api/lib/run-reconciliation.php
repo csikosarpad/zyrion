@@ -5,6 +5,23 @@ declare(strict_types=1);
 require_once __DIR__ . '/campaign-archive.php';
 require_once __DIR__ . '/reward-rules-archive.php';
 
+function reward_targets_for_level(array $level, array $baseRewards): array
+{
+    $targets = ['boss' => $baseRewards['boss']];
+    foreach ($level['waves'] as $wave) {
+        if (!array_key_exists($wave['kind'], $baseRewards)) {
+            throw new InvalidArgumentException('Campaign and reward rules are incompatible.');
+        }
+        for ($slot = 0; $slot < $wave['count']; $slot++) {
+            $targets['enemy:' . $wave['id'] . ':' . $slot] = $baseRewards[$wave['kind']];
+        }
+    }
+    foreach ($level['gates'] as $gate) {
+        $targets['gate:' . $gate['id']] = $baseRewards['gate'];
+    }
+    return $targets;
+}
+
 /**
  * Calculates rewards from trusted archived versions and server-owned claims.
  * The caller must serialize and commit the resulting claims with the run.
@@ -43,15 +60,7 @@ function reconcile_run_rewards(
     }
     if ($level === null) throw new InvalidArgumentException('Level is absent from the archived campaign.');
 
-    $targets = ['boss' => $rules['baseRewards']['boss']];
-    foreach ($level['waves'] as $wave) {
-        for ($slot = 0; $slot < $wave['count']; $slot++) {
-            $targets['enemy:' . $wave['id'] . ':' . $slot] = $rules['baseRewards'][$wave['kind']];
-        }
-    }
-    foreach ($level['gates'] as $gate) {
-        $targets['gate:' . $gate['id']] = $rules['baseRewards']['gate'];
-    }
+    $targets = reward_targets_for_level($level, $rules['baseRewards']);
     $claimed = [];
     foreach ($claims as $id) {
         if (!is_string($id) || strlen($id) > 64

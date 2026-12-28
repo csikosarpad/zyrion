@@ -25,7 +25,7 @@ export function projectileTextures(renderer: Renderer): Record<ProjectileKind, P
     return result;
   };
   return {
-    playerPlasma: make(0x53efff, 3.5, 17),
+    playerPlasma: make(0x53efff, 6, 17),
     playerKinetic: make(0xffd67a, 4, 7),
     playerLaser: make(0x91eaff, 2.5, 24),
     laser: make(0xff527e, 3, 13),

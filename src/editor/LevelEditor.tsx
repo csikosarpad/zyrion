@@ -9,7 +9,18 @@ import { version as editorVersion } from '../../package.json';
 import { calculateLevelCombatPoints, combatBudgetRange } from '@/game/level-budget';
 import { format, languageLabels, languages, text, type Language, type TextKey } from '@/i18n';
 import { spawnZones, terrainFloorKinds, terrainPropKinds, terrainStructureKinds } from '@/types/game-state';
+import industrialFloor from '@/assets/sprites/neon-forge-floor.png?url';
+import crystallineFloor from '@/assets/sprites/crystal-rift-floor.png?url';
+import volcanicFloor from '@/assets/sprites/magma-core-floor.png?url';
+import antarcticFloor from '@/assets/sprites/antarctic-floor.png?url';
 import './level-editor.css';
+
+const floorImages: Record<Level['terrain']['floor'], string> = {
+  industrial: industrialFloor,
+  crystalline: crystallineFloor,
+  volcanic: volcanicFloor,
+  antarctic: antarcticFloor,
+};
 
 function NumberField({ label, value, min, max, step = 1, onChange }: {
   label: string;
@@ -107,12 +118,17 @@ export function LevelEditor() {
   const [language, setLanguage] = useState<Language>('hu-HU');
   const [levels, setLevels] = useState<Level[] | null>(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedWave, setSelectedWave] = useState(0);
+  const [selectedGate, setSelectedGate] = useState(0);
+  const [selectedEvent, setSelectedEvent] = useState<'wave' | 'gate'>('wave');
   const [saved, setSaved] = useState(true);
   const [savedOnce, setSavedOnce] = useState(false);
   const [migrationPending, setMigrationPending] = useState(false);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [editorToken, setEditorToken] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const wavePanel = useRef<HTMLDetailsElement>(null);
+  const gatePanel = useRef<HTMLDetailsElement>(null);
   const sourceHash = useRef<string | null>(null);
   const currentLevels = useRef(levels);
   currentLevels.current = levels;
@@ -149,6 +165,8 @@ export function LevelEditor() {
   const missingToken = import.meta.env.PROD && editorToken.trim().length === 0;
 
   const level = levels?.[selectedIndex];
+  const waveIndex = level ? Math.min(selectedWave, level.waves.length - 1) : -1;
+  const gateIndex = level ? Math.min(selectedGate, level.gates.length - 1) : -1;
   const combatPoints = level ? calculateLevelCombatPoints(level) : null;
   const combatRange = level ? combatBudgetRange(level.id) : null;
   const updateLevel = (update: (current: Level) => Level): void => {
@@ -474,19 +492,37 @@ export function LevelEditor() {
           </>}
         </details>
 
-        <details className="level-editor-panel" open>
+      </div>
+
+      <aside className="level-editor-inspector">
+        <details className="level-editor-panel" open ref={wavePanel}>
           <summary><h2>{t('editorWaves')}</h2></summary>
           <div className="level-editor-panel-heading">
-            <button className="level-editor-button small" onClick={() => updateLevel(current => ({
-              ...current,
-              waves: [...current.waves, {
-                id: `w-${crypto.randomUUID()}`,
-                at: current.waves.at(-1)?.at ?? Math.min(1, current.duration / 2),
-                count: 1, kind: 'scout',
-              }],
-            }))}>{t('editorAddWave')}</button>
+            <button className="level-editor-button small" onClick={() => {
+              setSelectedWave(level.waves.length);
+              setSelectedEvent('wave');
+              updateLevel(current => ({
+                ...current,
+                waves: [...current.waves, {
+                  id: `w-${crypto.randomUUID()}`,
+                  at: current.waves.at(-1)?.at ?? Math.min(1, current.duration / 2),
+                  count: 1, kind: 'scout',
+                }],
+              }));
+            }}>{t('editorAddWave')}</button>
           </div>
-          {level.waves.map((wave, index) => <div className="level-editor-row" key={wave.id}>
+          {level.waves.length > 0 && <label className="level-editor-field level-editor-event-select">
+            <span>{t('editorWaves')}</span>
+            <select value={waveIndex} onChange={event => {
+              setSelectedWave(Number(event.currentTarget.value));
+              setSelectedEvent('wave');
+            }}>
+              {level.waves.map((wave, index) => <option key={wave.id} value={index}>
+                {wave.at}s · {wave.count}× {wave.kind} · {wave.id}
+              </option>)}
+            </select>
+          </label>}
+          {level.waves.map((wave, index) => index !== waveIndex ? null : <div className="level-editor-row" key={wave.id}>
             <code title="ID">{wave.id}</code>
             <NumberField label={t('editorTime')} value={wave.at} min={0} step={1}
               onChange={at => updateWave(index, current => ({ ...current, at }))} />
@@ -502,8 +538,10 @@ export function LevelEditor() {
                   return next;
                 });
               }}>
-                {(['scout', 'fighter', 'heavy', 'bomber', 'turret'] as const).map(kind =>
-                  <option key={kind} value={kind}>{kind}</option>)}
+                {(['scout', 'fighter', 'heavy', 'bomber', 'raider', 'backstabber', 'hook', 'turret'] as const).map(kind =>
+                  <option key={kind} value={kind}>{kind === 'raider' ? t('editorRaider')
+                    : kind === 'backstabber' ? t('editorBackstabber')
+                      : kind === 'hook' ? t('editorHook') : kind}</option>)}
               </select>
             </label>
             <label className="level-editor-field">
@@ -525,23 +563,41 @@ export function LevelEditor() {
               </select>
             </label>
             <button className="level-editor-remove" aria-label={t('editorRemove')}
-              onClick={() => updateLevel(current => ({ ...current, waves: current.waves.filter((_, i) => i !== index) }))}>×</button>
+              onClick={() => {
+                setSelectedWave(Math.max(0, index - 1));
+                updateLevel(current => ({ ...current, waves: current.waves.filter((_, i) => i !== index) }));
+              }}>×</button>
           </div>)}
         </details>
 
-        <details className="level-editor-panel" open>
+        <details className="level-editor-panel" open ref={gatePanel}>
           <summary><h2>{t('editorGates')}</h2></summary>
           <div className="level-editor-panel-heading">
-            <button className="level-editor-button small" onClick={() => updateLevel(current => ({
-              ...current,
-              gates: [...current.gates, {
-                id: `g-${crypto.randomUUID()}`,
-                at: current.gates.at(-1)?.at ?? Math.min(1, current.duration / 2),
-                left: 32, right: 688, mode: 'periodic',
-              }],
-            }))}>{t('editorAddGate')}</button>
+            <button className="level-editor-button small" onClick={() => {
+              setSelectedGate(level.gates.length);
+              setSelectedEvent('gate');
+              updateLevel(current => ({
+                ...current,
+                gates: [...current.gates, {
+                  id: `g-${crypto.randomUUID()}`,
+                  at: current.gates.at(-1)?.at ?? Math.min(1, current.duration / 2),
+                  left: 32, right: 688, mode: 'periodic',
+                }],
+              }));
+            }}>{t('editorAddGate')}</button>
           </div>
-          {level.gates.map((gate, index) => <div className="level-editor-row" key={gate.id}>
+          {level.gates.length > 0 && <label className="level-editor-field level-editor-event-select">
+            <span>{t('editorGates')}</span>
+            <select value={gateIndex} onChange={event => {
+              setSelectedGate(Number(event.currentTarget.value));
+              setSelectedEvent('gate');
+            }}>
+              {level.gates.map((gate, index) => <option key={gate.id} value={index}>
+                {gate.at}s · {gate.mode} · {gate.id}
+              </option>)}
+            </select>
+          </label>}
+          {level.gates.map((gate, index) => index !== gateIndex ? null : <div className="level-editor-row" key={gate.id}>
             <code title="ID">{gate.id}</code>
             <NumberField label={t('editorTime')} value={gate.at} min={0}
               onChange={at => updateLevel(current => ({
@@ -569,10 +625,13 @@ export function LevelEditor() {
               </select>
             </label>
             <button className="level-editor-remove" aria-label={t('editorRemove')}
-              onClick={() => updateLevel(current => ({ ...current, gates: current.gates.filter((_, i) => i !== index) }))}>×</button>
+              onClick={() => {
+                setSelectedGate(Math.max(0, index - 1));
+                updateLevel(current => ({ ...current, gates: current.gates.filter((_, i) => i !== index) }));
+              }}>×</button>
           </div>)}
         </details>
-      </div>
+      </aside>
 
       <aside className="level-editor-preview-column">
         <details className="level-editor-panel" open>
@@ -606,23 +665,45 @@ export function LevelEditor() {
                 </div>
               </>}
           </div>
-          <div className="level-editor-preview" style={{ backgroundColor: level.backgroundColor }}>
+          <div className="level-editor-preview" style={{
+            backgroundColor: level.backgroundColor,
+            backgroundImage: `linear-gradient(#07111bc9, #07111b99), url("${floorImages[level.terrain.floor]}")`,
+          }}>
+            <div className="level-editor-preview-zones" aria-hidden="true">
+              <span>{t('editorSpawnLeft')}</span><span>{t('editorSpawnCenter')}</span>
+              <span>{t('editorSpawnRight')}</span><span>{t('editorSpawnFull')}</span>
+            </div>
             <div className="level-editor-preview-header" style={{ color: colorValue(level.accent) }}>
               {format(language, 'editorLevel', { id: String(level.id).padStart(3, '0') })}
             </div>
             <div className="level-editor-preview-footer">{level.fleet} · {level.terrain.floor}</div>
-            {level.gates.map((gate, index) => <div key={`preview-gate-${index}`}
-              className={`level-editor-preview-gate ${gate.mode}`}
+            {level.gates.map((gate, index) => <button key={`preview-gate-${gate.id}`} type="button"
+              className={`level-editor-preview-gate ${gate.mode}${selectedEvent === 'gate' && gateIndex === index ? ' selected' : ''}`}
+              aria-label={`${t('editorGates')} · ${gate.id} · ${gate.at}s`}
+              aria-pressed={selectedEvent === 'gate' && gateIndex === index}
+              onClick={() => {
+                setSelectedGate(index); setSelectedEvent('gate');
+                if (gatePanel.current) gatePanel.current.open = true;
+              }}
               style={{
                 top: previewPosition(gate.at, level.duration),
                 left: `${gate.left / 720 * 100}%`,
                 width: `${(gate.right - gate.left) / 720 * 100}%`,
               }} />)}
-            {level.waves.map((wave, index) => <div key={`preview-wave-${index}`}
-              className={`level-editor-preview-wave ${wave.kind}`}
-              style={{ top: previewPosition(wave.at, level.duration) }}>
-              {wave.count}× {wave.kind}
-            </div>)}
+            {level.waves.map((wave, index) => <button key={`preview-wave-${wave.id}`} type="button"
+              className={`level-editor-preview-wave ${wave.kind}${selectedEvent === 'wave' && waveIndex === index ? ' selected' : ''}`}
+              aria-label={`${t('editorWaves')} · ${wave.id} · ${wave.at}s · ${wave.count}× ${wave.kind}`}
+              aria-pressed={selectedEvent === 'wave' && waveIndex === index}
+              onClick={() => {
+                setSelectedWave(index); setSelectedEvent('wave');
+                if (wavePanel.current) wavePanel.current.open = true;
+              }}
+              style={{
+                top: previewPosition(wave.at, level.duration),
+                left: wave.zone === 'center' ? '26%' : wave.zone === 'right' ? '51%' : wave.zone === 'full' ? '76%' : '1%',
+              }}>
+              <span>{wave.count}× {wave.kind}</span><small>{wave.at}s</small>
+            </button>)}
             <div className="level-editor-preview-player">
               <span className="level-editor-preview-player-ship" aria-hidden="true" />
               <span>{t('editorPlayerStart')}</span>

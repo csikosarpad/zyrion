@@ -12,6 +12,8 @@ import { EnemySpawner } from '@/game/enemies/EnemySpawner';
 import { EnemyCombat, type EnemyDamageTarget } from '@/game/enemies/EnemyCombat';
 import { EnemyDefense } from '@/game/enemies/EnemyDefense';
 import { EnemyFire } from '@/game/enemies/EnemyFire';
+import { AmbushWarnings } from '@/game/enemies/AmbushWarnings';
+import { resetSpecialEnemyMotion, specialEnemyCanFire, specialEnemyEscaped, updateSpecialEnemyMotion, type SpecialEnemyMotion } from '@/game/enemies/SpecialEnemyMotion';
 import { ProjectileSystem } from '@/game/combat/ProjectileSystem';
 import { RunLifecycle } from '@/game/RunLifecycle';
 import { gateRewardId, RunRewards, waveRewardId } from '@/game/progression/RunRewards';
@@ -31,7 +33,7 @@ import { ExplosionSystem } from '@/game/ExplosionSystem';
 import { BlockEffects } from '@/game/BlockEffects';
 import { WreckSystem } from '@/game/WreckSystem';
 import { SpectralWaves } from '@/game/combat/SpectralWaves';
-import { damageGatePole, frontlineCalibrationUnlocked, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, bossCombatPhase, bossHoverOffset, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, weaponFor } from '@/game/rules';
+import { applyEnemyDamage, damageGatePole, frontlineCalibrationUnlocked, kineticOverdriveCooldown, loadoutDps, playerDamageMultiplier, playerDefenseFor, playerSpecialHits, playerWeaponPower, playerWeaponPowerFraction, primaryWeaponForProgress, secondaryWeaponFor, secondaryWeaponForProgress, defaultWeapons, equipWeapon, purchaseWeapon, applyDefenseDamage, applyPickup, isPickupUseful, bossCombatPhase, bossHoverOffset, completedProgress, enemyBaseHealth, enemyHorizontalOffset, enemyLoadoutFor, enemyProfileFor, enemyScalingFor, enemySpriteScale, EXPLOSION_FRAME_TIME, gateActiveSeconds, gatePhase, gateSoundActive, GATE_DAMAGE_PER_SECOND, HEIGHT, hostileShotAngle, hostileWeaponFor, MAX_ENEMY_POOL_SIZE, purchase, spectralPatternsFor, spectralWaveHits, steerBomberBomb, TERRAIN_SCROLL_SPEED, weaponFor } from '@/game/rules';
 import { grantCampaignWeapons, primaryDamageMultiplier, primaryShotAngle, primaryShotWidth, unlockedWeaponUpgrade, weaponAvailable } from '@/game/rules';
 import { beamContact, circleContactFraction, segmentCircleEntry, segmentHitsCircle, turnTowards } from '@/game/shared/geometry';
 import { Pool } from '@/game/shared/Pool';
@@ -60,6 +62,148 @@ levels.push(...(await validateCampaign(levelData)).levels);
 const progress: Progress = { credits: 400, xp: 0, campaignProgress: newCampaignProgress(), armor: 0, generator: 0, skins: ['cyan'], skin: 'cyan', ...defaultWeapons };
 const easyRun: RunCampaign = { difficulty: 'easy', levelIds: levels.map(level => level.id), contentHash: levelData.meta.contentHash };
 const easyRunFor = (count: number): RunCampaign => ({ ...easyRun, levelIds: easyRun.levelIds.slice(0, count) });
+
+test('special enemy motion enters from either side and follows the player before leaving', () => {
+  const motion: SpecialEnemyMotion = { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+  for (const side of [-1, 1] as const) {
+    resetSpecialEnemyMotion(motion, 'raider', side, side === 1 ? 250 : 720 - 250, 600);
+    const startX = motion.x;
+    updateSpecialEnemyMotion(motion, 10, 800);
+    assert.equal(motion.x, startX + side * 40);
+    assert.equal(motion.y, 620);
+    assert.equal(specialEnemyEscaped(motion), false);
+    updateSpecialEnemyMotion(motion, 300, 800);
+    assert.equal(specialEnemyEscaped(motion), true);
+  }
+});
+
+test('backstabber accelerates upward consistently across delta sizes and resets on reuse', () => {
+  const first: SpecialEnemyMotion = { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+  const second = { ...first };
+  resetSpecialEnemyMotion(first, 'backstabber', 1, 300, 600);
+  resetSpecialEnemyMotion(second, 'backstabber', 1, 300, 600);
+  updateSpecialEnemyMotion(first, 200, 600);
+  for (let i = 0; i < 200; i++) updateSpecialEnemyMotion(second, 1, 600);
+  assert.equal(first.y, second.y);
+  assert.ok(first.y < HEIGHT);
+  assert.equal(specialEnemyEscaped(first), false);
+  updateSpecialEnemyMotion(first, 200, 600);
+  assert.equal(specialEnemyEscaped(first), true);
+  resetSpecialEnemyMotion(first, 'backstabber', -1, 500, 300);
+  assert.deepEqual([first.age, first.x, first.y, first.rotation], [0, 500, HEIGHT + 70, Math.PI]);
+});
+
+test('hook continuously returns after its lower and upper turns from either side', () => {
+  for (const side of [-1, 1] as const) {
+    const motion: SpecialEnemyMotion = { kind: 'hook', side, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+    resetSpecialEnemyMotion(motion, 'hook', side, side === 1 ? 150 : 570, 0);
+    updateSpecialEnemyMotion(motion, 1, 0);
+    assert.equal(motion.y, -61);
+    assert.equal(specialEnemyCanFire(motion, 0, 0), false);
+    assert.equal(specialEnemyEscaped(motion), false);
+    const approach = (HEIGHT * 2 / 3 + 70) / 9;
+    updateSpecialEnemyMotion(motion, approach - 1 + Math.PI * 70 / 18, 0);
+    assert.ok(Math.abs(motion.y - (HEIGHT * 2 / 3 + 70)) < 1e-8);
+    assert.ok(Math.abs(motion.x - (motion.originX + side * 70)) < 1e-8);
+    updateSpecialEnemyMotion(motion, Math.PI * 70 / 18 + 1, 0);
+    assert.ok(motion.y < HEIGHT * 2 / 3);
+    assert.equal(specialEnemyCanFire(motion, 0, 0), true);
+    assert.equal(specialEnemyEscaped(motion), false);
+    updateSpecialEnemyMotion(motion, approach - 1 + Math.PI * 70 / 18, 0);
+    assert.ok(Math.abs(motion.y + 140) < 1e-8);
+    assert.equal(specialEnemyCanFire(motion, 0, 0), false);
+    updateSpecialEnemyMotion(motion, Math.PI * 70 / 18 + 1, 0);
+    assert.ok(Math.abs(motion.y + 61) < 1e-8);
+    assert.ok(Math.abs(motion.x - motion.originX) < 1e-8);
+    assert.equal(specialEnemyEscaped(motion), false);
+  }
+});
+
+test('fast interceptor keeps its health and fires on repeated passes during normal simulation', () => {
+  const enemy = simulationEnemy('hook', 0, -70);
+  resetSpecialEnemyMotion(enemy.specialMotion, 'hook', 1, 150, 1000);
+  const shots: number[] = [];
+  const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
+    fireWeapon: target => shots.push(target.sprite.y),
+    launchBomberBomb: () => assert.fail('interceptor cannot launch bombs'),
+    launchSpectralWave: () => assert.fail('interceptor cannot launch spectral waves'),
+    damagePlayer: () => assert.fail('distant interceptor must not collide with the player'),
+    removeEnemy: target => { target.active = false; },
+    shouldStop: () => false,
+  });
+  enemy.health = 42;
+  for (let frame = 0; frame < 800 && enemy.active; frame++) {
+    simulation.update([enemy], 1, frame, { x: 700, y: 1100 }, 700, 1100);
+  }
+  assert.equal(enemy.active, true);
+  assert.equal(enemy.health, 42);
+  assert.ok(shots.length >= 3);
+  assert.ok(shots.every(y => y > 100 && y < HEIGHT * 2 / 3));
+});
+
+test('interceptor survives player contact and keeps its existing health', () => {
+  const enemy = simulationEnemy('hook', 0, 0);
+  resetSpecialEnemyMotion(enemy.specialMotion, 'hook', 1, 150, 1000);
+  updateSpecialEnemyMotion(enemy.specialMotion, 40, 1000);
+  enemy.sprite.position.set(enemy.specialMotion.x, enemy.specialMotion.y);
+  enemy.health = 32;
+  let contacts = 0;
+  const simulation = new EnemySimulation('harbor', {
+    moveEvasive: (_enemy, x) => x,
+    fireWeapon: () => {},
+    launchBomberBomb: () => assert.fail('unexpected bomb'),
+    launchSpectralWave: () => assert.fail('unexpected wave'),
+    damagePlayer: () => { contacts++; },
+    removeEnemy: () => assert.fail('contact must not remove the interceptor'),
+    shouldStop: () => false,
+  });
+  simulation.update([enemy], 1, 1, { x: enemy.sprite.x, y: enemy.sprite.y }, enemy.sprite.x, enemy.sprite.y);
+  assert.equal(contacts, 1);
+  assert.equal(enemy.active, true);
+  assert.equal(enemy.health, 32);
+});
+
+test('special enemy warning and travel fit the campaign pool reservation', () => {
+  for (const kind of ['raider', 'backstabber'] as const) {
+    for (const x of [70, 359, 360, 650]) {
+      const motion: SpecialEnemyMotion = { kind, side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 };
+      resetSpecialEnemyMotion(motion, kind, x < 360 ? 1 : -1, x, 700);
+      let frames = kind === 'backstabber' ? 48 : 0;
+      while (!specialEnemyEscaped(motion) && frames <= 600) {
+        updateSpecialEnemyMotion(motion, 1, 700);
+        frames++;
+      }
+      assert.ok(frames <= 600, `${kind} at ${x} exceeded the 10-second reservation`);
+    }
+  }
+});
+
+test('ambush warning remains fixed for 0.8 seconds and clears without spawning', () => {
+  const warnings = new AmbushWarnings();
+  const spawned: { x: number; id: string }[] = [];
+  const spawn = (x: number, id: string) => spawned.push({ x, id });
+  try {
+    warnings.schedule(260, 'enemy:ambush:0');
+    const marker = warnings.children[0]!;
+    assert.equal(marker.x, 260);
+    assert.equal(marker.visible, true);
+    warnings.update(47, spawn);
+    assert.equal(marker.x, 260);
+    assert.equal(spawned.length, 0);
+    warnings.update(1, spawn);
+    assert.deepEqual(spawned, [{ x: 260, id: 'enemy:ambush:0' }]);
+    assert.equal(marker.visible, false);
+    warnings.schedule(400, 'enemy:cancelled:0');
+    warnings.clear();
+    warnings.update(100, spawn);
+    assert.equal(spawned.length, 1);
+    assert.equal(marker.visible, false);
+  } finally {
+    warnings.destroy({ children: true });
+  }
+});
+
 function withEasy(value: Progress, changes: Partial<DifficultyProgress>): Progress {
   const campaign = value.campaignProgress;
   return { ...value, campaignProgress: { ...campaign, difficulties: {
@@ -93,7 +237,7 @@ test('hangar shows equipment and upgrades together without a separate upgrades t
     assert.doesNotMatch(tabs, />FEJLESZTÉSEK<\/button>/);
     assert.match(hangar, /class="weapon-slot"/);
     assert.match(hangar, /class="hangar-upgrades-heading"/);
-    assert.match(hangar, /Plazma fejlesztése/);
+    assert.match(hangar, /Lövedék fejlesztése/);
     assert.doesNotMatch(hangar, /<div hidden=""/);
     assert.doesNotMatch(mobile, />FEJLESZTÉSEK<\/span>/);
     assert.equal((mobile.match(/<svg\b[^>]*aria-hidden="true"/g) ?? []).length, 4);
@@ -231,6 +375,7 @@ function simulationEnemy(kind: EnemyActor['kind'], x: number, y: number): EnemyA
   const sprite = simulationDisplay(x, y);
   return {
     active: true, spawnId: 1, previousX: x, previousY: y, kind, weapon: 'laser', secondaryWeapon: null,
+    specialMotion: { kind: 'raider', side: 1, age: 0, originX: 0, x: 0, y: 0, rotation: 0 },
     radius: 24, age: 0, originX: x, cooldown: 1, secondaryCooldown: 0, assaultCooldown: 1, spectrumCooldown: 1,
     evadeCooldown: 0, evadeRemaining: 0, evadeDirection: 0,
     health: 100, maxHealth: 100, shield: 0, maxShield: 0, damageMultiplier: 1, cooldownMultiplier: 1,
@@ -401,6 +546,24 @@ test('enemy firing preserves aimed and radial origins, directions, and configure
   assert.ok(Math.abs(projectiles[2].vx - 3.8) < 1e-9);
   assert.ok(Math.abs(projectiles[2].vy) < 1e-9);
   assert.deepEqual(sounds, ['enemyLaser', 'bossLaser']);
+});
+
+test('raider fires horizontal lasers and interceptor fires from its returning nose', () => {
+  const shots: { x: number; y: number; vx: number; vy: number }[] = [];
+  const fire = new EnemyFire({
+    projectile: (x, y, vx, vy) => shots.push({ x, y, vx, vy }),
+    shot: () => {},
+  });
+  const raider = simulationEnemy('raider', 200, 400);
+  fire.fire(raider, 'raiderLaser', { x: 100, y: 800 });
+  assert.ok(Math.abs(shots[0]!.vx + 7) < 1e-8);
+  assert.ok(Math.abs(shots[0]!.vy) < 1e-8);
+  assert.equal(shots[0]!.y, 400);
+  const hook = simulationEnemy('hook', 200, 400);
+  hook.sprite.rotation = Math.PI;
+  fire.fire(hook, 'laser', { x: 200, y: 100 });
+  assert.ok(Math.abs(shots[1]!.y - 365) < 1e-8);
+  assert.ok(shots[1]!.vy < 0);
 });
 
 test('wave scheduler emits due events once, in order, and catches up after a long frame', () => {
@@ -1180,7 +1343,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     level,
     progress,
     difficulty: 'easy',
-    sprites: { fleet },
+    sprites: { fleet, specialFleet: { raider: Texture.WHITE, backstabber: Texture.WHITE, hook: Texture.WHITE } },
     shipsLayer,
     shipLightLayer,
     groundLayer,
@@ -1198,6 +1361,18 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     assert.equal(scout.weapon, enemyLoadoutFor('scout', level.fleet).primary);
     assert.equal(scout.sprite.visible, true);
 
+    scout.active = false;
+    for (const kind of ['raider', 'backstabber', 'hook'] as const) {
+      const special = spawner.spawn(kind, 220, -60, 0);
+      assert.equal(special, scout);
+      assert.equal(special.kind, kind);
+      assert.equal(special.paint.visible, false);
+      assert.equal(special.specialMotion.kind, kind);
+      assert.equal(special.previousX, special.sprite.x);
+      assert.equal(special.previousY, special.sprite.y);
+      special.active = false;
+    }
+
     scout.evadeCooldown = 20;
     scout.evadeRemaining = 10;
     scout.evadeDirection = 1;
@@ -1205,7 +1380,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     const turret = spawner.spawn('turret', 150, -60, 0);
     assert.ok(turret);
     assert.equal(turret, scout);
-    assert.equal(turret.spawnId, 2);
+    assert.equal(turret.spawnId, 5);
     assert.equal(turret.kind, 'turret');
     assert.equal(turret.maxHealth, 180);
     assert.equal(turret.maxShield, 0);
@@ -1243,7 +1418,7 @@ test('enemy spawner reuses pooled visuals and initializes role-specific state', 
     assert.equal(boss.active, true);
 
     const laterLevel = levels[3]!;
-    const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, plasma: 5 } };
+    const upgraded = { ...progress, armor: 3, generator: 2, weaponTiers: { ...progress.weaponTiers, kinetic: 5 } };
     const elapsed = laterLevel.duration * 0.7;
     for (const [difficulty, healthPercent, damagePercent, turretHealth] of [
       ['easy', 100, 100, 608], ['normal', 200, 185, 1215],
@@ -1317,6 +1492,13 @@ test('enemy combat drains shields first, flashes the hit layer, and reports leth
   assert.equal(combat.hit(target, 8), true);
   assert.equal(target.health, 0);
   assert.deepEqual(flashes, [0x70edff, 0xffb05c]);
+});
+
+test('plasma bonus damage is shield-only and piercing overflow consumes shields and armor', () => {
+  const shieldedTarget = { health: 3, maxHealth: 3, shield: 5, maxShield: 5 };
+  const remaining = applyEnemyDamage(shieldedTarget, 10, 1.25);
+  assert.deepEqual(shieldedTarget, { health: 0, maxHealth: 3, shield: 0, maxShield: 5 });
+  assert.equal(remaining, 3);
 });
 
 test('only primary projectile impacts can be blocked, with level-scaled capped probabilities', () => {
@@ -1497,6 +1679,93 @@ test('evasion predicts primary shots, respects cooldown, delta time and screen b
   assert.equal(clampedFighter.originX, 50);
 });
 
+test('interceptor dodges predicted shots and keeps its complete turning path in bounds', () => {
+  const bullets = new Container();
+  const lights = new Container();
+  const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+    damagePlayer: () => {}, hitEnemy: () => false, killEnemy: () => {}, hitGate: () => false, shouldStop: () => false,
+  });
+  try {
+    const defense = new EnemyDefense(1, () => 0);
+    const hook = simulationEnemy('hook', 200, 200);
+    resetSpecialEnemyMotion(hook.specialMotion, 'hook', 1, 200, 1000);
+    hook.specialMotion.originX = 200;
+    hook.previousX = 200;
+    hook.previousY = 191;
+    system.fire(200, 400, 0, -20, 'playerPlasma', 1);
+    assert.equal(defense.move(hook, 200, 1, system.pool.items), 209);
+    assert.equal(hook.specialMotion.originX, 209);
+    assert.equal(hook.evadeCooldown, 120);
+    assert.equal(hook.evadeRemaining, 11);
+
+    hook.specialMotion.originX = 45;
+    hook.evadeCooldown = hook.evadeRemaining = 0;
+    hook.previousX = 45;
+    hook.sprite.position.set(45, 200);
+    system.clear();
+    system.fire(46, 400, 0, -20, 'playerPlasma', 1);
+    assert.equal(defense.move(hook, 45, 1, system.pool.items), 54);
+    assert.equal(hook.specialMotion.originX, 54);
+
+    const failure = simulationEnemy('hook', 200, 200);
+    resetSpecialEnemyMotion(failure.specialMotion, 'hook', 1, 200, 1000);
+    failure.specialMotion.originX = 200;
+    system.clear();
+    system.fire(200, 400, 0, -20, 'playerPlasma', 1);
+    assert.equal(new EnemyDefense(1, () => 0.6).move(failure, 200, 1, system.pool.items), 200);
+    assert.equal(failure.evadeCooldown, 120);
+  } finally {
+    bullets.destroy({ children: true });
+    lights.destroy({ children: true });
+  }
+});
+
+test('interceptor evasion changes projectile collision in the live simulation', () => {
+  function run(roll: number): number {
+    const state = simulationEnemy('hook', 0, 0);
+    resetSpecialEnemyMotion(state.specialMotion, 'hook', 1, 200, 1000);
+    updateSpecialEnemyMotion(state.specialMotion, 30, 1000);
+    const sprite = new Sprite(Texture.WHITE);
+    sprite.position.set(state.specialMotion.x, state.specialMotion.y);
+    const enemy: EnemyDamageTarget = { ...state, sprite, hitGlow: { ...state.hitGlow, flash() {} } };
+    enemy.cooldown = 1000;
+    const bullets = new Container();
+    const lights = new Container();
+    let hits = 0;
+    const system = new ProjectileSystem(projectileVisuals(), bullets, lights, {
+      damagePlayer: () => assert.fail('unexpected player hit'),
+      hitEnemy: () => { hits++; return false; },
+      killEnemy: () => assert.fail('unexpected kill'),
+      hitGate: () => false,
+      shouldStop: () => false,
+    });
+    const defense = new EnemyDefense(1, () => roll);
+    const simulation = new EnemySimulation('harbor', {
+      moveEvasive: (actor, x, dt, rawX) => defense.move(actor, x, dt, system.pool.items, rawX),
+      fireWeapon: () => assert.fail('unexpected shot'),
+      launchBomberBomb: () => assert.fail('unexpected bomb'),
+      launchSpectralWave: () => assert.fail('unexpected wave'),
+      damagePlayer: () => assert.fail('unexpected contact'),
+      removeEnemy: () => assert.fail('unexpected removal'),
+      shouldStop: () => false,
+    });
+    try {
+      system.fire(enemy.sprite.x, 400, 0, -20, 'playerPlasma', 1);
+      for (let frame = 0; frame < 20; frame++) {
+        simulation.update([enemy], 1, frame / 60, { x: 700, y: 1100 }, 700, 1100);
+        system.update(1, [enemy], { x: 700, y: 1100 });
+      }
+      return hits;
+    } finally {
+      sprite.destroy();
+      bullets.destroy({ children: true });
+      lights.destroy({ children: true });
+    }
+  }
+  assert.equal(run(1), 1);
+  assert.equal(run(0), 0);
+});
+
 test('evasion changes the swept collision outcome during enemy simulation', () => {
   function run(roll: number, kind: 'scout' | 'fighter' = 'scout', level = 1, shotY = 700, shotSpeed = 20): number {
     const state = simulationEnemy(kind, 200, 200);
@@ -1601,6 +1870,225 @@ test('projectile system preserves swept targeting, gate precedence, and special-
     projectiles.clear();
     bulletLayer.destroy({ children: true });
     glowLayer.destroy({ children: true });
+  }
+});
+
+test('limited hostile projectile range clips swept collisions and resets on reuse', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const damage: number[] = [];
+  const projectiles = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: value => damage.push(value),
+    hitEnemy: () => false,
+    killEnemy: () => {},
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    projectiles.fire(100, 400, 10, 0, 'plasma', 12, 1, null, 250);
+    const bullet = projectiles.pool.items[0]!;
+    assert.equal(projectiles.hasImminentThreat(371, 400), false);
+    projectiles.update(30, [], { x: 371, y: 400 });
+    assert.equal(bullet.sprite.x, 350);
+    assert.equal(bullet.glow.x, 350);
+    assert.equal(bullet.active, false);
+    assert.deepEqual(damage, []);
+    projectiles.fire(100, 400, 10, 0, 'plasma', 12, 1, null, 250);
+    projectiles.update(30, [], { x: 340, y: 400 });
+    assert.deepEqual(damage, [12]);
+    projectiles.fire(100, 400, 10, 0, 'laser', 12);
+    projectiles.update(30, [], { x: 700, y: 400 });
+    assert.equal(bullet.active, true);
+    assert.equal(bullet.sprite.x, 400);
+  } finally {
+    projectiles.clear();
+    bullets.destroy({ children: true });
+    glows.destroy({ children: true });
+  }
+});
+
+test('plasma splashes half damage to nearby enemies and laser pierces with overkill only', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const splashHits: Array<{ enemy: EnemyDamageTarget; damage: number; shieldMultiplier?: number }> = [];
+  const splashSystem = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage, shieldMultiplier) => {
+      splashHits.push({ enemy, damage, shieldMultiplier });
+      return false;
+    },
+    killEnemy: () => assert.fail('splash targets must survive'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  const direct = damageTarget('fighter', 200, 200);
+  const nearby = damageTarget('scout', 230, 200);
+  const outside = damageTarget('scout', 251, 200);
+  const plasma = weaponFor(0, 'plasma');
+  try {
+    splashSystem.fire(200, 300, 0, -200, 'playerPlasma', plasma.damage, 1, plasma);
+    splashSystem.update(1, [direct, nearby, outside], { x: 600, y: 1100 });
+    assert.deepEqual(splashHits, [
+      { enemy: direct, damage: 8, shieldMultiplier: 1.25 },
+      { enemy: nearby, damage: 4, shieldMultiplier: 1.25 },
+    ]);
+  } finally {
+    splashSystem.clear();
+    bullets.removeChildren().forEach(child => child.destroy());
+    glows.removeChildren().forEach(child => child.destroy());
+  }
+
+  const piercingBullets = new Container();
+  const piercingGlows = new Container();
+  const first = damageTarget('scout', 200, 220);
+  const second = damageTarget('scout', 200, 150);
+  first.health = first.shield = 2;
+  const combat = new EnemyCombat({
+    turretDestroyed: () => {},
+    explode: () => {},
+    reward: () => {},
+    bossDestroyed: () => {},
+  });
+  const piercing = new ProjectileSystem(projectileVisuals(), piercingBullets, piercingGlows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage, shieldMultiplier = 1) => combat.hit(enemy, damage, shieldMultiplier),
+    projectileHit: (enemy, damage, shieldMultiplier) => combat.hitProjectile(enemy, damage, shieldMultiplier),
+    killEnemy: enemy => combat.remove(enemy, true),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  try {
+    const laser = weaponFor(0, 'laser');
+    piercing.fire(200, 300, 0, -200, 'playerLaser', laser.damage, 1, laser);
+    piercing.update(1, [first, second], { x: 600, y: 1100 });
+    assert.equal(first.active, false);
+    assert.equal(second.health, 94);
+    assert.equal(piercing.pool.items[0]!.active, false);
+
+    first.active = true;
+    first.health = first.shield = 2;
+    second.health = 100;
+    piercing.fire(200, 300, 0, -60, 'playerLaser', laser.damage, 1, laser);
+    piercing.update(1, [first, second], { x: 600, y: 1100 });
+    assert.equal(first.active, false);
+    assert.equal(piercing.pool.items[0]!.damage, 6);
+    assert.equal(piercing.pool.items[0]!.active, true);
+    piercing.update(1, [first, second], { x: 600, y: 1100 });
+    piercing.update(1, [first, second], { x: 600, y: 1100 });
+    assert.equal(second.health, 94);
+  } finally {
+    piercing.clear();
+    piercingBullets.removeChildren().forEach(child => child.destroy());
+    piercingGlows.removeChildren().forEach(child => child.destroy());
+  }
+});
+
+test('plasma hitting a gate pole splashes enemies near the impact', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const nearby = damageTarget('scout', 130, 200);
+  const outside = damageTarget('scout', 151, 200);
+  const hits: Array<{ enemy: EnemyDamageTarget; damage: number }> = [];
+  const system = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (enemy, damage) => { hits.push({ enemy, damage }); return false; },
+    killEnemy: () => assert.fail('splash target must survive'),
+    hitGate: (_x1, _y1, _x2, _y2, _damage, _maximumTime, _minimumTime, impact) => {
+      impact.x = 100;
+      impact.y = 200;
+      return true;
+    },
+    shouldStop: () => false,
+  });
+  try {
+    const plasma = weaponFor(0, 'plasma');
+    system.fire(100, 300, 0, -200, 'playerPlasma', plasma.damage, 1, plasma);
+    system.update(1, [nearby, outside], { x: 600, y: 1100 });
+    assert.deepEqual(hits, [{ enemy: nearby, damage: 4 }]);
+  } finally {
+    system.clear();
+    bullets.destroy({ children: true });
+    glows.destroy({ children: true });
+  }
+});
+
+test('laser heat focus resets after misses, blocks, and target reuse', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  const damages: number[] = [];
+  let blocked = false;
+  const system = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: (_enemy, damage) => { damages.push(damage); return false; },
+    projectileHit: (_enemy, damage) => {
+      if (blocked) return { destroyed: false, remainingDamage: 0, applied: false };
+      damages.push(damage);
+      return { destroyed: false, remainingDamage: 0, applied: true };
+    },
+    killEnemy: () => assert.fail('target must survive'),
+    hitGate: () => false,
+    shouldStop: () => false,
+  });
+  const target = damageTarget('heavy', 200, 200);
+  const laser = weaponFor(0, 'laser');
+  try {
+    for (let hit = 0; hit < 6; hit++) {
+      system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+      system.update(1, [target], { x: 600, y: 1100 });
+    }
+    assert.deepEqual(damages, [10, 10, 10, 10, 10, 11.5]);
+    system.fire(100, 100, 0, -100, 'playerLaser', laser.damage, 1, laser);
+    system.update(2, [], { x: 600, y: 1100 });
+    system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+    system.update(1, [target], { x: 600, y: 1100 });
+    assert.equal(damages[6], 10);
+    for (let hit = 0; hit < 5; hit++) {
+      system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+      system.update(1, [target], { x: 600, y: 1100 });
+    }
+    target.spawnId++;
+    system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+    system.update(1, [target], { x: 600, y: 1100 });
+    assert.equal(damages[12], 10);
+    for (let hit = 0; hit < 5; hit++) {
+      system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+      system.update(1, [target], { x: 600, y: 1100 });
+    }
+    assert.equal(damages.at(-1), 11.5);
+    blocked = true;
+    system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+    system.update(1, [target], { x: 600, y: 1100 });
+    blocked = false;
+    system.fire(200, 300, 0, -100, 'playerLaser', laser.damage, 1, laser);
+    system.update(1, [target], { x: 600, y: 1100 });
+    assert.equal(damages.at(-1), 10);
+  } finally {
+    system.clear();
+    bullets.removeChildren().forEach(child => child.destroy());
+    glows.removeChildren().forEach(child => child.destroy());
+  }
+});
+
+test('player projectiles test gate poles even when the enemy pool is empty', () => {
+  const bullets = new Container();
+  const glows = new Container();
+  let gatesHit = 0;
+  const system = new ProjectileSystem(projectileVisuals(), bullets, glows, {
+    damagePlayer: () => assert.fail('unexpected player hit'),
+    hitEnemy: () => assert.fail('unexpected enemy hit'),
+    killEnemy: () => assert.fail('unexpected kill'),
+    hitGate: () => { gatesHit++; return true; },
+    shouldStop: () => false,
+  });
+  try {
+    system.fire(100, 100, 0, -10, 'playerKinetic', 6);
+    system.update(1, [], { x: 600, y: 1100 });
+    assert.equal(gatesHit, 1);
+    assert.equal(system.pool.items[0]!.active, false);
+  } finally {
+    system.clear();
+    bullets.destroy({ children: true });
+    glows.destroy({ children: true });
   }
 });
 
@@ -2044,6 +2532,18 @@ test('campaign validation rejects overlapping waves that can exhaust the enemy p
     issue.path === 'levels[0].waves[2]' && issue.code === 'wave-capacity'));
 });
 
+test('persistent interceptors reserve pool slots for all later waves', () => {
+  const level = structuredClone(levels[3]!);
+  level.waves = [
+    { at: 1, count: 20, kind: 'hook' },
+    { at: 100, count: 21, kind: 'scout' },
+  ];
+  assert.ok(getLevelCatalogIssues([level]).some(issue =>
+    issue.path === 'levels[0].waves[1]' && issue.code === 'wave-capacity'));
+  level.waves[1]!.count = 20;
+  assert.ok(!getLevelCatalogIssues([level]).some(issue => issue.code === 'wave-capacity'));
+});
+
 test('wave capacity accounts for staggered rows and scheduling at the escape boundary', () => {
   const level = structuredClone(levels[0]!);
   const escapeSeconds = (HEIGHT + 80 - CORE_CONFIG.enemies.spawn.y + CORE_CONFIG.enemies.spawn.rowOffset)
@@ -2143,9 +2643,9 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
     gateCount: level.gates.length,
   })), [
     { id: 1, duration: 60, bossHealth: 2200, waveCount: 19, gateCount: 5 },
-    { id: 2, duration: 90, bossHealth: 3600, waveCount: 21, gateCount: 4 },
-    { id: 3, duration: 120, bossHealth: 4700, waveCount: 19, gateCount: 5 },
-    { id: 4, duration: 150, bossHealth: 6000, waveCount: 21, gateCount: 5 },
+    { id: 2, duration: 90, bossHealth: 3600, waveCount: 24, gateCount: 4 },
+    { id: 3, duration: 120, bossHealth: 4700, waveCount: 24, gateCount: 5 },
+    { id: 4, duration: 150, bossHealth: 6000, waveCount: 28, gateCount: 5 },
   ]);
 
   assert.equal(levels[0]!.waves.find(wave => wave.id === 'legacy-wave-3')?.count, 2);
@@ -2158,6 +2658,24 @@ test('updated campaign preserves its scheduled bosses, waves and gate events', (
   assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-8')?.count, 10);
   assert.equal(levels[2]!.waves.find(wave => wave.id === 'legacy-wave-14')?.count, 3);
   assert.equal(levels[3]!.waves.find(wave => wave.id === 'legacy-wave-4')?.count, 3);
+  const specialTimes = (levelIndex: number, kind: 'raider' | 'backstabber' | 'hook') =>
+    levels[levelIndex]!.waves.filter(wave => wave.kind === kind).map(wave => wave.at);
+  assert.deepEqual(specialTimes(1, 'raider'), [24, 51, 71]);
+  assert.deepEqual(specialTimes(2, 'raider'), [21, 64]);
+  assert.deepEqual(specialTimes(2, 'backstabber'), [46, 78, 94]);
+  assert.deepEqual(specialTimes(3, 'raider'), [34, 107]);
+  assert.deepEqual(specialTimes(3, 'backstabber'), [70, 124]);
+  assert.deepEqual(specialTimes(3, 'hook'), [55, 112, 132]);
+  for (const level of levels) {
+    for (const wave of level.waves) {
+      if (wave.kind === 'backstabber') {
+        assert.equal(wave.count, 3);
+        assert.equal(wave.zone, 'full');
+      } else if (wave.kind === 'raider' || wave.kind === 'hook') {
+        assert.equal(wave.count, 2);
+      }
+    }
+  }
 });
 
 test('campaign diagnostics report precise JSON paths and reasons for multiple invalid fields', () => {
@@ -2655,7 +3173,9 @@ test('gate paint follows damage, disabling and pooled reuse', () => {
   assert.ok(leftPaint instanceof Sprite && rightPaint instanceof Sprite);
   assert.equal(leftPaint.tint, 0x36d9ea);
   assert.equal(leftPaint.x, 100);
-  assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 50), true);
+  const impact = { x: 0, y: 0 };
+  assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 50, 1, 0, impact), true);
+  assert.deepEqual(impact, { x: 100, y: body.y });
   assert.ok(leftPaint.alpha < 1 && leftPaint.visible);
   assert.equal(gates.hitProjectile(100, body.y, 100, body.y, 100), true);
   assert.equal(leftPaint.visible, false);
@@ -2777,7 +3297,7 @@ test('completion unlocks the next level and replay preserves upgrades', () => {
   const completed = completedProgress(upgraded, 1, easyRunFor(2));
   assert.equal(completed.campaignProgress.difficulties.easy.unlockedLevel, 2);
   assert.deepEqual(completed.campaignProgress.difficulties.easy.completedLevels, [1]);
-  assert.equal(completed.weaponTiers.plasma, 1);
+  assert.equal(completed.weaponTiers.kinetic, 1);
   assert.equal(completed.credits, 250);
   assert.deepEqual(completedProgress(completed, 1, easyRunFor(2)), completed);
   assert.throws(() => completedProgress(progress, 2, easyRunFor(2)), /Zárolt/);
@@ -3035,7 +3555,7 @@ test('level 4 unlock grants combat calibration without changing credits or upgra
   assert.equal(frontlineCalibrationUnlocked(unlocked), true);
   assert.equal(playerDamageMultiplier(unlocked), 1.25);
   assert.deepEqual(loadoutDps(unlocked), { primary: 75, secondary: 0, total: 75 });
-  assert.equal(primaryWeaponForProgress({ ...unlocked, weaponTiers: { ...unlocked.weaponTiers, plasma: 2 } }).damage, 12.5);
+  assert.equal(primaryWeaponForProgress({ ...unlocked, weaponTiers: { ...unlocked.weaponTiers, kinetic: 2 } }).damage, 12.5);
 
   const bombLoadout = {
     ...unlocked, secondaryWeapon: 'bomb' as const,
@@ -3049,39 +3569,39 @@ test('level 4 unlock grants combat calibration without changing credits or upgra
 
 test('purchases cannot overspend or exceed the upgrade cap', () => {
   assert.throws(() => purchase({ ...progress, credits: 149 }, 'weapon'), /kredit/);
-  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, 'weapon'), /nehézséget/);
-  assert.equal(progress.weaponTiers.plasma, 0);
+  assert.throws(() => purchase({ ...progress, credits: 10000, weaponTiers: { ...progress.weaponTiers, kinetic: 5 } }, 'weapon'), /nehézséget/);
+  assert.equal(progress.weaponTiers.kinetic, 0);
   assert.throws(() => purchase(progress, 'secondaryWeapon'), /fegyvert/);
 });
 
 test('campaign unlocks grant primary weapons without spending credits or changing the equipped loadout', () => {
   const first: Progress = { ...progress, credits: 2000 };
-  assert.equal(weaponAvailable(first, 'plasma'), true);
-  assert.equal(weaponAvailable(first, 'kinetic'), false);
+  assert.equal(weaponAvailable(first, 'kinetic'), true);
+  assert.equal(weaponAvailable(first, 'plasma'), false);
   assert.equal(weaponAvailable(first, 'laser'), false);
   assert.equal(weaponAvailable(first, 'bomb'), true);
-  assert.throws(() => purchaseWeapon(first, 'kinetic'), /szükséges pályát/);
+  assert.throws(() => purchaseWeapon(first, 'plasma'), /szükséges pályát/);
   assert.throws(() => purchaseWeapon(first, 'laser'), /szükséges pályát/);
   assert.equal(first.credits, 2000);
-  assert.deepEqual(first.ownedWeapons, ['plasma']);
-  assert.equal(purchase(first, 'weapon').weaponTiers.plasma, 1);
+  assert.deepEqual(first.ownedWeapons, ['kinetic']);
+  assert.equal(purchase(first, 'weapon').weaponTiers.kinetic, 1);
   assert.equal(purchaseWeapon(first, 'energyWave').secondaryWeapon, 'energyWave');
   assert.equal(purchaseWeapon(first, 'bomb').secondaryWeapon, 'bomb');
 
   const second = completedProgress(first, 1, easyRunFor(4));
-  assert.equal(weaponAvailable(second, 'kinetic'), true);
+  assert.equal(weaponAvailable(second, 'plasma'), true);
   assert.equal(weaponAvailable(second, 'laser'), false);
-  assert.deepEqual(second.ownedWeapons, ['plasma', 'kinetic']);
+  assert.deepEqual(second.ownedWeapons, ['kinetic', 'plasma']);
   assert.equal(second.credits, 2000);
-  assert.equal(second.primaryWeapon, 'plasma');
-  assert.throws(() => purchaseWeapon(second, 'kinetic'), /már a tiéd/);
-  const kinetic = equipWeapon(second, 'kinetic');
-  assert.equal(kinetic.primaryWeapon, 'kinetic');
-  assert.equal(kinetic.credits, 2000);
+  assert.equal(second.primaryWeapon, 'kinetic');
+  assert.throws(() => purchaseWeapon(second, 'plasma'), /már a tiéd/);
+  const plasma = equipWeapon(second, 'plasma');
+  assert.equal(plasma.primaryWeapon, 'plasma');
+  assert.equal(plasma.credits, 2000);
   assert.throws(() => purchaseWeapon(second, 'laser'), /szükséges pályát/);
-  const third = completedProgress(kinetic, 2, easyRunFor(4));
+  const third = completedProgress(plasma, 2, easyRunFor(4));
   assert.equal(weaponAvailable(third, 'laser'), true);
-  assert.deepEqual(third.ownedWeapons, ['plasma', 'kinetic', 'laser']);
+  assert.deepEqual(third.ownedWeapons, ['kinetic', 'plasma', 'laser']);
   const laser = equipWeapon(third, 'laser');
   assert.equal(laser.primaryWeapon, 'laser');
   assert.equal(laser.credits, 2000);
@@ -3096,24 +3616,54 @@ test('campaign unlocks grant primary weapons without spending credits or changin
   assert.equal(reequip.primaryWeapon, 'laser');
   assert.equal(purchase(reequip, 'weapon').weaponTiers.laser, 3);
   assert.equal(legacy.weaponTiers.laser, 2);
-  assert.deepEqual(grantCampaignWeapons(withEasy({ ...first, credits: 0 }, { unlockedLevel: 3 })).ownedWeapons, ['plasma', 'kinetic', 'laser']);
+  assert.deepEqual(grantCampaignWeapons(withEasy({ ...first, credits: 0 }, { unlockedLevel: 3 })).ownedWeapons, ['kinetic', 'plasma', 'laser']);
   assert.equal(grantCampaignWeapons(laser), laser);
 });
 
+test('legacy plasma saves retain equipment while receiving the kinetic starter on reload', async () => {
+  const legacy: Progress = {
+    ...progress, primaryWeapon: 'plasma', ownedWeapons: ['plasma'],
+    weaponTiers: { ...progress.weaponTiers, plasma: 3 }, credits: 500,
+  };
+  const { progressSchema } = await import('@/account');
+  assert.equal(progressSchema.safeParse(progress).success, true);
+  assert.equal(progressSchema.safeParse(legacy).success, true);
+  assert.equal(progressSchema.safeParse({ ...legacy, ownedWeapons: ['laser'], primaryWeapon: 'laser' }).success, false);
+  const data = new Map<string, string>([['zyrion.progress.v1', JSON.stringify(legacy)]]);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  } });
+  try {
+    const module: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-plasma-starter', import.meta.url).href);
+    const restored = module.useGameStore.getState().progress;
+    assert.equal(restored.primaryWeapon, 'plasma');
+    assert.deepEqual(restored.ownedWeapons, ['plasma', 'kinetic']);
+    assert.equal(restored.weaponTiers.plasma, 3);
+    module.useGameStore.getState().buy('armor');
+    const reload: typeof import('../store.ts') = await import(new URL('../store.ts?legacy-plasma-starter-reload', import.meta.url).href);
+    assert.equal(reload.useGameStore.getState().saveBlocked, false);
+    assert.equal(reload.useGameStore.getState().progress.weaponTiers.plasma, 3);
+    assert.equal(reload.useGameStore.getState().progress.armor, 1);
+  } finally {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
 test('level resistance and firing patterns encourage campaign weapons while preserving replays', () => {
-  for (const [level, plasma, kinetic] of [[1, 1, 1], [2, 0.3, 1], [3, 0.15, 0.3], [4, 0.15, 0.3]] as const) {
+  for (const [level, plasma, kinetic] of [[1, 1, 1], [2, 1, 0.3], [3, 0.2, 0.15], [4, 0.2, 0.15]] as const) {
     assert.equal(primaryDamageMultiplier('plasma', level), plasma);
     assert.equal(primaryDamageMultiplier('kinetic', level), kinetic);
     assert.equal(primaryDamageMultiplier('laser', level), 1);
   }
   const bossArmor = levels[1]!.bossHealth * 1.25;
-  const maxPlasma = withEasy({ ...progress, weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, { unlockedLevel: 2 });
+  const maxPlasma = withEasy({ ...progress, primaryWeapon: 'plasma', weaponTiers: { ...progress.weaponTiers, plasma: 5 } }, { unlockedLevel: 2 });
   const baseKinetic = withEasy({ ...progress, primaryWeapon: 'kinetic', ownedWeapons: ['plasma', 'kinetic'] }, { unlockedLevel: 2 });
   const plasmaTime = bossArmor * enemyScalingFor(maxPlasma, 0, 90, 'boss').healthMultiplier
     / (loadoutDps(maxPlasma).primary * primaryDamageMultiplier('plasma', 2));
   const kineticTime = bossArmor * enemyScalingFor(baseKinetic, 0, 90, 'boss').healthMultiplier
-    / loadoutDps(baseKinetic).primary;
-  assert.ok(kineticTime < plasmaTime);
+    / (loadoutDps(baseKinetic).primary * primaryDamageMultiplier('kinetic', 2));
+  assert.ok(plasmaTime < kineticTime);
   const maxKinetic = withEasy({ ...baseKinetic, weaponTiers: { ...baseKinetic.weaponTiers, kinetic: 5 } }, { unlockedLevel: 3 });
   const baseLaser = withEasy({ ...progress, primaryWeapon: 'laser', ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3 });
   const kineticBossTime = enemyScalingFor(maxKinetic, 0, 120, 'boss').healthMultiplier
@@ -3121,13 +3671,29 @@ test('level resistance and firing patterns encourage campaign weapons while pres
   const laserBossTime = enemyScalingFor(baseLaser, 0, 120, 'boss').healthMultiplier
     / loadoutDps(baseLaser).primary;
   assert.ok(laserBossTime < kineticBossTime);
-  assert.ok(primaryShotAngle('plasma', -1) < 0);
-  assert.equal(primaryShotAngle('plasma', 0), 0);
-  assert.equal(primaryShotAngle('plasma', 1), -primaryShotAngle('plasma', -1));
-  assert.equal(primaryShotAngle('kinetic', 1), 0);
+  assert.equal(primaryShotAngle('plasma', -1), 0);
+  assert.equal(primaryShotAngle('kinetic', -1), 0);
+  assert.ok(primaryShotAngle('kinetic', -1, 2) < 0);
+  assert.equal(primaryShotAngle('kinetic', 0, 2), 0);
+  assert.equal(primaryShotAngle('kinetic', 1, 2), -primaryShotAngle('kinetic', -1, 2));
+  assert.ok(primaryShotAngle('kinetic', 1, 0, 1) > 0);
   assert.equal(primaryShotAngle('laser', -1), 0);
   assert.ok(primaryShotWidth('laser', 5) > primaryShotWidth('laser', 0));
   assert.equal(primaryShotWidth('kinetic', 5), 1);
+  assert.deepEqual(
+    [weaponFor(0, 'kinetic').damage, weaponFor(0, 'plasma').damage, weaponFor(0, 'laser').damage],
+    [6, 8, 10],
+  );
+  assert.deepEqual(
+    [weaponFor(0, 'kinetic').speed, weaponFor(0, 'plasma').speed, weaponFor(0, 'laser').speed],
+    [20, 16, 26],
+  );
+  assert.equal(weaponFor(0, 'plasma').splashRadius, 50);
+  assert.equal(weaponFor(0, 'plasma').shieldMultiplier, 1.25);
+  assert.equal(weaponFor(0, 'laser').piercing, true);
+  assert.equal(kineticOverdriveCooldown(12, 0), 12);
+  assert.equal(kineticOverdriveCooldown(12, 90), 6);
+  assert.equal(kineticOverdriveCooldown(7, 90), 6);
 });
 
 test('upgrades follow the selected weapon and never raise another weapon or a new purchase', () => {
@@ -3137,7 +3703,7 @@ test('upgrades follow the selected weapon and never raise another weapon or a ne
   loadout = purchase(equipWeapon(loadout, 'plasma'), 'weapon');
   loadout = purchase(equipWeapon(loadout, 'energyWave'), 'secondaryWeapon');
   loadout = purchase(equipWeapon(loadout, 'bomb'), 'secondaryWeapon');
-  assert.deepEqual(loadout.weaponTiers, { plasma: 2, kinetic: 1, laser: 0, energyWave: 1, bomb: 1 });
+  assert.deepEqual(loadout.weaponTiers, { plasma: 1, kinetic: 2, laser: 0, energyWave: 1, bomb: 1 });
   assert.equal(loadout.credits, 9100);
   assert.deepEqual(progress.weaponTiers, defaultWeapons.weaponTiers);
   const newlyPurchased = purchaseWeapon(withEasy({ ...progress, credits: 1000, weaponTiers: { ...progress.weaponTiers, plasma: 4 } }, { unlockedLevel: 3 }), 'laser');
@@ -3229,12 +3795,12 @@ test('approved difficulty tiers progressively lengthen the theoretical calibrate
 
 test('weapon strength progresses by type and independent tier without altering secondary range or cadence', () => {
   for (let tier = 0; tier <= 8; tier++) {
-    assert.equal(weaponFor(tier, 'plasma').damage, 6 + tier * 2);
-    assert.equal(weaponFor(tier, 'kinetic').damage, 8 + tier * 2);
+    assert.equal(weaponFor(tier, 'plasma').damage, 8 + tier * 2);
+    assert.equal(weaponFor(tier, 'kinetic').damage, 6 + tier * 2);
     assert.equal(weaponFor(tier, 'laser').damage, 10 + tier * 2);
     assert.equal(weaponFor(tier, 'laser').cooldown, Math.max(7, 12 - tier));
-    assert.ok(playerWeaponPower('plasma', tier) < playerWeaponPower('kinetic', tier));
-    assert.ok(playerWeaponPower('kinetic', tier) < playerWeaponPower('laser', tier));
+    assert.ok(playerWeaponPower('kinetic', tier) < playerWeaponPower('plasma', tier));
+    assert.ok(playerWeaponPower('plasma', tier) < playerWeaponPower('laser', tier));
     assert.equal(secondaryWeaponFor('energyWave', tier).damage, 30 * (1 + tier * 0.25));
     assert.equal(secondaryWeaponFor('bomb', tier).damage, 80 * (1 + tier * 0.25));
     for (const kind of ['energyWave', 'bomb'] as const) {
@@ -3265,11 +3831,11 @@ test('loadout firepower adds sustained damage per second only for the selected w
   const equipped: Progress = { ...progress, primaryWeapon: 'kinetic', secondaryWeapon: 'bomb',
     ownedWeapons: ['plasma', 'kinetic', 'laser', 'energyWave', 'bomb'],
     weaponTiers: { plasma: 4, kinetic: 3, laser: 4, energyWave: 4, bomb: 2 } };
-  assert.deepEqual(loadoutDps(equipped), { primary: 280, secondary: 15, total: 295 });
-  assert.deepEqual(loadoutDps(equipWeapon(equipped, null)), { primary: 280, secondary: 0, total: 280 });
+  assert.deepEqual(loadoutDps(equipped), { primary: 240, secondary: 15, total: 255 });
+  assert.deepEqual(loadoutDps(equipWeapon(equipped, null)), { primary: 240, secondary: 0, total: 240 });
   const changed = equipWeapon(equipWeapon(equipped, 'laser'), 'energyWave');
   assert.deepEqual(loadoutDps(changed), { primary: 405, secondary: 20, total: 425 });
-  assert.deepEqual(loadoutDps(equipped), { primary: 280, secondary: 15, total: 295 });
+  assert.deepEqual(loadoutDps(equipped), { primary: 240, secondary: 15, total: 255 });
 });
 
 test('small enemies keep one weapon while the boss has two distinct firing patterns', () => {
@@ -3411,9 +3977,9 @@ test('later-stage small ships have more armor and 15 percent more base damage pe
       assert.ok(enemyBaseHealth(kind, level) > enemyBaseHealth(kind, level - 1));
       assert.ok(Math.abs(later.damageMultiplier / early.damageMultiplier - (1 + (level - 1) * 0.15)) < 1e-10);
     }
-    const baseWeapon = weaponFor(0);
-    const upgraded = { ...progress, weaponTiers: { ...progress.weaponTiers, plasma: 4 } };
-    const upgradedWeapon = weaponFor(4);
+    const baseWeapon = weaponFor(0, 'kinetic');
+    const upgraded = { ...progress, weaponTiers: { ...progress.weaponTiers, kinetic: 4 } };
+    const upgradedWeapon = weaponFor(4, 'kinetic');
     const baseTime = enemyBaseHealth(kind, 3) * enemyScalingFor(progress, 0, 150, kind, 3).healthMultiplier
       / (baseWeapon.damage * baseWeapon.barrels / baseWeapon.cooldown);
     const upgradedTime = enemyBaseHealth(kind, 3) * enemyScalingFor(upgraded, 0, 150, kind, 3).healthMultiplier
@@ -3428,9 +3994,9 @@ test('later-stage small ships have more armor and 15 percent more base damage pe
 test('loadout scaling lengthens max-tier boss combat without canceling upgrade benefits', () => {
   let previousTime = Infinity;
   for (let tier = 0; tier <= 4; tier++) {
-    const loadout = { ...progress, weaponTiers: { ...progress.weaponTiers, plasma: tier }, armor: tier, generator: tier };
+    const loadout = { ...progress, weaponTiers: { ...progress.weaponTiers, kinetic: tier }, armor: tier, generator: tier };
     const scaling = enemyScalingFor(loadout, 90, 90, 'boss');
-    const weapon = weaponFor(tier);
+    const weapon = weaponFor(tier, 'kinetic');
     const dps = weapon.damage * weapon.barrels * 60 / weapon.cooldown;
     const defeatTime = 2200 * 1.25 * scaling.healthMultiplier / dps;
     assert.ok(defeatTime < previousTime);
@@ -3912,8 +4478,8 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
       credits: 250, xp: 50, campaignProgress: newCampaignProgress({ rewardClaims: {}, unlockedLevel: 2, completedLevels: [1] }), armor: 0, generator: 0,
       skins: ['cyan', 'violet'], skin: 'violet',
       ...defaultWeapons,
-      ownedWeapons: ['plasma', 'kinetic'],
-      weaponTiers: { ...defaultWeapons.weaponTiers, plasma: 1 },
+      ownedWeapons: ['kinetic', 'plasma'],
+      weaponTiers: { ...defaultWeapons.weaponTiers, kinetic: 1 },
     });
     assert.equal(useGameStore.getState().error, null);
     const oldModuleUrl = new URL('../store.ts?two-level-save', import.meta.url).href;
@@ -3931,7 +4497,7 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     assert.equal(oldHistory.entries.length, 1);
     assert.deepEqual(oldSaved, { ...savedProgress, xp: 0 });
     oldStore.getState().finish({ won: true, level: 2, score: 2000, defeats }, empty, easyRun);
-    const thirdLevelProgress = withEasy({ ...savedProgress, ownedWeapons: ['plasma', 'kinetic', 'laser'] }, { unlockedLevel: 3, completedLevels: [1, 2] });
+    const thirdLevelProgress = withEasy({ ...savedProgress, ownedWeapons: ['kinetic', 'plasma', 'laser'] }, { unlockedLevel: 3, completedLevels: [1, 2] });
     assert.deepEqual(oldStore.getState().progress, thirdLevelProgress);
     oldStore.getState().finish({ won: true, level: 3, score: 3000, defeats }, empty, easyRun);
     const fourthLevelProgress = withEasy(thirdLevelProgress, { unlockedLevel: Math.min(4, levels.length), completedLevels: [1, 2, 3] });
@@ -3970,7 +4536,8 @@ test('store saves rewards, boss completion, upgrades, and selected skins', async
     legacyModule.useGameStore.getState().selectWeapon('plasma');
     const purchased = legacyModule.useGameStore.getState().progress;
     assert.equal(purchased.credits, 500);
-    assert.equal(purchased.weaponTiers.plasma, 1);
+    assert.equal(purchased.weaponTiers.kinetic, 1);
+    assert.equal(purchased.weaponTiers.plasma, 0);
     assert.equal(purchased.secondaryWeapon, 'energyWave');
     const equippedModule: typeof import('../store.ts') = await import(new URL('../store.ts?equipped-loadout', import.meta.url).href);
     assert.deepEqual(equippedModule.useGameStore.getState().progress, purchased);

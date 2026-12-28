@@ -14,7 +14,7 @@ const waveSchema = z.looseObject({
   id: eventId,
   at: z.number().finite().nonnegative(),
   count: z.number().int().min(1).max(40),
-  kind: z.enum(['scout', 'fighter', 'heavy', 'bomber', 'turret']),
+  kind: z.enum(['scout', 'fighter', 'heavy', 'bomber', 'turret', 'raider', 'backstabber', 'hook']),
   variant: z.enum(enemyVariantKinds).optional(),
   zone: z.enum(spawnZones).optional(),
 });

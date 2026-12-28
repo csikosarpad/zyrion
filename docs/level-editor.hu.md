@@ -11,6 +11,11 @@
 
 Az editor fejlesztői módban és éles buildben is elérhető a `?editor=levels`
 címen. A játékosfelületet és annak mentésfolyamatát nem módosítja.
+Az új, háromoszlopos nézetben a terepbeállítások, a padlóval megjelenített
+pályatérkép és a hullám-/kapuszerkesztő külön helyet kap. A térképen kijelölt
+esemény mezői a jobb oldalon jelennek meg; az eseményválasztóval az egymást
+fedő jelölők is elérhetők. Keskeny képernyőn a panelek egymás alá kerülnek.
+A térkép sematikus: nem szimulálja a mozgást, az alakzatokat vagy a játékot.
 
 ## Verziózott kampány
 
@@ -248,6 +253,8 @@ egyáltalán jóváhagyni.
 - Az átfedő hullámok nem léphetik túl a normál ellenségpool kapacitását.
   A validáció a mozgási profilokból, soronkénti indulási helyből és
   időzítési ráhagyással számol, úgy, mintha semelyik ellenséget nem lőnék le.
+  Az ismételten visszatérő elfogók a futam végéig foglalnak helyet;
+  ezért minden későbbi hullámmal együtt beleszámítanak a keretbe.
   Emiatt egy gyors kilövésekre építő, egyébként játszható pályát is
   elutasíthat; a korábban elfogadott egyedi kampányokat újra ellenőrizni kell.
   A boss külön helyet kap. A frontend és a PHP mentési API szabályait

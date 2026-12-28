@@ -28,10 +28,10 @@ export interface DifficultyMultipliers {
 }
 
 export interface RewardRulesSnapshot {
-  version: 1;
+  version: 2;
   algorithm: 'scaled-floor-then-repeat-floor';
   completedRewards: 'none';
-  baseRewards: Record<'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret' | 'boss' | 'gate', number>;
+  baseRewards: Record<EnemyKind | 'gate', number>;
   difficultyPercent: Record<Difficulty, number>;
   repeatCreditPercent: number;
   repeatXpPercent: number;
@@ -108,7 +108,7 @@ export interface Wave {
   id?: string;
   at: number;
   count: number;
-  kind: 'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret';
+  kind: Exclude<EnemyKind, 'boss'>;
   variant?: EnemyVariant;
   zone?: SpawnZone;
 }
@@ -193,6 +193,6 @@ export interface Level {
   waves: Wave[];
   gates: EnergyGateWave[];
 }
-import type { EnemyFleet, EnemyVariant } from '@/types/enemy';
+import type { EnemyFleet, EnemyKind, EnemyVariant } from '@/types/enemy';
 import type { PlayerWeaponKind, PrimaryWeaponKind, SecondaryWeaponKind, WaveOrientation, WeaponTiers } from '@/types/weapon';
 

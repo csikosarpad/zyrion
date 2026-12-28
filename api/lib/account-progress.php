@@ -15,7 +15,7 @@ function default_account_equipment(): array
 {
     return [
         'armor' => 0, 'generator' => 0, 'skins' => ['cyan'], 'skin' => 'cyan',
-        'primaryWeapon' => 'plasma', 'secondaryWeapon' => null, 'ownedWeapons' => ['plasma'],
+        'primaryWeapon' => 'kinetic', 'secondaryWeapon' => null, 'ownedWeapons' => ['kinetic'],
         'weaponTiers' => ['plasma' => 0, 'kinetic' => 0, 'laser' => 0, 'energyWave' => 0, 'bomb' => 0],
     ];
 }
@@ -32,6 +32,11 @@ function account_equipment(PDO $db, string $accountId): array
         return $equipment;
     }
     $equipment = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+    return validate_account_equipment($equipment);
+}
+
+function validate_account_equipment(mixed $equipment): array
+{
     if (!is_array($equipment) || array_keys($equipment) !== array_keys(default_account_equipment())) {
         throw new RuntimeException('Invalid stored equipment.');
     }
@@ -45,7 +50,7 @@ function account_equipment(PDO $db, string $accountId): array
     $owned = $equipment['ownedWeapons'];
     $skins = $equipment['skins'];
     if (!is_array($owned) || !array_is_list($owned) || count(array_unique($owned, SORT_REGULAR)) !== count($owned)
-        || !in_array('plasma', $owned, true) || array_diff($owned, $weapons) !== []
+        || (!in_array('kinetic', $owned, true) && !in_array('plasma', $owned, true)) || array_diff($owned, $weapons) !== []
         || !in_array($equipment['primaryWeapon'], ['plasma', 'kinetic', 'laser'], true)
         || !in_array($equipment['primaryWeapon'], $owned, true)
         || ($equipment['secondaryWeapon'] !== null && (!in_array($equipment['secondaryWeapon'], ['energyWave', 'bomb'], true)
@@ -58,6 +63,16 @@ function account_equipment(PDO $db, string $accountId): array
     foreach ($equipment['weaponTiers'] as $kind => $tier) {
         if (!is_int($tier) || $tier < 0 || $tier > max($rules['upgrades']['weaponLimitByDifficulty'])
             || (!in_array($kind, $owned, true) && $tier !== 0)) throw new RuntimeException('Invalid stored equipment.');
+    }
+    return $equipment;
+}
+
+function grant_account_campaign_weapons(array $equipment, int $unlockedLevel): array
+{
+    $rules = account_shop_rules();
+    foreach (['kinetic', 'plasma', 'laser'] as $kind) {
+        if ($unlockedLevel >= $rules['weaponUnlockLevels'][$kind]
+            && !in_array($kind, $equipment['ownedWeapons'], true)) $equipment['ownedWeapons'][] = $kind;
     }
     return $equipment;
 }
@@ -101,12 +116,9 @@ function read_account_progress(PDO $db, string $accountId): array
         }
         unset($difficulty);
     }
-    $equipment = account_equipment($db, $accountId);
-    $rules = account_shop_rules();
-    foreach (['kinetic', 'laser'] as $kind) {
-        if ($campaign['difficulties']['easy']['unlockedLevel'] >= $rules['weaponUnlockLevels'][$kind]
-            && !in_array($kind, $equipment['ownedWeapons'], true)) $equipment['ownedWeapons'][] = $kind;
-    }
+    $equipment = grant_account_campaign_weapons(
+        account_equipment($db, $accountId), $campaign['difficulties']['easy']['unlockedLevel']
+    );
     $select = $db->prepare('SELECT result_json FROM zyrion_account_runs WHERE account_id = ? ORDER BY sequence');
     $select->execute([$accountId]);
     $history = [];

@@ -675,8 +675,8 @@ try {
     $rulesObject->repeatXpPercent = -1;
     $invalidPercent = json_encode($rulesObject, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES) . "\n";
     foreach ([
-        str_replace('"version":1', '"version":2', $rules),
-        str_replace('"version":1', '"version":1,"version":1', $rules),
+        str_replace('"version":2', '"version":3', $rules),
+        str_replace('"version":2', '"version":2,"version":2', $rules),
         $invalidPercent,
     ] as $invalidRules) {
         try {
@@ -1138,7 +1138,7 @@ try {
             if (!str_contains($headers[0], ' 401 ') || archived_reward_rules($testDb, $rulesHash) !== null) {
                 throw new RuntimeException('Unauthorized reward rules archival was accepted.');
             }
-            $headers = $postRules(str_replace('"version":1', '"version":2', $rules));
+            $headers = $postRules(str_replace('"version":2', '"version":3', $rules));
             if (!str_contains($headers[0], ' 422 ')) {
                 throw new RuntimeException('Unknown reward rules version was accepted.');
             }

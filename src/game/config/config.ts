@@ -19,6 +19,16 @@ export interface EnemyProfile {
   reward: number;
 }
 
+interface EvasionConfig {
+  base: number;
+  perLevel: number;
+  max: number;
+  horizon: number;
+  cooldown: number;
+  duration: number;
+  speed: number;
+}
+
 interface CoreConfig {
   difficulties: Record<Difficulty, DifficultyMultipliers>;
   viewport: { width: number; height: number };
@@ -59,7 +69,8 @@ interface CoreConfig {
     defense: {
       turret: { base: number; perLevel: number; max: number };
       bomber: { base: number; perLevel: number; max: number };
-      evasion: { base: number; perLevel: number; max: number; horizon: number; cooldown: number; duration: number; speed: number };
+      evasion: EvasionConfig;
+      hookEvasion: EvasionConfig;
     };
     movement: {
       heavyPeriod: number;
@@ -84,8 +95,16 @@ interface CoreConfig {
       doubleBarrels: number;
       tripleBarrels: number;
       tripleBarrelTier: number;
-      plasmaSpreadAngle: number;
+      kineticSpreadAngle: number;
+      kineticOverdriveSpreadAngle: number;
+      kineticOverdriveDuration: number;
+      kineticOverdriveCooldown: number;
       laserWidthPerTier: number;
+      laserHeatHits: number;
+      laserHeatDamageMultiplier: number;
+      plasmaSplashRadius: number;
+      plasmaSplashDamageMultiplier: number;
+      plasmaShieldMultiplier: number;
     };
     secondary: Record<SecondaryWeaponKind, SecondaryWeapon>;
     secondaryDamagePerTier: number;
@@ -207,12 +226,16 @@ export const CORE_CONFIG = {
       turret: { base: 0.03, perLevel: 0.02, max: 0.15 },
       bomber: { base: 0.02, perLevel: 0.02, max: 0.12 },
       evasion: { base: 0.1, perLevel: 0.05, max: 0.3, horizon: 30, cooldown: 180, duration: 21, speed: 5 },
+      hookEvasion: { base: 0.6, perLevel: 0, max: 0.6, horizon: 20, cooldown: 120, duration: 12, speed: 9 },
     },
     profiles: {
       scout: { health: 12, width: 56, height: 62, speed: 3.5, radius: 24, reward: 10 },
       fighter: { health: 24, width: 72, height: 78, speed: 2.5, radius: 28, reward: 15 },
       heavy: { health: 48, width: 92, height: 98, speed: 1.9, radius: 36, reward: 25 },
       bomber: { health: 36, width: 96, height: 78, speed: 1.8, radius: 36, reward: 30 },
+      raider: { health: 24, width: 72, height: 78, speed: 4, radius: 28, reward: 15 },
+      backstabber: { health: 24, width: 68, height: 76, speed: 6, radius: 27, reward: 15 },
+      hook: { health: 48, width: 68, height: 76, speed: 9, radius: 27, reward: 15 },
       turret: { health: 180, width: 76, height: 85, speed: 1.3, radius: 37, reward: 35 },
       boss: { health: 0, width: 210, height: 228, speed: 2, radius: 65, reward: 150 },
     },
@@ -220,21 +243,25 @@ export const CORE_CONFIG = {
       harbor: {
         scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasma', secondary: null },
         heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasma', secondary: null },
+        raider: { primary: 'raiderLaser', secondary: null }, backstabber: { primary: 'ambushPlasma', secondary: null }, hook: { primary: 'laser', secondary: null },
         turret: { primary: 'flak', secondary: null }, boss: { primary: 'bossFan', secondary: 'bossCannon' },
       },
       fortress: {
         scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
         heavy: { primary: 'plasmaSpread', secondary: null }, bomber: { primary: 'plasmaSpread', secondary: null },
+        raider: { primary: 'raiderLaser', secondary: null }, backstabber: { primary: 'ambushPlasma', secondary: null }, hook: { primary: 'laser', secondary: null },
         turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'laserRing', secondary: 'tripleCannon' },
       },
       reactor: {
         scout: { primary: 'greenLaser', secondary: null }, fighter: { primary: 'greenLaser', secondary: null },
         heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'greenLaser', secondary: null },
+        raider: { primary: 'raiderLaser', secondary: null }, backstabber: { primary: 'ambushPlasma', secondary: null }, hook: { primary: 'laser', secondary: null },
         turret: { primary: 'reactorPlasma', secondary: null }, boss: { primary: 'reactorFan', secondary: 'wideCannon' },
       },
       antarctic: {
         scout: { primary: 'laser', secondary: null }, fighter: { primary: 'plasmaSpread', secondary: null },
         heavy: { primary: 'reactorFan', secondary: null }, bomber: { primary: 'plasma', secondary: null },
+        raider: { primary: 'raiderLaser', secondary: null }, backstabber: { primary: 'ambushPlasma', secondary: null }, hook: { primary: 'laser', secondary: null },
         turret: { primary: 'doubleFlak', secondary: null }, boss: { primary: 'bossFan', secondary: 'wideCannon' },
       },
     },
@@ -253,6 +280,8 @@ export const CORE_CONFIG = {
       wideCannon: { pattern: 'aimed', projectile: 'heavyPlasma', damage: 24, cooldown: 220, speed: 2.8, shots: 5, spread: 0.24, sound: 'bossCannon' },
       reactorPlasma: { pattern: 'aimed', projectile: 'turretBolt', damage: 16, cooldown: 240, speed: 7.6, shots: 3, spread: 0.18, sound: 'enemyPlasma' },
       bossAssault: { pattern: 'aimed', projectile: 'flak', damage: 14, cooldown: 180, speed: 3.8, shots: 3, spread: 0.18, sound: 'turretCannon' },
+      raiderLaser: { pattern: 'aimed', projectile: 'laser', damage: 12, cooldown: 45, speed: 7, shots: 1, spread: 0, sound: 'enemyLaser' },
+      ambushPlasma: { pattern: 'aimed', projectile: 'plasma', damage: 12, cooldown: 100, speed: 3.6, shots: 3, spread: 0.2, sound: 'enemyPlasma', range: 250 },
     },
     spawn: { normalMargin: 70, turretMargin: 150, y: -60, rowOffset: 65 },
     scaling: {
@@ -268,11 +297,14 @@ export const CORE_CONFIG = {
   weapons: {
     prices: shopRules.prices,
     primary: {
-      baseDamage: { plasma: 6, kinetic: 8, laser: 10 },
-      speed: { plasma: 17, kinetic: 20, laser: 24 },
+      baseDamage: { kinetic: 6, plasma: 8, laser: 10 },
+      speed: { kinetic: 20, plasma: 16, laser: 26 },
       damagePerTier: 2, baseCooldown: 12, minimumCooldown: 7, cooldownReductionPerTier: 1,
       doubleBarrels: 2, tripleBarrels: 3, tripleBarrelTier: 2,
-      plasmaSpreadAngle: 0.06, laserWidthPerTier: 0.12,
+      kineticSpreadAngle: 0.04, kineticOverdriveSpreadAngle: 0.02,
+      kineticOverdriveDuration: 90, kineticOverdriveCooldown: 6,
+      laserWidthPerTier: 0.12, laserHeatHits: 5, laserHeatDamageMultiplier: 1.15,
+      plasmaSplashRadius: 50, plasmaSplashDamageMultiplier: 0.5, plasmaShieldMultiplier: 1.25,
     },
     secondary: {
       energyWave: { damage: 30, cooldown: 180, range: 520, delay: 0, sound: 'bossLaser' },

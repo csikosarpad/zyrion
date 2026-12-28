@@ -17,6 +17,7 @@ import electricExplosionData from '@/assets/sprites/ship_explosion_sprite_02.jso
 import terrainExplosionData from '@/assets/sprites/terrain_explosion_sprite_01.json';
 import combatWeaponData from '@/assets/sprites/combat-weapon.json';
 import packagesData from '@/assets/sprites/packages.json';
+import specialFleetData from '@/assets/sprites/raider-special-fleet.json';
 import coreUrl from '@/assets/sprites/player-core.png?url';
 import mainFleetUrl from '@/assets/sprites/main-fleet.png?url';
 import mainGroundUrl from '@/assets/sprites/main-ground.png?url';
@@ -35,11 +36,12 @@ import electricExplosionUrl from '@/assets/sprites/ship_explosion_sprite_02.png?
 import terrainExplosionUrl from '@/assets/sprites/terrain_explosion_sprite_01.png?url';
 import combatWeaponUrl from '@/assets/sprites/combat-weapon.png?url';
 import packagesUrl from '@/assets/sprites/packages.png?url';
+import specialFleetUrl from '@/assets/sprites/raider-special-fleet.png?url';
 import type {
   ExplosionKind, Level, PickupKind, TerrainFloorKind, TerrainPropKind, TerrainStructureKind,
 } from '@/types/game-state';
 import type { PrimaryWeaponKind } from '@/types/weapon';
-import type { EnemyFleet, EnemyKind } from '@/types/enemy';
+import { isSpecialEnemyKind, type EnemyFleet } from '@/types/enemy';
 import { SharedSheetOwner } from '@/game/assets/AssetLifecycle';
 
 export interface TerrainProp { body: Texture; light: Texture }
@@ -61,7 +63,7 @@ interface FleetSprites {
   turret: Texture;
   turretHead: Texture;
   turretHeadMask: Texture;
-  masks: Record<Exclude<EnemyKind, 'boss'>, Texture>;
+  masks: Record<'scout' | 'fighter' | 'heavy' | 'bomber' | 'turret', Texture>;
   bossLight: Texture | undefined;
 }
 
@@ -144,6 +146,7 @@ export class SpriteAssets extends SharedSheetOwner<Spritesheet> {
   readonly props: Partial<Record<TerrainPropKind, TerrainProp>>;
   readonly structures: Partial<Record<TerrainStructureKind, TerrainProp>>;
   readonly fleet: FleetSprites;
+  readonly specialFleet: Record<'raider' | 'backstabber' | 'hook', Texture> | null;
   readonly floor: Texture;
   readonly clouds: { low: readonly Texture[]; high: readonly Texture[] } | null;
   readonly explosions: Partial<Record<ExplosionKind, readonly Texture[]>>;
@@ -168,12 +171,13 @@ export class SpriteAssets extends SharedSheetOwner<Spritesheet> {
       terrainExplosion: Spritesheet;
       combatWeapon: Spritesheet | null;
       packages: Spritesheet;
+      specialFleet: Spritesheet | null;
     },
   ) {
     super([
       core, assets.terrainCombat, assets.mainFleet, assets.mainGround, assets.bossFleet, assets.floor, assets.shipExplosion, assets.electricExplosion,
       assets.terrainExplosion,
-      ...([assets.terrainProps, assets.antarcticTerrain, assets.clouds, assets.combatWeapon]
+      ...([assets.terrainProps, assets.antarcticTerrain, assets.clouds, assets.combatWeapon, assets.specialFleet]
         .filter((sheet): sheet is Spritesheet => sheet !== null)),
       assets.packages,
     ]);
@@ -256,6 +260,11 @@ export class SpriteAssets extends SharedSheetOwner<Spritesheet> {
       },
       bossLight: assets.bossLightEnabled ? frame(assets.bossFleet, `${bossName}_light`) : undefined,
     };
+    this.specialFleet = assets.specialFleet ? {
+      raider: frame(assets.specialFleet, 'raider'),
+      backstabber: frame(assets.specialFleet, 'backstabber'),
+      hook: frame(assets.specialFleet, 'hook'),
+    } : null;
   }
 
 }
@@ -324,9 +333,11 @@ export async function loadSpriteAssets(level: Level): Promise<SpriteAssets> {
     const packages = await loader.load(packagesUrl, packagesData);
     const combatWeapon = level.waves.some(wave => wave.kind === 'bomber')
       ? await loader.load(combatWeaponUrl, combatWeaponData) : null;
+    const specialFleet = level.waves.some(wave => isSpecialEnemyKind(wave.kind))
+      ? await loader.load(specialFleetUrl, specialFleetData) : null;
     return new SpriteAssets(level, core, {
       terrainProps, terrainCombat, mainFleet, mainGround, bossFleet, bossLightEnabled, antarcticTerrain,
-      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, combatWeapon, packages,
+      floor, clouds, shipExplosion, electricExplosion, terrainExplosion, combatWeapon, packages, specialFleet,
     });
   } catch (error) {
     return loader.fail(error);

@@ -11,6 +11,11 @@
 
 The editor is available in development and production builds at
 `?editor=levels`. It does not change the player interface or its save flow.
+The three-column layout separates terrain settings, a floor-backed level map
+and wave/gate editing. Select an event on the map to edit it on the right;
+event selectors also provide access to overlapping markers. On narrow screens
+the panels stack. The map is schematic and does not simulate movement,
+formations or gameplay.
 
 ## Versioned campaign
 
@@ -227,7 +232,9 @@ could eventually be approved remain open decisions.
   [SpriteAssets loader](../src/game/assets/SpriteAssets.ts), types and atlases.
 - Import accepts only syntactically valid JSON that also passes campaign
   validation.
-- Overlapping waves must fit the normal enemy pool. Validation conservatively
+- Overlapping waves must fit the normal enemy pool. Returning interceptors
+  reserve their slots until the run ends, including against all later waves.
+  Validation conservatively
   assumes enemies are never destroyed, using role speeds, staggered spawn rows
   and a timing margin. This can reject otherwise playable levels that rely on
   quick kills; previously accepted custom campaigns must be revalidated. The

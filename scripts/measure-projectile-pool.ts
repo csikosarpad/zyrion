@@ -7,7 +7,8 @@ import { EnemyFire } from '@/game/enemies/EnemyFire';
 import { EnemySpawner } from '@/game/enemies/EnemySpawner';
 import { validateCampaign } from '@/shared/campaignValidation';
 import { ProjectileSystem } from '@/game/combat/ProjectileSystem';
-import { defaultWeapons, enemyLoadoutFor, hostileWeaponFor, primaryWeaponForProgress, WIDTH, HEIGHT } from '@/game/rules';
+import { PlayerSimulation } from '@/game/PlayerSimulation';
+import { defaultWeapons, enemyLoadoutFor, hostileWeaponFor, kineticOverdriveCooldown, primaryShotAngle, primaryWeaponForProgress, WIDTH, HEIGHT } from '@/game/rules';
 import type { Level, Progress } from '@/types/game-state';
 import type { HostileWeaponKind, PrimaryWeaponKind, ProjectileKind } from '@/types/weapon';
 import type { ProjectileVisual } from '@/game/visuals';
@@ -76,6 +77,7 @@ function measure(level: Level, weapon: PrimaryWeaponKind, x: number, healthRatio
   };
   const enemyFire = new EnemyFire({ projectile: fire, shot: () => {} });
   const playerWeapon = primaryWeaponForProgress(progress);
+  const playerSimulation = new PlayerSimulation(progress);
   const turretWeapon = enemyLoadoutFor('turret', level.fleet).primary;
   const bossWeapons = enemyLoadoutFor('boss', level.fleet);
   assert.ok(bossWeapons.secondary);
@@ -88,12 +90,20 @@ function measure(level: Level, weapon: PrimaryWeaponKind, x: number, healthRatio
   };
   try {
     for (frame = 0; frame < durationFrames; frame++) {
-      if (frame % playerWeapon.cooldown === 0) {
-        fire(player.x - 22, player.y - 10, 0, -playerWeapon.speed, playerWeapon.projectile, playerWeapon.damage);
-        fire(player.x + 22, player.y - 10, 0, -playerWeapon.speed, playerWeapon.projectile, playerWeapon.damage);
+      playerSimulation.advanceWeaponCooldowns(1);
+      if (playerSimulation.primaryReady) {
+        const elapsed = Math.min(frame + 1, CORE_CONFIG.weapons.primary.kineticOverdriveDuration);
+        const overdrive = weapon === 'kinetic' ? elapsed / CORE_CONFIG.weapons.primary.kineticOverdriveDuration : 0;
+        for (const side of [-1, 1] as const) {
+          const angle = primaryShotAngle(weapon, side, progress.weaponTiers[weapon], overdrive);
+          fire(player.x + side * 22, player.y - 10, Math.sin(angle) * playerWeapon.speed,
+            -Math.cos(angle) * playerWeapon.speed, playerWeapon.projectile, playerWeapon.damage);
+        }
         if (playerWeapon.barrels === 3) {
           fire(player.x, player.y - 45, 0, -playerWeapon.speed, playerWeapon.projectile, playerWeapon.damage);
         }
+        playerSimulation.startPrimaryCooldown(weapon === 'kinetic'
+          ? kineticOverdriveCooldown(playerWeapon.cooldown, elapsed) : playerWeapon.cooldown);
       }
       if (frame % hostileWeaponFor(turretWeapon).cooldown === 0) {
         for (const turret of turrets) {
